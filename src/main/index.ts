@@ -11,6 +11,7 @@ import { CALL, type Events, type MainApi, type Reply } from './ipc'
 import { Jobs, type JobContext, type JobOutcome, type JobSpec } from './jobs'
 import { Library, readSubtitleFile } from './library'
 import { Ffmpeg } from './media/ffmpeg'
+import { ANALYSIS_FILE } from './media/prepare'
 import { killAll } from './proc'
 import { APP_URL, devPolicy, inlineImage, registerSchemes, serveApp, serveMedia } from './protocols'
 import { SettingsStore } from './settings'
@@ -19,6 +20,8 @@ import { SUBTITLE_EXTENSIONS } from './subtitles'
 import { Takes } from './takes'
 import { Tools } from './tools'
 import { DEV_URL, createWindow, isOurs, lockNavigation, lockPermissions, openExternal } from './window'
+import { Whisper } from './whisper'
+import { linesFrom, timeWords, type Transcript } from './whisper/transcript'
 import { YoutubeClient } from './youtube/client'
 import { checkUrl } from './youtube/info'
 
@@ -66,8 +69,41 @@ async function start(): Promise<void> {
   const ffmpeg = new Ffmpeg(tools.ffmpegPath)
   const youtube = new YoutubeClient(tools, () => settings.get(), inlineImage)
   const importer = new Importer(library, ffmpeg, youtube)
+  const whisper = new Whisper(
+    app.isPackaged ? join(process.resourcesPath, 'whisper') : join(app.getAppPath(), 'resources/whisper', `${process.platform}-${process.arch}`),
+    at('models'), app.getPath('temp'), () => settings.get(), (url, init) => net.fetch(url, init), (p) => send('whisper:progress', p),
+  )
+  const transcribe = async ({ mediaId, want, trackId }: Extract<JobSpec, { type: 'transcribe' }>, ctx: JobContext): Promise<JobOutcome> => {
+    const model = await whisper.modelId()
+    const wav = library.filePath(mediaId, ANALYSIS_FILE)
+    if (!wav) throw new UserError('This item is no longer in the library.')
+    let heard = (await library.loadTranscript(mediaId, model)) as Transcript | null
+    if (heard?.version !== 1) {
+      heard = await whisper.transcribe(wav, { signal: ctx.signal, onProgress: (progress) => ctx.update({ progress }) })
+      await library.saveTranscript(mediaId, model, heard)
+    }
+    const { words } = heard
+    if (!words.length) throw new UserError('Whisper heard no speech in this recording.')
+    if (want === 'words') {
+      if (!trackId) throw new UserError('This subtitle track no longer exists.')
+      const offset = (library.get(mediaId)?.subtitles.find((t) => t.id === trackId)?.offsetMs ?? 0) / 1000
+      let timed = 0
+      await library.setTimed(mediaId, trackId, (cues) => {
+        // the lines in the file are without the nudge, the sound is not
+        const done = timeWords(cues, words.map((w) => ({ ...w, start: w.start - offset, end: w.end - offset })))
+        timed = done.timed
+        return done.cues
+      })
+      return { mediaId, notes: [`Timed the words of ${timed} lines`] }
+    }
+    const lines = linesFrom(heard)
+    if (!lines.length) throw new UserError('Whisper heard no speech in this recording.')
+    const { trackId: made } = await library.addWritten(mediaId, 'Japanese (Whisper)', lines)
+    await library.update(mediaId, { activeSubtitleId: made })
+    return { mediaId }
+  }
   const anki = new Anki(() => settings.get().anki, library, ffmpeg, app.getPath('temp'))
-  const work = (spec: JobSpec, ctx: JobContext): Promise<JobOutcome> => (spec.type === 'download' ? importer.download(spec.request, ctx) : importer.importLocal(spec.path, ctx))
+  const work = (spec: JobSpec, ctx: JobContext): Promise<JobOutcome> => (spec.type === 'download' ? importer.download(spec.request, ctx) : spec.type === 'transcribe' ? transcribe(spec, ctx) : importer.importLocal(spec.path, ctx))
   const jobsChanged = throttled(100, () => send('jobs:change', jobs.list()))
   const jobs = new Jobs(at('jobs.json'), work, () => jobsChanged())
   await jobs.load()
@@ -186,6 +222,29 @@ async function start(): Promise<void> {
         return tools.status()
       },
     },
+    whisper: {
+      status: () => whisper.status(),
+      install: async (model) => {
+        await whisper.install(model)
+        await settings.set({ whisperModel: model })
+        return whisper.status()
+      },
+      cancelInstall: async () => {
+        await whisper.cancelInstall()
+        return whisper.status()
+      },
+      remove: async (model) => {
+        await whisper.remove(model)
+        return whisper.status()
+      },
+      transcribe: async (mediaId, want, trackId) => {
+        const item = library.get(mediaId)
+        if (!item) throw new UserError('This item is no longer in the library.')
+        await whisper.modelId() // says what is missing before anything is queued
+        return jobs.add({ type: 'transcribe', mediaId, want: want === 'words' ? 'words' : 'subtitles', ...(want === 'words' ? { trackId } : {}) }, item.title)
+      },
+      hear: (wav) => whisper.hear(new Uint8Array(wav)),
+    },
     anki: {
       ping: () => anki.ping(),
       decks: () => anki.decks(),
@@ -231,7 +290,7 @@ async function start(): Promise<void> {
     quitting = true
     // clean up, but never keep someone waiting for a stuck program
     const patience = new Promise((r) => setTimeout(r, 4000))
-    void Promise.race([jobs.close().then(flushWrites), patience]).finally(() => {
+    void Promise.race([Promise.all([jobs.close(), whisper.cancelInstall()]).then(flushWrites), patience]).finally(() => {
       killAll()
       app.quit()
     })

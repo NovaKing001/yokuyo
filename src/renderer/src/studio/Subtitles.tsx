@@ -6,10 +6,11 @@ import { SubtitleChoices } from '@/library/LinkSheet'
 import { langName } from '@/lib/format'
 import { preselectSubtitles, subKey } from '@/lib/youtube'
 import { useApp } from '@/store/app'
+import { WhisperTools } from './WhisperTools'
 import { useController, useStudio } from './context'
 import { pickTrack } from './controller'
 
-const ORIGIN: Record<SubtitleTrack['origin'], string> = { youtube: 'from YouTube', 'youtube-auto': 'YouTube, automatic', local: 'from a file', generated: 'made in Yokuyo', sample: 'starter lesson' }
+const ORIGIN: Record<SubtitleTrack['origin'], string> = { youtube: 'from YouTube', 'youtube-auto': 'YouTube, automatic', local: 'from a file', whisper: 'written by Whisper', generated: 'made in Yokuyo', sample: 'starter lesson' }
 const name = (t: SubtitleTrack) => `${t.label || langName(t.lang)} (${ORIGIN[t.origin]})`
 
 export function SubtitlesDialog({ onClose }: { onClose: () => void }) {
@@ -76,6 +77,7 @@ export function SubtitlesDialog({ onClose }: { onClose: () => void }) {
             })}>{busy === 'fetch' ? 'Fetching' : 'Fetch subtitles'}</Button>}
           </>
         )}
+        <WhisperTools onLeave={onClose} />
         {!cues.length && <p className="quiet">You can also drop a .srt, .vtt or .ass file on the window.</p>}
       </div>
     </Dialog>

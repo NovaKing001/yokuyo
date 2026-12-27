@@ -4,6 +4,7 @@ import type { Cue } from '@shared/types'
 import { clock, gradeFor, isGreat } from '@/lib/format'
 import { IconButton } from '@/components/ui'
 import { reducedMotion } from '@/lib/theme'
+import { WhisperWrite } from './WhisperTools'
 import { useController, useStudio } from './context'
 
 const Row = memo(function Row({ cue, index, top, current, best, onPick, onHeight }: {
@@ -89,9 +90,10 @@ export function Transcript({ lyrics }: { lyrics: boolean }) {
     return (
       <div className="transcript transcript-empty">
         <h2>No subtitles yet</h2>
-        <p>Yokuyo can listen for the pauses and cut the sound into phrases. You can write down what you hear later.</p>
+        <p>Whisper can write down the Japanese it hears. Or let Yokuyo cut the sound into phrases at the pauses, and write down what you hear yourself: open Subtitles at the top.</p>
+        <WhisperWrite />
         {finding ? <p className="quiet" role="status">{analysis.status === 'running' ? `Still listening, ${Math.round(analysis.fraction * 100)}%` : 'Looking for the pauses'}</p>
-          : <p className="quiet">Got a subtitle file? Drop it on this window, or open Subtitles at the top.</p>}
+          : <p className="quiet">Got a subtitle file? Drop it on this window.</p>}
       </div>
     )
   }

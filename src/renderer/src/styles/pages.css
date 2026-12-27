@@ -89,3 +89,6 @@ textarea.code { font-family: ui-monospace, 'JetBrains Mono', monospace; font-siz
   .settings-page { gap: 2rem; }
   .today, .line-lists { gap: 2rem; }
 }
+
+.models { display: grid; gap: 0.9rem; }
+.model-active { margin-left: 0.6rem; padding: 0.05rem 0.6rem; border-radius: 99px; background: var(--raised); color: var(--muted); font-size: var(--size-1); font-weight: 700; }

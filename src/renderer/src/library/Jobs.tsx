@@ -10,6 +10,7 @@ export function jobText(j: Job): string {
     case 'installing-tools': return `Setting up the YouTube downloader first${pct}. This happens once.`
     case 'downloading': return `Downloading${pct}${j.speed ? `, ${j.speed}` : ''}${j.eta ? `, ${j.eta} left` : ''}`
     case 'preparing': return `Preparing the sound for practice${pct}`
+    case 'listening': return `Whisper is ${j.want === 'words' ? 'timing the words' : 'writing the subtitles'}${pct}`
     case 'done': return 'Ready'
     case 'cancelled': return 'Cancelled'
     case 'error': return j.error ?? 'Something went wrong. Try again.'
@@ -22,7 +23,7 @@ export function Jobs({ jobs }: { jobs: Job[] }) {
   if (!jobs.length) return null
   const api = window.yokuyo.jobs
   return (
-    <section className="jobs" aria-label="Downloads and imports">
+    <section className="jobs" aria-label="Work in progress">
       <ul>
         {jobs.map((j) => {
           const active = !['done', 'error', 'cancelled'].includes(j.stage)

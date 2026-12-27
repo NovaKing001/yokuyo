@@ -1,0 +1,57 @@
+import type { LineText } from '@shared/types'
+
+/** What Whisper understood of a take, next to what the line says. */
+export type Heard =
+  | { state: 'listening' }
+  | { state: 'failed' }
+  | {
+    state: 'done'
+    text: string
+    /** the words Whisper wrote; `ok` when they are in the line too */
+    parts: { text: string; ok: boolean }[]
+    /** share of the line's kana that were heard, 0..1 */
+    same: number
+  }
+
+const ROWS = ['あかさたなはまやらわがざだばぱぁゃゎ', 'いきしちにひみりぎじぢびぴぃ', 'うくすつぬふむゆるぐずづぶぷぅゅゔ', 'えけせてねへめれげぜでべぺぇ', 'おこそとのほもよろをごぞどぼぽぉょ']
+const vowelOf = (kana: string) => ROWS.findIndex((r) => r.includes(kana.at(-1)!))
+
+/** Spellings of the same sound made equal: ヲ and オ, ぢ and じ, トウ and トー. */
+export function sounds(kana: string[]): string[] {
+  const out = kana.map((k) => k.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60)).replace('を', 'お').replace('ぢ', 'じ').replace('づ', 'ず'))
+  return out.map((k, i) => {
+    let j = i - 1
+    while (j >= 0 && out[j] === 'ー') j--
+    const before = j < 0 ? -1 : vowelOf(out[j])
+    const long = before >= 0 && (k === 'あいうえお'[before] || (k === 'う' && before === 4) || (k === 'い' && before === 3))
+    return long ? 'ー' : k
+  })
+}
+
+/** Which of b is in a, in the same order. */
+function common(a: string[], b: string[]): boolean[] {
+  const w = b.length + 1
+  const best = new Uint16Array((a.length + 1) * w)
+  for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) best[i * w + j] = a[i] === b[j] ? best[(i + 1) * w + j + 1] + 1 : Math.max(best[(i + 1) * w + j], best[i * w + j + 1])
+  const hit = b.map(() => false)
+  for (let i = 0, j = 0; i < a.length && j < b.length;) {
+    if (a[i] === b[j]) { hit[j] = true; i++; j++ } else if (best[(i + 1) * w + j] >= best[i * w + j + 1]) i++
+    else j++
+  }
+  return hit
+}
+
+/** Compares by sound, since Whisper picks its own kanji: 橋 for 箸 is no mistake of the speaker's. */
+export function compareHeard(line: LineText, text: string, heard: LineText | null): Heard {
+  const want = sounds(line.morae.map((m) => m.kana))
+  const got = sounds(heard?.morae.map((m) => m.kana) ?? [])
+  const hit = common(want, got)
+  const parts = (heard?.tokens ?? []).map((t) => {
+    const mine = hit.slice(t.moraStart, t.moraStart + t.moraCount)
+    return { text: t.surface, ok: !mine.length || mine.every(Boolean) }
+  })
+  return { state: 'done', text, parts, same: want.length ? hit.filter(Boolean).length / want.length : 0 }
+}
+
+/** Below this the take is probably about other words. */
+export const OTHER_WORDS = 0.5

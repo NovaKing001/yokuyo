@@ -13,7 +13,7 @@ export type MediaSource =
   | { type: 'local'; path: string }
   | { type: 'sample' }
 
-export type SubtitleOrigin = 'youtube' | 'youtube-auto' | 'local' | 'generated' | 'sample'
+export type SubtitleOrigin = 'youtube' | 'youtube-auto' | 'local' | 'whisper' | 'generated' | 'sample'
 export interface SubtitleTrack {
   id: string
   label: string
@@ -22,6 +22,8 @@ export interface SubtitleTrack {
   origin: SubtitleOrigin
   /** user nudge, added to every cue */
   offsetMs: number
+  /** Whisper has timed the words of these lines */
+  timed?: boolean
 }
 export interface CueWord { text: string; start: number; end: number }
 export interface Cue {
@@ -30,7 +32,7 @@ export interface Cue {
   end: number
   /** plain text, tags and speaker labels stripped, may contain \n */
   text: string
-  /** word timings when the source has them (YouTube automatic captions, ASS \k) */
+  /** word timings when the source has them (YouTube automatic captions, ASS \k) or Whisper heard them */
   words?: CueWord[]
 }
 
@@ -95,10 +97,10 @@ export interface DownloadRequest {
   /** subtitle languages to fetch; empty = none */
   subtitles: { lang: string; auto: boolean }[]
 }
-export type JobStage = 'queued' | 'installing-tools' | 'downloading' | 'preparing' | 'done' | 'error' | 'cancelled'
+export type JobStage = 'queued' | 'installing-tools' | 'downloading' | 'preparing' | 'listening' | 'done' | 'error' | 'cancelled'
 export interface Job {
   id: string
-  kind: 'download' | 'import'
+  kind: 'download' | 'import' | 'transcribe'
   title: string
   stage: JobStage
   /** 0..1 within the stage, undefined = indeterminate */
@@ -109,7 +111,10 @@ export interface Job {
   error?: string
   /** technical tail for a "details" disclosure */
   errorDetail?: string
+  /** set once the item exists; a 'transcribe' job has it from the start */
   mediaId?: string
+  /** what a 'transcribe' job is for */
+  want?: TranscribeWant
   createdAt: number
 }
 
@@ -117,6 +122,22 @@ export interface Job {
 export interface ToolStatus {
   ytdlp: { ok: boolean; version?: string; path?: string; source?: 'managed' | 'system' | 'custom' }
   ffmpeg: { ok: boolean; version?: string; path?: string; source?: 'bundled' | 'system' | 'custom' }
+}
+
+// ───────────── Whisper ─────────────
+export type WhisperModelId = 'small' | 'turbo' | 'medium'
+/** new subtitles, or word times for the lines of a track that has none */
+export type TranscribeWant = 'subtitles' | 'words'
+export interface WhisperStatus {
+  /** the program can be started */
+  ok: boolean
+  /** the program is the user's own choice */
+  custom: boolean
+  /** partBytes: what an unfinished download left behind */
+  models: { id: WhisperModelId; installed: boolean; sizeBytes: number; partBytes: number }[]
+  /** the model in use; undefined when none is installed */
+  active?: WhisperModelId
+  downloading?: WhisperModelId
 }
 
 // ───────────── Settings ─────────────
@@ -163,6 +184,11 @@ export interface Settings {
   ffmpegPath?: string
   /** e.g. 'firefox', lets yt-dlp use that browser's YouTube cookies; user opt-in */
   cookiesFromBrowser?: string
+  whisperModel: WhisperModelId
+  /** a whisper-cli of the user's own, e.g. one that uses the graphics card */
+  whisperPath?: string
+  /** let Whisper say what it heard in each take; never changes the grade */
+  checkWords: boolean
   dailyGoalLines: number
   onboarded: boolean
   anki: AnkiSettings
@@ -344,6 +370,18 @@ export interface YokuyoApi {
     /** installs or updates the managed yt-dlp */
     installYtdlp(): Promise<ToolStatus>
     onProgress(cb: (p: { tool: 'yt-dlp'; progress?: number }) => void): () => void
+  }
+  whisper: {
+    status(): Promise<WhisperStatus>
+    /** downloads a model and makes it the one in use; goes on where an earlier try stopped */
+    install(model: WhisperModelId): Promise<WhisperStatus>
+    cancelInstall(): Promise<WhisperStatus>
+    remove(model: WhisperModelId): Promise<WhisperStatus>
+    onProgress(cb: (p: { model: WhisperModelId; progress?: number; done?: boolean }) => void): () => void
+    /** 'words' needs the track whose lines are to be timed */
+    transcribe(mediaId: string, want: TranscribeWant, trackId?: string): Promise<Job>
+    /** what is said in a take (WAV file bytes); '' when nothing is */
+    hear(wav: ArrayBuffer): Promise<string>
   }
   anki: {
     ping(): Promise<{ ok: boolean; error?: string }>

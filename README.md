@@ -12,6 +12,8 @@ pitch drawn over the original. Each take is graded on melody, rhythm and sound.
     npm start
 
 `npm run dev` reloads as you edit. `npm run dist` makes an AppImage and a tar.gz in `dist/`.
+`npm run whisper` builds whisper.cpp for the app first (needs git, cmake and a C++ compiler); without it
+everything but Whisper works.
 Needs Node 22 or newer. ffmpeg comes with the app; yt-dlp is downloaded on the first YouTube download.
 
 ## Two ways to practise
@@ -22,6 +24,15 @@ Needs Node 22 or newer. ffmpeg comes with the app; yt-dlp is downloaded on the f
 
 Pick words to work on just that part of a line: click a word to hear it, Shift+click or drag for more, then
 press R. **By word** (G) shows one dot per kana for the original and for you, for one take or the middle of all.
+
+## Whisper
+
+Optional: download a model in Settings, and Whisper listens to Japanese on your own computer. It can
+
+- write subtitles for a recording that has none. Press E on a line to correct it.
+- time each word of subtitles that come without word times.
+- show what it heard in your takes, next to the score. It never changes the score: Whisper guesses the word
+  you meant, so it can't judge pronunciation, and it can be wrong.
 
 ## How the grade works
 
@@ -42,6 +53,7 @@ Space play, R record, ←/→ previous/next line, A original, S yours, D both, L
 | Folder | What it does |
 |---|---|
 | `src/main`, `src/preload` | Files, library, yt-dlp, ffmpeg, subtitles, Anki |
+| `src/main/whisper` | Model downloads, running whisper.cpp, lines and word times |
 | `src/engine` | Pitch tracking, Japanese text, scoring |
 | `src/renderer` | Interface. Colours are in `styles/tokens.css` |
 | `src/shared/types.ts` | The contract between the three |
@@ -51,5 +63,6 @@ Your library is in `~/.config/Yokuyo`. Local files are played from where they ar
 ## Credits
 
 SwiftF0 pitch model (MIT), kuromoji and IPADIC, pitch accents from Kanjium (CC BY-SA 4.0),
-Zen Maru Gothic (OFL), yt-dlp, ffmpeg (GPL). The starter lesson is a synthetic voice made with Open JTalk.
+Zen Maru Gothic (OFL), yt-dlp, ffmpeg (GPL),
+whisper.cpp and Silero VAD (MIT). The starter lesson is a synthetic voice made with Open JTalk.
 Only download videos you have the right to use.

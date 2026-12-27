@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { DEFAULT_SETTINGS } from '@shared/defaults'
-import type { Job, MediaItem, Settings, ToolStatus } from '@shared/types'
+import type { Job, MediaItem, Settings, ToolStatus, WhisperModelId, WhisperStatus } from '@shared/types'
 import { message } from '@/lib/format'
 import { applyTheme } from '@/lib/theme'
 
@@ -14,6 +14,9 @@ interface AppState {
   jobs: Job[]
   tools: ToolStatus | null
   toolProgress: number | null | undefined
+  whisper: WhisperStatus | null
+  /** the model that is downloading; progress is undefined until its size is known */
+  whisperLoading: { model: WhisperModelId; progress?: number } | null
   toasts: Toast[]
   onboarding: boolean
   /** link pasted or dropped anywhere, picked up by the library */
@@ -26,6 +29,7 @@ interface AppState {
   fail(e: unknown): void
   putItem(item: MediaItem): void
   refreshTools(): Promise<void>
+  refreshWhisper(): Promise<void>
 }
 
 let toastId = 0
@@ -37,6 +41,8 @@ export const useApp = create<AppState>((set, get) => ({
   jobs: [],
   tools: null,
   toolProgress: null,
+  whisper: null,
+  whisperLoading: null,
   toasts: [],
   onboarding: false,
   pendingLink: null,
@@ -54,12 +60,17 @@ export const useApp = create<AppState>((set, get) => ({
       for (const j of next) {
         if (j.stage === 'done' && before.has(j.id) && before.get(j.id) !== 'done' && get().route.name !== 'studio') {
           const mediaId = j.mediaId
-          get().toast(`“${j.title}” is ready`, 'good', mediaId ? { label: 'Practise', run: () => get().go({ name: 'studio', mediaId }) } : undefined)
+          get().toast(j.kind === 'transcribe' ? `Whisper is done with “${j.title}”` : `“${j.title}” is ready`, 'good', mediaId ? { label: 'Practise', run: () => get().go({ name: 'studio', mediaId }) } : undefined)
         }
       }
     })
     api.tools.onProgress((p) => set({ toolProgress: p.progress }))
+    api.whisper.onProgress(({ model, progress, done }) => {
+      set({ whisperLoading: done ? null : { model, progress } })
+      if (done) void get().refreshWhisper()
+    })
     void get().refreshTools()
+    void get().refreshWhisper()
   },
 
   async set(patch) {
@@ -89,6 +100,11 @@ export const useApp = create<AppState>((set, get) => ({
   dismissToast: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
   fail: (e) => get().toast(message(e), 'error'),
   putItem: (item) => set({ items: get().items.map((i) => (i.id === item.id ? item : i)) }),
+  async refreshWhisper() {
+    try {
+      set({ whisper: await window.yokuyo.whisper.status() })
+    } catch { /* features that need it stay hidden */ }
+  },
   async refreshTools() {
     try {
       set({ tools: await window.yokuyo.tools.status() })

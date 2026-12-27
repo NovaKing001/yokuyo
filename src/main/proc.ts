@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { constants } from 'node:fs'
 import { access, stat } from 'node:fs/promises'
+import { setPriority } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { CancelledError } from './errors'
 
@@ -41,6 +42,8 @@ export interface RunOptions {
   env?: NodeJS.ProcessEnv
   cwd?: string
   timeoutMs?: number
+  /** 1 to 19: how much this program gives way to others */
+  nice?: number
   onStdoutLine?: (line: string) => void
   onStderrLine?: (line: string) => void
 }
@@ -60,6 +63,13 @@ export function run(command: string, args: string[], opts: RunOptions = {}): Pro
       detached: process.platform !== 'win32',
     })
     live.add(child)
+    if (opts.nice && child.pid !== undefined) {
+      try {
+        setPriority(child.pid, opts.nice)
+      } catch {
+        // it runs just as well without
+      }
+    }
     let timedOut = false
     const onAbort = (): void => killTree(child)
     opts.signal?.addEventListener('abort', onAbort, { once: true })

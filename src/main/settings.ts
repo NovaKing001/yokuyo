@@ -5,7 +5,7 @@ import { readJson, writeJson } from './store'
 type Dict = Record<string, unknown>
 const isDict = (v: unknown): v is Dict => typeof v === 'object' && v !== null && !Array.isArray(v)
 
-const OPTIONAL_STRINGS = ['micDeviceId', 'libraryDir', 'ytdlpPath', 'ffmpegPath', 'cookiesFromBrowser']
+const OPTIONAL_STRINGS = ['micDeviceId', 'libraryDir', 'ytdlpPath', 'ffmpegPath', 'whisperPath', 'cookiesFromBrowser']
 /** Shares of the full volume; the player refuses anything outside 0 to 1. */
 const UNIT = ['volume', 'guideVolume']
 

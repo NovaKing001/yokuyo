@@ -8,9 +8,10 @@ import { engine } from '@/lib/engine'
 import { message, plural } from '@/lib/format'
 import { loadCustomCss, saveCustomCss } from '@/lib/theme'
 import { useApp } from '@/store/app'
+import { WhisperSettings } from './Whisper'
 import { CountdownSetting } from '@/studio/Controls'
 
-const SECTIONS = [['microphone', 'Microphone'], ['grading', 'Grading'], ['practice', 'Practice'], ['look', 'Look'], ['downloads', 'Downloads'], ['anki', 'Anki'], ['css', 'Custom CSS']] as const
+const SECTIONS = [['microphone', 'Microphone'], ['grading', 'Grading'], ['practice', 'Practice'], ['look', 'Look'], ['whisper', 'Whisper'], ['downloads', 'Downloads'], ['anki', 'Anki'], ['css', 'Custom CSS']] as const
 
 export function strictnessText(v: number): string {
   if (v < 0.2) return 'Relaxed. Getting the general melody right is enough. Good for fast speech and brand new lines.'
@@ -230,7 +231,7 @@ export function SettingsPage({ section }: { section?: string }) {
       </nav>
       <div className="settings-main">
         <h1>Settings</h1>
-        <Microphone /><Grading /><Practice /><Look /><Downloads /><Anki /><CustomCss />
+        <Microphone /><Grading /><Practice /><Look /><WhisperSettings Section={Section} /><Downloads /><Anki /><CustomCss />
       </div>
     </main>
   )

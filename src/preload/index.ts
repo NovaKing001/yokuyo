@@ -36,6 +36,7 @@ const api: YokuyoApi = {
   analysis: remote('analysis', ['load', 'save']),
   takes: { ...remote('takes', ['save', 'list', 'remove']), onChange: (cb) => on('takes:change')(() => cb()) },
   tools: { ...remote('tools', ['status', 'installYtdlp']), onProgress: on('tools:progress') },
+  whisper: { ...remote('whisper', ['status', 'install', 'cancelInstall', 'remove', 'transcribe', 'hear']), onProgress: on('whisper:progress') },
   anki: remote('anki', ['ping', 'decks', 'noteTypes', 'fields', 'guessFieldMap', 'send']),
   openExternal: remote('app', ['openExternal']).openExternal,
 }

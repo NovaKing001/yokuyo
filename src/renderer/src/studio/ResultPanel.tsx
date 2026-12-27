@@ -6,6 +6,8 @@ import { X } from 'lucide-react'
 import { GRADE_WORD, isGreat, plural } from '@/lib/format'
 import { reducedMotion } from '@/lib/theme'
 import { useApp } from '@/store/app'
+import { OTHER_WORDS } from '@/lib/heard'
+import { HeardNote } from './HeardNote'
 import { useController, useStudio } from './context'
 import { karaokeAverage } from './controller'
 import type { TakeView } from './controller'
@@ -68,6 +70,7 @@ export function ResultPanel({ take }: { take: TakeView }) {
   const c = useController()
   const hearing = useStudio((s) => s.hearing)
   const fromKaraoke = useStudio((s) => take.mode === 'karaoke' && s.karaoke.size > 0)
+  const heard = useStudio((s) => s.heard.get(take))
   const { result } = take
   const part = take.part && (
     <p className="result-part">You practised <b lang="ja">{take.cue.text.replace(/[\s、。，．]+$/, '')}</b><Button variant="plain" onClick={() => c.pickWords(null)}>Back to the whole line</Button></p>
@@ -93,6 +96,7 @@ export function ResultPanel({ take }: { take: TakeView }) {
         <p className="result-grade"><b>{result.grade}</b>{GRADE_WORD[result.grade]}</p>
       </div>
       {part}
+      <HeardNote heard={heard} />
       <dl className="parts">
         {PARTS.map(([key, name, meaning]) => (
           <div key={key} data-tip={`${name}: ${meaning}`}>
@@ -130,6 +134,8 @@ export function ResultPanel({ take }: { take: TakeView }) {
 export function KaraokeSummary() {
   const c = useController()
   const map = useStudio((s) => s.karaoke)
+  const heard = useStudio((s) => s.heard)
+  const other = (v: TakeView) => { const h = heard.get(v); return h?.state === 'done' && h.same < OTHER_WORDS }
   const mode = useApp((s) => s.settings.mode)
   const views = [...map.values()].sort((a, b) => a.cue.start - b.cue.start)
   const avg = karaokeAverage(views)
@@ -155,6 +161,7 @@ export function KaraokeSummary() {
         {views.map((v) => (
           <li key={v.cue.id}><button type="button" onClick={() => c.openTake(v.cue.id)}>
             <span lang="ja">{v.cue.text.replace(/\n/g, ' ') || 'Phrase'}</span>
+            {other(v) && <small>other words?</small>}
             <b>{v.result.problem ? 'Not heard' : Math.round(v.result.total)}</b>
             {!v.result.problem && isGreat(v.result.total) && <Check size={15} aria-label="Great" />}
           </button></li>

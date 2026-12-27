@@ -207,7 +207,7 @@ export class Library {
       sizes.set(track.id, s.cues.length)
     }
     // fill empty choices only; what the user picked stays
-    const rank: Record<SubtitleOrigin, number> = { sample: 0, youtube: 1, local: 1, 'youtube-auto': 2, generated: 3 }
+    const rank: Record<SubtitleOrigin, number> = { sample: 0, youtube: 1, local: 1, 'youtube-auto': 2, whisper: 3, generated: 4 }
     const best = (lang: string): string | undefined =>
       item.subtitles
         .filter((t) => base(t.lang) === lang)
@@ -282,6 +282,12 @@ export class Library {
     return this.view(e)
   }
 
+  /** Subtitles made by the app itself get a track of their own; nothing that is there is replaced. */
+  async addWritten(id: string, label: string, cues: Cue[]): Promise<{ item: MediaItem; trackId: string }> {
+    const item = await this.addTracks(id, [{ label, lang: 'ja', origin: 'whisper', cues }])
+    return { item, trackId: item.subtitles.at(-1)!.id }
+  }
+
   async saveCues(id: string, label: string, lang: string, cues: Cue[], replaceTrackId?: string): Promise<{ item: MediaItem; trackId: string }> {
     const e = this.entry(id)
     const used = new Set<string>()
@@ -310,6 +316,20 @@ export class Library {
     return { item: this.view(e), trackId: track.id }
   }
 
+  /** The words of a track get times; its lines and their text stay. The nudge is not part of the file, so neither is it here. */
+  async setTimed(id: string, trackId: string, change: (cues: Cue[]) => Cue[]): Promise<MediaItem> {
+    const e = this.entry(id)
+    const track = this.track(e, trackId)
+    const file = join(e.dir, 'subtitles', `${track.id}.json`)
+    const cues = await readJson<Cue[]>(file)
+    if (!Array.isArray(cues)) throw new UserError('This subtitle track is damaged. Remove it and add it again.')
+    await writeJson(file, change(cues))
+    track.timed = true
+    await this.saveItem(e)
+    this.changed()
+    return this.view(e)
+  }
+
   async setOffset(id: string, trackId: string, offsetMs: number): Promise<MediaItem> {
     const e = this.entry(id)
     this.track(e, trackId).offsetMs = clampOffset(offsetMs)
@@ -333,6 +353,9 @@ export class Library {
 
   // ───────── analysis cache ─────────
   loadAnalysis = (id: string): Promise<unknown | null> => readJson(join(this.entry(id).dir, 'pitch.json'))
+  /** What Whisper heard, for each model. */
+  loadTranscript = (id: string, model: string): Promise<unknown | null> => readJson(join(this.entry(id).dir, `whisper-${model}.json`))
+  saveTranscript = (id: string, model: string, data: unknown): Promise<void> => writeJson(join(this.entry(id).dir, `whisper-${model}.json`), data)
   saveAnalysis = (id: string, data: unknown): Promise<void> => writeJson(join(this.entry(id).dir, 'pitch.json'), data ?? null)
 }
 

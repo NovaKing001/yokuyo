@@ -6,6 +6,7 @@ import { clamp, findTakeOffset, lerp, longestGap, median, moraHeights, stRange }
 import { ankiFurigana, writtenMorae } from '@/lib/kana'
 import { gradeFor, message } from '@/lib/format'
 import { covers, decodeWav, isFinished, moraInTake, sameRange, sliceLine, takesWith, takeToLine, trimRange, wordsInTake } from '@/lib/words'
+import { compareHeard, type Heard } from '@/lib/heard'
 import { MIC_HELP, micProblem, openMic } from '@/lib/mic'
 import type { MicProblem } from '@/lib/mic'
 import { useApp } from '@/store/app'
@@ -73,6 +74,8 @@ export interface StudioState {
   history: TakeMeta[]
   advancing: boolean
   finding: boolean
+  /** what Whisper understood of the takes of this session; it never touches a grade */
+  heard: Map<TakeView, Heard>
 }
 
 const PAD = 0.06
@@ -105,7 +108,7 @@ export class StudioController {
     item: null, loadError: null, mediaError: null, cues: [], cuesState: 'loading', translations: [], index: 0, line: null, version: 0,
     phase: 'idle', playing: false, loop: false, analysis: { status: 'loading', fraction: 0 },
     mic: { status: 'closed', session: null }, take: null, timing: 'aligned', mora: null, hearing: null, countIn: 0,
-    karaoke: new Map(), karaokeFrom: 0, best: new Map(), pick: null, history: [], advancing: false, finding: false,
+    karaoke: new Map(), karaokeFrom: 0, best: new Map(), pick: null, history: [], advancing: false, finding: false, heard: new Map(),
   }))
 
   /** the voice being recorded right now, on the media clock */
@@ -145,6 +148,8 @@ export class StudioController {
   private heard: number[] = []
   private savedPos = -1
   private cueKey = ''
+  private listening: Promise<unknown> = Promise.resolve()
+  private later = 0
 
   constructor(readonly mediaId: string, private readonly startAt?: number) {
     this.media.preload = 'auto'
@@ -188,6 +193,7 @@ export class StudioController {
   dispose() {
     this.savePosition()
     this.cancel()
+    clearTimeout(this.later)
     this.disposed = true
     this.abort.abort()
     this.cleanup.forEach((f) => f())
@@ -231,9 +237,13 @@ export class StudioController {
     this.set({ item })
     const key = (i: MediaItem | null) => {
       const t = i && pickTrack(i)
-      return `${t?.id}/${t?.offsetMs}/${i?.translationSubtitleId}/${i?.subtitles.find((s) => s.id === i.translationSubtitleId)?.offsetMs}`
+      return `${t?.id}/${t?.offsetMs}/${!!t?.timed}/${i?.translationSubtitleId}/${i?.subtitles.find((s) => s.id === i.translationSubtitleId)?.offsetMs}`
     }
-    if (key(old) !== key(item) || key(item) !== this.cueKey) void this.loadCues(this.media.currentTime)
+    if (key(old) === key(item) && key(item) === this.cueKey) return
+    clearTimeout(this.later)
+    // Whisper can finish at any moment: a take that is being recorded or graded comes first.
+    if (FLOW.includes(this.s.phase)) this.later = window.setTimeout(() => { if (!this.disposed && this.s.item) this.useItem(this.s.item) }, 500)
+    else void this.loadCues(this.media.currentTime)
   }
 
   private savePosition() {
@@ -264,7 +274,7 @@ export class StudioController {
     const token = ++this.cueToken
     const track = pickTrack(item)
     const tr = item.subtitles.find((s) => s.id === item.translationSubtitleId && s.id !== track?.id)
-    this.cueKey = `${track?.id}/${track?.offsetMs}/${item.translationSubtitleId}/${item.subtitles.find((s) => s.id === item.translationSubtitleId)?.offsetMs}`
+    this.cueKey = `${track?.id}/${track?.offsetMs}/${!!track?.timed}/${item.translationSubtitleId}/${item.subtitles.find((s) => s.id === item.translationSubtitleId)?.offsetMs}`
     if (!track) return this.set({ pick: null, cues: [], cuesState: 'none', line: null, translations: [] })
     if (!this.s.cues.length) this.set({ cuesState: 'loading' })
     try {
@@ -279,7 +289,7 @@ export class StudioController {
       // Line ids can mean other lines now, and saved takes are checked by their text.
       this.recent = []
       this.reopened.clear()
-      this.set({ cues, translations, cuesState: cues.length ? 'ready' : 'none', take: null, phase: 'idle', karaoke: new Map(), line: null, pick: null })
+      this.set({ cues, translations, cuesState: cues.length ? 'ready' : 'none', take: null, phase: 'idle', karaoke: new Map(), heard: new Map(), line: null, pick: null })
       if (cues.length) this.setIndex(clamp(cueAt(cues, at + 0.05), 0, cues.length - 1), true)
     } catch (e) {
       if (token !== this.cueToken) return
@@ -904,6 +914,7 @@ export class StudioController {
       if (run !== this.run) return
       this.shadow = null
       this.showTake(view)
+      this.checkWords(view)
       this.maybeAdvance(view, run)
     } finally {
       off()
@@ -947,6 +958,28 @@ export class StudioController {
     const line = view.part ? this.wholeLine() : view.line
     this.words = null
     this.set({ take: view, phase: 'result', mora: null, line, version: this.s.version + 1 })
+  }
+  /** Asks Whisper what was said, after the grade is on screen and without any effect on it. */
+  private checkWords(view: TakeView) {
+    const text = view.line.text
+    // A word of one or two kana is too short for Whisper to get right.
+    if (!settings().checkWords || !app().whisper?.active || view.result.problem || !text || text.morae.length < 3) return
+    const put = (h: Heard) => this.set({ heard: new Map([...this.s.heard].slice(-60)).set(view, h) })
+    put({ state: 'listening' })
+    this.listening = this.listening.then(async () => {
+      // Closed, or other subtitles meanwhile
+      if (this.disposed || !this.s.heard.has(view)) return
+      const said = await window.yokuyo.whisper.hear(engine.encodeWav(this.wordsOnly(view)))
+      const heard = compareHeard(text, said, said ? await this.textFor(said) : null)
+      if (this.s.heard.has(view)) put(heard)
+    }).catch((e: unknown) => { console.error('Whisper could not listen to a take', e); if (this.s.heard.has(view)) put({ state: 'failed' }) })
+  }
+  /** Speaking along, the recording also has the end of the line before and the start of the next. */
+  private wordsOnly({ recording, offset, rate, cue, mode }: TakeView): Recording {
+    if (mode !== 'karaoke') return recording
+    const { samples, sampleRate } = recording
+    const part = samples.slice(Math.max(0, Math.round((offset - 0.25) * sampleRate)), Math.max(0, Math.round((offset + (cue.end - cue.start) / rate + 0.6) * sampleRate)))
+    return { samples: part, sampleRate, durationSec: part.length / sampleRate, peak: loudest(part) }
   }
   private async maybeAdvance(view: TakeView, run: number) {
     const { index, cues } = this.s
@@ -1074,6 +1107,8 @@ export class StudioController {
       await scoring
       if (run !== this.run) return
       this.set({ phase: this.s.karaoke.size ? 'summary' : 'idle' })
+      // Only now, so that the computer has nothing else to do while the microphone is on.
+      for (const view of this.s.karaoke.values()) this.checkWords(view)
       if (!this.s.karaoke.size) app().toast('Stopped before a whole line was finished, so there is no grade yet.', 'info')
     } finally {
       offs.forEach((f) => f())
@@ -1288,7 +1323,7 @@ export class StudioController {
     const item = this.s.item
     if (!item) return
     const track = pickTrack(item)
-    const own = !!track && (track.label.startsWith('Edited') || track.origin === 'generated')
+    const own = !!track && (track.label.startsWith('Edited') || track.origin === 'generated' || track.origin === 'whisper')
     const taken = item.subtitles.filter((s) => s.label.startsWith('Edited')).length
     const label = own ? track.label : taken ? `Edited ${taken + 1}` : 'Edited'
     this.cancel()

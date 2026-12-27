@@ -1,6 +1,6 @@
 /** window.yokuyo for a plain browser. Everything lives in memory; nothing is downloaded or saved. */
 import { DEFAULT_SETTINGS } from '@shared/defaults'
-import type { Cue, Job, MediaItem, ProbeResult, Settings, SubtitleTrack, TakeMeta, YokuyoApi } from '@shared/types'
+import type { Cue, Job, MediaItem, ProbeResult, Settings, SubtitleTrack, TakeMeta, WhisperModelId, YokuyoApi } from '@shared/types'
 import { splitMorae } from '@/lib/kana'
 
 const WAV = '/sample/first-lines.wav'
@@ -74,6 +74,14 @@ export function createMockApi(): YokuyoApi {
     url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', videoId: 'dQw4w9WgXcQ', title: '駅で道を聞くときの自然な言い方、三つのパターンで練習しよう', channel: 'にほんごの森の声', durationSec: 612, thumbnail: undefined, heights: [1080, 720, 480, 360],
     subtitles: [{ lang: 'ja', label: 'Japanese', auto: false }, { lang: 'ja', label: 'Japanese', auto: true }, { lang: 'en', label: 'English', auto: false }, ...['de', 'fr', 'ko', 'es', 'zh-Hans', 'pt', 'it', 'vi'].map((lang) => ({ lang, label: lang, auto: true }))],
   }
+
+  const installed = new Set<WhisperModelId>(q.has('whisper') ? ['small'] : [])
+  const whisperCbs = new Set<(p: { model: WhisperModelId; progress?: number; done?: boolean }) => void>()
+  let stopInstall = false
+  const whisperStatus = async () => ({
+    ok: true, custom: false, active: installed.has(settings.whisperModel) ? settings.whisperModel : [...installed][0],
+    models: ([['small', 487_601_967], ['turbo', 574_041_195], ['medium', 1_533_763_059]] as const).map(([id, sizeBytes]) => ({ id, sizeBytes, installed: installed.has(id), partBytes: 0 })),
+  })
 
   return {
     platform: 'browser',
@@ -150,6 +158,43 @@ export function createMockApi(): YokuyoApi {
       status: async () => ({ ytdlp: { ok: true, version: '2026.12.08', source: 'managed' }, ffmpeg: { ok: true, version: '7.1', source: 'bundled' } }),
       installYtdlp: async () => { await sleep(800); return { ytdlp: { ok: true, version: '2026.12.20', source: 'managed' }, ffmpeg: { ok: true, version: '7.1', source: 'bundled' } } },
       onProgress: () => () => {},
+    },
+    whisper: {
+      status: whisperStatus,
+      install: async (model) => {
+        stopInstall = false
+        for (let i = 0; i <= 20; i++) {
+          if (stopInstall) throw new Error('Cancelled')
+          whisperCbs.forEach((f) => f({ model, progress: i / 20 }))
+          await sleep(150)
+        }
+        installed.add(model)
+        settings = { ...settings, whisperModel: model }
+        whisperCbs.forEach((f) => f({ model, done: true }))
+        return whisperStatus()
+      },
+      cancelInstall: async () => { stopInstall = true; return whisperStatus() },
+      remove: async (model) => { installed.delete(model); return whisperStatus() },
+      onProgress: (cb) => { whisperCbs.add(cb); return () => void whisperCbs.delete(cb) },
+      transcribe: async (mediaId, want, trackId) => {
+        const j: Job = { id: `w${Date.now()}`, kind: 'transcribe', want, mediaId, title: items.find((i) => i.id === mediaId)!.title, stage: 'listening', progress: 0, createdAt: Date.now() }
+        const put = (p: Partial<Job>) => { jobs = jobs.map((x) => (x.id === j.id ? { ...x, ...p } : x)); tell() }
+        jobs = [j, ...jobs]
+        tell()
+        void (async () => {
+          for (let i = 1; i <= 12; i++) { await sleep(250); put({ progress: i / 12 }) }
+          const item = items.find((i) => i.id === mediaId)!
+          if (want === 'words') change(mediaId, { subtitles: item.subtitles.map((s) => (s.id === trackId ? { ...s, timed: true } : s)) })
+          else {
+            const t = track(`w${Date.now()}`, 'ja', 'Japanese (Whisper)', 'whisper')
+            cues.set(t.id, cues.get('ja')!)
+            change(mediaId, { subtitles: [...item.subtitles, t], activeSubtitleId: t.id })
+          }
+          put({ stage: 'done' })
+        })()
+        return j
+      },
+      hear: async () => { await sleep(900); return q.get('heard') ?? '今日はいい電気ですね' },
     },
     anki: {
       ping: async () => ({ ok: true }), decks: async () => ['日本語', 'Default'], noteTypes: async () => ['Kiku', 'Basic'],

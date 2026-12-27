@@ -247,3 +247,14 @@
   .transport { padding-bottom: 0.45rem; }
   .result { gap: 0.5rem; }
 }
+
+.heard { flex: none; display: flex; gap: 0.55rem; font-size: var(--size-2); line-height: 1.5; }
+.heard svg { flex: none; margin-top: 0.2rem; color: var(--muted); }
+.heard mark { background: none; color: inherit; text-decoration: underline wavy var(--voice) 2px; text-underline-offset: 0.3em; }
+.heard small { display: block; color: var(--muted); }
+.heard.is-waiting { color: var(--muted); }
+.summary-lines small { color: var(--voice-text); white-space: nowrap; }
+.whisper-tools, .whisper-work { display: grid; gap: 0.6rem; justify-items: start; }
+.whisper-tools { padding-top: 0.75rem; border-top: 1px solid var(--line); }
+.whisper-work { width: 100%; gap: 0.4rem; }
+.whisper-work .progress { width: 100%; }

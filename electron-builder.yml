@@ -22,6 +22,11 @@ files:
 asarUnpack:
   - node_modules/ffmpeg-static/**
 
+# whisper.cpp from `npm run whisper`; nor can it be started from there.
+extraResources:
+  - from: resources/whisper/${os}-${arch}
+    to: whisper
+
 npmRebuild: false
 electronLanguages: [en-US, ja, es]
 publish: null
