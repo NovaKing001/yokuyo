@@ -5,7 +5,18 @@ Practise Japanese pronunciation by matching the pitch of real speech, karaoke st
 Bring in a video or audio file from YouTube or your own folders, pick a line, say it, and see your
 pitch drawn over the original. Each take is graded on melody, rhythm and sound.
 
-## Run it
+## Download
+
+For 64-bit Linux on Intel or AMD:
+
+1. Get the newest `.AppImage` file from [Releases](https://github.com/NovaKing001/yokuyo/releases/latest). No account is needed.
+2. Make it executable: in your file manager's Properties, or with `chmod +x Yokuyo-*.AppImage`.
+3. Double-click it, or run it in a terminal: `./Yokuyo-1.4.0-linux-x86_64.AppImage`
+
+If it stops with an error about FUSE, add `--appimage-extract-and-run` to the end of that command.
+There is no ready-made Windows or Mac version yet.
+
+## Run it from source
 
     npm install
     npm run build
