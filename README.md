@@ -32,10 +32,14 @@ Needs Node 22 or newer. ffmpeg comes with the app; yt-dlp is downloaded on the f
 
 - **Listen, then repeat**: the line plays, then you say it on your own.
 - **Speak along**: you talk over the original while lines roll by, and each one is graded. Use headphones,
-  or the microphone will hear the original too.
+  or the microphone will hear the original too. Each kana lights up as you say it: gold when you follow the
+  melody, pink with an arrow when you are too high or too low, with a running melody score and a streak.
 
 Pick words to work on just that part of a line: click a word to hear it, Shift+click or drag for more, then
 press R. **By word** (G) shows one dot per kana for the original and for you, for one take or the middle of all.
+
+**Metronome** (T, or the eye menu): a soft tick on each kana as the original speaker says it, or a steady beat at
+the pace of the line. The beat is also shown under the melody, so it works with the ticks turned off.
 
 ## Lessons
 
@@ -64,7 +68,8 @@ Optional: download a model in Settings, and Whisper listens to Japanese on your 
 ## How the grade works
 
 - **Melody (55%)** compares the shape of your pitch with the original, each relative to the speaker's own
-  middle note. A deep voice can match a high one.
+  middle note. A deep voice can match a high one. The live marks in Speak along work the same way; the full grade
+  looks at the whole recording, so it can be a little kinder or stricter than they were.
 - **Rhythm (25%)** compares how long each kana lasts.
 - **Sound (20%)** is a rough comparison of the audio itself. It can't tell you which vowel was wrong.
 
@@ -73,7 +78,7 @@ Loud music or people talking over each other make the original's pitch curve les
 
 ## Shortcuts
 
-Space play, R record, ←/→ previous/next line, A original, S yours, D both, L loop, [ ] speed, F focus, G by word, M mute, ↑/↓ volume, ? all of them.
+Space play, R record, ←/→ previous/next line, A original, S yours, D both, L loop, [ ] speed, F focus, G by word, M mute, T metronome, ↑/↓ volume, ? all of them.
 
 ## Where things are
 

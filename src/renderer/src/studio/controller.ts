@@ -8,6 +8,8 @@ import { ankiFurigana, writtenMorae } from '@/lib/kana'
 import { gradeFor, message } from '@/lib/format'
 import { covers, decodeWav, isFinished, moraInTake, sameRange, sliceLine, takesWith, takeToLine, trimRange, wordsInTake } from '@/lib/words'
 import { compareHeard, type Heard } from '@/lib/heard'
+import { LiveJudge, type LiveMark, type LiveTally } from '@/lib/karaoke'
+import { beatsBetween, beatsOf, playTick, type Beat, type BeatKind } from '@/lib/metronome'
 import { MIC_HELP, micProblem, openMic } from '@/lib/mic'
 import type { MicProblem } from '@/lib/mic'
 import { useApp } from '@/store/app'
@@ -68,6 +70,8 @@ export interface StudioState {
   countIn: number
   karaoke: Map<string, TakeView>
   karaokeFrom: number
+  /** live feedback of this round of speaking along; null when it is off or nothing was judged yet */
+  tally: LiveTally | null
   best: Map<string, number>
   /** the words of the current line picked for listening or practice */
   pick: WordRange | null
@@ -111,11 +115,11 @@ export class StudioController {
     item: null, loadError: null, mediaError: null, cues: [], cuesState: 'loading', translations: [], index: 0, line: null, version: 0,
     phase: 'idle', playing: false, loop: false, analysis: { status: 'loading', fraction: 0 },
     mic: { status: 'closed', session: null }, take: null, timing: 'aligned', mora: null, hearing: null, countIn: 0,
-    karaoke: new Map(), karaokeFrom: 0, best: new Map(), pick: null, history: [], advancing: false, finding: false, heard: new Map(),
+    karaoke: new Map(), karaokeFrom: 0, tally: null, best: new Map(), pick: null, history: [], advancing: false, finding: false, heard: new Map(),
   }))
 
   /** the voice being recorded right now, on the media clock */
-  live: { t: number; hz: number }[] = []
+  live: { t: number; hz: number; loud?: boolean }[] = []
   /** when a verdict reveal started, for the lighting-up sequence */
   revealAt = 0
   track: PitchTrack | null = null
@@ -146,6 +150,10 @@ export class StudioController {
   private reopened = new Map<string, TakeView>()
   /** `zero`: where the line starts in the recording. Known after a countdown; otherwise the voice decides, and until then it is null */
   private shadow: { zero: number | null; heard: boolean; lastT: number; lastAt: number; start: number; rate: number } | null = null
+  private judge: LiveJudge | null = null
+  private beatCache = new WeakMap<MoraTiming[], Partial<Record<BeatKind, Beat[]>>>()
+  /** where the metronome was at its last look, and up to where its ticks have been sent out, in media time */
+  private ticked: { head: number; until: number } | null = null
   private cueToken = 0
   private noiseDb = -60
   private voiceHz = Number(localStorage.getItem(VOICE_KEY)) || 0
@@ -231,6 +239,8 @@ export class StudioController {
     })
     const timer = setInterval(() => this.follow(), 40)
     this.cleanup.push(() => clearInterval(timer))
+    const metronome = setInterval(() => this.keepTime(), 25)
+    this.cleanup.push(() => clearInterval(metronome))
     const saver = setInterval(() => this.savePosition(), 10_000)
     this.cleanup.push(() => clearInterval(saver))
     this.cleanup.push(window.yokuyo.takes.onChange(() => void this.loadTakes()))
@@ -607,7 +617,24 @@ export class StudioController {
       while (st - mid < -6) st += 12
       return st
     }
-    return 12 * Math.log2(hz / this.voiceCentre())
+    return 12 * Math.log2(hz / this.voiceCentre()) - (line ? this.judge?.offset(line.cue.id) ?? 0 : 0)
+  }
+  /** What the live feedback says about the kana of a line that has no grade yet. */
+  liveMarks(cueId: string): (LiveMark | undefined)[] | undefined { return this.judge?.marks(cueId) }
+  /** Judges the kana just said. The line before still counts, for a learner who is a little behind. */
+  private judgeLive(now: number) {
+    const { judge } = this
+    if (!judge) return
+    const { strictness, songMode } = settings()
+    let news = false
+    for (let i = Math.max(this.s.karaokeFrom, this.s.index - 1); i <= this.s.index; i++) {
+      const line = this.cachedLine(i)
+      if (!line?.settled || !line.voiced || !line.kana.length) continue
+      news = judge.update({ id: line.cue.id, points: line.points, timings: line.timings },
+        { frames: this.live, now, centreHz: this.voiceCentre(), known: this.voiceHz > 0 || this.heard.length > 60 },
+        { strictness, songCentreHz: songMode ? line.centreHz || undefined : undefined }) || news
+    }
+    if (news) this.set({ tally: { ...judge.tally } })
   }
   private noteVoice(hz: number) {
     this.heard.push(hz)
@@ -617,6 +644,39 @@ export class StudioController {
     if (this.heard.length < 30) return
     this.voiceHz = this.voiceCentre()
     localStorage.setItem(VOICE_KEY, this.voiceHz.toFixed(1))
+  }
+
+  // ───────── metronome ─────────
+  /** The beats of a line; none while the metronome is off. */
+  beats(line: LineData | null): Beat[] {
+    const { metronome, metronomeBeat } = settings()
+    if (!metronome || !line?.kana.length) return []
+    let kinds = this.beatCache.get(line.timings)
+    if (!kinds) this.beatCache.set(line.timings, (kinds = {}))
+    return (kinds[metronomeBeat] ??= beatsOf(line.timings, metronomeBeat))
+  }
+  /** Sends out the ticks of the next moment. They follow the media clock, so they stay right at any speed and after a jump. */
+  private keepTime() {
+    const { phase, playing, hearing, index, loop } = this.s
+    const { metronome, metronomeSound, metronomeVolume, playbackRate } = settings()
+    const speaking = phase === 'recording' && !!this.shadow && this.shadow.zero !== null
+    const head = metronome && metronomeSound && metronomeVolume > 0 && hearing !== 'yours' && (playing || this.takeClock || speaking) ? this.playhead() : null
+    if (head === null) { this.ticked = null; return }
+    const ctx = this.audio()
+    // The players' clock says what is heard now; a sound from the audio context is heard this much later than asked for.
+    const delay = this.takeClock ? 0 : ctx.outputLatency || 0
+    const rate = this.takeClock ? 1 : speaking ? this.shadow!.rate : playbackRate
+    const before = this.ticked
+    const jumped = !before || head < before.head - 0.05 || head > before.head + 0.6 * rate
+    // Starting right on a kana, its beat still belongs to it.
+    const after = jumped ? head - 0.02 : before.until
+    const until = Math.max(after, head + (0.08 + delay) * rate)
+    this.ticked = { head, until }
+    const goesOn = phase === 'karaoke' || (phase === 'idle' && !loop && !this.takeClock)
+    const beats = goesOn ? [...this.beats(this.cachedLine(index)), ...this.beats(this.cachedLine(index + 1))] : this.beats(this.s.line)
+    for (const b of beatsBetween(beats, after, until)) {
+      playTick(ctx, ctx.destination, Math.max(ctx.currentTime, ctx.currentTime + (b.t - head) / rate - delay), b.first, metronomeVolume)
+    }
   }
 
   // ───────── playback ─────────
@@ -1029,7 +1089,9 @@ export class StudioController {
     const run = this.cancel()
     const { index: from, cues } = this.s
     const rate = settings().playbackRate
-    this.set({ take: null, mora: null, phase: 'countin', countIn: 3, karaoke: new Map(), karaokeFrom: from })
+    this.set({ take: null, mora: null, phase: 'countin', countIn: 3, karaoke: new Map(), karaokeFrom: from, tally: null })
+    this.judge = settings().liveFeedback ? new LiveJudge() : null
+    let looked = 0
     this.live = []
     this.heard = []
     this.stopKaraoke = false
@@ -1065,9 +1127,10 @@ export class StudioController {
       const t = at(f)
       if (this.live.length && t <= this.live[this.live.length - 1].t) return
       const voiced = f.hz > 0 && f.confidence > 0.4 && f.rmsDb > -58
-      this.live.push({ t, hz: voiced ? f.hz : 0 })
+      this.live.push({ t, hz: voiced ? f.hz : 0, loud: f.rmsDb > Math.max(this.noiseDb + 10, -50) })
       if (voiced) this.noteVoice(f.hz)
       if (this.live.length > 4000) this.live.splice(0, 1000)
+      if (++looked % 4 === 0) this.judgeLive(t)
     }))
     let scoring: Promise<unknown> = Promise.resolve()
     let next = from
@@ -1143,6 +1206,7 @@ export class StudioController {
     } finally {
       offs.forEach((f) => f())
       this.loudness(1)
+      if (run === this.run) this.judge = null
     }
   }
 

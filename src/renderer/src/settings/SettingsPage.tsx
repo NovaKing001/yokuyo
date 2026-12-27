@@ -11,7 +11,7 @@ import { useApp } from '@/store/app'
 import { WhisperSettings } from './Whisper'
 import { VoiceSetup } from '@/say/VoiceSetup'
 import { VOICES, voiceStyle } from '@shared/voices'
-import { CountdownSetting } from '@/studio/Controls'
+import { CountdownSetting, LiveFeedbackSetting, MetronomeSetting } from '@/studio/Controls'
 
 const SECTIONS = [['microphone', 'Microphone'], ['grading', 'Grading'], ['practice', 'Practice'], ['look', 'Look'], ['whisper', 'Whisper'], ['voice', 'Voice'], ['downloads', 'Downloads'], ['anki', 'Anki'], ['css', 'Custom CSS']] as const
 
@@ -65,6 +65,8 @@ function Practice() {
       <Select label="Goal for a day" value={String(s.dailyGoalLines)} onChange={(v) => set({ dailyGoalLines: +v })} options={[...new Set([5, 10, 20, 30, 50, 100, s.dailyGoalLines])].sort((a, b) => a - b).map((n) => ({ value: String(n), label: plural(n, 'line') }))} />
       <Slider label="Volume of the original" min={0} max={1} step={0.05} value={s.muted ? 0 : s.volume} format={(v) => (v ? `${Math.round(v * 100)}%` : 'Off')} onChange={(v) => set({ volume: v, muted: false })} />
       <CountdownSetting />
+      <LiveFeedbackSetting />
+      <MetronomeSetting />
       <Switch label="Move on to the next line by itself" hint="After a B or better in “Listen, then repeat”" checked={s.autoAdvance} onChange={(v) => set({ autoAdvance: v })} />
       <Switch label="Keep my recordings" hint="So you can listen to old takes on the Progress page. Grades are kept either way." checked={s.saveTakes} onChange={(v) => set({ saveTakes: v })} />
     </Section>

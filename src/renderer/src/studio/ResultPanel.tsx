@@ -136,6 +136,7 @@ export function KaraokeSummary() {
   const map = useStudio((s) => s.karaoke)
   const heard = useStudio((s) => s.heard)
   const other = (v: TakeView) => { const h = heard.get(v); return h?.state === 'done' && h.same < OTHER_WORDS }
+  const streak = useStudio((s) => s.tally?.best ?? 0)
   const mode = useApp((s) => s.settings.mode)
   const views = [...map.values()].sort((a, b) => a.cue.start - b.cue.start)
   const avg = karaokeAverage(views)
@@ -157,6 +158,7 @@ export function KaraokeSummary() {
           <p className="result-grade"><b>{avg.grade}</b>{`Average of ${plural(scored.length, 'line')}`}</p>
         </div>
       ) : <><h2 className="result-problem">No voice heard</h2><p>None of these lines could be graded. Check that the level bar moves when you speak.</p></>}
+      {streak >= 3 && scored.length > 0 && <p className="summary-streak">Longest streak: <b>{streak}</b> kana on the melody</p>}
       <ul className="summary-lines">
         {views.map((v) => (
           <li key={v.cue.id}><button type="button" onClick={() => c.openTake(v.cue.id)}>

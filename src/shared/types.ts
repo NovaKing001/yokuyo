@@ -198,6 +198,15 @@ export interface Settings {
   /** whole seconds, 1..10 */
   countdownSec: number
   autoAdvance: boolean
+  /** karaoke mode: light up each kana while you speak, with a running score */
+  liveFeedback: boolean
+  metronome: boolean
+  /** a beat on each kana as the original says it, or an even one */
+  metronomeBeat: 'kana' | 'steady'
+  /** false: the beat is only shown */
+  metronomeSound: boolean
+  /** 0..1 */
+  metronomeVolume: number
   showFurigana: boolean
   showRomaji: boolean
   showAccent: boolean

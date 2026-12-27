@@ -71,6 +71,30 @@ export function CountdownSetting() {
   )
 }
 
+/** Shared by the Studio menu and the Settings page. */
+export function MetronomeSetting() {
+  const { settings: s, set } = useApp()
+  return (
+    <>
+      <Switch label="Metronome" hint="Shows a beat under the melody while a line plays and while you speak" checked={s.metronome} onChange={(v) => set({ metronome: v })} />
+      {s.metronome && (
+        <>
+          <Select label="Beat" value={s.metronomeBeat} onChange={(v) => set({ metronomeBeat: v === 'steady' ? 'steady' : 'kana' })}
+            options={[{ value: 'kana', label: 'On each kana' }, { value: 'steady', label: 'Steady' }]} />
+          <p className="quiet">{s.metronomeBeat === 'steady' ? 'An even beat at the usual pace of the line. Real speech is a little less regular.' : 'Follows the timing of the original speaker, kana by kana.'}</p>
+          <Switch label="Tick out loud" hint="Best with headphones, or the microphone hears the ticks too" checked={s.metronomeSound} onChange={(v) => set({ metronomeSound: v })} />
+          {s.metronomeSound && <Slider label="Volume of the ticks" min={0.05} max={1} step={0.05} value={s.metronomeVolume} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set({ metronomeVolume: v })} />}
+        </>
+      )}
+    </>
+  )
+}
+/** Shared by the Studio menu and the Settings page. */
+export function LiveFeedbackSetting() {
+  const { settings: s, set } = useApp()
+  return <Switch label="Light up kana as I speak" hint="In “Speak along”: gold when you follow the melody, pink with an arrow when you are too high or too low" checked={s.liveFeedback} onChange={(v) => set({ liveFeedback: v })} />
+}
+
 export function ViewMenu() {
   const { settings: s, set } = useApp()
   return (
@@ -91,6 +115,8 @@ export function ViewMenu() {
           ) : (
             <Slider label="Original while I speak" min={0} max={1} step={0.05} value={s.guideVolume} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set({ guideVolume: v })} />
           )}
+          {s.mode === 'karaoke' && <LiveFeedbackSetting />}
+          <MetronomeSetting />
         </div>
       )}
     </Popover>

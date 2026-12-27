@@ -41,6 +41,19 @@ function Status() {
   )
 }
 
+/** How the round of speaking along is going. The melody only: the full grade follows from the recording. */
+function LiveScore() {
+  const tally = useStudio((s) => s.tally)
+  const phase = useStudio((s) => s.phase)
+  if (phase !== 'karaoke' || !tally) return null
+  return (
+    <div className="live-score" data-tip="The melody of your kana so far. The full grade of a line follows when it is over.">
+      <span>Melody <b>{Math.round(tally.score)}</b></span>
+      <span className={tally.streak >= 5 ? 'is-hot' : ''}><b key={tally.streak}>{tally.streak}</b> in a row</span>
+    </div>
+  )
+}
+
 export function PitchStage({ view, setView }: { view: StageView; setView: (v: StageView) => void }) {
   const c = useController()
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -164,6 +177,7 @@ export function PitchStage({ view, setView }: { view: StageView; setView: (v: St
             </div>
           )}
         </div>
+        <LiveScore />
         {still && !!whole?.text && (
           <div className="stage-tools">
             {graph ? saved > 1 && (

@@ -7,7 +7,7 @@ const isDict = (v: unknown): v is Dict => typeof v === 'object' && v !== null &&
 
 const OPTIONAL_STRINGS = ['micDeviceId', 'libraryDir', 'ytdlpPath', 'ffmpegPath', 'whisperPath', 'cookiesFromBrowser']
 /** Shares of the full volume; the player refuses anything outside 0 to 1. */
-const UNIT = ['volume', 'guideVolume']
+const UNIT = ['volume', 'guideVolume', 'metronomeVolume']
 
 /** Defaults filled in, wrong types replaced by the default, empty optional strings dropped. */
 export function mergeSettings(...layers: unknown[]): Settings {

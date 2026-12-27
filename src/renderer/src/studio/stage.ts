@@ -162,6 +162,7 @@ export class StageRenderer {
     if (yours.length) this.voice(yours, x, y)
     else if (this.c.live.length) this.liveVoice(line, x, y, s.phase === 'recording')
     this.kana(line, x, y, fit.fontPx, ribbon, head, take, true, bounds)
+    this.beats(line, x, head)
     if (head !== null) this.playhead(x(head), s.phase === 'recording' || !!take && s.hearing === 'yours')
     if (fit.scrolls) this.edges()
   }
@@ -243,6 +244,7 @@ export class StageRenderer {
         }
       }
     }
+    for (const l of visible) this.beats(l, x, now)
     this.playhead(headX, s.phase === 'karaoke')
     this.maxPan = 0
   }
@@ -354,6 +356,7 @@ export class StageRenderer {
     const perSec = x(1) - x(0)
     const calm = reducedMotion()
     const since = performance.now() - this.c.revealAt
+    const live = take || !this.c.s.phase.startsWith('kara') && this.c.s.phase !== 'finishing' ? undefined : this.c.liveMarks(line.cue.id)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'alphabetic'
     ctx.lineJoin = 'round'
@@ -370,9 +373,11 @@ export class StageRenderer {
       const crest = under.length ? Math.max(percentile(under, 0.88), heights[i]) : heights[i]
       const base = y(crest) - ribbon / 2 - font * 0.24
       const shown = take && !take.result.problem && (calm || !hits || since > i * REVEAL_STEP)
-      const verdict: MoraVerdict | null = shown ? take.result.morae[i]?.verdict ?? 'unscored' : null
+      const mark = live?.[i]
+      const verdict: MoraVerdict | null = shown ? take.result.morae[i]?.verdict ?? 'unscored' : mark ? (mark.verdict === 'on' ? 'great' : mark.verdict) : null
       const passed = head === null || head >= line.timings[i].start
-      const pop = verdict === 'great' && hits && !calm ? Math.max(0, 1 - Math.abs(since - i * REVEAL_STEP - 110) / 110) : 0
+      const lit = mark?.final && !shown ? performance.now() - mark.at : since - i * REVEAL_STEP
+      const pop = verdict === 'great' && (hits || mark?.final) && !calm ? Math.max(0, 1 - Math.abs(lit - 110) / 110) : 0
       const size = font * (1 + pop * 0.16)
       ctx.font = `700 ${size}px ${FAMILY}`
       ctx.strokeStyle = colors.ground
@@ -384,7 +389,7 @@ export class StageRenderer {
           : verdict === 'missed' || verdict === 'unscored' ? colors.muted
             : passed ? colors.text : colors.muted
       ctx.fillText(morae[i], cx, base)
-      if (verdict) this.mark(verdict, cx, base - font * 1.12, font)
+      if (verdict && (shown || mark?.final)) this.mark(verdict, cx, base - font * 1.12, font)
       if (this.c.s.mora === i && hits) {
         ctx.strokeStyle = colors.text
         ctx.lineWidth = 2
@@ -431,6 +436,33 @@ export class StageRenderer {
     ctx.closePath()
     ctx.fill()
     ctx.restore()
+  }
+
+  /** One dot per beat of the metronome, which swells as the line passes it. */
+  private beats(line: LineData, x: (t: number) => number, head: number | null) {
+    const { ctx, colors, w, h } = this
+    const y = h - 50
+    const perSec = x(1) - x(0)
+    const calm = reducedMotion()
+    for (const b of this.c.beats(line)) {
+      const cx = x(b.t)
+      if (cx < -12 || cx > w + 12) continue
+      const passed = head !== null && head >= b.t
+      const glow = passed && !calm ? Math.max(0, 1 - (head - b.t) / 0.2) : 0
+      if (glow) {
+        ctx.globalAlpha = 0.35 * glow
+        ctx.fillStyle = colors.text
+        ctx.beginPath()
+        ctx.arc(cx, y, 4 + 9 * glow, 0, Math.PI * 2)
+        ctx.fill()
+      }
+      ctx.globalAlpha = passed ? 1 : 0.7
+      ctx.fillStyle = passed ? colors.text : colors.muted
+      ctx.beginPath()
+      ctx.arc(cx, y, Math.min(b.first ? 4 : 3, perSec * 0.03) + 2 * glow, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.globalAlpha = 1
   }
 
   private playhead(x: number, recording: boolean) {
