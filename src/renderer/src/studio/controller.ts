@@ -3,7 +3,7 @@ import type { Cue, CurvePoint, LineText, LivePitchFrame, MediaItem, MicSession, 
 import { keepRecording, LEAD } from '@engine/core/turns'
 import { asSaid } from '@engine/text/said'
 import { engine } from '@/lib/engine'
-import { clamp, findTakeOffset, lerp, longestGap, median, moraHeights, stRange } from '@/lib/geometry'
+import { clamp, findTakeOffset, lerp, longestGap, median, moraHeights, revive, stRange } from '@/lib/geometry'
 import { ankiFurigana, writtenMorae } from '@/lib/kana'
 import { gradeFor, message } from '@/lib/format'
 import { covers, decodeWav, isFinished, moraInTake, sameRange, sliceLine, takesWith, takeToLine, trimRange, wordsInTake } from '@/lib/words'
@@ -80,6 +80,8 @@ export interface StudioState {
 }
 
 const PAD = 0.06
+/** Hz of the beeps before the learner speaks */
+const BEEP = { go: 740, count: 520 }
 const VOICE_KEY = 'yokuyo.voiceHz'
 const FLOW: Phase[] = ['listen', 'ready', 'recording', 'scoring', 'countin', 'karaoke', 'finishing']
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
@@ -142,7 +144,8 @@ export class StudioController {
   /** takes of this session, newest first, and saved ones that were opened again to find a word in them */
   private recent: { view: TakeView; id?: string }[] = []
   private reopened = new Map<string, TakeView>()
-  private shadow: { onsetTake: number | null; onsetRef: number; lastT: number; lastAt: number; start: number; rate: number } | null = null
+  /** `zero`: where the line starts in the recording. Known after a countdown; otherwise the voice decides, and until then it is null */
+  private shadow: { zero: number | null; heard: boolean; lastT: number; lastAt: number; start: number; rate: number } | null = null
   private cueToken = 0
   private noiseDb = -60
   private voiceHz = Number(localStorage.getItem(VOICE_KEY)) || 0
@@ -561,8 +564,8 @@ export class StudioController {
     }
     if (phase === 'recording' && this.shadow) {
       const s = this.shadow
-      if (s.onsetTake === null) return s.start
-      return s.onsetRef + (s.lastT + (performance.now() - s.lastAt) / 1000 - s.onsetTake) * s.rate
+      if (s.zero === null) return s.start
+      return s.start + (s.lastT + (performance.now() - s.lastAt) / 1000 - s.zero) * s.rate
     }
     if (phase === 'ready' || phase === 'scoring') return null
     const t = this.media.currentTime
@@ -584,7 +587,7 @@ export class StudioController {
     const { playing, phase, analysis } = this.s
     return playing || !!this.takeClock || phase === 'recording' || phase === 'karaoke' || phase === 'countin' || analysis.status === 'running' || performance.now() - this.revealAt < 1600
   }
-  waitingForVoice() { return this.s.phase === 'recording' && this.shadow?.onsetTake === null }
+  waitingForVoice() { return this.s.phase === 'recording' && this.shadow?.heard === false }
 
   /** The learner's own centre pitch: remembered from earlier takes, corrected as they speak. */
   voiceCentre(): number {
@@ -854,19 +857,24 @@ export class StudioController {
     this.set({ phase: 'ready', countIn: countdown ? clamp(Math.round(countdownSec), 1, 10) : 0 })
     if (countdown) await this.countDown(run)
     if (run !== this.run) return
-    await this.tick(740, 0.09)
-    await wait(140)
+    // After a countdown the line starts by itself on the next beat, in silence so that no beep gets into the recording.
+    if (!countdown) {
+      await this.tick(BEEP.go, 0.09)
+      await wait(140)
+    }
     await this.micIdle
     if (run !== this.run) return
 
     const onsetRef = ref.line.points.find((p) => p.st !== null)?.t ?? cue.start
     const lineSec = (cue.end - cue.start) / rate
     const longestPause = longestGap(ref.line.points) / rate
-    const shadow = { onsetTake: null as number | null, onsetRef, lastT: 0, lastAt: performance.now(), start: cue.start, rate }
+    const shadow: NonNullable<typeof this.shadow> = { zero: countdown ? 0 : null, heard: false, lastT: 0, lastAt: performance.now(), start: cue.start, rate }
     this.shadow = shadow
     this.heard = []
     const frames: LivePitchFrame[] = []
-    let voicedRun = 0
+    const isVoice = (f: LivePitchFrame) => f.hz > 0 && f.confidence > 0.4 && f.rmsDb > Math.max(this.noiseDb + 6, -58)
+    const place = (f: LivePitchFrame) => ({ t: cue.start + (f.t - shadow.zero!) * rate, hz: isVoice(f) ? f.hz : 0 })
+    let onset = 0
     let quietSince: number | null = null
     let finish!: () => void
     const finished = new Promise<void>((r) => { finish = r })
@@ -876,30 +884,44 @@ export class StudioController {
       frames.push(f)
       shadow.lastT = f.t
       shadow.lastAt = performance.now()
-      const voiced = f.hz > 0 && f.confidence > 0.4 && f.rmsDb > Math.max(this.noiseDb + 6, -58)
-      voicedRun = voiced ? voicedRun + 1 : 0
-      if (shadow.onsetTake === null && voicedRun >= 4) {
-        const first = frames[frames.length - 4]
-        shadow.onsetTake = first.t
-        for (const g of frames.slice(-4)) { this.live.push({ t: onsetRef + (g.t - first.t) * rate, hz: g.hz }); this.noteVoice(g.hz) }
-        this.redraw()
-      } else if (shadow.onsetTake !== null) {
-        this.live.push({ t: onsetRef + (f.t - shadow.onsetTake) * rate, hz: voiced ? f.hz : 0 })
+      const voiced = isVoice(f)
+      const late = revive(frames)
+      if (!shadow.heard) {
+        let row = 0
+        while (row < frames.length && isVoice(frames[frames.length - 1 - row])) row++
+        if (row >= 4) {
+          shadow.heard = true
+          onset = frames[frames.length - row].t
+          shadow.zero ??= onset - (onsetRef - cue.start) / rate
+          // Everything so far, now that it is known where it belongs
+          this.live = frames.map(place)
+          for (const g of frames.slice(-row)) this.noteVoice(g.hz)
+          this.redraw()
+        } else if (shadow.zero !== null) this.live.push(place(f))
+      } else {
+        for (const g of late) this.live[frames.lastIndexOf(g)] = place(g)
+        this.live.push(place(f))
         if (voiced) this.noteVoice(f.hz)
       }
-      if (shadow.onsetTake === null) {
-        if (f.t > lineSec + 6) finish()
+      if (!shadow.heard) {
+        // With the line running, a while after its end is long enough to wait.
+        if (f.t > (countdown ? Math.max(3, lineSec + 2) : lineSec + 6)) finish()
         return
       }
-      const spoken = f.t - shadow.onsetTake
+      const spoken = f.t - onset
       if (f.rmsDb < Math.max(this.noiseDb + 7, -54) && !voiced) quietSince ??= f.t
       else quietSince = null
       if (isFinished({ spoken, quiet: quietSince === null ? 0 : f.t - quietSince, lineSec, longestPause, words: !!part })) finish()
     })
     this.recordingOn.add(session)
     try {
-      await session.startRecording()
+      const early = await session.startRecording({ early: true, beeps: [BEEP.go, BEEP.count] })
       if (run !== this.run) return
+      if (countdown) {
+        // The line starts now, also when the voice was a little ahead of it.
+        shadow.zero = early
+        this.live = frames.map(place)
+      }
       this.set({ phase: 'recording' })
       const watchdog = (async () => {
         while (run === this.run && this.s.phase === 'recording') {
@@ -947,7 +969,7 @@ export class StudioController {
       const meta: Omit<TakeMeta, 'id' | 'audioUrl' | 'createdAt'> = {
         mediaId: this.mediaId, cueId: cue.id, cueText: cue.text, cueStart: cue.start, cueEnd: cue.end, mode: o.mode, part: o.part, rate: o.rate, offset,
         total: result.total, grade: result.grade, parts: result.parts,
-        morae: result.morae.map((m) => ({ kana: ref.line.kana[m.index] ?? '', score: m.score, deltaSt: m.deltaSt })).filter((m) => m.kana),
+        morae: result.morae.map((m) => ({ kana: ref.line.kana[m.index] ?? '', score: m.score, deltaSt: m.deltaSt, ownSt: m.ownSt })).filter((m) => m.kana),
       }
       window.yokuyo.takes.save(meta, s.saveTakes ? engine.encodeWav(recording) : null).then((saved) => { entry.id = saved.id }).catch((e: unknown) => app().toast(`Your grade is here, but it could not be saved. ${message(e)}`, 'error'))
       if (!o.part) this.set({ best: new Map(this.s.best).set(cue.id, Math.max(this.s.best.get(cue.id) ?? 0, result.total)) })
@@ -1035,7 +1057,12 @@ export class StudioController {
     const offs = slots.map((slot) => slot.session.onFrame((f) => {
       if (slot.state !== 'on' || f.t < 0 || run !== this.run) return
       slot.frames.push(f)
-      const t = slot.mediaAt + (f.t - lag) * rate
+      const at = (g: LivePitchFrame) => slot.mediaAt + (g.t - lag) * rate
+      for (const g of revive(slot.frames)) {
+        const p = g.rmsDb > -58 && this.live.findLast((q) => q.t <= at(g))
+        if (p && p.t === at(g)) p.hz = g.hz
+      }
+      const t = at(f)
       if (this.live.length && t <= this.live[this.live.length - 1].t) return
       const voiced = f.hz > 0 && f.confidence > 0.4 && f.rmsDb > -58
       this.live.push({ t, hz: voiced ? f.hz : 0 })
@@ -1153,7 +1180,7 @@ export class StudioController {
     const skip = new Promise<void>((r) => { this.skipCountdown = () => { skipped = true; r() } })
     for (let n = this.s.countIn; n > 0 && !skipped && run === this.run; n--) {
       this.set({ countIn: n })
-      void this.tick(520, 0.07)
+      void this.tick(BEEP.count, 0.07)
       await Promise.race([wait(1000), skip])
     }
     if (run !== this.run) return

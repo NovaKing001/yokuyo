@@ -31,8 +31,11 @@ export const pickCount = (text: LineText, r: WordRange) => text.tokens.slice(r.f
 /** The original's height for each kana, null where it has no pitch of its own. */
 export function originalHeights(points: CurvePoint[], timings: MoraTiming[], heights: number[]): (number | null)[] {
   return timings.map(({ start, end }, i) => {
-    for (let k = lowerBound(points, start); k < points.length && points[k].t <= end; k++) if (points[k].st !== null) return heights[i] ?? null
-    return null
+    let all = 0
+    let voiced = 0
+    for (let k = lowerBound(points, start); k < points.length && points[k].t <= end; k++) { all++; if (points[k].st !== null) voiced++ }
+    // A point or two at the edge are the tail of the kana before.
+    return voiced && (voiced >= 3 || voiced >= all * 0.35) ? heights[i] ?? null : null
   })
 }
 /** Saved takes of the whole line whose kana are the ones on screen; an edited line starts afresh. */
@@ -53,8 +56,9 @@ export function placeMorae(morae: MoraResult[], first: number, n: number): (Mora
   for (const m of morae) if (first + m.index < n) out[first + m.index] = m
   return out
 }
-export const yourHeights = (original: (number | null)[], deltas: Delta[]): (number | null)[] =>
-  original.map((o, i) => (o === null || deltas[i] === undefined ? null : o + deltas[i]))
+/** `own`: heights where the original has none, already on the graph's scale */
+export const yourHeights = (original: (number | null)[], deltas: Delta[], own: Delta[] = []): (number | null)[] =>
+  original.map((o, i) => (o !== null && deltas[i] !== undefined ? o + deltas[i] : own[i] ?? null))
 
 /** Runs of neighbouring kana that both have a height; a kana without one leaves a gap. */
 export function segments(values: (number | null)[]): number[][] {
@@ -84,6 +88,11 @@ export function describeMora(kana: string, m: MoraResult | undefined): string {
   if (!m) return kana
   const st = m.deltaSt === undefined ? null : Math.abs(m.deltaSt).toFixed(1)
   const ms = m.deltaSec === undefined ? null : Math.round(Math.abs(m.deltaSec) * 1000)
+  // Without a pitch on both sides there is nothing to say about its height, only about the sound.
+  if (m.noPitch && m.verdict !== 'missed') {
+    const why = m.noPitch === 'original' ? 'the original has no pitch here, so only the sound counts' : 'too short or soft for a pitch, so only the sound counts'
+    return `${m.verdict === 'great' ? 'Sounds right' : m.verdict === 'ok' ? 'Sounds close' : 'Heard, but not clearly enough to grade'}: ${why}`
+  }
   switch (m.verdict) {
     case 'great': return 'Matches the original'
     case 'ok': return 'Close to the original'

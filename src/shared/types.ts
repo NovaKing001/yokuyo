@@ -239,6 +239,8 @@ export interface LivePitchFrame {
   hz: number
   confidence: number
   rmsDb: number
+  /** the pitch the frames just before this one turned out to have, oldest first; they were sent with hz 0 */
+  before?: number[]
 }
 
 // ───────────── Japanese text ─────────────
@@ -278,6 +280,10 @@ export interface MoraResult {
   score?: number
   /** yours minus original, semitones, after voice-range normalisation */
   deltaSt?: number
+  /** whose voice has no pitch in this kana, when it was judged by its sound instead */
+  noPitch?: 'original' | 'yours'
+  /** your height in semitones on the original's scale, where the original has no pitch to compare with */
+  ownSt?: number
   /** yours minus original, seconds */
   deltaSec?: number
   /** where this kana really sits in the recording, seconds from its first sample; absent when not heard */
@@ -320,7 +326,7 @@ export interface TakeMeta {
   grade: Grade
   parts: TakeResult['parts']
   /** semitone deltas by kana, for the weak-spots view */
-  morae: { kana: string; score?: number; deltaSt?: number }[]
+  morae: { kana: string; score?: number; deltaSt?: number; /** see MoraResult */ ownSt?: number }[]
   createdAt: number
   /** set when only some words of the line were practised: the first and last token, counted in the whole line.
    *  cueId stays the line's id; cueText, cueStart, cueEnd and morae describe just those words */
@@ -451,8 +457,14 @@ export interface Recording { samples: Float32Array; sampleRate: number; duration
 export interface MicSession {
   /** what the browser really opened */
   label: string
-  /** starts collecting; resolves once the first audio block arrives. t=0 of live frames is here */
-  startRecording(): Promise<void>
+  /** starts collecting; resolves once the first audio block arrives, with the seconds kept from before the call (0 unless `early`).
+   *  t=0 of live frames is the first sample that was kept */
+  startRecording(o?: {
+    /** also keep what was being said just before, when the speaker has already begun */
+    early?: boolean
+    /** frequencies of beeps the app itself has just played, in Hz */
+    beeps?: number[]
+  }): Promise<number>
   stopRecording(): Promise<Recording>
   /** seconds on the recording clock right now (the clock of LivePitchFrame.t), -1 when not recording.
    *  Steadier than timing startRecording() yourself, whose promise can resolve tens of ms late */

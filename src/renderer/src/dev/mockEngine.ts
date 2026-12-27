@@ -154,7 +154,7 @@ export const mockEngine: EngineApi = {
     }, 16)
     return {
       label: 'Fake microphone',
-      startRecording: async () => { await sleep(30); t0 = performance.now() },
+      startRecording: async () => { await sleep(30); t0 = performance.now(); return 0 },
       async stopRecording(): Promise<Recording> {
         const durationSec = t0 < 0 ? 0 : (performance.now() - t0) / 1000
         t0 = -1

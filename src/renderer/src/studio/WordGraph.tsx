@@ -18,13 +18,16 @@ export function useYours(line: LineData | null, shown: TakesShown) {
   return useMemo(() => {
     const n = line?.kana.length ?? 0
     const saved = line ? wholeTakes(history, line.cue.id, line.kana) : []
-    if (!line?.text) return { deltas: [] as Delta[], verdicts: null, count: 0, live: false }
-    if (shown === 'all' && saved.length) return { deltas: medianDeltas(saved, n), verdicts: null, count: saved.length, live: false }
+    if (!line?.text) return { deltas: [] as Delta[], own: [] as Delta[], verdicts: null, count: 0, live: false }
+    if (shown === 'all' && saved.length) return { deltas: medianDeltas(saved, n), own: [], verdicts: null, count: saved.length, live: false }
     if (take && take.cue.id === line.cue.id) {
       const verdicts = placeMorae(take.result.morae, take.part ? pickMorae(line.text, take.part)?.from ?? 0 : 0, n)
-      return { deltas: verdicts.map((m) => m?.deltaSt), verdicts, count: saved.length, live: true }
+      // Picked words are centred on their own pitch, the graph on the whole line's.
+      const first = take.part ? pickMorae(line.text, take.part)?.from ?? 0 : 0
+      const shift = (line.heights[first] ?? 0) - (take.line.heights[0] ?? 0)
+      return { deltas: verdicts.map((m) => m?.deltaSt), own: verdicts.map((m) => (m?.ownSt === undefined ? undefined : m.ownSt + shift)), verdicts, count: saved.length, live: true }
     }
-    return { deltas: medianDeltas(saved.slice(0, 1), n), verdicts: null, count: saved.length, live: false }
+    return { deltas: medianDeltas(saved.slice(0, 1), n), own: saved[0]?.morae.map((m) => m.ownSt) ?? [], verdicts: null, count: saved.length, live: false }
   }, [history, take, line, shown])
 }
 
@@ -41,10 +44,10 @@ export function WordGraph({ line, shown }: { line: LineData; shown: TakesShown }
   const labels = useRef<(HTMLSpanElement | null)[]>([])
   const [scrolled, setScrolled] = useState(0)
   const [at, setAt] = useState<{ kana: number } | { word: GraphWord } | null>(null)
-  const { deltas, verdicts, count, live } = useYours(line, shown)
+  const { deltas, own, verdicts, count, live } = useYours(line, shown)
   const words = useMemo(() => (line.text ? wordsOf(line.text) : []), [line.text])
   const original = useMemo(() => (line.voiced ? originalHeights(line.points, line.timings, line.heights) : line.kana.map(() => null)), [line])
-  const yours = useMemo(() => yourHeights(original, deltas), [original, deltas])
+  const yours = useMemo(() => yourHeights(original, deltas, own), [original, deltas, own])
   const all = shown === 'all' && !live
   const has = deltas.some((d) => d !== undefined)
 

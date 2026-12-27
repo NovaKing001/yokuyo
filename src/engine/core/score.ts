@@ -288,13 +288,18 @@ function grade({ input, take16, takeTrack }: PreparedTake, behind: number): Take
   // When the text placed in the recording directly shows a voice there, that placing decides instead.
   if (line && segments.length && M <= 6 && input.takeOffset === undefined) {
     const direct = alignLine(line, { ...T, frames: tExt[1] - tExt[0], startSec: tExt[0] * STEP, p: T.p.subarray(tExt[0] * NCLASS, tExt[1] * NCLASS), db: T.db.subarray(...tExt), voiced: T.voiced.subarray(...tExt) })
+    /** Moments of the take the fit makes any use of */
+    const used = new Set<number>()
+    for (const at of W.at) if (!Number.isNaN(at)) for (let k = -2; k <= 2; k++) used.add(Math.round(at) + k)
+    /** Said once; with several tries in one recording, the voice left over is another try. */
+    const once = tExt[1] - tExt[0] < (rExt[1] - rExt[0]) * 2.5
     const spots = units.map((u, i) => {
       let a = direct.timings[i].start / STEP, b = direct.timings[i].end / STEP
       const ref = sung(i), mine: number[] = []
       // Nothing comes before the first kana or after the last, so a voice just outside is still theirs.
       for (let j = Math.ceil(i ? a : a - 10); j < (i < M - 1 ? b : b + 10); j++) if (!Number.isNaN(takeAt(j * STEP))) mine.push(j)
       if (mine.length) { a = Math.min(a, mine[0]); b = Math.max(b, mine[mine.length - 1] + 1) }
-      const lost = ref.length >= 5 && mine.length >= 5 && ref.filter(paired).length < Math.max(3, ref.length * 0.4)
+      const lost = ref.length >= 5 && mine.length >= 5 && (ref.filter(paired).length < Math.max(3, ref.length * 0.4) || (once && mine.filter((j) => used.has(j)).length < mine.length * 0.3 && !ref.some((f) => paired(f) && W.at[f] < b)))
       // voice onto voice, the rest in proportion
       const knots: [number, number][] = ref.length >= 5 && mine.length >= 5 ? [[u.from, a], [ref[0], mine[0]], [ref[ref.length - 1], mine[mine.length - 1]], [u.to, b]] : [[u.from, a], [u.to, b]]
       return { lost, knots }
@@ -303,6 +308,30 @@ function grade({ input, take16, takeTrack }: PreparedTake, behind: number): Take
       const { knots } = spots[i]
       for (let f = u.from; f < u.to; f++) { let k = 1; while (k < knots.length - 1 && f > knots[k][0]) k++; const [x0, y0] = knots[k - 1], [x1, y1] = knots[k]; W.at[f] = clamp(x1 > x0 ? y0 + ((f - x0) / (x1 - x0)) * (y1 - y0) : y1, 0, T.frames - 1) }
     })
+  }
+
+  // In a longer line the fit can also leave out a kana whose vowel came out unclear, although a voice is plainly there.
+  // When what is left between its neighbours is about as long as the kana should be, that is where it is.
+  if (segments.length && M > 6) {
+    const on = speech(T), matched = units.map((u) => { let n = 0; for (let f = u.from; f < u.to; f++) if (!Number.isNaN(W.at[f] ?? NaN)) n++; return n >= (u.to - u.from) * 0.5 })
+    const found = matched.filter(Boolean).length
+    for (let i = 0; i < M; i++) {
+      if (matched[i]) continue
+      let j = i
+      while (j + 1 < M && !matched[j + 1]) j++
+      if (j - i < 3 && found >= M * 0.6) {
+        const before = i ? takeTime(units[i - 1].to - 1) / STEP : tExt[0], after = j + 1 < M ? takeTime(units[j + 1].from) / STEP : tExt[1]
+        // Speaking along, the voice before the first kana and after the last can belong to other lines.
+        const outside = input.takeOffset !== undefined && (i === 0 || j === M - 1)
+        let a = Math.max(0, Math.round(before)), b = Math.min(T.frames, Math.round(after)), sound = 0
+        while (a < b && !on(a)) a++
+        while (b > a && !on(b - 1)) b--
+        for (let k = a; k < b; k++) if (on(k) && !Number.isNaN(takeAt(k * STEP))) sound++
+        const from = units[i].from, to = units[j].to, want = to - from
+        if (!outside && sound >= want * 0.45 && b - a <= want * 2.6) for (let f = from; f < to; f++) W.at[f] = a + ((f - from) / want) * (b - 1 - a)
+      }
+      i = j
+    }
   }
 
   /** っ and whispered vowels are nearly silent by nature */
@@ -381,6 +410,22 @@ function grade({ input, take16, takeTrack }: PreparedTake, behind: number): Take
     a = clamp(a, before, T.frames - 1); b = clamp(b, a + 1, T.frames)
     place.set(i, [a, b]); placed = b
   })
+  // A vowel said on its own, set apart from the next kana, is easily counted to that kana: う in このうつり. But つ
+  // can't begin with a voice, so a voiced stretch before its hiss belongs to the う.
+  const pitchedAt = (j: number) => !Number.isNaN(takeAt(j * STEP))
+  for (let i = 0; i < M - 1; i++) {
+    const p = place.get(i), q = place.get(i + 1), on = segments.find((g) => g.mora === i + 1 && g.onset)
+    if (!p || !q || !on || VOICED.has(on.cls) || segments.some((g) => g.mora === i && g.onset)) continue
+    let own = 0
+    for (let j = p[0]; j < p[1]; j++) if (pitchedAt(j)) own++
+    if (own >= 4) continue
+    let a = q[0]
+    while (a < q[1] && !pitchedAt(a)) a++
+    let b = a, more = false
+    while (b < q[1] && pitchedAt(b)) b++
+    for (let j = b + 4; j < q[1]; j++) if (pitchedAt(j)) more = true
+    if (b - a >= 4 && more && a - q[0] < 20) { place.set(i, [own ? p[0] : Math.max(p[0], a - 2), b]); place.set(i + 1, [b, q[1]]) }
+  }
   // Pace from the spoken stretches only, so that a longer breath at a comma isn't a slower voice
   const ratios: number[] = [], rw: number[] = []
   for (const i of use) { const d = r1[i] - r0[i]; for (let k = i + 2; k <= Math.min(M - 1, i + 8); k++) if (present[k] && !units.slice(i + 1, k + 1).some((u) => u.pauseBefore)) { ratios.push((t0[k] - t0[i]) / Math.max(0.05, r0[k] - r0[i])); rw.push(r0[k] - r0[i]) } if (!ratios.length) { ratios.push((t1[i] - t0[i]) / Math.max(0.03, d)); rw.push(d) } }
@@ -425,7 +470,7 @@ function grade({ input, take16, takeTrack }: PreparedTake, behind: number): Take
       if (Number.isNaN(at ?? NaN)) continue
       const r = refAt(start + f * STEP), y = takeAt(at * STEP)
       if (Number.isNaN(r) || Number.isNaN(y)) continue
-      P.push({ near: [-0.04, -0.02, 0.02, 0.04].map((d) => takeAt(at * STEP + d)).filter((v) => !Number.isNaN(v)), u: i, f, r, y, w: (VOWELS.includes(g?.cls ?? VOWELS[0]) ? 1 : 0.5) * clamp(Rm.voiced[f], 0.2, 1), t: f * STEP })
+      P.push({ near: [-0.04, -0.02, 0.02, 0.04].map((d) => takeAt(at * STEP + d)).filter((v) => !Number.isNaN(v)), u: i, f, r, y, w: (VOWELS.includes(g?.cls ?? VOWELS[0]) ? 1 : 0.5) * clamp(Math.min(Rm.voiced[f], T.voiced[Math.min(T.frames - 1, Math.round(at))]), 0.2, 1), t: f * STEP })
     }
   })
   const voices = units.map((_, i) => sung(i).length), P0 = voices.reduce((a, b) => a + b, 0)
@@ -474,7 +519,17 @@ function grade({ input, take16, takeTrack }: PreparedTake, behind: number): Take
   const delta = new Float64Array(M).fill(NaN), refLevel = new Float64Array(M).fill(NaN), myLevel = new Float64Array(M).fill(NaN)
   for (let i = 0; i < M; i++) {
     const q = P.filter((p) => p.u === i)
-    if (!tune || q.length < 3) continue
+    if (!tune) continue
+    if (q.length < 3) {
+      // The fit pairs too few moments of a very short kana, though both voices may have a pitch in it: compare their middles.
+      const ref = sung(i), at = place.get(i), mine: number[] = []
+      if (at) for (let j = at[0] - 1; j <= at[1]; j++) { const y = takeAt(j * STEP); if (!Number.isNaN(y)) mine.push(y) }
+      if (ref.length < 4 || mine.length < 4) continue
+      const r = median(ref.map((f) => refAt(start + f * STEP)))
+      delta[i] = (median(mine) - model({ r, t: ((units[i].from + units[i].to) / 2) * STEP })) / gain
+      refLevel[i] = r - refCentre; myLevel[i] = refLevel[i] + delta[i]
+      continue
+    }
     const ww = q.map((p) => p.w)
     delta[i] = wmean(q.map((p) => miss(p) / gain), ww)
     refLevel[i] = wmean(q.map((p) => p.r - refCentre), ww)
@@ -530,14 +585,26 @@ function grade({ input, take16, takeTrack }: PreparedTake, behind: number): Take
   total = Math.round(clamp(total, 0, 100))
 
   // ───────── Per mora ─────────
+  /** Height of the voice in a kana where the original has none, on the original's scale */
+  const ownHeight = (i: number): number | undefined => {
+    const v: number[] = [], [a, b] = place.get(i) ?? [0, 0]
+    for (let j = a; j < b; j++) { const y = takeAt(j * STEP); if (!Number.isNaN(y)) v.push(y) }
+    return tune && !song && v.length >= 4 ? round((median(v) - offset) / gain) : undefined
+  }
   const br = line ? breaks(line) : []
   const at = (i: number) => { const p = place.get(i); return p ? { takeStart: round(p[0] * STEP), takeEnd: round(p[1] * STEP) } : {} }
   const morae: MoraResult[] = !segments.length ? Array.from({ length: moraCount }, (_, index) => ({ index, verdict: 'unscored' as const })) : units.map((u, i) => {
     const late = Number.isNaN(lag[i]) ? undefined : round(lag[i])
     if (!present[i]) return { index: i, score: 0, verdict: 'missed' as const }
     const g = segments.find((s) => s.mora === i && !s.onset)
-    if (Number.isNaN(delta[i]) || (g?.mayDevoice && P.filter((p) => p.u === i).length < 5)) return { index: i, deltaSec: late, ...at(i), verdict: 'unscored' as const }
-    const d = delta[i], pitch = fall(Math.abs(d), 3 * tol), time = fall(Math.max(Math.abs(lag[i]) * 0.6, Math.abs(stretch[i])), 0.17 * tol)
+    const time = fall(Math.max(Math.abs(lag[i]) * 0.6, Math.abs(stretch[i])), 0.17 * tol)
+    if (Number.isNaN(delta[i]) || (g?.mayDevoice && P.filter((p) => p.u === i).length < 5)) {
+      // No height to compare, as in a whispered こ. The sound itself was heard, so that is what counts; for っ its length.
+      const noPitch = voices[i] < 5 ? 'original' as const : 'yours' as const, like = g?.cls === cls('cl') ? time : clamp(((alike[i] - 0.25) / 0.45) * 100, 0, 100)
+      const own = noPitch === 'original' ? ownHeight(i) : undefined
+      return { index: i, ...(like >= 45 ? { score: Math.round(0.8 * like + 0.2 * time) } : {}), ...(own === undefined ? {} : { ownSt: own }), noPitch, deltaSec: late, ...at(i), verdict: like >= 75 ? 'great' as const : like >= 45 ? 'ok' as const : 'unscored' as const }
+    }
+    const d = delta[i], pitch = fall(Math.abs(d), 3 * tol)
     const a = Math.abs(d) / tol
     const verdict = a > 2.4 ? (d > 0 ? 'high' : 'low') : Math.abs(lag[i]) > 0.13 * tol ? (lag[i] > 0 ? 'late' : 'early') : a < 1.3 && Math.abs(stretch[i]) < 0.09 * tol ? 'great' : 'ok'
     return { index: i, score: Math.round(0.8 * pitch + 0.2 * time), deltaSt: Math.round(d * 100) / 100, deltaSec: late, ...at(i), verdict }

@@ -159,6 +159,19 @@ describe('a line that ends in the middle of a kana', () => {
   })
 })
 
+describe('sounds without a pitch of their own', () => {
+  it('judges a whispered kana by its sound instead of leaving it out', async () => {
+    const r = await grade('ame_ref', 'ame_ref'), soft = r.morae.filter((m) => m.deltaSt === undefined)
+    expect(soft.length).toBeGreaterThan(0)
+    for (const m of soft) { expect(m.noPitch).toBeDefined(); expect(m.verdict).not.toBe('unscored'); expect(m.score).toBeGreaterThan(45) }
+  })
+  it('does not call a kana missed when a voice is plainly there', async () => {
+    // The first kana replaced by a buzz of the same length
+    const x = samples('ame_ref'), [a, b] = timings.ame_ref.morae[0], hum = Float32Array.from({ length: Math.round((b - a) * 16000) }, (_, i) => { let v = 0; for (let k = 1; k < 9; k++) v += Math.sin((2 * Math.PI * 150 * k * i) / 16000) / k ** 1.5; return 0.1 * v })
+    const r = await grade('ame_ref', join(silence(0.4), hum, x.subarray(Math.round(b * 16000))))
+    expect(r.morae[0].verdict).not.toBe('missed'); expect(r.morae[0].takeStart!).toBeLessThan(0.5)
+  })
+})
 describe('one or a few words of a line', () => {
   /** Tokens a..b of a line as a line of their own, as the studio makes them. */
   const words = (l: LineText, a: number, b: number): LineText => {

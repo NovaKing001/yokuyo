@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { LineText, MoraResult, TakeMeta } from '../../src/shared/types'
 import { splitMorae } from '../../src/renderer/src/lib/kana'
-import { describeDelta, extendPick, graphScale, medianDeltas, originalHeights, pickCount, pickMorae, pickText, placeMorae, segments, signed, spanOf, wholeTakes, wordsOf, yourHeights } from '../../src/renderer/src/lib/wordgraph'
+import { describeDelta, describeMora, extendPick, graphScale, medianDeltas, originalHeights, pickCount, pickMorae, pickText, placeMorae, segments, signed, spanOf, wholeTakes, wordsOf, yourHeights } from '../../src/renderer/src/lib/wordgraph'
 
 const text = (...words: [string, string][]): LineText => {
   const out: LineText = { text: words.map((w) => w[0]).join(''), tokens: [], morae: [] }
@@ -42,7 +42,14 @@ describe('graph values', () => {
     const points = [{ t: 0, st: 1 }, { t: 0.1, st: 1 }, { t: 0.5, st: null }, { t: 1, st: 3 }]
     const timings = [{ start: 0, end: 0.3 }, { start: 0.4, end: 0.8 }, { start: 0.9, end: 1.2 }]
     expect(originalHeights(points, timings, [1, 2, 3])).toEqual([1, null, 3])
+    const tail = Array.from({ length: 10 }, (_, i) => ({ t: 0.4 + i * 0.016, st: i < 2 ? 4 : null }))
+    expect(originalHeights(tail, [{ start: 0.4, end: 0.56 }], [4])).toEqual([null])
     expect(originalHeights([], timings, [0, 0, 0])).toEqual([null, null, null])
+  })
+  it('shows a voice where the original only whispers, and says how it was judged', () => {
+    expect(yourHeights([null, 2, null], [undefined, 1, undefined], [0.5, 9])).toEqual([0.5, 3, null])
+    expect(describeMora('こ', { index: 0, verdict: 'great', noPitch: 'original' })).toMatch(/^Sounds right: the original has no pitch/)
+    expect(describeMora('う', { index: 0, verdict: 'unscored', noPitch: 'yours' })).toMatch(/not clearly enough/)
   })
   it('uses whole takes of the same kana only', () => {
     const all = [take('えき', [1, 2]), take('えき', [1, 2], { part: { from: 0, to: 0 } }), take('えきは', [1, 2, 3]), take('えさ', [1, 2]), take('えき', [1, 2], { cueId: 'other' })]

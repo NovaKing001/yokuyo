@@ -74,6 +74,21 @@ export function spreadLabels(centres: number[], widths: number[], gap = 2, left 
   return out
 }
 
+/**
+ * The live tracker is sure of a voice only after a few frames, and then says what the frames before it were.
+ * Writes that back and returns those frames, so that short sounds are drawn from their beginning.
+ */
+export function revive(frames: LivePitchFrame[]): LivePitchFrame[] {
+  const before = frames[frames.length - 1]?.before ?? []
+  return before.flatMap((hz, i) => {
+    const g = frames[frames.length - 1 - before.length + i]
+    if (!g || g.hz > 0) return []
+    g.hz = hz
+    g.confidence = Math.max(g.confidence, 0.5)
+    return [g]
+  })
+}
+
 export interface LineScale { pxPerSec: number; fontPx: number; contentWidth: number; scrolls: boolean }
 
 /** Fits a line to the stage; when the kana would get too small, the line gets wider and scrolls instead. ems: summed width of the kana. */

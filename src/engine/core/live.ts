@@ -10,6 +10,9 @@ export const LIVE_HOP = 160
 /** semitones; larger steps between neighbouring frames are slips, not speech */
 const JUMP = 6
 
+/** `before`: pitches of the frames just before this one, oldest first, that were held back until it was clear they are a voice */
+export interface LiveFrame { hz: number; confidence: number; rmsDb: number; before?: number[] }
+
 export class LiveTracker {
   /** last pitch that was drawn; 0 after a real gap */
   private last = 0
@@ -20,7 +23,7 @@ export class LiveTracker {
   private waiting: number[] = []
   constructor(private readonly fmin = 65, private readonly fmax = 600) {}
   /** `x` is the newest LIVE_WINDOW samples at 16 kHz */
-  frame(x: Float32Array): { hz: number; confidence: number; rmsDb: number } {
+  frame(x: Float32Array): LiveFrame {
     let e = 0, dc = 0
     for (let i = 0; i < x.length; i++) dc += x[i]
     dc /= x.length
@@ -48,8 +51,14 @@ export class LiveTracker {
       const near = peaks.filter((p) => p.v >= top * 0.75 && Math.abs(12 * Math.log2(SR / p.lag / this.last)) < 5).sort((a, b) => b.v - a.v)[0]
       if (near && (near.lag < best.lag || near.v > best.v + 0.08)) best = near
     }
-    const confidence = Math.max(0, Math.min(1, best.v))
-    if (confidence < 0.65) return this.none(rmsDb, confidence)
+    let confidence = Math.max(0, Math.min(1, best.v))
+    if (confidence < 0.65) {
+      // A line that is already there may pass through a less clear moment, as between two kana, when the pitch runs on.
+      const from = this.line.length && !this.quiet ? this.line[this.line.length - 1] : 0
+      const on = from ? peaks.filter((p) => p.v > 0.45 && Math.abs(12 * Math.log2(SR / p.lag / from)) < 1.5).sort((a, b) => b.v - a.v)[0] : undefined
+      if (!on) return this.none(rmsDb, confidence)
+      best = on; confidence = Math.max(0.41, Math.min(1, on.v))
+    }
     const hz = SR / best.lag, gap = (p: number, q: number) => Math.abs(12 * Math.log2(p / q))
     this.quiet = 0
     const silent = { hz: 0, confidence, rmsDb }
@@ -69,8 +78,9 @@ export class LiveTracker {
     this.waiting.push(hz)
     const need = this.last && gap(hz, this.last) > JUMP ? 5 : 3
     if (this.waiting.length < need) return silent
+    const before = this.waiting.slice(0, -1)
     this.line = this.waiting; this.waiting = []; this.last = hz
-    return { hz, confidence, rmsDb }
+    return { hz, confidence, rmsDb, before }
   }
   private none(rmsDb: number, confidence: number) {
     this.waiting.length = 0

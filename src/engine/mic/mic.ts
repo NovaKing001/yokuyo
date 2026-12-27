@@ -39,6 +39,33 @@ export async function listMics(): Promise<{ deviceId: string; label: string }[]>
   return list.filter((d) => d.deviceId !== 'communications').map((d, i) => ({ deviceId: d.deviceId, label: d.label || `Microphone ${i + 1}` }))
 }
 
+/**
+ * How much of the sound just before a recording belongs to it, in samples from the end of `x`. People often start
+ * a moment early; without this the first kana would be cut off. `beeps`: frequencies of the app's own signals, which are not speech.
+ */
+export function leadIn(x: Float32Array, rate: number, beeps: number[] = []): number {
+  const hop = Math.round(rate * 0.01), n = Math.floor(x.length / hop)
+  const talks = (k: number) => {
+    const at = x.length - (k + 1) * hop
+    let e = 0
+    for (let i = at; i < at + hop; i++) e += x[i] ** 2
+    if (10 * Math.log10(e / hop + 1e-12) < -50) return false
+    // A pure tone puts (nearly) all of its power on one frequency. Longer than a hop, to tell it from a voice.
+    const from = Math.max(0, at - hop), len = at + hop - from
+    let all = 0
+    for (let i = from; i < from + len; i++) all += x[i] ** 2
+    return !beeps.some((f) => {
+      let re = 0, im = 0
+      for (let i = 0; i < len; i++) { const p = (2 * Math.PI * f * i) / rate; re += x[from + i] * Math.cos(p); im += x[from + i] * Math.sin(p) }
+      return (2 * (re * re + im * im)) / len > all * 0.7
+    })
+  }
+  if (!talks(0) && !talks(1)) return 0
+  let last = 0
+  for (let k = 0; k < n && k - last <= 4; k++) if (talks(k)) last = k
+  return Math.min(x.length, (last + 3) * hop)
+}
+
 interface Capture { ctx: AudioContext; label: string; onBlock: Set<(frame: number, x: Float32Array) => void>; close(): Promise<void> }
 async function openCapture(workletUrl: string, deviceId?: string): Promise<Capture> {
   const stream = await openStream(deviceId)
@@ -75,11 +102,18 @@ export async function openMic(workletUrl: string, deviceId?: string): Promise<Mi
   const ring = new Float32Array(LIVE_WINDOW + SR)
   let have = 0, clock0 = -1, produced = 0, expected = -1
 
+  /** Seconds of the newest sound that are always at hand, whether or not it is being recorded */
+  const LEAD = 0.8
+  let recent: Float32Array[] = [], recentLen = 0, recentEnd = 0
+
   // Audio clock against the page's clock: messages can only arrive late, so the earliest one is right.
   let ahead = Infinity
   cap.onBlock.add((frame, x) => {
     ahead = Math.min(ahead + 1e-6, performance.now() / 1000 - (frame + x.length) / rate)
-    if (blocks) { if (origin < 0) { origin = frame; first?.(); first = null } blocks.push(x) }
+    if (blocks) { if (origin < 0) origin = frame; first?.(); first = null; blocks.push(x) }
+    if (recentEnd !== frame) { recent = []; recentLen = 0 }
+    recent.push(x); recentLen += x.length; recentEnd = frame + x.length
+    while (recentLen - recent[0].length > rate * LEAD) recentLen -= recent.shift()!.length
     // A gap in the audio clock (sleep, device hiccup) restarts the live tracker.
     if (clock0 < 0 || frame !== expected) { ahead = performance.now() / 1000 - (frame + x.length) / rate; down = new Resampler(rate, SR); tracker = new LiveTracker(); have = 0; produced = 0; clock0 = frame }
     expected = frame + x.length
@@ -98,14 +132,23 @@ export async function openMic(workletUrl: string, deviceId?: string): Promise<Mi
 
   return {
     label: cap.label,
-    async startRecording() {
+    async startRecording(o) {
       if (closed) throw new MicError('other', 'The microphone is closed.')
       if (cap.ctx.state !== 'running') await cap.ctx.resume()
       blocks = []; origin = -1
+      let lead = 0
+      if (o?.early && recentLen) {
+        const x = new Float32Array(recentLen)
+        let at = 0
+        for (const b of recent) { x.set(b, at); at += b.length }
+        lead = leadIn(x, rate, o.beeps)
+        if (lead) { blocks.push(x.slice(x.length - lead)); origin = recentEnd - lead }
+      }
       await new Promise<void>((ok, no) => {
         const timer = setTimeout(() => { first = null; blocks = null; no(new MicError('busy', 'The microphone is not sending any sound. Check that it is connected, then try again.')) }, 3000)
         first = () => { clearTimeout(timer); ok() }
       })
+      return lead / rate
     },
     async stopRecording(): Promise<Recording> {
       // Wait for the block that holds the moment of the click.

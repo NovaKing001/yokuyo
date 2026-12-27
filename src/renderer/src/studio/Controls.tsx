@@ -65,7 +65,7 @@ export function CountdownSetting() {
   const { settings: s, set } = useApp()
   return (
     <>
-      <Switch label="Count down before I speak" hint="In “Listen, then repeat”, after the original has played" checked={s.countdown} onChange={(v) => set({ countdown: v })} />
+      <Switch label="Count down before I speak" hint="In “Listen, then repeat”, after the original has played. The line starts moving when it reaches zero" checked={s.countdown} onChange={(v) => set({ countdown: v })} />
       {s.countdown && <Slider label="Countdown length" min={1} max={10} step={1} value={s.countdownSec} format={(v) => plural(v, 'second')} onChange={(v) => set({ countdownSec: v })} />}
     </>
   )

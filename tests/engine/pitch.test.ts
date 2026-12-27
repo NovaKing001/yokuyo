@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { LivePitchFrame } from '../../src/shared/types'
 import swift from './swiftf0-reference.json'
 import { resample } from '../../src/engine/core/dsp'
 import { LIVE_HOP, LIVE_WINDOW, LiveTracker } from '../../src/engine/core/live'
@@ -6,6 +7,7 @@ import { detect, detectFrames } from '../../src/engine/core/swiftf0'
 import { cleanPitch, deserializeTrack, serializeTrack, toSemitones } from '../../src/engine/core/track'
 import { encodeWav, pcm16ToFloat } from '../../src/engine/core/wav'
 import { chunkOrder } from '../../src/engine/media'
+import { revive } from '../../src/renderer/src/lib/geometry'
 import { runModel, trackOf, wav } from './helpers'
 
 const tone = (hz: number, sec: number, rate: number) => Float32Array.from({ length: Math.round(sec * rate) }, (_, i) => 0.4 * Math.sin((2 * Math.PI * hz * i) / rate))
@@ -43,6 +45,17 @@ describe('pitch', () => {
     expect(JSON.stringify(s).length / t.hz.length).toBeLessThan(7)
     for (const bad of [null, 3, {}, { ...s, version: 0 }, { ...s, pitch: 'AAA' }, { ...s, frames: 7 }]) expect(deserializeTrack(bad)).toBeNull()
   })
+  it('follows a voice through its unsure edges, and keeps a quick loud kana', () => {
+    const raw = (rows: [number, number, number][]) => ({ hz: Float32Array.from(rows, (r) => r[0]), confidence: Float32Array.from(rows, (r) => r[1]), energyDb: Float32Array.from(rows, (r) => r[2]) })
+    const quiet = Array.from({ length: 6 }, (): [number, number, number] => [380, 0.01, -66])
+    const heard = (rows: [number, number, number][]) => [...cleanPitch(raw([...quiet, ...rows, ...quiet]))].filter((h) => h > 0).length
+    // a deep voice: 88 to 100 Hz
+    expect(heard([[100, 0.35, -32], [98, 0.8, -30], [95, 0.97, -29], [92, 0.9, -30], [90, 0.4, -36], [88, 0.25, -42]])).toBe(6)
+    // the pitch does not run on, or the sound is all but gone
+    expect(heard([[160, 0.35, -32], [98, 0.8, -30], [95, 0.97, -29], [92, 0.9, -30], [90, 0.4, -60]])).toBe(3)
+    expect(heard([[100, 0.9, -29], [98, 0.9, -29]])).toBe(2)
+    expect(heard([[100, 0.6, -29], [98, 0.55, -29]])).toBe(0)
+  })
   it('draws relative to the speaker', async () => {
     const a = toSemitones(await trackOf(wav('tests/fixtures/ame_ref.wav').samples), 0, 3.4), b = toSemitones(await trackOf(wav('tests/fixtures/ame_higher_voice.wav').samples), 0, 3.4)
     expect(12 * Math.log2(b.centreHz / a.centreHz)).toBeCloseTo(7, 0)
@@ -55,6 +68,13 @@ describe('pitch', () => {
       e.sort((p, q) => p - q)
       expect(e[e.length >> 1]).toBeLessThan(0.4); expect(e[Math.floor(e.length * 0.94)]).toBeLessThan(1.5)
     }
+  })
+  it('draws a quiet, deep voice live from its first moment', async () => {
+    const x = resample(wav('tests/fixtures/ame_lower_voice.wav').samples, 16000 * 0.8, 16000).map((v) => v * 0.12), t = await trackOf(x), live = new LiveTracker(), frames: LivePitchFrame[] = []
+    for (let i = LIVE_WINDOW; i < x.length; i += LIVE_HOP) { frames.push({ t: (i - LIVE_WINDOW / 2) / 16000, ...live.frame(x.subarray(i - LIVE_WINDOW, i)) }); revive(frames) }
+    let seen = 0, all = 0
+    t.hz.forEach((h, i) => { const f = frames[Math.round((i * 256 + 128 - LIVE_WINDOW / 2) / LIVE_HOP)]; if (h > 0 && f) { all++; if (f.hz > 0) seen++ } })
+    expect(all).toBeGreaterThan(60); expect(seen / all).toBeGreaterThan(0.88)
   })
   it('writes a WAV that reads back', () => {
     const b = encodeWav({ samples: Float32Array.of(0, 0.5, -0.5, 2), sampleRate: 48000 }), v = new DataView(b)
