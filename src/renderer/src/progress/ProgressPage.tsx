@@ -35,7 +35,7 @@ export function ProgressPage() {
       today: days.get(dayKey(now))?.lines ?? 0,
       streak: streak(all, now),
       twoWeeks: Array.from({ length: 14 }, (_, i) => { const at = daysBack(now, 13 - i); return { at, lines: days.get(dayKey(at))?.lines ?? 0 } }),
-      days: [...days.values()].filter((d) => d.at >= daysBack(now, WINDOW)).sort((a, b) => a.at - b.at),
+      days: [...days.values()].filter((d) => d.lines && d.at >= daysBack(now, WINDOW)).sort((a, b) => a.at - b.at),
       kana: weakKana(recent).slice(0, 8),
       patterns: weakPatterns(recent).slice(0, 4),
       recent: recent.length,
@@ -88,7 +88,7 @@ export function ProgressPage() {
         <h2 id="scores">Your score over time</h2>
         {stats.days.length >= 2 ? (
           <>
-            <p className="quiet">Average of all takes on each day you practised, last {WINDOW} days.</p>
+            <p className="quiet">Average of all takes of whole lines on each day you practised, last {WINDOW} days.</p>
             <ScoreChart days={stats.days} />
             <details className="chart-table"><summary>Show as a table</summary>
               <table><thead><tr><th>Day</th><th>Average</th><th>Takes</th><th>Lines</th></tr></thead>
@@ -134,7 +134,7 @@ export function ProgressPage() {
               {t.audioUrl ? <IconButton label={playing === t.id ? 'Stop' : 'Play your recording'} onClick={() => replay(t)}>{playing === t.id ? <Pause size={18} /> : <Play size={18} />}</IconButton> : <span className="no-audio" data-tip="This recording was not kept" />}
               <button type="button" className="take-open" disabled={!title(t.mediaId)} onClick={() => open(t.mediaId, t.cueStart)}>
                 <span lang="ja">{t.cueText.replace(/\n/g, ' ') || 'Phrase'}</span>
-                <small lang="ja">{title(t.mediaId) ?? 'No longer in your library'}</small>
+                <small lang="ja">{t.part && <span lang="en">Picked words, from </span>}{title(t.mediaId) ?? 'No longer in your library'}</small>
               </button>
               <span className="time take-when">{ago(t.createdAt)}</span>
               <span className={`take-score ${isGreat(t.total) ? 'is-great' : ''}`}><b>{Math.round(t.total)}</b> {t.grade}</span>

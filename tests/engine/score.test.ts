@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { grade, wav } from './helpers'
+import type { LineText } from '../../src/shared/types'
+import timings from '../fixtures/timings.json'
+import { resample } from '../../src/engine/core/dsp'
+import { analyzeLine } from '../../src/engine/text/analyze'
+import { AME, cut, grade, join, silence, textTools, wav } from './helpers'
 
 const text = (r: { notes: { text: string }[] }) => r.notes.map((n) => n.text).join(' ')
 
@@ -85,5 +89,125 @@ describe('scoreTake', () => {
       expect(notes.length).toBeGreaterThan(0); expect(notes.length).toBeLessThanOrEqual(4)
       for (const n of notes) { expect(n.text).not.toMatch(/[—!]|NaN|undefined|semitone/); expect(n.text.length).toBeLessThan(170) }
     }
+  })
+})
+
+const samples = (f: string) => wav(`tests/fixtures/${f}.wav`).samples
+/** The last `sec` of a recording's speech, broken off as a recording that starts in the middle of it has it. */
+const tail = (f: string, sec: number) => { const x = samples(f); let end = x.length; while (Math.abs(x[end - 1]) < 0.01) end--; return x.slice(end - Math.round(sec * 16000), end) }
+
+describe('speaking along', () => {
+  const along = (take: Float32Array, reference = 'ame_ref') => grade(reference, take, { takeOffset: 0.4 })
+  it('does not grade the end of the line before as this line', async () => {
+    for (const sec of [0.3, 0.6, 0.9, 1.3]) {
+      const r = await along(join(tail('other_sentence', sec), silence(2)))
+      expect(r.problem, `${sec} s`).toBe('no-voice'); expect(r.total).toBe(0)
+      expect((await along(join(tail('ame_ref', Math.min(sec, 0.9)), silence(2)), 'other_sentence')).problem).toBe('no-voice')
+    }
+  })
+  it('grades the line itself after such an end, with and without a pause between them', async () => {
+    for (const f of ['ame_ref', 'ame_higher_voice', 'take_ame_wobble3']) {
+      const clean = await along(samples(f))
+      for (const sec of [0.3, 1.2]) for (const gap of [0, 0.3]) {
+        const r = await along(join(tail('other_sentence', sec), silence(gap), cut(samples(f), 0.25)))
+        expect(r.problem).toBeUndefined(); expect(r.total, `${f} ${sec} ${gap}`).toBeGreaterThanOrEqual(clean.total - 6)
+        expect(Math.abs(r.morae[1].takeStart! - (sec + gap + timings.ame_ref.morae[1][0] - 0.25))).toBeLessThan(f === 'take_ame_wobble3' ? 0.35 : 0.06)
+      }
+    }
+  })
+  it('keeps the words of someone who starts early', async () => {
+    for (const f of ['ame_ref', 'ame_higher_voice']) {
+      const r = await along(cut(samples(f), 0.28))
+      expect(r.total).toBeGreaterThanOrEqual(90); expect(r.morae.some((m) => m.verdict === 'missed')).toBe(false)
+      // only the first phrase, then nothing: a poor take, but one of this line
+      const half = await along(join(cut(samples(f), 0.28, 1.6), silence(1.5)))
+      expect(half.problem).toBeUndefined(); expect(half.morae.slice(0, 8).filter((m) => m.verdict === 'missed')).toHaveLength(0)
+    }
+  })
+  it('is not misled when the next line follows in the same recording', async () => {
+    const r = await along(join(samples('ame_ref'), cut(samples('other_sentence'), 0.2, 2.2)))
+    expect(r.total).toBeGreaterThanOrEqual(95)
+  })
+})
+
+describe('where each kana is in the recording', () => {
+  it('matches the known times, also in a slowed take', async () => {
+    const known = timings.ame_ref.morae
+    for (const [f, rate] of [['ame_ref', 1], ['ame_higher_voice', 1], ['take_ame_karaoke75', 0.75]] as const) {
+      const { morae } = await grade('ame_ref', f, rate === 1 ? {} : { takeOffset: 0.3, rate })
+      expect(morae).toHaveLength(known.length)
+      const shift = rate === 1 ? 0 : morae[1].takeStart! - known[1][0] / rate
+      morae.forEach((m, i) => {
+        expect(m.takeEnd!).toBeGreaterThan(m.takeStart!)
+        if (i) expect(m.takeStart!).toBeGreaterThanOrEqual(morae[i - 1].takeEnd! - 1e-6)
+        expect(Math.abs(m.takeStart! - shift - known[i][0] / rate), `${f} ${i}`).toBeLessThan(0.13)
+      })
+    }
+  })
+  it('leaves out what was not said', async () => {
+    const { morae } = await grade('ame_ref', 'take_ame_first_half')
+    for (const m of morae) expect(m.takeStart === undefined, `${m.index}`).toBe(m.verdict === 'missed')
+  })
+})
+
+describe('a line that ends in the middle of a kana', () => {
+  it('does not call that kana missed when it was said', async () => {
+    const { morae } = timings.ame_ref
+    for (const [text, last] of [['雨が降っているから、傘を持って', 15], ['雨が降っている', 7], [AME, 19]] as const) for (const part of [0.036, 0.044, 0.05, 0.056]) for (const f of ['ame_ref', 'ame_higher_voice', 'take_ame_wobble1.25'])
+      expect((await grade('ame_ref', f, { text, end: morae[last][0] + part })).morae.at(-1)!.verdict, `${text} ${part} ${f}`).not.toBe('missed')
+    expect((await grade('ame_ref', 'take_ame_first_half', { end: morae[19][0] + 0.044 })).morae.at(-1)!.verdict).toBe('missed')
+  })
+})
+
+describe('one or a few words of a line', () => {
+  /** Tokens a..b of a line as a line of their own, as the studio makes them. */
+  const words = (l: LineText, a: number, b: number): LineText => {
+    const tokens = l.tokens.slice(a, b + 1), from = tokens[0].moraStart, n = tokens.reduce((s, t) => s + t.moraCount, 0)
+    return { text: tokens.map((t) => t.surface).join(''), tokens: tokens.map((t) => ({ ...t, moraStart: t.moraStart - from })), morae: l.morae.slice(from, from + n).map((m) => ({ ...m, tokenIndex: m.tokenIndex - a })) }
+  }
+  const setup = async (key: 'ame_ref' | 'other_sentence', a: number, b = a) => {
+    const whole = analyzeLine(timings[key].text, await textTools()), line = words(whole, a, b), at = whole.tokens[a].moraStart
+    const start = timings[key].morae[at][0], end = timings[key].morae[at + line.morae.length - 1][1]
+    return { line, start, end, said: (f: string) => join(silence(0.5), cut(samples(f), start, end), silence(0.6)), go: (take: Float32Array) => grade(key, take, { line, start: Math.max(0, start - 0.04), end: end + 0.04 }) }
+  }
+  it('grades every single word, down to one kana, fairly and in fitting terms', async () => {
+    for (const key of ['ame_ref', 'other_sentence'] as const) {
+      const whole = analyzeLine(timings[key].text, await textTools())
+      for (const [i, t] of whole.tokens.entries()) if (t.moraCount) {
+        const w = await setup(key, i), r = await w.go(w.said(key))
+        expect(r.problem, t.surface).toBeUndefined(); expect(r.total, t.surface).toBeGreaterThanOrEqual(85)
+        expect(r.morae.map((m) => m.verdict), t.surface).not.toContain('missed')
+        expect(r.morae[0].takeStart!).toBeGreaterThan(0.4); expect(r.morae.at(-1)!.takeEnd!).toBeLessThan(0.5 + w.end - w.start + 0.1)
+        for (const n of r.notes) expect(n.text).not.toMatch(/ line|words around|NaN|undefined/)
+      }
+    }
+  })
+  it('still hears the melody and other words', async () => {
+    const ameGa = await setup('ame_ref', 0, 1), good = await ameGa.go(ameGa.said('ame_higher_voice'))
+    expect(good.total).toBeGreaterThanOrEqual(90)
+    expect((await ameGa.go(ameGa.said('ame_flat'))).parts.melody).toBeLessThan(good.parts.melody - 30)
+    expect((await ameGa.go(ameGa.said('ame_inverted'))).parts.melody).toBeLessThan(good.parts.melody - 40)
+    const mizu = await setup('other_sentence', 6), kasa = await setup('ame_ref', 7)
+    expect((await ameGa.go(kasa.said('ame_ref'))).total).toBeLessThan(55); expect((await mizu.go(kasa.said('ame_ref'))).total).toBeLessThan(55)
+    expect((await mizu.go(silence(1.5))).problem).toBe('too-quiet')
+  })
+  it('does not let the fit skip the kana that was said wrong', async () => {
+    // The first kana replaced by another sound of the same speaker, 10 semitones down: badly matched, but clearly voiced.
+    const x = samples('other_sentence'), kana = timings.other_sentence.morae
+    for (const [token, first, other] of [[2, 3, 1], [3, 6, 17]] as const) {
+      const w = await setup('other_sentence', token), low = resample(cut(x, kana[other][0], kana[other][1]), 16000 * 0.55, 16000)
+      expect(kana[first][0]).toBe(w.start)
+      const r = await w.go(join(silence(0.5), low, cut(x, kana[first][1], w.end), silence(0.6)))
+      expect(r.parts.melody, w.line.text).toBeLessThan(60)
+      expect(r.morae[0].deltaSt!, w.line.text).toBeLessThan(-1); expect(r.morae[2].deltaSt!, w.line.text).toBeGreaterThan(1)
+    }
+  })
+  it('shows real semitones, shared between two kana that are apart', async () => {
+    // い lowered by 12 * log2(0.6) = -8.8 semitones, き as it was
+    const w = await setup('ame_ref', 11), x = samples('ame_ref'), split = timings.ame_ref.morae[17][0]
+    expect(w.line.morae).toHaveLength(2)
+    const r = await w.go(join(silence(0.5), resample(cut(x, w.start, split), 16000 * 0.6, 16000), cut(x, split, w.end), silence(0.6))), [a, b] = r.morae.map((m) => m.deltaSt!)
+    expect(a).toBeLessThan(-2); expect(b).toBeGreaterThan(2); expect(Math.abs(b - a - 8.8)).toBeLessThan(1.5)
+    expect(r.parts.melody).toBeLessThan(40)
   })
 })

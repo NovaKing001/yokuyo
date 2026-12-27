@@ -1,6 +1,7 @@
 /** window.yokuyo for a plain browser. Everything lives in memory; nothing is downloaded or saved. */
 import { DEFAULT_SETTINGS } from '@shared/defaults'
 import type { Cue, Job, MediaItem, ProbeResult, Settings, SubtitleTrack, TakeMeta, YokuyoApi } from '@shared/types'
+import { splitMorae } from '@/lib/kana'
 
 const WAV = '/sample/first-lines.wav'
 const DAY = 86_400_000
@@ -55,13 +56,16 @@ export function createMockApi(): YokuyoApi {
   })()
 
   const texts = ['おはようございます。', '今日はいい天気ですね。', 'すみません、駅はどこですか。', '橋の端を歩かないでください。', 'ゆっくり話してもらえますか。']
+  // The kana as the line writes them, so that the takes count for the graph by word.
+  const kana = ['おはようございます', 'きょうはいいてんきですね', 'すみませんえきはどこですか', 'はしのはしをあるかないでください', 'ゆっくりはなしてもらえますか'].map(splitMorae)
+  const habit: Record<string, number> = { お: 0.2, は: 1.9, す: -0.1, き: 4.4, か: 2.6, を: 0.3, で: -2.2, て: 0.9, ん: 3.1, ど: -3.6, り: -1.8 }
   let takes: TakeMeta[] = q.has('fresh') || q.has('notakes') ? [] : Array.from({ length: 64 }, (_, i) => {
     const line = [0, 1, 2, 5, 7][i % 5]
     const total = Math.min(96, 52 + (64 - i) * 0.55 + ((i * 37) % 17))
     return {
       id: `k${i}`, mediaId: 'sample', cueId: `s${line}`, cueText: texts[i % 5], cueStart: [0.8, 2.954, 5.457, 17.679, 25.287][i % 5], cueEnd: 4, mode: 'shadow' as const, total,
       grade: total >= 90 ? 'S' as const : total >= 80 ? 'A' as const : total >= 65 ? 'B' as const : 'C' as const, parts: { melody: total, rhythm: 80, sound: 75 },
-      morae: [...'おはすきかをでてん'].map((kana, k) => ({ kana, score: 70, deltaSt: [0.2, 1.9, -0.1, -1.4, 2.6, 0.3, -2.2, 0.9, 0.1][k] + (((i * 13 + k * 7) % 10) - 5) * 0.16 })),
+      morae: kana[i % 5].map((m, k) => ({ kana: m, score: 70, deltaSt: (i * 3 + k) % 23 === 4 ? undefined : (habit[m] ?? 0.3) + (((i * 13 + k * 7) % 10) - 5) * 0.16 })),
       createdAt: now - Math.floor(i / 5) * DAY * (i > 30 ? 1.3 : 1) - (i % 5) * 600_000, audioUrl: i % 3 ? WAV : undefined,
     }
   })
@@ -137,7 +141,7 @@ export function createMockApi(): YokuyoApi {
     },
     analysis: { load: async () => null, save: async () => {} },
     takes: {
-      save: async (m) => { const t: TakeMeta = { ...m, id: `n${Date.now()}`, createdAt: Date.now() }; takes = [t, ...takes]; takeCbs.forEach((f) => f()); return t },
+      save: async (m, wav) => { const t: TakeMeta = { ...m, id: `n${Date.now()}`, createdAt: Date.now(), audioUrl: wav ? URL.createObjectURL(new Blob([wav], { type: 'audio/wav' })) : undefined }; takes = [t, ...takes]; takeCbs.forEach((f) => f()); return t },
       list: async (f) => takes.filter((t) => !f?.mediaId || t.mediaId === f.mediaId),
       remove: async (id) => { takes = takes.filter((t) => t.id !== id); takeCbs.forEach((f) => f()) },
       onChange: (cb) => { takeCbs.add(cb); return () => void takeCbs.delete(cb) },

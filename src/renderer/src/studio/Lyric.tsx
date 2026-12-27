@@ -5,7 +5,9 @@ import { engine } from '@/lib/engine'
 import { partMorae } from '@/lib/kana'
 import { IconButton } from '@/components/ui'
 import { useApp } from '@/store/app'
+import { inRange, pickMorae } from '@/lib/wordgraph'
 import { useController, useStudio } from './context'
+import { isStill, useWholeLine, useWordPicking } from './WordPick'
 
 /** Words that must not be torn apart at the end of a row: closing marks stay with the word before, opening ones with the word after. */
 export function wordGroups(tokens: TextToken[]): TextToken[][] {
@@ -26,7 +28,8 @@ export function Lyric({ onEdit }: { onEdit: () => void }) {
   const { showFurigana, showRomaji, showAccent, showTranslation } = useApp((s) => s.settings)
   const cue = useStudio((s) => s.cues[s.index])
   const index = useStudio((s) => s.index)
-  const line = useStudio((s) => s.line)
+  const line = useWholeLine()
+  const { pick, word } = useWordPicking()
   const phase = useStudio((s) => s.phase)
   const hearing = useStudio((s) => s.hearing)
   useStudio((s) => s.translations)
@@ -40,14 +43,16 @@ export function Lyric({ onEdit }: { onEdit: () => void }) {
     const paint = () => {
       raf = 0
       const head = c.playhead()
-      const { timings = [] } = c.s.line ?? {}
+      const { timings = [], text: words } = c.wholeLine() ?? {}
+      // Only the picked words are sung when only they are heard or said.
+      const own = c.s.pick && words && (c.s.hearing || !isStill(c.s.phase)) ? pickMorae(words, c.s.pick) : null
       const on = head !== null && (c.s.playing || c.s.phase === 'recording' || c.s.hearing !== null)
       for (const el of parts) {
         const from = +el.dataset.from!
         const count = +el.dataset.count!
         const a = timings[from]
         const b = timings[from + count - 1]
-        const p = on && a && b ? Math.min(1, Math.max(0, (head - a.start) / Math.max(0.01, b.end - a.start))) : 0
+        const p = on && a && b && (!own || (from >= own.from && from < own.from + own.count)) ? Math.min(1, Math.max(0, (head - a.start) / Math.max(0.01, b.end - a.start))) : 0
         el.style.setProperty('--p', `${(p * 100).toFixed(1)}%`)
       }
       if (c.animating()) raf = requestAnimationFrame(paint)
@@ -62,6 +67,12 @@ export function Lyric({ onEdit }: { onEdit: () => void }) {
   const translation = showTranslation ? c.translationFor(cue) : ''
   const chars = [...cue.text].length
   const size = chars > 44 ? 'long' : chars > 24 ? 'medium' : 'short'
+  const picked = (tok: TextToken) => {
+    const i = text!.tokens.indexOf(tok)
+    // Marks at either end of the pick are not part of what is said.
+    if (!pick || !inRange(pick, i) || (!tok.moraCount && (i === pick.from || i === pick.to))) return ''
+    return `is-picked ${i === pick.from ? 'is-first' : ''} ${i === pick.to ? 'is-last' : ''}`
+  }
   const yours = phase === 'recording' || hearing === 'yours'
   return (
     <div className={`lyric lyric-${size} ${yours ? 'is-yours' : ''} ${showAccent ? 'has-accent' : ''} ${showFurigana ? 'has-furigana' : ''}`}>
@@ -69,8 +80,9 @@ export function Lyric({ onEdit }: { onEdit: () => void }) {
         <p className="lyric-line" lang="ja" ref={box}>
           {text ? wordGroups(text.tokens).map((group, gi) => (
             <span key={gi} className="token">
-              {group.map((tok, ti) => (tok.moraCount ? partMorae(tok).map(({ part, from, count }, pi) => (
-                <ruby key={`${ti}.${pi}`} className="part" data-from={from} data-count={count}>
+              {group.map((tok, ti) => (tok.moraCount ? (
+                <button key={ti} {...word(text.tokens.indexOf(tok))} className={`word ${picked(tok)}`} aria-label={tok.surface}>{partMorae(tok).map(({ part, from, count }, pi) => (
+                <ruby key={pi} className="part" data-from={from} data-count={count}>
                   <span className="base">{part.text}</span>
                   {showFurigana && <rt>{part.ruby ?? '\u00a0'}</rt>}
                   {showAccent && (
@@ -79,7 +91,7 @@ export function Lyric({ onEdit }: { onEdit: () => void }) {
                     </span>
                   )}
                 </ruby>
-              )) : <span key={ti} className="punct">{tok.surface}</span>))}
+              ))}</button>) : <span key={ti} className={`punct ${picked(tok)}`}>{tok.surface}</span>))}
             </span>
           )) : cue.text}
           <IconButton className="lyric-edit" label="Edit this line" keys="E" onClick={onEdit}><PencilLine size={18} /></IconButton>

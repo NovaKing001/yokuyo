@@ -58,7 +58,8 @@ export function phoneMap(track: PitchTrack, startSec: number, endSec: number, x?
     const m = new Float64Array(NCEP)
     let c = 0
     for (let i = 0; i < n; i++) if (db[i] > top - 30) { c++; for (let k = 0; k < NCEP; k++) m[k] += f.cep[i * NCEP + k] }
-    for (let k = 0; k < NCEP; k++) { m[k] /= c || 1; for (let i = 0; i < n; i++) base[i * nb + k] = (f.cep[i * NCEP + k] - m[k]) / model.cepScale[k] }
+    const few = 60 * Math.max(0, 1 - c / 100)
+    for (let k = 0; k < NCEP; k++) { m[k] /= c + few || 1; for (let i = 0; i < n; i++) base[i * nb + k] = (f.cep[i * NCEP + k] - m[k]) / model.cepScale[k] }
   }
   for (let i = 0; i < n; i++) { base[i * nb + nb - 2] = Math.min(10, Math.max(-50, db[i] - top)) / 12 + 1.5; base[i * nb + nb - 1] = voiced[i] * 2 - 1 }
   const ctx = model.context, net = f ? nets.full : nets.lite, p = new Float32Array(n * NCLASS)

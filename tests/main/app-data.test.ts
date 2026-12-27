@@ -6,6 +6,7 @@ import { guessFieldMap, isWordField } from '../../src/main/anki-fields'
 import { keepBold } from '../../src/main/anki'
 import { Jobs, type JobContext, type JobOutcome, type JobSpec } from '../../src/main/jobs'
 import { mergeSettings } from '../../src/main/settings'
+import { Takes } from '../../src/main/takes'
 import { DEFAULT_SETTINGS } from '@shared/defaults'
 
 const used = (map: Record<string, string>): Record<string, string> => Object.fromEntries(Object.entries(map).filter(([, v]) => v !== 'none'))
@@ -45,6 +46,41 @@ describe('settings', () => {
   it('gives settings saved before the countdown existed a 3 second one', () => {
     expect(mergeSettings({ repeatOriginal: 2 })).toMatchObject({ repeatOriginal: 2, countdown: true, countdownSec: 3 })
     expect(mergeSettings({ countdown: false, countdownSec: 5 })).toMatchObject({ countdown: false, countdownSec: 5 })
+  })
+})
+
+describe('volume', () => {
+  it('stays between silence and full', () => {
+    expect(mergeSettings({ volume: 3, guideVolume: -1, muted: true })).toMatchObject({ volume: 1, guideVolume: 0, muted: true })
+    expect(mergeSettings({ volume: 0.4, muted: 'yes' })).toMatchObject({ volume: 0.4, muted: false })
+    expect(mergeSettings({ latencyMs: 80 })).toMatchObject({ volume: 1, muted: false })
+  })
+})
+
+describe('takes', () => {
+  let dir: string
+  beforeEach(async () => void (dir = await mkdtemp(join(tmpdir(), 'yokuyo-takes-'))))
+  afterEach(() => rm(dir, { recursive: true, force: true }))
+  const meta = { mediaId: 'm', cueId: 'c', cueText: '雨', cueStart: 1, cueEnd: 2, mode: 'shadow' as const, total: 60, grade: 'C' as const, parts: { melody: 1, rhythm: 1, sound: 1 }, morae: [] }
+
+  it('keeps which words were practised, and leaves them out of the best score', async () => {
+    const takes = new Takes(dir, () => undefined)
+    await takes.save({ ...meta, rate: 0.75, offset: 0.4 }, null)
+    await takes.save({ ...meta, total: 95, part: { from: 1, to: 2 }, rate: 1, offset: -0.1 }, null)
+    const again = new Takes(dir, () => undefined)
+    await again.load()
+    expect(again.list().find((t) => t.part)).toMatchObject({ part: { from: 1, to: 2 }, rate: 1, offset: -0.1, total: 95 })
+    expect(again.list().find((t) => !t.part)).toMatchObject({ rate: 0.75, offset: 0.4 })
+    expect(again.stats('m')).toEqual({ takeCount: 2, bestScore: 60 })
+  })
+  it('drops malformed details and still reads takes from before', async () => {
+    const takes = new Takes(dir, () => undefined)
+    const saved = await takes.save({ ...meta, part: { from: 3, to: 1 }, rate: 0, offset: NaN }, null)
+    for (const k of ['part', 'rate', 'offset']) expect(saved).not.toHaveProperty(k)
+    const old = { ...meta, id: '00000000-0000-4000-8000-000000000000', createdAt: 5 }
+    await writeFile(join(dir, 'takes.jsonl'), `${JSON.stringify(old)}\n{broken\n${JSON.stringify({ ...old, id: old.id.replace(/0$/, '1'), part: 'x', rate: '1' })}\n`)
+    await takes.load()
+    expect(takes.list()).toEqual([old, { ...old, id: old.id.replace(/0$/, '1') }])
   })
 })
 

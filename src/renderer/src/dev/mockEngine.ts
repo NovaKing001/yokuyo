@@ -183,7 +183,7 @@ export const mockEngine: EngineApi = {
     const morae: MoraResult[] = a.map((v, index) => {
       const deltaSt = b[index] - v
       const verdict: MoraVerdict = index % 11 === 7 ? 'late' : index % 17 === 9 ? 'missed' : index % 13 === 5 ? 'unscored' : Math.abs(deltaSt) < 0.8 ? 'great' : Math.abs(deltaSt) < 1.4 ? 'ok' : deltaSt > 0 ? 'high' : 'low'
-      return { index, score: Math.max(0, 100 - Math.abs(deltaSt) * 22), deltaSt, deltaSec: 0.04, verdict }
+      return { index, score: Math.max(0, 100 - Math.abs(deltaSt) * 22), deltaSt, deltaSec: 0.04, verdict, ...(verdict === 'missed' || !timings[index] ? {} : { takeStart: 0.5 + (timings[index].start - start) * 1.08, takeEnd: 0.5 + (timings[index].end - start) * 1.08 }) }
     })
     const melody = morae.length ? morae.reduce((s, m) => s + (m.score ?? 0), 0) / morae.length : 82
     const total = melody * 0.6 + 88 * 0.25 + 79 * 0.15
@@ -198,6 +198,14 @@ export const mockEngine: EngineApi = {
       ],
     }
   },
-  encodeWav: () => new ArrayBuffer(44),
+  encodeWav: ({ samples, sampleRate }) => {
+    const v = new DataView(new ArrayBuffer(44 + samples.length * 2))
+    const tag = (at: number, s: string) => [...s].forEach((ch, i) => v.setUint8(at + i, ch.charCodeAt(0)))
+    tag(0, 'RIFF'); v.setUint32(4, 36 + samples.length * 2, true); tag(8, 'WAVEfmt '); v.setUint32(16, 16, true)
+    v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sampleRate, true); v.setUint32(28, sampleRate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true)
+    tag(36, 'data'); v.setUint32(40, samples.length * 2, true)
+    samples.forEach((x, i) => v.setInt16(44 + i * 2, x * 32767, true))
+    return v.buffer
+  },
   toRomaji: (k) => k,
 }

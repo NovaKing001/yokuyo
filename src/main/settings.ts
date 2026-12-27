@@ -6,6 +6,8 @@ type Dict = Record<string, unknown>
 const isDict = (v: unknown): v is Dict => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 const OPTIONAL_STRINGS = ['micDeviceId', 'libraryDir', 'ytdlpPath', 'ffmpegPath', 'cookiesFromBrowser']
+/** Shares of the full volume; the player refuses anything outside 0 to 1. */
+const UNIT = ['volume', 'guideVolume']
 
 /** Defaults filled in, wrong types replaced by the default, empty optional strings dropped. */
 export function mergeSettings(...layers: unknown[]): Settings {
@@ -25,7 +27,7 @@ export function mergeSettings(...layers: unknown[]): Settings {
           // fieldMap and tags are replaced whole, or removed entries would come back
           if (ak in base && typeof av === typeof base[ak] && Array.isArray(av) === Array.isArray(base[ak]) && av !== null) anki[ak] = av
         }
-      } else if (k in defaults && typeof v === typeof defaults[k] && !(typeof v === 'number' && !Number.isFinite(v))) out[k] = v
+      } else if (k in defaults && typeof v === typeof defaults[k] && !(typeof v === 'number' && !Number.isFinite(v))) out[k] = UNIT.includes(k) ? Math.min(1, Math.max(0, v as number)) : v
     }
   }
   return out as unknown as Settings

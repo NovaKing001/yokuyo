@@ -1,17 +1,21 @@
-import type { CurvePoint, MoraVerdict } from '@shared/types'
+import type { CurvePoint, MoraVerdict, WordRange } from '@shared/types'
 import { clamp, fitLine, lerp, lowerBound, median, moraHeights, percentile, spreadLabels, stRange, voicedRuns } from '@/lib/geometry'
 import { isGreat } from '@/lib/format'
+import { pickMorae } from '@/lib/wordgraph'
 import { reducedMotion } from '@/lib/theme'
 import { useApp } from '@/store/app'
-import type { LineData, StudioController, TakeView } from './controller'
+import type { LineData, Phase, StudioController, TakeView } from './controller'
 
 export interface Hit { index: number; x: number; y: number; w: number; h: number }
-interface Palette { ground: string; text: string; muted: string; hair: string; ribbon: string; voice: string; gold: string; goldText: string; voiceText: string }
+interface Palette { ground: string; text: string; muted: string; hair: string; ribbon: string; voice: string; gold: string; goldText: string; voiceText: string; picked: string }
 
 const FAMILY = '"Zen Maru Gothic", sans-serif'
 const REVEAL_STEP = 48
 /** speech rate the scrolling stage is spaced for, morae per second */
 const SCROLL_DENSITY = 7.2
+
+/** One line at a time, also in Speak along: picked words are practised on their own there. */
+const ALONE: Phase[] = ['listen', 'ready', 'recording', 'scoring', 'result']
 
 const curveShift = new WeakMap<TakeView, number>()
 /** The grade's curves are centred on their own; this puts them back on the ribbon already on screen. */
@@ -52,7 +56,7 @@ export class StageRenderer {
   readColors() {
     const s = getComputedStyle(document.documentElement)
     const v = (n: string) => s.getPropertyValue(n).trim()
-    this.colors = { ground: v('--stage'), text: v('--text'), muted: v('--muted'), hair: v('--hair'), ribbon: v('--original'), voice: v('--voice'), gold: v('--gold'), goldText: v('--gold-text'), voiceText: v('--voice-text') }
+    this.colors = { ground: v('--stage'), text: v('--text'), muted: v('--muted'), hair: v('--hair'), ribbon: v('--original'), voice: v('--voice'), gold: v('--gold'), goldText: v('--gold-text'), voiceText: v('--voice-text'), picked: v('--original-text') }
   }
   resize(w: number, h: number) {
     const dpr = devicePixelRatio || 1
@@ -95,7 +99,7 @@ export class StageRenderer {
     ctx.lineJoin = 'round'
     this.hits = []
     const s = this.c.s
-    const scrolling = useApp.getState().settings.mode === 'karaoke' && s.phase !== 'result'
+    const scrolling = useApp.getState().settings.mode === 'karaoke' && !ALONE.includes(s.phase)
     if (!s.cues.length) return this.staff(0, h)
     if (scrolling) this.drawScroll()
     else if (s.take ? s.take.line : s.line) this.drawLine((s.take ? s.take.line : s.line)!)
@@ -148,14 +152,39 @@ export class StageRenderer {
     const bottom = h - 46 - fit.fontPx * 0.4
     const y = (st: number) => clamp(lerp(bottom, top, (st - range.lo) / (range.hi - range.lo)), 8, h - 8)
     const ribbon = this.ribbonWidth((bottom - top) / (range.hi - range.lo), fit.fontPx)
+    const bounds: [number, number] = [4 - this.pan, fit.contentWidth - this.pan - 4]
+    if (s.pick && !take?.part && (s.phase === 'idle' || s.phase === 'result')) this.picked(line, s.pick, x, fit.fontPx, bounds)
     this.staff(top, bottom)
     this.needFonts(line.kana.join(''))
     this.ribbon(line, x, y, ribbon, head)
     if (yours.length) this.voice(yours, x, y)
     else if (this.c.live.length) this.liveVoice(line, x, y, s.phase === 'recording')
-    this.kana(line, x, y, fit.fontPx, ribbon, head, take, true, [4 - this.pan, fit.contentWidth - this.pan - 4])
+    this.kana(line, x, y, fit.fontPx, ribbon, head, take, true, bounds)
     if (head !== null) this.playhead(x(head), s.phase === 'recording' || !!take && s.hearing === 'yours')
     if (fit.scrolls) this.edges()
+  }
+
+  private places(line: LineData, x: (t: number) => number, font: number, bounds?: [number, number]) {
+    const widths = line.kana.map((m) => this.kanaWidth(m, font))
+    return { widths, xs: spreadLabels(line.timings.map((t) => x((t.start + t.end) / 2)), widths, 1.5, bounds?.[0], bounds?.[1]) }
+  }
+  /** The picked words, as the same soft band the lyric and the graph use. */
+  private picked(line: LineData, pick: WordRange, x: (t: number) => number, font: number, bounds: [number, number]) {
+    const { ctx, colors, h } = this
+    const own = line.text && pickMorae(line.text, pick)
+    if (!own || !line.timings[own.from + own.count - 1]) return
+    const last = own.from + own.count - 1
+    const { widths, xs } = this.places(line, x, font, bounds)
+    const from = Math.min(x(line.timings[own.from].start), xs[own.from] - widths[own.from] / 2) - 2
+    const to = Math.max(x(line.timings[last].end), xs[last] + widths[last] / 2) + 2
+    ctx.fillStyle = colors.ribbon
+    ctx.globalAlpha = 0.16
+    ctx.beginPath()
+    ctx.roundRect(from, 6, to - from, h - 52, 8)
+    ctx.fill()
+    ctx.globalAlpha = 1
+    ctx.fillStyle = colors.picked
+    ctx.fillRect(from + 6, h - 49, Math.max(0, to - from - 12), 3)
   }
 
   private drawScroll() {
@@ -290,7 +319,7 @@ export class StageRenderer {
     const from = lowerBound(c.live, line.cue.start - 0.4)
     const cue = line.cue
     const next = c.s.cues[c.s.cues.findIndex((q) => q.id === cue.id) + 1]
-    const scroll = useApp.getState().settings.mode === 'karaoke'
+    const scroll = useApp.getState().settings.mode === 'karaoke' && !ALONE.includes(c.s.phase)
     const until = scroll ? Math.min(cue.end + 0.4, next ? next.start : Infinity) : Infinity
     const pts: CurvePoint[] = []
     for (let i = from; i < c.live.length && c.live[i].t < until; i++) {
@@ -318,8 +347,7 @@ export class StageRenderer {
     const { ctx, colors, w } = this
     const morae = line.kana
     if (!morae.length) return
-    const widths = morae.map((m) => this.kanaWidth(m, font))
-    const xs = spreadLabels(line.timings.map((t) => x((t.start + t.end) / 2)), widths, 1.5, bounds?.[0], bounds?.[1])
+    const { widths, xs } = this.places(line, x, font, bounds)
     const heights = line.voiced ? line.heights : moraHeights([], line.timings)
     const perSec = x(1) - x(0)
     const calm = reducedMotion()

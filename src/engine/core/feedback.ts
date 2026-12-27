@@ -36,6 +36,8 @@ export function feedback(e: Evidence): FeedbackNote[] {
   const { units, line } = e, fixes: Candidate[] = [], good: Candidate[] = [], M = units.length
   const add = (severity: FeedbackNote['severity'], weight: number, text: string, moraIndexes?: number[], token?: number) =>
     (severity === 'good' ? good : fixes).push({ severity, weight, text, ...(moraIndexes?.length ? { moraIndexes } : {}), token })
+  // Practising one word, "the line" would be the wrong name for it.
+  const words = line?.tokens.filter((t) => t.moraCount).length ?? 0, it = words === 1 ? 'word' : 'line'
   const shown = line ? spelling(line) : []
   const kana = (i: number) => shown[i], tokenOf = (i: number) => line!.morae[i].tokenIndex
   /** the word a mora belongs to, with a particle or ending when the mora sits there */
@@ -51,26 +53,26 @@ export function feedback(e: Evidence): FeedbackNote[] {
   const word = (i: number, j = i) => { const p = phraseOf(i), q = phraseOf(j); return spell(q[0] === p[0] && q.length > p.length ? q : p) }
 
   // ───────── The recording as a whole ─────────
-  if (e.wrongWords && e.cover > 0.3) add('fix', 100, 'The sounds in this recording do not match the line well. Listen again and check the words before working on the melody.')
+  if (e.wrongWords && e.cover > 0.3) add('fix', 100, `The sounds in this recording do not match the ${it} well. Listen again and check the ${it === 'word' ? 'kana' : 'words'} before working on the melody.`)
   if (e.named && e.cover < 0.9) {
     let from = -1, to = -1
     for (let i = 0; i < M; i++) if (!units[i].present) { let j = i; while (j + 1 < M && !units[j + 1].present) j++; if (j - i > to - from) { from = i; to = j } i = j }
     if (from >= 0 && to - from >= 1) {
       const idx = Array.from({ length: to - from + 1 }, (_, k) => from + k), part = spell(idx.slice(0, 8))
-      if (to === M - 1) add('fix', 90, `The recording stops before the end of the line. Keep going from ${part}.`, idx)
-      else if (from === 0) add('fix', 90, `The start of the line is missing. Begin with ${part}.`, idx)
+      if (to === M - 1) add('fix', 90, `The recording stops before the end of the ${it}. Keep going from ${part}.`, idx)
+      else if (from === 0) add('fix', 90, `The start of the ${it} is missing. Begin with ${part}.`, idx)
       else add('fix', 85, `${part} could not be heard in the recording.`, idx)
     }
   } else if (!e.named && e.cover < 0.85) add('fix', 90, 'Part of the line is missing from the recording. Say it through to the end.')
   if (e.clipShare > 0.04) add('tip', 38, 'The recording is a little distorted. Move back from the microphone or turn its level down.')
 
-  const flat = e.spread > 1.2 && e.ownSpread < Math.max(0.8, e.spread * 0.4) && Math.abs(e.rawGain) < 0.35
-  const upside = e.spread > 1.2 && e.rawGain <= -0.3
+  const flat = e.spread > 1.2 && e.ownSpread < Math.max(0.8, e.spread * 0.4) && M > 1 && Math.abs(e.rawGain) < 0.35
+  const upside = e.spread > 1.2 && M > 1 && e.rawGain <= -0.3
   if (!e.wrongWords) {
     if (Math.abs(e.key) > 0.8) add('fix', 82, `Your notes are ${e.key > 0 ? 'higher' : 'lower'} than the original all the way through. Listen for the first note and start from there.`)
-    if (upside) add('fix', 80, 'Your voice goes up where the original goes down, and down where it goes up. Hum the line once with the original before you say it.')
-    else if (flat) add('fix', 78, 'Your voice stays almost level through the line. Let it rise and fall as much as the original does.')
-    else if (e.parts.melody < 55 && e.bend < 0.6) add('fix', 57, 'Your voice rises and falls in other places than the original. Take the line in short pieces and copy one at a time.')
+    if (upside) add('fix', 80, `Your voice goes up where the original goes down, and down where it goes up. Hum the ${it} once with the original before you say it.`)
+    else if (flat) add('fix', 78, `Your voice stays almost level through the ${it}. Let it rise and fall as much as the original does.`)
+    else if (e.parts.melody < 55 && e.bend < 0.6) add('fix', 57, `Your voice rises and falls in other places than the original. ${M <= 6 ? 'Say it slowly together with the original once, kana by kana.' : 'Take the line in short pieces and copy one at a time.'}`)
     else if (e.rawGain < 0.62 && e.spread > 1.5 && e.bend > 0.75) add('tip', 40, 'You follow the shape of the melody, but with small steps. Make the high parts higher and the low parts lower.')
     else if (e.rawGain > 1.75 && e.bend > 0.8) add('tip', 25, 'You follow the shape of the melody with bigger steps than the original. A calmer voice would come closer.')
   }
@@ -100,7 +102,7 @@ export function feedback(e: Evidence): FeedbackNote[] {
       const { moraStart: a, moraCount: n } = line!.tokens[t], idx = Array.from({ length: n }, (_, k) => a + k).filter((i) => !Number.isNaN(units[i].delta))
       if (!idx.length || upside || flat) continue
       const d = idx.map((i) => units[i].delta), off = d.reduce((x, y) => x + y, 0) / d.length
-      if (Math.abs(off) > 2.6 * e.tol && d.every((x) => Math.sign(x) === Math.sign(off))) add('fix', 46 + Math.min(10, Math.abs(off)), `${n === 1 ? word(a) : spell(Array.from({ length: n }, (_, k) => a + k))} is too ${off > 0 ? 'high' : 'low'} compared with the words around it.`, idx, t)
+      if (words > 1 && Math.abs(off) > 2.6 * e.tol && d.every((x) => Math.sign(x) === Math.sign(off))) add('fix', 46 + Math.min(10, Math.abs(off)), `${n === 1 ? word(a) : spell(Array.from({ length: n }, (_, k) => a + k))} is too ${off > 0 ? 'high' : 'low'} compared with the words around it.`, idx, t)
     }
 
     // ───────── Length of sounds ─────────
@@ -137,11 +139,13 @@ export function feedback(e: Evidence): FeedbackNote[] {
     if (third[worst] > 1.2 * e.tol) add('fix', 50, `Your melody is furthest from the original ${['near the start', 'in the middle', 'near the end'][worst]} of the line.`)
   }
   if (!e.wrongWords) {
-    if (e.pace > 1.18) add('tip', 32 + Math.min(12, (e.pace - 1) * 20), 'You spoke more slowly than the original. Once the melody feels easy, try it a little faster.')
-    else if (e.pace < 0.85) add('tip', 32 + Math.min(12, (1 / e.pace - 1) * 20), 'You spoke faster than the original. Take a little more time.')
+    // The length of a kana or two says little about how fast someone speaks.
+    const loose = M <= 2 ? 1.35 : 1
+    if (e.pace > 1.18 * loose) add('tip', 32 + Math.min(12, (e.pace - 1) * 20), 'You spoke more slowly than the original. Once the melody feels easy, try it a little faster.')
+    else if (e.pace < 0.85 / loose) add('tip', 32 + Math.min(12, (1 / e.pace - 1) * 20), 'You spoke faster than the original. Take a little more time.')
     if (e.late !== undefined && Math.abs(e.late) > 0.2) add('tip', 36, e.late > 0 ? 'You came in after the original. Start together with it.' : 'You started before the original. Wait for its first sound.')
     if (!good.length && e.parts.melody >= 80) add('good', 1, 'Your melody follows the original closely.')
-    if (e.parts.rhythm >= 88 && e.cover > 0.9) add('good', good.length ? 1.5 : 1, 'Your rhythm matches the original.')
+    if (e.parts.rhythm >= 88 && e.cover > 0.9 && M > 1) add('good', good.length ? 1.5 : 1, 'Your rhythm matches the original.')
     if (!fixes.length && e.parts.melody >= 90 && e.parts.rhythm >= 85) add('good', 20, 'Very close to the original, in melody and rhythm.')
   }
 

@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import type { CurvePoint, LineText, TakeMeta } from '../../src/shared/types'
+import type { CurvePoint, LineText, MoraResult, TakeMeta, TakeResult } from '../../src/shared/types'
 import { findTakeOffset, fitLine, longestGap, moraHeights, spreadLabels, stRange, voicedRuns } from '../../src/renderer/src/lib/geometry'
 import { ankiFurigana, partMorae, splitMorae, writtenMorae } from '../../src/renderer/src/lib/kana'
 import { findYoutubeUrl, preselectSubtitles, shortSubtitleList } from '../../src/renderer/src/lib/youtube'
 import { clock, duration, message } from '../../src/renderer/src/lib/format'
+import { covers, decodeWav, isFinished, sameRange, sliceLine, sliceText, takesWith, takeToLine, trimRange, wordsInTake } from '../../src/renderer/src/lib/words'
+import { encodeWav } from '../../src/engine/core/wav'
+import type { LineData } from '../../src/renderer/src/studio/controller'
 import { byDay, daysBack, lineStats, streak, weakKana, weakPatterns } from '../../src/renderer/src/progress/stats'
 import { mergeCues, splitCue, timeOfChar } from '../../src/renderer/src/studio/LineEditor'
 
@@ -121,8 +124,105 @@ describe('progress', () => {
     expect(weakPatterns(takes).map((w) => w.label)).toEqual(['The first kana of a line'])
     expect(weakKana(takes.slice(0, 3))).toEqual([])
   })
+  it('keeps takes of single words out of what is said about lines', () => {
+    const word = (day: number, total: number, deltas: number[] = []): TakeMeta => ({ ...take(day, 'a', total, deltas), part: { from: 1, to: 1 } })
+    const day = [...byDay([word(0, 99), take(0, 'b', 60)]).values()][0]
+    expect(day).toMatchObject({ lines: 1, takes: 2, average: 60 })
+    expect([...byDay([word(0, 99)]).values()][0]).toMatchObject({ lines: 0, takes: 1, average: 0 })
+    expect(streak([word(0, 99)], now)).toBe(1)
+    expect(lineStats([word(0, 99), take(0, 'a', 60)])).toMatchObject([{ count: 1, best: 60 }])
+    const high = Array.from({ length: 8 }, () => word(0, 60, [2, 0, 0]))
+    expect(weakPatterns(high)).toEqual([])
+    expect(weakKana(high).map((w) => w.label)).toEqual(['か'])
+  })
   it('tracks the first and best score of a line', () => {
     expect(lineStats([take(0, 'a', 80), take(2, 'a', 50), take(1, 'a', 90)])[0]).toMatchObject({ count: 3, best: 90, first: 50 })
+  })
+})
+
+describe('picked words', () => {
+  // 今日は、いい天気。 one kana every 0.2 s from 10 s on; pitch falls 1 semitone per kana
+  const text = line([['今日', 'きょう', [['今日', 'きょう']]], ['は', 'わ', [['は']]], ['、', '', [['、']]], ['いい', 'いい', [['いい']]], ['天気', 'てんき', [['天気', 'てんき']]], ['。', '', [['。']]]])
+  const timings = text.morae.map((_, i) => ({ start: 10 + i * 0.2, end: 10.2 + i * 0.2 }))
+  const points = Array.from({ length: 161 }, (_, i) => ({ t: 10 + i / 100, st: 4 - Math.floor(i / 20) }))
+  const whole: LineData = {
+    cue: { id: 'c1', start: 10, end: 11.6, text: '今日は、いい天気。', words: [{ text: '今日は', start: 10, end: 10.6 }, { text: 'いい天気', start: 10.6, end: 11.6 }] },
+    text, kana: writtenMorae(text), timings, points, heights: moraHeights(points, timings), centreHz: 200, voiced: true, range: { lo: -6, hi: 6 }, settled: true,
+  }
+  it('puts a range in order and drops punctuation at its ends', () => {
+    expect(trimRange(text, { from: 9, to: 2 })).toEqual({ from: 3, to: 4 })
+    expect(trimRange(text, { from: 1, to: 3 })).toEqual({ from: 1, to: 3 })
+    expect(trimRange(text, { from: 2, to: 2 })).toBeNull()
+    expect(trimRange({ text: '', tokens: [], morae: [] }, { from: 0, to: 0 })).toBeNull()
+    expect([covers(undefined, { from: 0, to: 4 }), covers({ from: 1, to: 3 }, { from: 3, to: 3 }), covers({ from: 1, to: 3 }, { from: 3, to: 4 })]).toEqual([true, true, false])
+    expect([sameRange(null, null), sameRange(null, { from: 0, to: 0 })]).toEqual([true, false])
+  })
+  it('counts tokens and kana of the slice from zero', () => {
+    const s = sliceText(text, { from: 1, to: 4 })
+    expect(s.text).toBe('は、いい天気')
+    expect(s.tokens.map((t) => [t.moraStart, t.moraCount])).toEqual([[0, 1], [1, 0], [1, 2], [3, 3]])
+    expect(s.morae.map((m) => m.tokenIndex)).toEqual([0, 2, 2, 3, 3, 3])
+    expect(text.tokens[4].moraStart).toBe(5)
+  })
+  it('cuts the words out with a little room, centred on their own', () => {
+    const s = sliceLine(whole, { from: 3, to: 3 })!
+    expect(s.kana).toEqual(['い', 'い'])
+    expect(s.cue).toMatchObject({ id: 'c1', text: 'いい', words: [{ text: 'いい天気' }] })
+    expect(s.cue.start).toBeCloseTo(10.56)
+    expect(s.cue.end).toBeCloseTo(11.04)
+    expect(s.points[0].t).toBeGreaterThanOrEqual(s.cue.start)
+    expect(s.points.at(-1)!.t).toBeLessThanOrEqual(s.cue.end)
+    expect(s.heights[0] - s.heights[1]).toBeCloseTo(1)
+    expect(Math.abs(s.heights[0] + s.heights[1])).toBeLessThanOrEqual(1)
+    // the same pitch as before, only measured from another centre
+    expect(s.centreHz * 2 ** (s.heights[0] / 12)).toBeCloseTo(200 * 2 ** (whole.heights[3] / 12))
+    expect(s.range.hi - s.range.lo).toBeCloseTo(12)
+    expect(sliceLine(whole, { from: 0, to: 5 })!.cue).toMatchObject({ start: 10, end: 11.6 })
+    expect(sliceLine({ ...whole, timings: [] }, { from: 0, to: 0 })).toBeNull()
+  })
+  const result = (morae: MoraResult[]) => ({ morae }) as TakeResult
+  it('finds the words in a slow recording', () => {
+    const morae = timings.map((_, index): MoraResult => ({ index, verdict: index === 4 ? 'missed' : 'ok', ...(index === 4 ? {} : { takeStart: 1 + index * 0.5, takeEnd: 1.5 + index * 0.5 }) }))
+    const view = { line: whole, result: result(morae), offset: 1, rate: 1 }
+    expect(wordsInTake(view, { from: 4, to: 4 })).toEqual({ from: 3.5, to: 5 })
+    expect(wordsInTake(view, { from: 3, to: 3 })).toEqual({ from: 2.5, to: 3 })
+    const part = { from: 3, to: 4 }
+    const some = { line: sliceLine(whole, part)!, result: result(morae.slice(0, 5).map((m, index) => ({ ...m, index }))), offset: 1, rate: 1, part }
+    expect(wordsInTake(some, { from: 4, to: 4 })).toEqual({ from: 2, to: 3 })
+    expect(wordsInTake(some, { from: 1, to: 4 })).toBeNull()
+  })
+  it('falls back to the clock of the line, and says so when a word was not heard', () => {
+    const morae = timings.map((_, index): MoraResult => ({ index, verdict: index < 3 ? 'missed' : 'ok', deltaSec: 0.1 }))
+    const at = wordsInTake({ line: whole, result: result(morae), offset: 1, rate: 0.5 }, { from: 3, to: 3 })!
+    expect(at.from).toBeCloseTo(1 + 0.7 / 0.5)
+    expect(at.to).toBeCloseTo(1 + 0.7 / 0.5 + 0.8)
+    expect(wordsInTake({ line: whole, result: result(morae), offset: 1, rate: 1 }, { from: 0, to: 1 })).toBeNull()
+  })
+  it('follows the kana while a recording plays', () => {
+    const at = takeToLine(timings, [{ index: 0, verdict: 'ok', takeStart: 1, takeEnd: 2 }, { index: 2, verdict: 'ok', takeStart: 2.5, takeEnd: 3 }], 1)!
+    expect([0.5, 1.5, 2.5, 3, 3.5].map((t) => +at(t).toFixed(3))).toEqual([9.5, 10.1, 10.4, 10.6, 11.1])
+    expect(takeToLine(timings, [], 1)).toBeNull()
+  })
+  it('gives a short word time, and stops soon after it', () => {
+    const o = { lineSec: 0.2, longestPause: 0, words: true }
+    expect(isFinished({ ...o, spoken: 0.9, quiet: 0.7 })).toBe(false)
+    expect(isFinished({ ...o, spoken: 1.1, quiet: 0.85 })).toBe(true)
+    expect(isFinished({ ...o, spoken: 2.5, quiet: 0 })).toBe(false)
+    expect(isFinished({ ...o, spoken: 3.5, quiet: 0 })).toBe(true)
+    expect(isFinished({ lineSec: 3, longestPause: 1, words: false, spoken: 1.5, quiet: 2 })).toBe(false)
+  })
+  it('picks saved recordings that still fit the line', () => {
+    const t = (id: string, o: Partial<TakeMeta> = {}) => ({ id, cueId: 'c1', cueText: whole.cue.text, audioUrl: 'x', ...o }) as TakeMeta
+    const all = [t('silent', { audioUrl: undefined }), t('word', { part: { from: 4, to: 4 }, cueText: '天気' }), t('edited', { cueText: 'old' }), t('gone', { part: { from: 3, to: 9 }, cueText: 'いい' }), t('line'), t('other', { cueId: 'c2' })]
+    expect(takesWith(all, whole.cue, text, { from: 4, to: 4 }).map((x) => x.id)).toEqual(['word', 'line'])
+    expect(takesWith(all, whole.cue, text, { from: 3, to: 4 }).map((x) => x.id)).toEqual(['line'])
+  })
+  it('reads back what it saved', () => {
+    const r = decodeWav(encodeWav({ samples: new Float32Array([0, 0.5, -0.25]), sampleRate: 48000 }))
+    expect(r.sampleRate).toBe(48000)
+    expect(r.peak).toBeCloseTo(0.5, 3)
+    expect([...r.samples].map((v) => +v.toFixed(3))).toEqual([0, 0.5, -0.25])
+    expect(() => decodeWav(new ArrayBuffer(8))).toThrow('damaged')
   })
 })
 

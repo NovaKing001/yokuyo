@@ -35,6 +35,16 @@ describe('text', () => {
     expect(numberToKana('10000')).toBe('いちまん'); expect(numberToKana('3.5')).toBe('さんてんご'); expect(numberToKana('007')).toBe('ぜろぜろなな')
     expect(withCounter('8', '回', 'カイ')).toBe('はっかい'); expect(withCounter('三', '本', 'ホン')).toBe('さんぼん'); expect(withCounter('20', '日', 'ニチ')).toBe('はつか')
   })
+  it('reads digits mixed with 千, 万 and 億', async () => {
+    const want: Record<string, string> = {
+      '1万': 'いちまん', '１万': 'いちまん', '10万': 'じゅうまん', '3千': 'さんぜん', '1億': 'いちおく', '2万5千': 'にまんごせん', '1万5,000': 'いちまんごせん', '100万': 'ひゃくまん', '1兆': 'いっちょう',
+      '1千': 'いっせん', '1千万': 'いっせんまん', '一千': 'いっせん', '2万1千': 'にまんいっせん', '1000': 'せん', '千': 'せん', '11000': 'いちまんせん',
+      '1.5万': 'いってんごまん', '2.5億': 'にてんごおく', '1.5': 'いってんご', '0.5': 'ぜろてんご', '0': 'ぜろ', '8,800': 'はっせんはっぴゃく', '2024': 'にせんにじゅうよん',
+    }
+    for (const [s, k] of Object.entries(want)) expect(numberToKana(s), s).toBe(k)
+    const lines: Record<string, string> = { '1万円しません': 'いちまんえんしません', '１万円': 'いちまんえん', '3万人': 'さんまんにん', '1千円': 'いっせんえん', '千円': 'せんえん', '2万5千円': 'にまんごせんえん', '1.5万円': 'いってんごまんえん', '1億円': 'いちおくえん', '3千本': 'さんぜんぼん', '10万回': 'じゅうまんかい' }
+    for (const [s, k] of Object.entries(lines)) expect(await kana(s), s).toBe(k)
+  })
   it('survives anything', async () => {
     for (const s of ['', ' ', '\n', '😀', '♪〜 (笑) ... --- ★', 'ｱｲｳ', 'YouTubeのAPIとWi-Fi', '鬱蒼とした森', '「え？」\n「うん」', '100%OFF!!', '𠮷野家', 'っ', 'ーー', 'a'.repeat(300)]) {
       const l = await line(s)

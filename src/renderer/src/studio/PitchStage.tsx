@@ -1,29 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
-import type { MoraResult } from '@shared/types'
 import { Ear, Mic, Timer } from 'lucide-react'
 import { Button, Progress, Segmented } from '@/components/ui'
 import { onThemeChange } from '@/lib/theme'
 import { useLocal } from '@/lib/hooks'
+import { describeMora } from '@/lib/wordgraph'
 import { useApp } from '@/store/app'
 import { useController, useStudio } from './context'
 import { StageRenderer } from './stage'
 import type { Hit } from './stage'
+import { WordGraph, useYours } from './WordGraph'
+import type { TakesShown } from './WordGraph'
+import { PickBar, isStill, useWholeLine } from './WordPick'
 
-export function describeMora(kana: string, m: MoraResult | undefined): string {
-  if (!m) return kana
-  const st = m.deltaSt === undefined ? null : Math.abs(m.deltaSt).toFixed(1)
-  const ms = m.deltaSec === undefined ? null : Math.round(Math.abs(m.deltaSec) * 1000)
-  switch (m.verdict) {
-    case 'great': return 'Matches the original'
-    case 'ok': return 'Close to the original'
-    case 'high': return st ? `${st} semitones too high` : 'Too high'
-    case 'low': return st ? `${st} semitones too low` : 'Too low'
-    case 'early': return ms ? `${ms} ms too early` : 'Too early'
-    case 'late': return ms ? `${ms} ms too late` : 'Too late'
-    case 'missed': return 'Not heard in your recording'
-    case 'unscored': return 'Not graded: the original has no clear pitch here'
-  }
-}
+export type StageView = 'curve' | 'words'
 
 function Status() {
   const c = useController()
@@ -52,7 +41,7 @@ function Status() {
   )
 }
 
-export function PitchStage() {
+export function PitchStage({ view, setView }: { view: StageView; setView: (v: StageView) => void }) {
   const c = useController()
   const canvas = useRef<HTMLCanvasElement>(null)
   const wrap = useRef<HTMLDivElement>(null)
@@ -64,8 +53,19 @@ export function PitchStage() {
   const phase = useStudio((s) => s.phase)
   const mora = useStudio((s) => s.mora)
   const timing = useStudio((s) => s.timing)
+  const hearing = useStudio((s) => s.hearing)
   const cuesState = useStudio((s) => s.cuesState)
   const mode = useApp((s) => s.settings.mode)
+  const whole = useWholeLine()
+  const pick = useStudio((s) => s.pick)
+  const still = isStill(phase)
+  // While you listen and speak the curve is on: it draws your voice live.
+  const graph = view === 'words' && still && !!whole?.text && whole.kana.length > 0
+  const curve = useRef(!graph)
+  curve.current = !graph
+  const [shown, setShown] = useLocal<TakesShown>('yokuyo.takesShown', 'last')
+  const saved = useYours(whole, 'all').count
+  const [knowsWords, setKnowsWords] = useLocal('yokuyo.wordHint', false)
   const [knowsHeadphones, setKnowsHeadphones] = useLocal('yokuyo.headphones', false)
 
   useEffect(() => {
@@ -98,7 +98,7 @@ export function PitchStage() {
     const offTheme = onThemeChange(() => { r.readColors(); kick() })
     const el = wrap.current!
     const pan = (dx: number) => {
-      if (r.maxPan <= 1) return false
+      if (r.maxPan <= 1 || !curve.current) return false
       r.pan = Math.min(r.maxPan, Math.max(0, r.pan + dx))
       kick()
       return true
@@ -120,6 +120,10 @@ export function PitchStage() {
     }
   }, [c])
 
+  // Picking a word once shows the hint has done its work.
+  useEffect(() => { if (pick && !knowsWords) setKnowsWords(true) }, [pick]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const headphones = mode === 'karaoke' && !knowsHeadphones && phase === 'idle' && cuesState === 'ready'
   const shownLine = take?.line ?? line
   const morae = shownLine?.kana ?? []
   const graded = phase === 'result' && take && !take.result.problem ? take.result.morae : null
@@ -129,29 +133,52 @@ export function PitchStage() {
     : 'Pitch stage'
 
   return (
-    <div className={`stage ${hits.canPan ? 'can-pan' : ''}`} ref={wrap}>
-      <canvas ref={canvas} role="img" aria-label={label} />
-      <div className="stage-kana" role="group" aria-label="Kana of this line">
+    <div className={`stage ${hits.canPan && !graph ? 'can-pan' : ''}`} ref={wrap}>
+      <canvas ref={canvas} role="img" aria-label={label} hidden={graph} />
+      {graph && <WordGraph line={whole} shown={shown} />}
+      {!graph && <div className="stage-kana" role="group" aria-label="Kana of this line">
         {hits.list.map((h) => (
           <button key={h.index} type="button" className="kana-hit" style={{ left: h.x, top: h.y, width: h.w, height: h.h }}
             aria-label={`${morae[h.index]}: ${graded ? describeMora('', graded[h.index]) : 'hear it'}`}
             data-tip={graded ? describeMora('', graded[h.index]) : undefined}
             onClick={() => c.hearMora(h.index)} />
         ))}
-      </div>
-      {picked && graded && (
+      </div>}
+      {!graph && picked && graded && (
         <div className="mora-note" style={{ left: Math.min(Math.max(picked.x + picked.w / 2, 120), (wrap.current?.clientWidth ?? 9999) - 120), top: picked.y + picked.h + 90 > (wrap.current?.clientHeight ?? 0) ? Math.max(6, picked.y - 50) : picked.y + picked.h + 6 }}>
           <b lang="ja">{morae[mora!]}</b>{describeMora('', graded[mora!])}
         </div>
       )}
-      <Status />
-      {graded && (
-        <div className="stage-timing">
-          <Segmented label="Timing of your curve" value={timing} onChange={(v) => c.setTiming(v)} options={[
-            { value: 'aligned', label: 'Lined up', tip: 'Your curve moved so each kana sits under the original' },
-            { value: 'raw', label: 'As spoken', tip: 'Your curve with your own timing' }]} />
+      <div className="stage-foot">
+        <div className="stage-left">
+          {pick && still && whole ? <PickBar line={whole} pick={pick} /> : <Status />}
+          {headphones ? (
+            <div className="stage-tip">
+              <span>Wear headphones for this. Otherwise the microphone hears the original too, and you would be graded on it.</span>
+              <Button variant="plain" onClick={() => setKnowsHeadphones(true)}>Got it</Button>
+            </div>
+          ) : !knowsWords && !pick && !hearing && phase === 'idle' && !!whole?.text && (
+            <div className="stage-tip">
+              <span>Click a word to hear it or practise just that part.</span>
+              <Button variant="plain" onClick={() => setKnowsWords(true)}>Got it</Button>
+            </div>
+          )}
         </div>
-      )}
+        {still && !!whole?.text && (
+          <div className="stage-tools">
+            {graph ? saved > 1 && (
+              <Segmented label="Which of your takes" value={shown} onChange={setShown} options={[
+                { value: 'last', label: take && phase === 'result' ? 'This take' : 'Last take' },
+                { value: 'all', label: 'All takes', tip: `The middle of your ${saved} takes of this line` }]} />
+            ) : graded && <Segmented label="Timing of your curve" value={timing} onChange={(v) => c.setTiming(v)} options={[
+              { value: 'aligned', label: 'Lined up', tip: 'Your curve moved so each kana sits under the original' },
+              { value: 'raw', label: 'As spoken', tip: 'Your curve with your own timing' }]} />}
+            <Segmented label="View" value={view} onChange={setView} options={[
+              { value: 'curve', label: 'Curve', tip: 'The melody as it flows' },
+              { value: 'words', label: 'By word', tip: 'The height of each kana, word by word' }]} />
+          </div>
+        )}
+      </div>
       {analysis.status === 'running' && (
         <div className="stage-analysis" role="status">
           <span>Reading the pitch of the original, {Math.round(analysis.fraction * 100)}%</span>
@@ -168,12 +195,6 @@ export function PitchStage() {
         <div className="stage-message"><p><strong>No voice found in this line</strong>It may be music, noise or a whisper. Try the next line, or shift the subtitles if they are out of step.</p></div>
       )}
       {cuesState === 'none' && analysis.status !== 'error' && <div className="stage-message"><p>Once the sound is cut into phrases, the melody of each one appears here.</p></div>}
-      {mode === 'karaoke' && !knowsHeadphones && phase === 'idle' && cuesState === 'ready' && (
-        <div className="stage-tip">
-          <span>Wear headphones for this. Otherwise the microphone hears the original too, and you would be graded on it.</span>
-          <Button variant="plain" onClick={() => setKnowsHeadphones(true)}>Got it</Button>
-        </div>
-      )}
     </div>
   )
 }

@@ -80,6 +80,9 @@ export function alignLine(line: LineText, map: PhoneMap, words?: CueWord[]): Ali
       if (i === M - 1 || br[i]) pause(i)
     })
     const S = states.length, NEG = -1e12
+    // cumulative: lifts the first and last 60 ms to a neutral score where they don't sound like silence
+    const rest = new Float64Array(T + 1), quietFit = emission(SIL)
+    for (let t = 0; t < T; t++) rest[t + 1] = rest[t] + (t < 8 || t >= T - 8 ? Math.max(0, EMIT * 0.3 - (quietFit[t + 1] - quietFit[t])) : 0)
     let prev = new Float64Array(T + 1).fill(NEG)
     prev[0] = 0
     const back: Int32Array[] = []
@@ -87,11 +90,13 @@ export function alignLine(line: LineText, map: PhoneMap, words?: CueWord[]): Ali
       const st = states[s], cur = new Float64Array(T + 1).fill(NEG), bk = new Int32Array(T + 1), e = emission(st.cls)
       if (st.pause) {
         const edge = st.mora < 0 || st.mora === M - 1, cost = edge ? 0 : br[st.mora] === 2 ? 0.5 : 5
+        // A few words cut out of a line have a little of their neighbours at both ends, which is neither theirs nor silence.
+        const spare = edge && M <= 6, em = (t: number) => e[t] + (spare ? rest[t] : 0)
         let run = NEG, from = 0
         for (let t = 0; t <= T; t++) {
           // skipping the pause, or staying in it; short pauses are unlikely
-          if (t > 0) { const v = prev[t - 1] - cost - e[t - 1]; if (v > run) { run = v; from = t - 1 } }
-          const stay = run + e[t] - (t - from < 5 ? 1 : 0)
+          if (t > 0) { const v = prev[t - 1] - cost - em(t - 1); if (v > run) { run = v; from = t - 1 } }
+          const stay = run + em(t) - (t - from < 5 && !spare ? 1 : 0)
           if (stay > prev[t]) { cur[t] = stay; bk[t] = from } else { cur[t] = prev[t]; bk[t] = t }
         }
       } else {

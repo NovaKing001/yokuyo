@@ -69,6 +69,9 @@ export function ResultPanel({ take }: { take: TakeView }) {
   const hearing = useStudio((s) => s.hearing)
   const fromKaraoke = useStudio((s) => take.mode === 'karaoke' && s.karaoke.size > 0)
   const { result } = take
+  const part = take.part && (
+    <p className="result-part">You practised <b lang="ja">{take.cue.text.replace(/[\s、。，．]+$/, '')}</b><Button variant="plain" onClick={() => c.pickWords(null)}>Back to the whole line</Button></p>
+  )
   const heading = useRef<HTMLHeadingElement>(null)
   if (result.problem) {
     const [title, help] = PROBLEM[result.problem]
@@ -76,6 +79,7 @@ export function ResultPanel({ take }: { take: TakeView }) {
       <aside className="result" aria-label="Result">
         <h2 className="result-problem">{title}</h2>
         <p>{help}</p>
+        {part}
         <div className="result-listen">
           <Button data-on={hearing === 'yours'} onClick={() => c.hear('yours')} keys="S" tip="Play your recording"><Mic size={16} aria-hidden />Hear yours</Button>
         </div>
@@ -88,6 +92,7 @@ export function ResultPanel({ take }: { take: TakeView }) {
         <h2 ref={heading} className="result-total" aria-label={`${Math.round(result.total)} out of 100, grade ${result.grade}`}><CountUp to={result.total} run={take.createdAt} /></h2>
         <p className="result-grade"><b>{result.grade}</b>{GRADE_WORD[result.grade]}</p>
       </div>
+      {part}
       <dl className="parts">
         {PARTS.map(([key, name, meaning]) => (
           <div key={key} data-tip={`${name}: ${meaning}`}>

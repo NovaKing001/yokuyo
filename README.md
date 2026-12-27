@@ -20,6 +20,9 @@ Needs Node 22 or newer. ffmpeg comes with the app; yt-dlp is downloaded on the f
 - **Speak along**: you talk over the original while lines roll by, and each one is graded. Use headphones,
   or the microphone will hear the original too.
 
+Pick words to work on just that part of a line: click a word to hear it, Shift+click or drag for more, then
+press R. **By word** (G) shows one dot per kana for the original and for you, for one take or the middle of all.
+
 ## How the grade works
 
 - **Melody (55%)** compares the shape of your pitch with the original, each relative to the speaker's own
@@ -32,7 +35,7 @@ Loud music or people talking over each other make the original's pitch curve les
 
 ## Shortcuts
 
-Space play, R record, ←/→ previous/next line, A original, S yours, D both, L loop, [ ] speed, F focus, ? all of them.
+Space play, R record, ←/→ previous/next line, A original, S yours, D both, L loop, [ ] speed, F focus, G by word, M mute, ↑/↓ volume, ? all of them.
 
 ## Where things are
 

@@ -10,6 +10,16 @@ import { atomicWrite, serial } from './store'
 type Stored = Omit<TakeMeta, 'audioUrl'> & { audio?: boolean }
 const ID = /^[0-9a-f-]{36}$/
 
+/** The newer details of a take; anything malformed is left out rather than kept. */
+function details({ part, rate, offset }: Partial<Stored>): Pick<Stored, 'part' | 'rate' | 'offset'> {
+  const index = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0
+  return {
+    ...(part && index(part.from) && index(part.to) && part.from <= part.to ? { part: { from: part.from, to: part.to } } : {}),
+    ...(Number.isFinite(rate) && rate! > 0 ? { rate } : {}),
+    ...(Number.isFinite(offset) ? { offset } : {}),
+  }
+}
+
 /** One line of JSON per take: adding is cheap, and a damaged line costs only itself. */
 export class Takes {
   private all: Stored[] = []
@@ -22,8 +32,8 @@ export class Takes {
     const text = await readFile(this.log, 'utf8').catch(() => '')
     this.all = text.split('\n').flatMap((line) => {
       try {
-        const t = JSON.parse(line) as Stored
-        return ID.test(t.id) && typeof t.mediaId === 'string' && Number.isFinite(t.total) ? [t] : []
+        const { part, rate, offset, ...t } = JSON.parse(line) as Stored
+        return ID.test(t.id) && typeof t.mediaId === 'string' && Number.isFinite(t.total) ? [{ ...t, ...details({ part, rate, offset }) }] : []
       } catch {
         return []
       }
@@ -40,7 +50,7 @@ export class Takes {
   async save(meta: Omit<TakeMeta, 'id' | 'audioUrl' | 'createdAt'>, wav: ArrayBuffer | null): Promise<TakeMeta> {
     const { mediaId, cueId, cueText, cueStart, cueEnd, mode, total, grade, parts, morae } = meta
     if (!Number.isFinite(total)) throw new UserError("This take has no grade, so it wasn't saved.")
-    const take: Stored = { id: randomUUID(), mediaId, cueId, cueText, cueStart, cueEnd, mode, total, grade, parts, morae, createdAt: Date.now() }
+    const take: Stored = { id: randomUUID(), mediaId, cueId, cueText, cueStart, cueEnd, mode, total, grade, parts, morae, ...details(meta), createdAt: Date.now() }
     await mkdir(this.dir, { recursive: true })
     if (wav?.byteLength) {
       const bytes = new Uint8Array(wav)
@@ -67,7 +77,8 @@ export class Takes {
     for (const t of this.all) {
       if (t.mediaId !== mediaId) continue
       takeCount++
-      bestScore = Math.max(bestScore ?? 0, t.total)
+      // One good word says little about the whole line.
+      if (!t.part) bestScore = Math.max(bestScore ?? 0, t.total)
     }
     return { takeCount, bestScore }
   }

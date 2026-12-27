@@ -142,6 +142,9 @@ export interface Settings {
   songMode: boolean
   mode: PracticeMode
   playbackRate: number
+  /** loudness of the original everywhere, 0..1 */
+  volume: number
+  muted: boolean
   /** volume of the original while you speak in karaoke mode, 0..1 */
   guideVolume: number
   repeatOriginal: number
@@ -210,6 +213,8 @@ export interface TextToken {
   moraCount: number
 }
 export interface LineText { text: string; tokens: TextToken[]; morae: Mora[] }
+/** Neighbouring words of a line, as token indexes, both included. */
+export interface WordRange { from: number; to: number }
 export interface MoraTiming { start: number; end: number }
 
 // ───────────── Scoring ─────────────
@@ -223,6 +228,9 @@ export interface MoraResult {
   deltaSt?: number
   /** yours minus original, seconds */
   deltaSec?: number
+  /** where this kana really sits in the recording, seconds from its first sample; absent when not heard */
+  takeStart?: number
+  takeEnd?: number
   verdict: MoraVerdict
 }
 export interface CurvePoint { t: number; st: number | null }
@@ -262,6 +270,13 @@ export interface TakeMeta {
   /** semitone deltas by kana, for the weak-spots view */
   morae: { kana: string; score?: number; deltaSt?: number }[]
   createdAt: number
+  /** set when only some words of the line were practised: the first and last token, counted in the whole line.
+   *  cueId stays the line's id; cueText, cueStart, cueEnd and morae describe just those words */
+  part?: WordRange
+  /** playbackRate of the original during this take; absent in takes from before 1.2 */
+  rate?: number
+  /** seconds into the recording where the line starts; absent in takes from before 1.2 */
+  offset?: number
   /** media:// URL when the recording was kept */
   audioUrl?: string
 }

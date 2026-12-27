@@ -1,19 +1,45 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Eye, Keyboard, Maximize2, Mic, MicOff, Minimize2, Minus, Pause, Play, Plus, Repeat, Square } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Eye, Keyboard, Maximize2, Mic, MicOff, Minimize2, Minus, Pause, Play, Plus, Repeat, Square, Volume1, Volume2, VolumeX } from 'lucide-react'
 import type { PracticeMode } from '@shared/types'
 import { Button, IconButton, Popover, Segmented, Select, Slider, Switch } from '@/components/ui'
 import { MicMeter } from '@/components/MicMeter'
 import { engine } from '@/lib/engine'
 import { clock, plural } from '@/lib/format'
 import { MIC_HELP } from '@/lib/mic'
+import { pickCount } from '@/lib/wordgraph'
+import { sameRange } from '@/lib/words'
 import { useApp } from '@/store/app'
 import { useController, useStudio } from './context'
+import { useWholeLine } from './WordPick'
 
 export const RATES = [0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1, 1.1, 1.25]
 export function stepRate(d: 1 | -1) {
   const { settings, set } = useApp.getState()
   const at = RATES.reduce((best, r, i) => (Math.abs(r - settings.playbackRate) < Math.abs(RATES[best] - settings.playbackRate) ? i : best), 0)
   void set({ playbackRate: RATES[Math.min(RATES.length - 1, Math.max(0, at + d))] })
+}
+
+export function stepVolume(d: 1 | -1) {
+  const { settings: s, set } = useApp.getState()
+  // Louder brings a muted original back as it was.
+  if (s.muted) return void (d > 0 && set({ muted: false }))
+  void set({ volume: Math.min(1, Math.max(0, Math.round(s.volume * 20 + d * 2) / 20)) })
+}
+export function toggleMute() {
+  const { settings: s, set } = useApp.getState()
+  void set(s.volume === 0 ? { volume: 0.5, muted: false } : { muted: !s.muted })
+}
+function Volume() {
+  const { volume, muted } = useApp((s) => s.settings)
+  const set = useApp((s) => s.set)
+  const now = muted ? 0 : volume
+  const Icon = now === 0 ? VolumeX : now < 0.5 ? Volume1 : Volume2
+  return (
+    <div className="volume" role="group" aria-label="Volume of the original">
+      <IconButton label={now === 0 ? 'Sound of the original is off' : 'Mute the original'} keys="M" onClick={toggleMute}><Icon size={20} /></IconButton>
+      <div data-tip={`Volume of the original, ${Math.round(now * 100)}%`}><Slider hideLabel label="Volume of the original" min={0} max={1} step={0.05} value={now} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set({ volume: v, muted: false })} /></div>
+    </div>
+  )
 }
 
 const MODES: Record<PracticeMode, [string, string]> = {
@@ -63,7 +89,7 @@ export function ViewMenu() {
               <Switch label="Move on by itself" hint="Goes to the next line after a B or better" checked={s.autoAdvance} onChange={(v) => set({ autoAdvance: v })} />
             </>
           ) : (
-            <Slider label="Volume of the original" min={0} max={1} step={0.05} value={s.guideVolume} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set({ guideVolume: v })} />
+            <Slider label="Original while I speak" min={0} max={1} step={0.05} value={s.guideVolume} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set({ guideVolume: v })} />
           )}
         </div>
       )}
@@ -146,6 +172,10 @@ export function Transport() {
   const none = useStudio((s) => s.cuesState === 'none')
   const finding = useStudio((s) => s.finding)
   const counting = useStudio((s) => s.phase === 'ready' && s.countIn > 0)
+  const line = useWholeLine()
+  const pick = useStudio((s) => s.pick)
+  const part = useStudio((s) => s.take?.part)
+  const words = pick && line?.text ? (pickCount(line.text, pick) > 1 ? 'Practise these words' : 'Practise this word') : null
   const busy = phase === 'scoring' || phase === 'finishing' || (phase === 'ready' && !counting)
   const [label, icon] =
     phase === 'recording' ? ['Stop', <Square key="i" size={17} fill="currentColor" aria-hidden />]
@@ -154,6 +184,7 @@ export function Transport() {
           : phase === 'scoring' || phase === 'finishing' ? ['Grading', <Mic key="i" size={19} aria-hidden />]
             : phase === 'countin' ? ['Cancel', <Square key="i" size={17} fill="currentColor" aria-hidden />]
               : phase === 'karaoke' ? ['Finish', <Square key="i" size={17} fill="currentColor" aria-hidden />]
+                : words ? [phase === 'result' && sameRange(part, pick) ? 'Try again' : words, <Mic key="i" size={19} aria-hidden />]
                 : phase === 'result' ? [mode === 'karaoke' ? 'Speak along from here' : 'Try again', <Mic key="i" size={19} aria-hidden />]
                   : mode === 'karaoke' ? [phase === 'summary' ? 'Speak along again' : 'Start speaking along', <Mic key="i" size={19} aria-hidden />]
                     : ['Practise this line', <Mic key="i" size={19} aria-hidden />]
@@ -163,7 +194,7 @@ export function Transport() {
         <IconButton label="Previous line" keys="←" disabled={index <= 0} onClick={() => c.step(-1)}><ChevronLeft size={22} /></IconButton>
         <IconButton label={playing ? 'Pause' : 'Play'} keys="Space" className="play-btn" onClick={() => c.togglePlay()}>{playing ? <Pause size={21} fill="currentColor" strokeWidth={0} /> : <Play size={21} fill="currentColor" strokeWidth={0} />}</IconButton>
         <IconButton label="Next line" keys="→" disabled={index >= count - 1} onClick={() => c.step(1)}><ChevronRight size={22} /></IconButton>
-        <IconButton label="Loop this line" keys="L" pressed={loop} disabled={!count} onClick={() => c.toggleLoop()}><Repeat size={18} /></IconButton>
+        <IconButton label={pick ? 'Loop the picked words' : 'Loop this line'} keys="L" pressed={loop} disabled={!count} onClick={() => c.toggleLoop()}><Repeat size={18} /></IconButton>
         <div className="rate" role="group" aria-label="Speed">
           <IconButton label="Slower" keys="[" disabled={rate <= RATES[0]} onClick={() => stepRate(-1)}><Minus size={16} /></IconButton>
           <button type="button" className="rate-now" data-tip="Back to normal speed" onClick={() => useApp.getState().set({ playbackRate: 1 })}>{rate}×</button>
@@ -178,7 +209,7 @@ export function Transport() {
           <Button variant="solid" className={`next-btn ${advancing ? 'is-advancing' : ''}`} keys="N" tip={advancing ? 'Starts by itself in a moment' : 'Next line'} onClick={() => c.nextAndPractise()}>Next line</Button>
         )}
       </div>
-      <div className="transport-side transport-right"><MicControl /></div>
+      <div className="transport-side transport-right"><Volume /><MicControl /></div>
     </div>
   )
 }

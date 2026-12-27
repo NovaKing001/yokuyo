@@ -5,18 +5,21 @@ import { dialogOpen, isTyping, useLocal } from '@/lib/hooks'
 import { useApp } from '@/store/app'
 import { StudioController } from './controller'
 import { StudioContext, useController, useStudio } from './context'
-import { FocusButton, KeysButton, ModeSwitch, Timeline, Transport, ViewMenu, stepRate } from './Controls'
+import { FocusButton, KeysButton, ModeSwitch, Timeline, Transport, ViewMenu, stepRate, stepVolume, toggleMute } from './Controls'
 import { LineEditor } from './LineEditor'
 import { Lyric } from './Lyric'
 import { PitchStage } from './PitchStage'
+import type { StageView } from './PitchStage'
 import { KaraokeSummary, ResultPanel } from './ResultPanel'
 import { SubtitlesDialog } from './Subtitles'
 import { Transcript } from './Transcript'
+import { isStill, letGo } from './WordPick'
 
 const KEYS: [string, string][] = [
   ['Space', 'Play or pause'], ['R', 'Practise, stop, or try again'], ['←  →', 'Previous or next line'], ['N', 'Practise the next line'],
   ['A', 'Hear the original'], ['S', 'Hear yours'], ['D', 'Hear both, back to back'],
-  ['L', 'Loop this line'], ['[  ]', 'Slower or faster'], ['E', 'Edit this line'], ['F', 'Only the stage'], ['Esc', 'Stop'], ['?', 'This list'],
+  ['L', 'Loop this line or the picked words'], ['[  ]', 'Slower or faster'], ['↑  ↓', 'Original louder or quieter'], ['M', 'Mute the original'],
+  ['G', 'Curve, or word by word'], ['E', 'Edit this line'], ['F', 'Only the stage'], ['Esc', 'Stop, or let go of the picked words'], ['?', 'This list'],
 ]
 
 function VideoPane() {
@@ -44,20 +47,22 @@ function StudioView() {
   const phase = useStudio((s) => s.phase)
   const [focus, setFocus] = useLocal('yokuyo.focus', false)
   const [split, setSplit] = useLocal('yokuyo.split', 0.36)
+  const [view, setView] = useLocal<StageView>('yokuyo.stageView', 'curve')
   const [sheet, setSheet] = useState<'subs' | 'edit' | 'keys' | null>(null)
   const body = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (isTyping(e.target) || dialogOpen() || e.ctrlKey || e.metaKey || e.altKey) return
-      if (e.key === 'Escape') return void c.cancel()
+      if (e.key === 'Escape') return void (c.s.pick && isStill(c.s.phase) ? letGo(c) : c.cancel())
       // Let a focused button or option do its own thing with Space and arrows.
       const el = e.target as HTMLElement
       if (e.key === ' ' && el.matches?.('button, summary, input') && el.matches(':focus-visible')) return
       if (e.key.startsWith('Arrow') && el.matches?.('input[type=radio], input[type=range]:not(.timeline input), [role=separator]')) return
       const act: Record<string, () => void> = {
         ' ': () => c.togglePlay(), r: () => c.main(), n: () => void c.nextAndPractise(),
-        ArrowLeft: () => c.step(-1), ArrowRight: () => c.step(1),
+        ArrowLeft: () => c.step(-1), ArrowRight: () => c.step(1), ArrowUp: () => stepVolume(1), ArrowDown: () => stepVolume(-1),
+        m: toggleMute, g: () => setView(view === 'words' ? 'curve' : 'words'),
         a: () => void c.hear('original'), s: () => void c.hear('yours'), d: () => void c.hear('both'),
         l: () => c.toggleLoop(), '[': () => stepRate(-1), ']': () => stepRate(1),
         e: () => { if (c.s.cues.length) { c.cancel(); setSheet('edit') } }, f: () => setFocus(!focus), '?': () => setSheet('keys'),
@@ -69,7 +74,7 @@ function StudioView() {
     }
     addEventListener('keydown', down)
     return () => removeEventListener('keydown', down)
-  }, [c, focus, setFocus])
+  }, [c, focus, setFocus, view, setView])
 
   if (loadError) {
     return <main className="crash"><h1>This can’t be opened</h1><p>{loadError}</p><Button variant="solid" onClick={() => go({ name: 'library' })}>Go to the library</Button></main>
@@ -113,7 +118,7 @@ function StudioView() {
         )}
         <section className={`studio-stage ${panel ? 'has-panel' : ''}`} aria-label="Stage">
           <div className="stage-head"><Lyric onEdit={() => { c.cancel(); setSheet('edit') }} /><ModeSwitch /></div>
-          <PitchStage />
+          <PitchStage view={view} setView={setView} />
           {panel}
         </section>
       </div>
