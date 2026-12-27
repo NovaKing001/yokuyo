@@ -140,6 +140,12 @@ kbd { display: inline-block; min-width: 1.6em; padding: 0 0.4em; border-radius: 
 
 .top-nav { flex: none; display: flex; align-items: center; gap: 2.5rem; padding: 0.9rem 2.5rem; }
 .brand { display: flex; align-items: center; gap: 0.7rem; padding: 0.2rem 0.4rem; margin-left: -0.4rem; border: 0; background: none; font-size: 1.15rem; font-weight: 900; }
+.pat-heiban { --pat: var(--heiban); }
+.pat-atamadaka { --pat: var(--atamadaka); }
+.pat-nakadaka { --pat: var(--nakadaka); }
+.pat-odaka { --pat: var(--odaka); }
+.pattern-name { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--pat); font-size: var(--size-2); font-weight: 700; white-space: nowrap; }
+.pattern-name i { width: 0.7rem; height: 0.7rem; border-radius: 3px; background: var(--pat); }
 .logo { display: inline-flex; font-size: 1.5rem; line-height: 1; font-weight: 900; }
 .logo-down { transform: translateY(0.2em); color: var(--original-text); }
 .logo-up { transform: translateY(-0.12em); color: var(--voice-text); }

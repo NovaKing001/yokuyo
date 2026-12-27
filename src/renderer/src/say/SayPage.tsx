@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Trash2 } from 'lucide-react'
-import type { MediaItem, VoiceSentence } from '@shared/types'
-import { MAX_TEXT, VOICES, voiceName, voiceStyle } from '@shared/voices'
+import type { LineText, MediaItem, VoiceSentence } from '@shared/types'
+import { MAX_TEXT, VOICES, saidPhrase, voiceName, voiceStyle } from '@shared/voices'
+import { asSaid } from '@engine/text/said'
+import { PatternName } from '@/components/PatternName'
 import { Button, IconButton, Select } from '@/components/ui'
 import { ago, message, plural } from '@/lib/format'
 import { useLocal } from '@/lib/hooks'
 import { isHigh } from '@/lib/lessons'
+import { engine } from '@/lib/engine'
+import { moraPatterns, wordPatterns } from '@/lib/patterns'
 import { useApp } from '@/store/app'
 import { VoiceSetup } from './VoiceSetup'
 
@@ -13,6 +17,20 @@ const IDEAS = ['今日はいい天気ですね。', 'すみません、トイレ
 
 /** The reading of the voice. A click on a kana puts the fall right after it; another click on the same one takes it away. */
 function Reading({ sentences, accents, onChange }: { sentences: VoiceSentence[]; accents: number[][]; onChange: (a: number[][]) => void }) {
+  // the words come from the dictionary, their accents from the voice
+  const [texts, setTexts] = useState<Map<string, LineText>>(new Map())
+  useEffect(() => {
+    let live = true
+    Promise.all(sentences.map(async (s) => [s.text, await engine.analyzeText(s.text)] as const)).then((all) => { if (live) setTexts(new Map(all)) }, () => {})
+    return () => { live = false }
+  }, [sentences])
+  const lines = useMemo(() => sentences.map((s, si) => {
+    const text = texts.get(s.text)
+    if (!text) return null
+    const line = asSaid(text, s.phrases.flatMap((p, pi) => saidPhrase(p.morae, accents[si][pi])))
+    const words = wordPatterns(line)
+    return { line, words, colours: moraPatterns(line, words) }
+  }), [sentences, accents, texts])
   const move = (s: number, p: number, i: number) => {
     const n = sentences[s].phrases[p].morae.length
     const to = accents[s][p] === i + 1 ? n : i + 1
@@ -21,20 +39,28 @@ function Reading({ sentences, accents, onChange }: { sentences: VoiceSentence[];
   return (
     <div className="reading" lang="ja">
       {sentences.map((s, si) => (
-        <p key={si}>
+        <div key={si}>
+        <p>
           {s.phrases.map((ph, pi) => {
             const n = ph.morae.length
+            const at = s.phrases.slice(0, pi).reduce((sum, p) => sum + p.morae.length, 0)
             const accent = accents[si][pi]
             return (
               <span key={pi} className={`reading-phrase ${ph.pause ? 'has-pause' : ''}`}>
                 {ph.morae.map((k, i) => {
                   const falls = accent === i + 1 && accent < n
-                  return <button key={i} type="button" className={`${isHigh(accent, i) ? 'hi' : ''} ${falls ? 'drop' : ''}`} aria-pressed={falls} aria-label={`${k}, ${falls ? 'the pitch falls after it' : 'let the pitch fall after it'}`} onClick={() => move(si, pi, i)}>{k}</button>
+                  return <button key={i} type="button" className={`${isHigh(accent, i) ? 'hi' : ''} ${falls ? 'drop' : ''} pat-${lines[si]?.colours[at + i] ?? 'none'}`} aria-pressed={falls} aria-label={`${k}, ${falls ? 'the pitch falls after it' : 'let the pitch fall after it'}`} onClick={() => move(si, pi, i)}>{k}</button>
                 })}
               </span>
             )
           })}
         </p>
+        {lines[si] && (
+          <ul className="reading-names">
+            {lines[si].words.map((w) => <li key={w.from}>{lines[si]!.line.tokens.slice(w.from, w.to + 1).map((t) => t.surface).join('')}<PatternName id={w.pattern} /></li>)}
+          </ul>
+        )}
+        </div>
       ))}
     </div>
   )

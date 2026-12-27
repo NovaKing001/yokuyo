@@ -6,6 +6,7 @@ import { plural } from '@/lib/format'
 import { LESSON_TEXT, isReal, lessonClips, makeRound, standing, type Lesson, type LessonBook, type Question } from '@/lib/lessons'
 import { useApp } from '@/store/app'
 import { loadBook } from './sound'
+import { PatternKey } from './Pattern'
 import { Round } from './Round'
 
 export function LessonsPage() {
@@ -45,6 +46,11 @@ export function LessonsPage() {
           )
         })}
       </ul>
+      <section aria-labelledby="key-title">
+        <h2 id="key-title">The four pitch patterns</h2>
+        <p className="quiet">The colours are the same everywhere in Yokuyo.</p>
+        <PatternKey />
+      </section>
       <section className="say-link">
         <div><h2>Practise a sentence of your own</h2><p className="quiet">Type anything. A synthetic voice says it, and you match its pitch.</p></div>
         <Button onClick={() => go({ name: 'say' })}>Write a sentence</Button>

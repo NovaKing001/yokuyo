@@ -1,4 +1,5 @@
 import type { LessonAnswer } from '@shared/types'
+import { patternOf, type PatternId } from './patterns'
 
 /** What public/lessons/lessons.json holds. */
 export interface Clip {
@@ -41,6 +42,10 @@ export function parseBook(json: { clips: Record<string, Omit<Clip, 'id'>>; lesso
   return { clips: new Map(Object.entries(json.clips).map(([id, c]) => [id, { ...c, id }])), lessons: json.lessons }
 }
 export const lessonClips = (l: Lesson): string[] => [...new Set([...(l.pairs ?? []).flat(2), ...(l.clips ?? [])])]
+
+/** Its Japanese name depends on the word alone, so が doesn't count. */
+export const accentPattern = (accent: number, kana: string[], particle?: boolean): PatternId => patternOf(accent, kana.length - (particle ? 1 : 0))
+export const clipPattern = (c: Clip): PatternId => accentPattern(c.accent, c.kana, c.particle)
 
 /** Is mora i of n high? */
 export const isHigh = (accent: number, i: number): boolean => (accent === 1 ? i === 0 : i > 0 && (accent === 0 || i < accent))

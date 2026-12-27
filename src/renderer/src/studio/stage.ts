@@ -11,6 +11,8 @@ interface Palette { ground: string; text: string; muted: string; hair: string; r
 
 const FAMILY = '"Zen Maru Gothic", sans-serif'
 const REVEAL_STEP = 48
+/** Shorter gaps in the pitch are drawn through, seconds; a voiceless consonant such as し is longer and stays open. */
+const JOIN = 0.05
 /** speech rate the scrolling stage is spaced for, morae per second */
 const SCROLL_DENSITY = 7.2
 
@@ -271,7 +273,7 @@ export class StageRenderer {
     ctx.globalAlpha = 0.45
     ctx.lineWidth = 2
     ctx.beginPath()
-    const runs = voicedRuns(line.points, 0.07)
+    const runs = voicedRuns(line.points, JOIN)
     for (let i = 1; i < runs.length; i++) {
       const a = runs[i - 1][runs[i - 1].length - 1]
       const b = runs[i][0]
@@ -284,7 +286,7 @@ export class StageRenderer {
       ctx.lineTo(lerp(bx, ax, k), lerp(by, ay, k))
     }
     ctx.stroke()
-    const wide = () => { ctx.lineWidth = width; this.trace(line.points, x, y, 0.07); ctx.stroke() }
+    const wide = () => { ctx.lineWidth = width; this.trace(line.points, x, y, JOIN); ctx.stroke() }
     if (head === null) { ctx.globalAlpha = 0.72; wide() } else {
       const px = clamp(x(head), 0, w)
       ctx.save()
@@ -304,7 +306,7 @@ export class StageRenderer {
   private voice(points: CurvePoint[], x: (t: number) => number, y: (st: number) => number) {
     const { ctx, colors, h } = this
     const width = clamp(h * 0.011, 3, 5)
-    this.trace(points, x, y, 0.06)
+    this.trace(points, x, y, JOIN)
     ctx.globalAlpha = 1
     ctx.strokeStyle = colors.ground
     ctx.lineWidth = width + 3

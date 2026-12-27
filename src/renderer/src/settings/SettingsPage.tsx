@@ -78,7 +78,7 @@ function Look() {
       <div className="field"><span className="field-label">Theme</span>
         <Segmented label="Theme" value={s.theme} onChange={(v) => set({ theme: v })} options={[{ value: 'system', label: 'Same as system' }, { value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }]} /></div>
       <Switch label="Furigana" checked={s.showFurigana} onChange={(v) => set({ showFurigana: v })} />
-      <Switch label="Dictionary accent" hint="A line over the high kana, with a hook where the pitch drops" checked={s.showAccent} onChange={(v) => set({ showAccent: v })} />
+      <Switch label="Dictionary accent" hint="A line over the high kana, with a hook where the pitch drops, in the colour of its pattern" checked={s.showAccent} onChange={(v) => set({ showAccent: v })} />
       <Switch label="Romaji" checked={s.showRomaji} onChange={(v) => set({ showRomaji: v })} />
       <Switch label="Translation" hint="When the item has a second subtitle track" checked={s.showTranslation} onChange={(v) => set({ showTranslation: v })} />
     </Section>

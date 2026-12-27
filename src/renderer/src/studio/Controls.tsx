@@ -78,7 +78,7 @@ export function ViewMenu() {
       {() => (
         <div className="menu-form">
           <Switch label="Furigana" checked={s.showFurigana} onChange={(v) => set({ showFurigana: v })} />
-          <Switch label="Dictionary accent" hint="A line over the high kana, with a hook where the pitch drops" checked={s.showAccent} onChange={(v) => set({ showAccent: v })} />
+          <Switch label="Dictionary accent" hint="A line over the high kana, with a hook where the pitch drops, in the colour of its pattern" checked={s.showAccent} onChange={(v) => set({ showAccent: v })} />
           <Switch label="Romaji" checked={s.showRomaji} onChange={(v) => set({ showRomaji: v })} />
           <Switch label="Translation" checked={s.showTranslation} onChange={(v) => set({ showTranslation: v })} />
           {s.mode === 'shadow' ? (

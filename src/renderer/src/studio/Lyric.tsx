@@ -3,8 +3,10 @@ import { PencilLine } from 'lucide-react'
 import type { TextToken } from '@shared/types'
 import { engine } from '@/lib/engine'
 import { partMorae } from '@/lib/kana'
+import { PatternName } from '@/components/PatternName'
 import { IconButton } from '@/components/ui'
 import { useApp } from '@/store/app'
+import { PATTERNS, moraPatterns, wordPatterns } from '@/lib/patterns'
 import { inRange, pickMorae } from '@/lib/wordgraph'
 import { useController, useStudio } from './context'
 import { isStill, useWholeLine, useWordPicking } from './WordPick'
@@ -36,6 +38,9 @@ export function Lyric({ onEdit }: { onEdit: () => void }) {
   const box = useRef<HTMLParagraphElement>(null)
   const text = line?.text
   const romaji = useMemo(() => (showRomaji && text ? text.tokens.map((t) => (t.reading ? engine.toRomaji(t.reading) : '')).filter(Boolean).join(' ') : ''), [showRomaji, text])
+
+  const words = useMemo(() => (showAccent && text ? wordPatterns(text) : []), [showAccent, text])
+  const colours = useMemo(() => (text ? moraPatterns(text, words) : []), [text, words])
 
   useEffect(() => {
     let raf = 0
@@ -87,7 +92,7 @@ export function Lyric({ onEdit }: { onEdit: () => void }) {
                   {showFurigana && <rt>{part.ruby ?? '\u00a0'}</rt>}
                   {showAccent && (
                     <span className="accent" aria-hidden>
-                      {text.morae.slice(from, from + count).map((m, i) => <i key={i} className={`${m.high ? 'hi' : ''} ${m.dropAfter ? 'drop' : ''}`} />)}
+                      {text.morae.slice(from, from + count).map((m, i) => <i key={i} className={`${m.high ? 'hi' : ''} ${m.dropAfter ? 'drop' : ''} ${colours[from + i] ? `pat-${colours[from + i]}` : ''}`} />)}
                     </span>
                   )}
                 </ruby>
@@ -99,6 +104,7 @@ export function Lyric({ onEdit }: { onEdit: () => void }) {
       ) : (
         <p className="lyric-line lyric-untitled">Phrase {index + 1}<button type="button" className="btn btn-plain" onClick={onEdit}>Write down what you hear</button></p>
       )}
+      {words.length > 0 && <p className="lyric-patterns">{PATTERNS.filter((p) => words.some((w) => w.pattern === p.id)).map((p) => <PatternName key={p.id} id={p.id} />)}</p>}
       {romaji && <p className="lyric-romaji">{romaji}</p>}
       {translation && <p className="lyric-translation">{translation}</p>}
     </div>

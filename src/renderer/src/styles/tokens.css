@@ -21,6 +21,11 @@
   --on-voice: #351019;
   --gold: #f2c14e;        /* 山吹 */
   --gold-text: #f2c14e;
+  /* the four pitch patterns; none of them is the colour of the speaker, of you, or of a match */
+  --heiban: #7db8ff;
+  --atamadaka: #ff8a5c;
+  --nakadaka: #c9a2ff;
+  --odaka: #b9dc57;
   --solid: #f1f4ec;
   --on-solid: #16302f;
   --error-text: #ffb3a3;
@@ -57,6 +62,10 @@
   --on-voice: #fffafb;
   --gold: #e3a51f;
   --gold-text: #875a00;
+  --heiban: #1d63c4;
+  --atamadaka: #c2410c;
+  --nakadaka: #7a3fd1;
+  --odaka: #4c7a0a;
   --solid: #1d3f3b;
   --on-solid: #f6faf5;
   --error-text: #a5301c;

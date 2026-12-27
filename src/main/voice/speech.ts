@@ -1,4 +1,5 @@
 import type { Cue, SaidMora, VoicePhrase } from '@shared/types'
+import { saidPhrase } from '@shared/voices'
 import { parseWav, wavHeader } from '../media/wav'
 
 /** What VOICEVOX writes and wants back; the fields it adds are passed on untouched. */
@@ -22,15 +23,7 @@ export function withAccents(phrases: AccentPhrase[], accents: number[] | undefin
   return phrases.map((p, i) => ({ ...p, accent: accents[i] }))
 }
 
-/** High and low as the textbooks draw them: low at first, high up to the accent, low after it. */
-export function saidMorae(phrases: AccentPhrase[]): SaidMora[] {
-  return phrases.flatMap(({ moras, accent }) => moras.map((m, i) => ({
-    kana: m.text,
-    high: accent === 1 ? i === 0 : i > 0 && i < accent,
-    // all of them means that the voice stays up
-    ...(i + 1 === accent && accent < moras.length ? { dropAfter: true } : {}),
-  })))
-}
+export const saidMorae = (phrases: AccentPhrase[]): SaidMora[] => phrases.flatMap(({ moras, accent }) => saidPhrase(moras.map((m) => m.text), accent))
 
 export const audioQuery = (accent_phrases: AccentPhrase[]) => ({
   accent_phrases, speedScale: 1, pitchScale: 0, intonationScale: 1, volumeScale: 1,

@@ -43,6 +43,9 @@ Short rounds that train your ear: listen, and pick the melody you heard. Four le
 Two use a synthetic voice, and say so: words with が after them, and extra word pairs. The curve under each
 answer is measured from the recording itself.
 
+The four pitch patterns have the same colours everywhere: 平板 heiban is blue, 頭高 atamadaka orange,
+中高 nakadaka purple and 尾高 odaka green. The colours can be changed with Custom CSS.
+
 ## Say anything
 
 Type a sentence, and a synthetic voice (VOICEVOX Nemo, downloaded once, 109 MB) says it on your own computer.

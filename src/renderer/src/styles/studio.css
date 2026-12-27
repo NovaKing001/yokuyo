@@ -72,9 +72,11 @@
 .lyric .part rt { display: block; font-size: max(0.44em, 0.72rem); font-weight: 500; line-height: 1.25; text-align: center; }
 .has-accent .part { padding-top: 0.26em; }
 .lyric .accent { position: absolute; inset: 0.08em 0 auto; display: flex; height: 0.3em; }
-.lyric .accent i { flex: 1; border: 0 solid var(--muted); }
-.lyric .accent .hi { border-top-width: 2px; }
-.lyric .accent .drop { border-right-width: 2px; }
+.lyric .accent i { flex: 1; border: 0 solid var(--pat, var(--muted)); }
+.lyric-patterns { display: flex; flex-wrap: wrap; gap: 0.1rem 1.1rem; margin-top: 0.15rem; line-height: 1.5; }
+.lyric-patterns .pattern-name { font-size: var(--size-1); }
+.lyric .accent .hi { border-top-width: 3px; }
+.lyric .accent .drop { border-right-width: 3px; }
 .lyric-edit { width: 2rem; height: 2rem; margin-left: 0.4rem; vertical-align: middle; }
 .lyric-untitled { display: flex; align-items: center; gap: 0.75rem; }
 .lyric-untitled .btn { font-size: 1rem; }

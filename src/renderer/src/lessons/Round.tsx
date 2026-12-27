@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Check, Volume2, X } from 'lucide-react'
+import { PatternName } from '@/components/PatternName'
 import { Button, IconButton } from '@/components/ui'
 import { dialogOpen } from '@/lib/hooks'
-import { LESSON_TEXT, SOURCE_TEXT, patternName, type Choice, type Clip, type Lesson, type LessonBook, type Question } from '@/lib/lessons'
+import { LESSON_TEXT, SOURCE_TEXT, accentPattern, clipPattern, patternName, type Choice, type Clip, type Lesson, type LessonBook, type Question } from '@/lib/lessons'
 import { useApp } from '@/store/app'
 import { Measured, Pattern } from './Pattern'
 import { hush, play } from './sound'
@@ -103,8 +104,9 @@ export function Round({ lesson, questions, book, onAnswer, onAgain, onClose }: P
                 {missed.map(({ clip }) => (
                   <li key={clip.id}>
                     <IconButton label={`Play ${clip.word}`} aria-disabled={playing === clip.id} onClick={() => hear(clip)}><Volume2 size={20} /></IconButton>
-                    <Pattern kana={clip.kana} accent={clip.accent} />
+                    <Pattern kana={clip.kana} accent={clip.accent} id={clipPattern(clip)} />
                     <span><strong lang="ja">{clip.word}{clip.particle && 'が'}</strong><span className="quiet">{clip.meaning}</span></span>
+                    <PatternName id={clipPattern(clip)} />
                   </li>
                 ))}
               </ul>
@@ -136,8 +138,8 @@ export function Round({ lesson, questions, book, onAnswer, onAgain, onClose }: P
                 aria-label={`${c.word ? `${c.word}, ${c.meaning}. ` : ''}${patternName(c.accent, q.clip.kana, q.clip.particle)}`}>
                 <kbd>{i + 1}</kbd>
                 {c.word && <span className="choice-word"><strong lang="ja">{c.word}{q.clip.particle && 'が'}</strong><span>{c.meaning}</span></span>}
-                <Pattern kana={q.clip.kana} accent={c.accent} />
-                <span className="choice-name">{answered && compare ? <><Volume2 size={15} aria-hidden />{i === q.answer || compare.kana.join() === q.clip.kana.join() ? 'Listen' : <>Compare with <span lang="ja">{compare.word}</span></>}</> : patternName(c.accent, q.clip.kana, q.clip.particle)}</span>
+                <Pattern kana={q.clip.kana} accent={c.accent} id={accentPattern(c.accent, q.clip.kana, q.clip.particle)} />
+                <span className="choice-name"><PatternName id={accentPattern(c.accent, q.clip.kana, q.clip.particle)} /><span>{answered && compare ? <><Volume2 size={15} aria-hidden />{i === q.answer || compare.kana.join() === q.clip.kana.join() ? 'Listen' : <>Compare with <span lang="ja">{compare.word}</span></>}</> : patternName(c.accent, q.clip.kana, q.clip.particle)}</span></span>
               </button>
             )
           })}
@@ -150,6 +152,7 @@ export function Round({ lesson, questions, book, onAnswer, onAgain, onClose }: P
             <div className="round-word">
               <strong lang="ja">{q.clip.word}{q.clip.particle && 'が'}</strong>
               <span>{q.clip.meaning}</span>
+              <PatternName id={clipPattern(q.clip)} />
               <small className="quiet">{SOURCE_TEXT[q.clip.source]}</small>
               <button ref={next} type="button" className="btn btn-solid" onClick={go}>{at + 1 < questions.length ? 'Next' : 'See how it went'}<kbd aria-hidden>Enter</kbd></button>
             </div>

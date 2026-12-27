@@ -1,3 +1,5 @@
+import type { SaidMora } from './types'
+
 /** The voices of VOICEVOX Nemo whose pitch follows the accent most clearly. The numbers are VOICEVOX's own. */
 export const VOICES = [
   { style: 10005, name: 'Woman 1' },
@@ -11,3 +13,13 @@ export const voiceName = (style: number): string => VOICES.find((v) => v.style =
 
 /** Everything the voice can say at once. */
 export const MAX_TEXT = 300
+
+/** High and low as the textbooks draw them: low at first, high up to the accent, low after it. */
+export function saidPhrase(kana: string[], accent: number): SaidMora[] {
+  return kana.map((k, i) => ({
+    kana: k,
+    high: accent === 1 ? i === 0 : i > 0 && i < accent,
+    // all of them means that the voice stays up
+    ...(i + 1 === accent && accent < kana.length ? { dropAfter: true } : {}),
+  }))
+}
