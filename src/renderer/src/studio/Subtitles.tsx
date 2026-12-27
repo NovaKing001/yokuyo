@@ -1,0 +1,83 @@
+import { useState } from 'react'
+import { FilePlus2, Minus, Plus, ScanText, Trash2 } from 'lucide-react'
+import type { RemoteSubtitle, SubtitleTrack } from '@shared/types'
+import { Button, Dialog, IconButton, Progress, Select } from '@/components/ui'
+import { SubtitleChoices } from '@/library/LinkSheet'
+import { langName } from '@/lib/format'
+import { preselectSubtitles, subKey } from '@/lib/youtube'
+import { useApp } from '@/store/app'
+import { useController, useStudio } from './context'
+import { pickTrack } from './controller'
+
+const ORIGIN: Record<SubtitleTrack['origin'], string> = { youtube: 'from YouTube', 'youtube-auto': 'YouTube, automatic', local: 'from a file', generated: 'made in Yokuyo', sample: 'starter lesson' }
+const name = (t: SubtitleTrack) => `${t.label || langName(t.lang)} (${ORIGIN[t.origin]})`
+
+export function SubtitlesDialog({ onClose }: { onClose: () => void }) {
+  const c = useController()
+  const item = useStudio((s) => s.item)!
+  const cues = useStudio((s) => s.cues)
+  const analysing = useStudio((s) => s.analysis.status === 'running')
+  const fail = useApp((s) => s.fail)
+  const toast = useApp((s) => s.toast)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [offer, setOffer] = useState<RemoteSubtitle[] | null>(null)
+  const [chosen, setChosen] = useState<Set<string>>(new Set())
+  const track = pickTrack(item)
+  const translation = item.subtitles.find((s) => s.id === item.translationSubtitleId)
+  const run = async (what: string, f: () => Promise<unknown>) => {
+    setBusy(what)
+    try { await f() } catch (e) { fail(e) } finally { setBusy(null) }
+  }
+  const offset = track?.offsetMs ?? 0
+  return (
+    <Dialog title="Subtitles" onClose={onClose} className="subs-dialog">
+      {item.subtitles.length > 0 ? (
+        <>
+          <div className="sub-pick">
+            <Select label="Practise with" value={track?.id ?? ''} disabled={!!busy} options={item.subtitles.map((t) => ({ value: t.id, label: name(t) }))} onChange={(v) => run('use', () => c.useTrack(v))} />
+            {track && <IconButton label="Remove these subtitles" disabled={!!busy} onClick={() => run('remove', () => c.removeTrack(track.id))}><Trash2 size={17} /></IconButton>}
+          </div>
+          <Select label="Show as translation" value={translation?.id ?? ''} disabled={!!busy} options={[{ value: '', label: 'None' }, ...item.subtitles.filter((t) => t.id !== track?.id).map((t) => ({ value: t.id, label: name(t) }))]} onChange={(v) => run('use', () => c.useTranslation(v))} />
+          {track && (
+            <div className="nudge">
+              <span className="field-label">Timing</span>
+              <IconButton label="Lines 100 ms earlier" disabled={!!busy} onClick={() => run('nudge', () => c.nudge(-100))}><Minus size={17} /></IconButton>
+              <output>{offset === 0 ? 'As in the file' : `${Math.abs(offset)} ms ${offset > 0 ? 'later' : 'earlier'}`}</output>
+              <IconButton label="Lines 100 ms later" disabled={!!busy} onClick={() => run('nudge', () => c.nudge(100))}><Plus size={17} /></IconButton>
+              {offset !== 0 && <Button variant="plain" onClick={() => run('nudge', () => c.nudge(-offset))}>Reset</Button>}
+            </div>
+          )}
+        </>
+      ) : <p>This {item.kind === 'video' ? 'video' : 'recording'} has no subtitles yet.</p>}
+
+      <div className="sub-add">
+        <h3>Add more</h3>
+        <div className="row">
+          <Button disabled={!!busy} onClick={() => run('file', () => c.addSubtitleFiles())}><FilePlus2 size={17} aria-hidden />Subtitle file</Button>
+          {item.source.type === 'youtube' && !offer && (
+            <Button disabled={!!busy} onClick={() => run('probe', async () => {
+              if (item.source.type !== 'youtube') return
+              const p = await window.yokuyo.youtube.probe(item.source.url)
+              setOffer(p.subtitles)
+              setChosen(new Set(preselectSubtitles(p.subtitles).map(subKey)))
+            })}>{busy === 'probe' ? 'Looking on YouTube' : 'From YouTube'}</Button>
+          )}
+          <Button disabled={!!busy} onClick={() => run('phrases', async () => { onClose(); await c.findPhrases() })}><ScanText size={17} aria-hidden />{busy === 'phrases' ? (analysing ? 'Still listening' : 'Finding phrases') : 'Find phrases by pauses'}</Button>
+        </div>
+        {busy && busy !== 'nudge' && busy !== 'use' && <Progress label="Working" />}
+        {offer && (
+          <>
+            <SubtitleChoices subs={offer} chosen={chosen} onToggle={(k) => { const n = new Set(chosen); if (!n.delete(k)) n.add(k); setChosen(n) }} />
+            {offer.length > 0 && <Button variant="solid" disabled={!chosen.size || !!busy} onClick={() => run('fetch', async () => {
+              const next = await window.yokuyo.youtube.fetchSubtitles(item.id, offer.filter((s) => chosen.has(subKey(s))).map(({ lang, auto }) => ({ lang, auto })))
+              useApp.getState().putItem(next)
+              setOffer(null)
+              toast('Subtitles added', 'good')
+            })}>{busy === 'fetch' ? 'Fetching' : 'Fetch subtitles'}</Button>}
+          </>
+        )}
+        {!cues.length && <p className="quiet">You can also drop a .srt, .vtt or .ass file on the window.</p>}
+      </div>
+    </Dialog>
+  )
+}

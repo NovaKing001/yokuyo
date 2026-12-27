@@ -1,0 +1,63 @@
+appId: io.github.yokuyo
+productName: Yokuyo
+copyright: GPL-3.0-or-later
+directories:
+  output: dist
+  buildResources: resources
+
+# Vite has already bundled every library the app uses. The one exception is the
+# ffmpeg program, so node_modules is left out except for that.
+files:
+  - out/**
+  - package.json
+  - resources/icon.png
+  - '!**/*.map'
+  - '!**/node_modules/**'
+  - node_modules/ffmpeg-static/index.js
+  - node_modules/ffmpeg-static/package.json
+  - node_modules/ffmpeg-static/ffmpeg*
+  - node_modules/ffmpeg-static/LICENSE
+
+# A program can't be started from inside the archive.
+asarUnpack:
+  - node_modules/ffmpeg-static/**
+
+npmRebuild: false
+electronLanguages: [en-US, ja, es]
+publish: null
+artifactName: ${productName}-${version}-${os}-${arch}.${ext}
+
+# Wayland and X11 match windows to the launcher entry by this name.
+extraMetadata:
+  desktopName: yokuyo.desktop
+
+linux:
+  syncDesktopName: true
+  icon: resources/icon.png
+  category: Education
+  synopsis: Practise Japanese pronunciation
+  description: Practise Japanese pronunciation by matching the pitch of real speech
+  executableName: yokuyo
+  target:
+    - target: AppImage
+      arch: x64
+    - target: tar.gz
+      arch: x64
+  desktop:
+    entry:
+      Name[ja]: 抑揚
+      Keywords: Japanese;pronunciation;pitch;accent;shadowing;
+
+win:
+  icon: resources/icon.png
+  target: nsis
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+
+mac:
+  icon: resources/icon.png
+  category: public.app-category.education
+  target: dmg
+  extendInfo:
+    NSMicrophoneUsageDescription: Yokuyo listens to you speak so that it can compare your pitch with the original.

@@ -1,0 +1,43 @@
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import type { YokuyoApi } from '@shared/types'
+import { CALL, type Events, type MainApi, type Reply } from '../main/ipc'
+
+async function call(path: string, args: unknown[]): Promise<unknown> {
+  const reply = (await ipcRenderer.invoke(CALL, path, args)) as Reply
+  if (reply.ok) return reply.value
+  throw new Error(reply.error)
+}
+
+/** Typed stubs: remote('library', ['list', 'get']) calls 'library.list' and so on in the main process. */
+function remote<G extends keyof MainApi, M extends keyof MainApi[G] & string>(group: G, names: M[]): Pick<MainApi[G], M> {
+  return Object.fromEntries(names.map((n) => [n, (...args: unknown[]) => call(`${group}.${n}`, args)])) as unknown as Pick<MainApi[G], M>
+}
+
+function on<E extends keyof Events>(event: E) {
+  return (cb: (payload: Events[E]) => void): (() => void) => {
+    const listener = (_e: unknown, payload: Events[E]): void => cb(payload)
+    ipcRenderer.on(event, listener)
+    return () => void ipcRenderer.removeListener(event, listener)
+  }
+}
+
+const api: YokuyoApi = {
+  platform: process.platform,
+  pathForFile: (file) => webUtils.getPathForFile(file),
+  settings: remote('settings', ['get', 'set']),
+  dialogs: remote('dialogs', ['pickMedia', 'pickSubtitles', 'pickFolder', 'pickExecutable']),
+  library: {
+    ...remote('library', ['list', 'get', 'update', 'remove', 'scanFolder', 'importLocal', 'showInFolder']),
+    onChange: on('library:change'),
+  },
+  youtube: remote('youtube', ['probe', 'download', 'fetchSubtitles']),
+  jobs: { ...remote('jobs', ['list', 'cancel', 'retry', 'dismiss']), onChange: on('jobs:change') },
+  subtitles: remote('subtitles', ['cues', 'addFiles', 'saveCues', 'setOffset', 'remove']),
+  analysis: remote('analysis', ['load', 'save']),
+  takes: { ...remote('takes', ['save', 'list', 'remove']), onChange: (cb) => on('takes:change')(() => cb()) },
+  tools: { ...remote('tools', ['status', 'installYtdlp']), onProgress: on('tools:progress') },
+  anki: remote('anki', ['ping', 'decks', 'noteTypes', 'fields', 'guessFieldMap', 'send']),
+  openExternal: remote('app', ['openExternal']).openExternal,
+}
+
+contextBridge.exposeInMainWorld('yokuyo', api)

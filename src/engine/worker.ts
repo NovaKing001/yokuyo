@@ -1,0 +1,73 @@
+/// <reference lib="webworker" />
+import * as ort from 'onnxruntime-web/wasm'
+import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url'
+import { resample, SR } from './core/dsp'
+import { refineReference } from './core/refine'
+import { score } from './core/score'
+import { detect, detectFrames, type RunModel } from './core/swiftf0'
+import { FMAX_SONG, FMAX_SPEECH, FMIN, makeTrack } from './core/track'
+import { WavReader } from './core/wav'
+import type { PitchTrack } from '@shared/types'
+import type { JobName, Jobs, Reply, Request } from './protocol'
+import { analyzeLine } from './text/analyze'
+import { loadTextTools, type TextTools } from './text/dict'
+
+const scope = self as unknown as DedicatedWorkerGlobalScope
+let base = ''
+const file = async (path: string): Promise<ArrayBuffer> => {
+  const r = await fetch(new URL(path, base))
+  if (!r.ok) throw new Error(`Part of the app is missing (${path}, ${r.status}). Reinstalling Yokuyo should fix it.`)
+  return r.arrayBuffer()
+}
+/** Loads once; a failure is forgotten so that the next call tries again. */
+function once<T>(make: () => Promise<T>): () => Promise<T> {
+  let p: Promise<T> | undefined
+  return () => (p ??= make().catch((e) => { p = undefined; throw e }))
+}
+const session = once(async () => {
+  ort.env.wasm.numThreads = 1
+  ort.env.wasm.proxy = false
+  ort.env.logLevel = 'error'
+  const [wasm, model] = await Promise.all([fetch(new URL(wasmUrl, scope.location.href)).then((r) => { if (!r.ok) throw new Error(`The pitch engine could not be loaded (${r.status}).`); return r.arrayBuffer() }), file('models/swift-f0.onnx')])
+  ort.env.wasm.wasmBinary = wasm
+  const s = await ort.InferenceSession.create(new Uint8Array(model), { executionProviders: ['wasm'] })
+  await infer(s, new Float32Array(4096), FMIN, FMAX_SONG)
+  return s
+})
+async function infer(s: ort.InferenceSession, audio: Float32Array, fmin: number, fmax: number) {
+  const scalar = (v: number) => new ort.Tensor('float32', Float32Array.of(v), [])
+  const r = await s.run({ audio: new ort.Tensor('float32', audio, [1, audio.length]), fmin: scalar(fmin), fmax: scalar(fmax) })
+  return { pitch: r.pitch.data as Float32Array, confidence: r.confidence.data as Float32Array }
+}
+const run: RunModel = async (audio, fmin, fmax) => infer(await session(), audio, fmin, fmax)
+const text: () => Promise<TextTools> = once(() => loadTextTools((n) => file(`dict/${n}`)))
+
+let refined: { key: string; track: PitchTrack } | undefined
+let reader: { url: string; wav: WavReader } | undefined
+const jobs: { [K in JobName]: (a: Jobs[K]['args']) => Promise<Jobs[K]['result']> } = {
+  async init(a) { base = a.base; await Promise.all([session(), a.text ? text() : undefined]) },
+  async chunk(a) {
+    if (reader?.url !== a.url) reader = { url: a.url, wav: new WavReader(a.url) }
+    const { wav } = reader
+    return detectFrames(run, (from, to) => wav.read(from, Math.min(to, (a.total + 1) * 256)), a.start, a.end, a.total, a.fmin, a.fmax)
+  },
+  async samples({ samples, sampleRate }) { return makeTrack(await detect(run, resample(samples, sampleRate, SR), FMIN, FMAX_SONG)) },
+  async text(a) { return analyzeLine(a.text, await text()) },
+  async score(input) {
+    const take16 = resample(input.take.samples, input.take.sampleRate, SR), fmax = input.settings.songMode ? FMAX_SONG : FMAX_SPEECH
+    const takeTrack = makeTrack(await detect(run, take16, FMIN, fmax), 0, fmax)
+    let reference = input.reference
+    if (input.referenceSamples && !input.settings.songMode) {
+      const key = `${input.start}|${input.end}|${reference.startSec}|${reference.hz.reduce((a, b) => a * 0.999 + b, 0)}`
+      if (refined?.key !== key) refined = { key, track: await refineReference(run, reference, input.start, input.end, input.referenceSamples) }
+      reference = refined.track
+    }
+    return score({ input: { ...input, reference }, take16, takeTrack })
+  },
+}
+scope.onmessage = async (e: MessageEvent<Request>) => {
+  const { id, job, args } = e.data
+  let reply: Reply
+  try { reply = { id, ok: true, result: await (jobs[job] as (a: unknown) => Promise<unknown>)(args) } } catch (err) { reply = { id, ok: false, message: err instanceof Error ? err.message : String(err) } }
+  scope.postMessage(reply)
+}

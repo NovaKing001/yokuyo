@@ -1,0 +1,143 @@
+import { useEffect, useRef, useState } from 'react'
+import { ArrowLeft, Captions } from 'lucide-react'
+import { Button, Dialog, IconButton } from '@/components/ui'
+import { dialogOpen, isTyping, useLocal } from '@/lib/hooks'
+import { useApp } from '@/store/app'
+import { StudioController } from './controller'
+import { StudioContext, useController, useStudio } from './context'
+import { FocusButton, KeysButton, ModeSwitch, Timeline, Transport, ViewMenu, stepRate } from './Controls'
+import { LineEditor } from './LineEditor'
+import { Lyric } from './Lyric'
+import { PitchStage } from './PitchStage'
+import { KaraokeSummary, ResultPanel } from './ResultPanel'
+import { SubtitlesDialog } from './Subtitles'
+import { Transcript } from './Transcript'
+
+const KEYS: [string, string][] = [
+  ['Space', 'Play or pause'], ['R', 'Practise, stop, or try again'], ['←  →', 'Previous or next line'], ['N', 'Practise the next line'],
+  ['A', 'Hear the original'], ['S', 'Hear yours'], ['D', 'Hear both, back to back'],
+  ['L', 'Loop this line'], ['[  ]', 'Slower or faster'], ['E', 'Edit this line'], ['F', 'Only the stage'], ['Esc', 'Stop'], ['?', 'This list'],
+]
+
+function VideoPane() {
+  const c = useController()
+  const box = useRef<HTMLDivElement>(null)
+  const error = useStudio((s) => s.mediaError)
+  useEffect(() => {
+    box.current!.prepend(c.media)
+    return () => c.media.remove()
+  }, [c])
+  return (
+    <div className="video-pane" ref={box} onClick={() => !error && c.togglePlay()}>
+      {error && <p className="video-error" role="alert">{error}</p>}
+    </div>
+  )
+}
+
+function StudioView() {
+  const c = useController()
+  const go = useApp((s) => s.go)
+  const item = useStudio((s) => s.item)
+  const loadError = useStudio((s) => s.loadError)
+  const mediaError = useStudio((s) => s.mediaError)
+  const take = useStudio((s) => s.take)
+  const phase = useStudio((s) => s.phase)
+  const [focus, setFocus] = useLocal('yokuyo.focus', false)
+  const [split, setSplit] = useLocal('yokuyo.split', 0.36)
+  const [sheet, setSheet] = useState<'subs' | 'edit' | 'keys' | null>(null)
+  const body = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (isTyping(e.target) || dialogOpen() || e.ctrlKey || e.metaKey || e.altKey) return
+      if (e.key === 'Escape') return void c.cancel()
+      // Let a focused button or option do its own thing with Space and arrows.
+      const el = e.target as HTMLElement
+      if (e.key === ' ' && el.matches?.('button, summary, input') && el.matches(':focus-visible')) return
+      if (e.key.startsWith('Arrow') && el.matches?.('input[type=radio], input[type=range]:not(.timeline input), [role=separator]')) return
+      const act: Record<string, () => void> = {
+        ' ': () => c.togglePlay(), r: () => c.main(), n: () => void c.nextAndPractise(),
+        ArrowLeft: () => c.step(-1), ArrowRight: () => c.step(1),
+        a: () => void c.hear('original'), s: () => void c.hear('yours'), d: () => void c.hear('both'),
+        l: () => c.toggleLoop(), '[': () => stepRate(-1), ']': () => stepRate(1),
+        e: () => { if (c.s.cues.length) { c.cancel(); setSheet('edit') } }, f: () => setFocus(!focus), '?': () => setSheet('keys'),
+      }
+      const f = act[e.key.length === 1 ? e.key.toLowerCase() : e.key]
+      if (!f || (e.repeat && !e.key.startsWith('Arrow'))) return
+      e.preventDefault()
+      f()
+    }
+    addEventListener('keydown', down)
+    return () => removeEventListener('keydown', down)
+  }, [c, focus, setFocus])
+
+  if (loadError) {
+    return <main className="crash"><h1>This can’t be opened</h1><p>{loadError}</p><Button variant="solid" onClick={() => go({ name: 'library' })}>Go to the library</Button></main>
+  }
+  if (!item) return <main className="studio studio-loading" aria-busy="true" />
+  const video = item.kind === 'video'
+  const panel = phase === 'result' && take ? <ResultPanel take={take} /> : phase === 'summary' ? <KaraokeSummary /> : null
+  const drag = (e: React.PointerEvent) => {
+    e.currentTarget.setPointerCapture(e.pointerId)
+    const r = body.current!.getBoundingClientRect()
+    const move = (m: PointerEvent) => setSplit(Math.min(0.55, Math.max(0.18, (m.clientY - r.top) / r.height)))
+    const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up) }
+    addEventListener('pointermove', move)
+    addEventListener('pointerup', up)
+  }
+  return (
+    <main className={`studio ${focus ? 'is-focus' : ''} studio-${item.kind}`}>
+      <header className="studio-bar">
+        <IconButton label="Back to the library" onClick={() => go({ name: 'library' })}><ArrowLeft size={20} /></IconButton>
+        <h1 lang="ja" title={item.title}>{item.title}</h1>
+        <Button variant="plain" onClick={() => setSheet('subs')}><Captions size={18} aria-hidden />Subtitles</Button>
+        <ViewMenu />
+        <KeysButton open={() => setSheet('keys')} />
+        <FocusButton on={focus} toggle={() => setFocus(!focus)} />
+      </header>
+      <div className="studio-body" ref={body} style={{ '--split': focus ? '0fr' : `${split}fr`, '--rest': focus ? '1fr' : `${1 - split}fr` } as React.CSSProperties}>
+        {!focus && (
+          <div className="studio-top">
+            {video && <VideoPane />}
+            {!video && mediaError && <p className="video-error" role="alert">{mediaError}</p>}
+            <Transcript lyrics={!video} />
+          </div>
+        )}
+        {!focus && (
+          <div className="splitter" role="separator" aria-orientation="horizontal" aria-label="Size of the stage" tabIndex={0} aria-valuemin={18} aria-valuemax={55} aria-valuenow={Math.round(split * 100)}
+            onPointerDown={drag} onDoubleClick={() => setSplit(0.36)}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowUp') setSplit(Math.max(0.18, split - 0.03))
+              if (e.key === 'ArrowDown') setSplit(Math.min(0.55, split + 0.03))
+            }} />
+        )}
+        <section className={`studio-stage ${panel ? 'has-panel' : ''}`} aria-label="Stage">
+          <div className="stage-head"><Lyric onEdit={() => { c.cancel(); setSheet('edit') }} /><ModeSwitch /></div>
+          <PitchStage />
+          {panel}
+        </section>
+      </div>
+      <Timeline />
+      <Transport />
+      {sheet === 'subs' && <SubtitlesDialog onClose={() => setSheet(null)} />}
+      {sheet === 'edit' && <LineEditor onClose={() => setSheet(null)} />}
+      {sheet === 'keys' && (
+        <Dialog title="Keyboard shortcuts" onClose={() => setSheet(null)} className="dialog-small">
+          <dl className="keys">{KEYS.map(([k, what]) => <div key={k}><dt>{k.split('  ').map((x) => <kbd key={x}>{x}</kbd>)}</dt><dd>{what}</dd></div>)}</dl>
+        </Dialog>
+      )}
+    </main>
+  )
+}
+
+export function Studio({ mediaId, at }: { mediaId: string; at?: number }) {
+  const [c, setC] = useState<StudioController | null>(null)
+  useEffect(() => {
+    const next = new StudioController(mediaId, at)
+    setC(next)
+    void next.open()
+    return () => next.dispose()
+  }, [mediaId, at])
+  if (!c) return null
+  return <StudioContext value={c}><StudioView /></StudioContext>
+}

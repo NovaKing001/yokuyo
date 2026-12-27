@@ -1,0 +1,270 @@
+import { BrowserWindow, app, dialog, ipcMain, net, session, shell, type OpenDialogOptions } from 'electron'
+import { existsSync } from 'node:fs'
+import { mkdir, stat } from 'node:fs/promises'
+import { basename, extname, isAbsolute, join, resolve } from 'node:path'
+import type { DownloadRequest, Job } from '@shared/types'
+import { Anki } from './anki'
+import { UserError, plainMessage } from './errors'
+import { AUDIO_EXTENSIONS, VIDEO_EXTENSIONS, mediaKind, scanFolder } from './files'
+import { Importer } from './importer'
+import { CALL, type Events, type MainApi, type Reply } from './ipc'
+import { Jobs, type JobContext, type JobOutcome, type JobSpec } from './jobs'
+import { Library, readSubtitleFile } from './library'
+import { Ffmpeg } from './media/ffmpeg'
+import { killAll } from './proc'
+import { APP_URL, devPolicy, inlineImage, registerSchemes, serveApp, serveMedia } from './protocols'
+import { SettingsStore } from './settings'
+import { flushWrites, readJson, writeJson } from './store'
+import { SUBTITLE_EXTENSIONS } from './subtitles'
+import { Takes } from './takes'
+import { Tools } from './tools'
+import { DEV_URL, createWindow, isOurs, lockNavigation, lockPermissions, openExternal } from './window'
+import { YoutubeClient } from './youtube/client'
+import { checkUrl } from './youtube/info'
+
+registerSchemes()
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
+app.commandLine.appendSwitch('disable-component-update') // nothing Chromium would fetch is used here
+
+let win: BrowserWindow | undefined
+
+function send<E extends keyof Events>(event: E, payload: Events[E]): void {
+  if (win && !win.isDestroyed()) win.webContents.send(event, payload)
+}
+/** Many changes in a row reach the page as one, the last. */
+function throttled(ms: number, fn: () => void): () => void {
+  let timer: NodeJS.Timeout | undefined
+  let last = 0
+  return () => {
+    if (timer) return
+    timer = setTimeout(() => {
+      timer = undefined
+      last = Date.now()
+      fn()
+    }, Math.max(0, last + ms - Date.now()))
+  }
+}
+
+async function start(): Promise<void> {
+  session.defaultSession.setSpellCheckerEnabled(false) // first of all, or Chromium downloads dictionaries
+  const data = app.getPath('userData')
+  const at = (...p: string[]): string => join(data, ...p)
+  await mkdir(data, { recursive: true })
+
+  const settings = new SettingsStore(at('settings.json'))
+  await settings.load()
+  const takes = new Takes(at('takes'), () => {
+    send('takes:change', undefined)
+    libraryChanged()
+  })
+  const library = new Library(at('library.json'), at('library'), () => settings.get().libraryDir, (id) => takes.stats(id), () => libraryChanged())
+  const libraryChanged = throttled(80, () => send('library:change', library.list()))
+  await takes.load()
+  await library.load()
+
+  const tools = new Tools(at('bin'), () => settings.get(), (url, init) => net.fetch(url, init), (p) => send('tools:progress', p))
+  const ffmpeg = new Ffmpeg(tools.ffmpegPath)
+  const youtube = new YoutubeClient(tools, () => settings.get(), inlineImage)
+  const importer = new Importer(library, ffmpeg, youtube)
+  const anki = new Anki(() => settings.get().anki, library, ffmpeg, app.getPath('temp'))
+  const work = (spec: JobSpec, ctx: JobContext): Promise<JobOutcome> => (spec.type === 'download' ? importer.download(spec.request, ctx) : importer.importLocal(spec.path, ctx))
+  const jobsChanged = throttled(100, () => send('jobs:change', jobs.list()))
+  const jobs = new Jobs(at('jobs.json'), work, () => jobsChanged())
+  await jobs.load()
+  await seedSample(importer, library, at('state.json'))
+
+  serveMedia({ item: (id, name) => library.filePath(id, name), take: (id) => takes.audioPath(id) })
+  if (DEV_URL) devPolicy(session.defaultSession, DEV_URL)
+  else serveApp(join(import.meta.dirname, '../renderer'))
+  lockPermissions()
+
+  const pick = async (options: OpenDialogOptions): Promise<string[]> => {
+    const r = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
+    return r.canceled ? [] : r.filePaths
+  }
+
+  const importPaths = async (paths: string[]): Promise<Job[]> => {
+    const files: string[] = []
+    for (const p of paths.map(checkPath)) {
+      // a dropped folder means everything in it
+      if ((await stat(p).catch(() => null))?.isDirectory()) files.push(...(await scanFolder(p, () => undefined)).map((f) => f.path))
+      else files.push(p)
+    }
+    if (!files.length) throw new UserError('There are no video or audio files in this folder.')
+    return Promise.all(
+      [...new Set(files)].map(async (path) => {
+        const spec: JobSpec = { type: 'import', path }
+        const title = basename(path, extname(path))
+        const known = library.findLocal(path)
+        if (known) return jobs.addFinished(spec, known.title, { mediaId: known.id })
+        if (SUBTITLE_EXTENSIONS.includes(extname(path).slice(1).toLowerCase())) return jobs.addFinished(spec, basename(path), { error: 'This is a subtitle file. Open a video or audio file first, then add it there.' })
+        if (!mediaKind(path)) return jobs.addFinished(spec, basename(path), { error: "This kind of file isn't video or audio." })
+        return jobs.add(spec, title)
+      }),
+    )
+  }
+
+  const api: MainApi = {
+    settings: {
+      get: async () => settings.get(),
+      set: async (patch) => settings.set(patch),
+    },
+    dialogs: {
+      pickMedia: () =>
+        pick({
+          title: 'Add video or audio',
+          properties: ['openFile', 'multiSelections'],
+          filters: [{ name: 'Video and audio', extensions: [...VIDEO_EXTENSIONS, ...AUDIO_EXTENSIONS] }, { name: 'All files', extensions: ['*'] }],
+        }),
+      pickSubtitles: () => pick({ title: 'Add subtitles', properties: ['openFile', 'multiSelections'], filters: [{ name: 'Subtitles', extensions: SUBTITLE_EXTENSIONS }, { name: 'All files', extensions: ['*'] }] }),
+      pickFolder: async () => (await pick({ title: 'Choose a folder', properties: ['openDirectory', 'createDirectory'] }))[0] ?? null,
+      pickExecutable: async () =>
+        (await pick({ title: 'Choose a program', properties: ['openFile', 'showHiddenFiles'], ...(process.platform === 'win32' ? { filters: [{ name: 'Programs', extensions: ['exe'] }] } : {}) }))[0] ?? null,
+    },
+    library: {
+      list: () => library.refresh(),
+      get: async (id) => library.get(id),
+      update: (id, patch) => library.update(id, patch),
+      remove: async (id) => {
+        await library.remove(id)
+        await takes.dropAudio(id)
+      },
+      scanFolder: (dir) => scanFolder(checkPath(dir), (p) => library.findLocal(p)?.id),
+      importLocal: importPaths,
+      showInFolder: async (id) => {
+        const { path } = library.playable(id)
+        if (!existsSync(path)) throw new UserError("The original file can't be found. It may have been moved or deleted.")
+        shell.showItemInFolder(path)
+      },
+    },
+    youtube: {
+      probe: (url) => youtube.probe(url),
+      download: async (req) => {
+        const request: DownloadRequest = {
+          url: checkUrl(req.url), kind: req.kind === 'audio' ? 'audio' : 'video', title: req.title, maxHeight: req.maxHeight,
+          subtitles: (req.subtitles ?? []).filter((s) => /^[\w.-]{1,64}$/.test(s.lang)).map((s) => ({ lang: s.lang, auto: !!s.auto })),
+        }
+        return jobs.add({ type: 'download', request }, req.title?.trim() || request.url)
+      },
+      fetchSubtitles: async (mediaId, subs) => {
+        const item = library.get(mediaId)
+        if (!item) throw new UserError('This item is no longer in the library.')
+        return (await importer.fetchSubtitles(item, subs.filter((s) => /^[\w.-]{1,64}$/.test(s.lang)))).item
+      },
+    },
+    jobs: {
+      list: async () => jobs.list(),
+      cancel: (id) => jobs.cancel(id),
+      retry: async (id) => jobs.retry(id),
+      dismiss: (id) => jobs.dismiss(id),
+    },
+    subtitles: {
+      cues: (mediaId, trackId) => library.cues(mediaId, trackId),
+      addFiles: async (mediaId, paths) => {
+        const item = library.playable(mediaId)
+        const stem = basename(item.path, extname(item.path))
+        const subs = await Promise.all(paths.map((p) => readSubtitleFile(checkPath(p), stem)))
+        return library.addTracks(mediaId, subs)
+      },
+      saveCues: (mediaId, label, lang, cues, replace) => library.saveCues(mediaId, label, lang, cues, replace),
+      setOffset: (mediaId, trackId, ms) => library.setOffset(mediaId, trackId, ms),
+      remove: (mediaId, trackId) => library.removeTrack(mediaId, trackId),
+    },
+    analysis: {
+      load: (id) => library.loadAnalysis(id),
+      save: (id, value) => library.saveAnalysis(id, value),
+    },
+    takes: {
+      save: (meta, wav) => takes.save(meta, settings.get().saveTakes ? wav : null),
+      list: async (filter) => takes.list(filter),
+      remove: (id) => takes.remove(id),
+    },
+    tools: {
+      status: () => tools.status(),
+      installYtdlp: async () => {
+        await tools.installYtdlp()
+        return tools.status()
+      },
+    },
+    anki: {
+      ping: () => anki.ping(),
+      decks: () => anki.decks(),
+      noteTypes: () => anki.noteTypes(),
+      fields: (n) => anki.fields(n),
+      guessFieldMap: (n) => anki.guessFieldMap(n),
+      send: (req) => anki.send(req),
+    },
+    app: { openExternal },
+  }
+
+  const table = new Map<string, (...args: never[]) => Promise<unknown>>()
+  for (const [group, methods] of Object.entries(api)) for (const [name, fn] of Object.entries(methods)) table.set(`${group}.${name}`, fn as (...args: never[]) => Promise<unknown>)
+  ipcMain.handle(CALL, async (event, path: string, args: unknown[]): Promise<Reply> => {
+    const fn = table.get(path)
+    if (!fn || !isOurs(event.senderFrame?.url) || event.senderFrame !== event.sender.mainFrame) return { ok: false, error: 'Not allowed' }
+    try {
+      return { ok: true, value: await fn(...((Array.isArray(args) ? args : []) as never[])) }
+    } catch (e) {
+      if (!(e instanceof UserError)) console.error(path, e)
+      return { ok: false, error: plainMessage(e) }
+    }
+  })
+
+  const open = async (): Promise<void> => {
+    win = await createWindow(at('window.json'))
+    win.on('closed', () => (win = undefined))
+    await win.loadURL(DEV_URL ?? APP_URL)
+  }
+  app.on('activate', () => {
+    if (!win) void open()
+  })
+  app.on('second-instance', () => {
+    if (!win) return void open()
+    if (win.isMinimized()) win.restore()
+    win.focus()
+  })
+
+  let quitting = false
+  app.on('before-quit', (e) => {
+    if (quitting) return
+    e.preventDefault()
+    quitting = true
+    // clean up, but never keep someone waiting for a stuck program
+    const patience = new Promise((r) => setTimeout(r, 4000))
+    void Promise.race([jobs.close().then(flushWrites), patience]).finally(() => {
+      killAll()
+      app.quit()
+    })
+  })
+  await open()
+}
+
+function checkPath(p: unknown): string {
+  if (typeof p !== 'string' || !isAbsolute(p) || p.includes('\0')) throw new UserError("That isn't a file on this computer.")
+  return resolve(p)
+}
+
+/** Once, on the first start: deleting the lesson is final. */
+async function seedSample(importer: Importer, library: Library, stateFile: string): Promise<void> {
+  const state = (await readJson<{ sampleSeeded?: boolean }>(stateFile)) ?? {}
+  if (state.sampleSeeded || library.list().some((i) => i.source.type === 'sample')) return
+  const folder = [join(import.meta.dirname, '../renderer/sample'), join(app.getAppPath(), 'public/sample')].find((d) => existsSync(join(d, 'first-lines.json')))
+  if (!folder) return console.warn('The starter lesson is missing from this build')
+  try {
+    await importer.seedSample(folder)
+    await writeJson(stateFile, { ...state, sampleSeeded: true })
+  } catch (e) {
+    console.error('The starter lesson could not be added', e)
+  }
+}
+
+if (!app.requestSingleInstanceLock()) app.quit()
+else {
+  app.on('window-all-closed', () => app.quit())
+  app.on('web-contents-created', (_e, contents) => lockNavigation(contents))
+  app.whenReady().then(start).catch((e) => {
+    console.error(e)
+    dialog.showErrorBox("Yokuyo couldn't start", plainMessage(e))
+    app.exit(1)
+  })
+}

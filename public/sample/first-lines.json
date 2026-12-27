@@ -1,0 +1,50 @@
+[
+ {
+  "start": 0.8,
+  "end": 1.954,
+  "ja": "おはようございます。",
+  "en": "Good morning."
+ },
+ {
+  "start": 2.954,
+  "end": 4.457,
+  "ja": "今日はいい天気ですね。",
+  "en": "Nice weather today, isn't it?"
+ },
+ {
+  "start": 5.457,
+  "end": 7.928,
+  "ja": "すみません、駅はどこですか。",
+  "en": "Excuse me, where is the station?"
+ },
+ {
+  "start": 8.928,
+  "end": 12.059,
+  "ja": "雨が降っているから、傘を持っていきます。",
+  "en": "It's raining, so I'm taking an umbrella."
+ },
+ {
+  "start": 13.059,
+  "end": 16.679,
+  "ja": "箸で食べますか、それともフォークがいいですか。",
+  "en": "Will you eat with chopsticks, or would a fork be better?"
+ },
+ {
+  "start": 17.679,
+  "end": 19.816,
+  "ja": "橋の端を歩かないでください。",
+  "en": "Please don't walk along the edge of the bridge."
+ },
+ {
+  "start": 20.816,
+  "end": 24.287,
+  "ja": "日本語の発音は、思ったより難しいです。",
+  "en": "Japanese pronunciation is harder than I expected."
+ },
+ {
+  "start": 25.287,
+  "end": 27.169,
+  "ja": "ゆっくり話してもらえますか。",
+  "en": "Could you speak slowly, please?"
+ }
+]

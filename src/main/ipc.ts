@@ -1,0 +1,18 @@
+import type { YokuyoApi } from '@shared/types'
+
+/** Everything the page can call. Events and the two synchronous members live in the preload. */
+type Remote<T> = Omit<T, 'onChange' | 'onProgress'>
+export type MainApi = {
+  [K in Exclude<keyof YokuyoApi, 'platform' | 'pathForFile' | 'openExternal'>]: Remote<YokuyoApi[K]>
+} & { app: { openExternal: YokuyoApi['openExternal'] } }
+
+/** One channel for calls: ('library.get', [id]) → Reply. Electron would wrap thrown errors in its own words. */
+export const CALL = 'yokuyo:call'
+export type Reply = { ok: true; value: unknown } | { ok: false; error: string }
+
+export interface Events {
+  'library:change': Parameters<Parameters<YokuyoApi['library']['onChange']>[0]>[0]
+  'jobs:change': Parameters<Parameters<YokuyoApi['jobs']['onChange']>[0]>[0]
+  'takes:change': undefined
+  'tools:progress': Parameters<Parameters<YokuyoApi['tools']['onProgress']>[0]>[0]
+}

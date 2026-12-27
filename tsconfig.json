@@ -1,0 +1,11 @@
+{
+  "compilerOptions": {
+    "target": "ES2023", "module": "ESNext", "moduleResolution": "bundler",
+    "lib": ["ES2023", "DOM", "DOM.Iterable", "WebWorker"],
+    "jsx": "react-jsx", "strict": true, "skipLibCheck": true, "noEmit": true,
+    "esModuleInterop": true, "resolveJsonModule": true, "isolatedModules": true,
+    "types": ["node", "vite/client"],
+    "paths": { "@shared/*": ["./src/shared/*"], "@engine": ["./src/engine/index.ts"], "@engine/*": ["./src/engine/*"], "@/*": ["./src/renderer/src/*"] }
+  },
+  "include": ["src", "tests", "*.config.ts"]
+}

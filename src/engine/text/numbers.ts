@@ -1,0 +1,82 @@
+import { toHira } from './kana'
+const DIGIT = ['ゼロ', 'いち', 'に', 'さん', 'よん', 'ご', 'ろく', 'なな', 'はち', 'きゅう'].map(toHira)
+const KANJI_DIGIT = '〇一二三四五六七八九'
+export const isNumberText = (s: string) => /^[0-9０-９〇零一二三四五六七八九十百千万億兆.,．，]+$/.test(s)
+
+/** Value of Arabic or kanji numerals, or null. */
+export function parseNumber(s: string): number | null {
+  const t = s.normalize('NFKC').replace(/,/g, '')
+  if (/^\d+(\.\d+)?$/.test(t)) return Number(t)
+  if (/^[〇一二三四五六七八九]{2,}$/.test(t)) return Number([...t].map((c) => KANJI_DIGIT.indexOf(c)).join(''))
+  let total = 0, section = 0, digit: number | null = null
+  for (const m of t.matchAll(/\d+|./g)) {
+    const c = m[0], d = /^\d+$/.test(c) ? Number(c) : c === '零' ? 0 : KANJI_DIGIT.indexOf(c)
+    if (d >= 0) { if (digit !== null) return null; digit = d; continue }
+    const small = { 十: 10, 百: 100, 千: 1000 }[c], big = { 万: 1e4, 億: 1e8, 兆: 1e12 }[c]
+    if (small) { section += (digit ?? 1) * small; digit = null } else if (big) { total += (section + (digit ?? 0) || 1) * big; section = 0; digit = null } else return null
+  }
+  return total + section + (digit ?? 0)
+}
+export function numberToKana(s: string): string {
+  const t = s.normalize('NFKC').replace(/,/g, '')
+  const v = parseNumber(s)
+  if (v === null || !Number.isFinite(v) || v >= 1e16 || /^0\d/.test(t)) return [...t].map((c) => DIGIT[Number(c)] ?? (c === '.' ? 'てん' : '')).join('')
+  const [int, frac] = String(/^\d/.test(t) ? t : v).split('.')
+  let n = Number(int), out = ''
+  if (!n) out = 'ぜろ'
+  const units: [number, string][] = [[1e12, 'ちょう'], [1e8, 'おく'], [1e4, 'まん'], [1, '']]
+  for (const [u, name] of units) {
+    let part = Math.floor(n / u)
+    n %= u
+    if (!part) continue
+    let r = ''
+    const th = Math.floor(part / 1000), hu = Math.floor((part % 1000) / 100), te = Math.floor((part % 100) / 10), one = part % 10
+    if (th) r += th === 1 ? (u > 1 ? 'いっせん' : 'せん') : th === 3 ? 'さんぜん' : th === 8 ? 'はっせん' : DIGIT[th] + 'せん'
+    if (hu) r += hu === 1 ? 'ひゃく' : hu === 3 ? 'さんびゃく' : hu === 6 ? 'ろっぴゃく' : hu === 8 ? 'はっぴゃく' : DIGIT[hu] + 'ひゃく'
+    if (te) r += (te === 1 ? '' : DIGIT[te]) + 'じゅう'
+    if (one) r += DIGIT[one]
+    if (u === 1e12 && /(いち|はち|じゅう)$/.test(r)) r = r.replace(/いち$/, 'いっ').replace(/はち$/, 'はっ').replace(/じゅう$/, 'じゅっ')
+    out += r + name
+  }
+  return out + (frac ? 'てん' + [...frac].map((c) => DIGIT[Number(c)]).join('') : '')
+}
+
+const DAYS: Record<number, string> = { 1: 'ついたち', 2: 'ふつか', 3: 'みっか', 4: 'よっか', 5: 'いつか', 6: 'むいか', 7: 'なのか', 8: 'ようか', 9: 'ここのか', 10: 'とおか', 14: 'じゅうよっか', 20: 'はつか', 24: 'にじゅうよっか' }
+const THINGS = ['', 'ひとつ', 'ふたつ', 'みっつ', 'よっつ', 'いつつ', 'むっつ', 'ななつ', 'やっつ', 'ここのつ']
+const H_TO_B: Record<string, string> = { は: 'ば', ひ: 'び', ふ: 'ぶ', へ: 'べ', ほ: 'ぼ' }
+const H_TO_P: Record<string, string> = { は: 'ぱ', ひ: 'ぴ', ふ: 'ぷ', へ: 'ぺ', ほ: 'ぽ' }
+/** Reading of number + counter with the usual sound changes: 三本 さんぼん, 八回 はっかい, 四時 よじ. */
+export function withCounter(num: string, counter: string, counterReading: string): string {
+  const v = parseNumber(num)
+  let n = numberToKana(num), c = toHira(counterReading)
+  if (v === null || !Number.isInteger(v)) return n + c
+  const last = v % 10
+  if (counter === '日' && DAYS[v]) return DAYS[v]
+  if (counter === 'つ' && THINGS[v]) return THINGS[v]
+  if (counter === '人') { if (v === 1) return 'ひとり'; if (v === 2) return 'ふたり'; c = 'にん' }
+  if (counter === '日') c = 'にち'
+  if (counter === '月') c = 'がつ'
+  if (counter === '分') c = 'ふん'
+  if (last === 4 && /^(時|時間|人|年|年間|円|年生)$/.test(counter)) return n.replace(/よん$/, 'よ') + c
+  if (counter === '月' && last === 4) return n.replace(/よん$/, 'し') + c
+  if (last === 7 && /^(時|時間|月)$/.test(counter)) return n.replace(/なな$/, 'しち') + c
+  if (last === 9 && /^(時|時間|月)$/.test(counter)) return n.replace(/きゅう$/, 'く') + c
+  const h = /^[はひふへほ]/.test(c), k = /^[かきくけこ]/.test(c), s = /^[さしすせそ]/.test(c), t = /^[たちつてと]/.test(c), p = /^[ぱぴぷぺぽ]/.test(c)
+  const toP = () => { if (h) c = H_TO_P[c[0]] + c.slice(1) }
+  if (/いち$/.test(n) && (h || k || s || t || p)) { n = n.replace(/いち$/, 'いっ'); toP() }
+  else if (/はち$/.test(n) && (h || k || s || t || p)) { n = n.replace(/はち$/, 'はっ'); toP() }
+  else if (/じゅう$/.test(n) && (h || k || s || t || p)) { n = n.replace(/じゅう$/, 'じゅっ'); toP() }
+  else if (/ろく$/.test(n) && (h || k || p)) { n = n.replace(/ろく$/, 'ろっ'); toP() }
+  else if (/ひゃく$/.test(n) && (h || k || p)) { n = n.replace(/ひゃく$/, 'ひゃっ'); toP() }
+  else if (/(さん|よん|せん|まん)$/.test(n) && h) c = (counter === '分' || counter === '泊' ? H_TO_P : /さん$/.test(n) || /せん$|まん$/.test(n) ? H_TO_B : { [c[0]]: c[0] })[c[0]] + c.slice(1)
+  else if (/さん$/.test(n) && /^(階|軒)$/.test(counter)) c = c.replace(/^か/, 'が').replace(/^け/, 'げ')
+  return n + c
+}
+const FULL = '０１２３４５６７８９'
+export const fullWidthDigits = (s: string) => { const v = parseNumber(s); return v === null ? s : [...String(v)].map((c) => FULL[Number(c)] ?? c).join('') }
+export function kanjiNumber(v: number): string {
+  if (!Number.isInteger(v) || v <= 0 || v >= 10000) return ''
+  let s = ''
+  for (const [u, c] of [[1000, '千'], [100, '百'], [10, '十']] as const) { const d = Math.floor(v / u); v %= u; if (d) s += (d > 1 ? KANJI_DIGIT[d] : '') + c }
+  return s + (v ? KANJI_DIGIT[v] : '')
+}

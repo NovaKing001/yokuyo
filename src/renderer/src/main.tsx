@@ -1,0 +1,37 @@
+import '@fontsource/zen-maru-gothic/400.css'
+import '@fontsource/zen-maru-gothic/500.css'
+import '@fontsource/zen-maru-gothic/700.css'
+import '@fontsource/zen-maru-gothic/900.css'
+import './styles/tokens.css'
+import './styles/base.css'
+import './styles/library.css'
+import './styles/studio.css'
+import './styles/pages.css'
+import { createRoot } from 'react-dom/client'
+import { loadEngine } from './lib/engine'
+import { applyCustomCss, applyTheme, loadCustomCss } from './lib/theme'
+
+async function boot() {
+  if (!window.yokuyo) {
+    if (!import.meta.env.DEV) throw new Error('Yokuyo has to run inside its desktop window.')
+    window.yokuyo = (await import('./dev/mock')).createMockApi()
+  }
+  await loadEngine()
+  const [{ App }, { useApp }] = await Promise.all([import('./App'), import('./store/app')])
+  await useApp.getState().start()
+  applyTheme(useApp.getState().settings.theme)
+  applyCustomCss(loadCustomCss())
+  createRoot(document.getElementById('root')!).render(<App />)
+}
+
+boot().catch((e: unknown) => {
+  const root = document.getElementById('root')!
+  const box = document.createElement('main')
+  box.className = 'crash'
+  const h = document.createElement('h1')
+  h.textContent = 'Yokuyo could not start'
+  const p = document.createElement('p')
+  p.textContent = e instanceof Error ? e.message : String(e)
+  box.append(h, p)
+  root.replaceChildren(box)
+})

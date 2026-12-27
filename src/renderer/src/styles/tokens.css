@@ -1,0 +1,65 @@
+/*
+ * Every colour in Yokuyo comes from here. Override any of these in Settings, Custom CSS.
+ * The roles never change between themes: --original is the speaker, --voice is you, --gold is a match.
+ */
+:root {
+  color-scheme: dark;
+  --ground: #16302f;      /* 鉄色, the wall of the room */
+  --raised: #1e3d3b;
+  --sunken: #112726;
+  --stage: #122927;
+  --line: #345956;
+  --hair: #21403e;        /* staff lines on the stage */
+  --control: #6d958d;     /* outlines of things you can operate */
+  --text: #f1f4ec;        /* 胡粉 */
+  --muted: #a9c2b8;
+  --original: #9ccfb8;    /* 白緑 */
+  --original-text: #9ccfb8;
+  --voice: #f78fa7;       /* 鴇色 */
+  --voice-text: #f9a3b7;
+  --voice-press: #ffabbe;
+  --on-voice: #351019;
+  --gold: #f2c14e;        /* 山吹 */
+  --gold-text: #f2c14e;
+  --solid: #f1f4ec;
+  --on-solid: #16302f;
+  --error-text: #ffb3a3;
+  --veil: rgb(9 22 21 / 0.62);
+  --lift: 0 12px 40px rgb(4 14 13 / 0.45);
+
+  --font: 'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', 'Noto Sans CJK JP', system-ui, sans-serif;
+  --size-1: 0.8125rem;
+  --size-2: 0.9375rem;
+  --size-3: 1.125rem;
+  --size-4: 1.5rem;
+  --size-5: 2.125rem;
+  --size-6: 4.25rem;
+  --round-s: 8px;
+  --round-m: 14px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+  --ground: #eef3ee;
+  --raised: #fafcf8;
+  --sunken: #e1eae3;
+  --stage: #fafcf8;
+  --line: #c4d3c9;
+  --hair: #e3ebe4;
+  --control: #6b8a80;
+  --text: #17312e;
+  --muted: #49645d;
+  --original: #7db5a0;
+  --original-text: #2b6f58;
+  --voice: #d0336b;
+  --voice-text: #bd2459;
+  --voice-press: #b3265a;
+  --on-voice: #fffafb;
+  --gold: #e3a51f;
+  --gold-text: #875a00;
+  --solid: #1d3f3b;
+  --on-solid: #f6faf5;
+  --error-text: #a5301c;
+  --veil: rgb(23 49 46 / 0.35);
+  --lift: 0 12px 40px rgb(23 49 46 / 0.18);
+}

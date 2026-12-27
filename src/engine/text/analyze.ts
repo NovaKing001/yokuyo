@@ -1,0 +1,153 @@
+import type { LineText, Mora, TextToken } from '@shared/types'
+import { accentPhrases, type AccentDict, type Word } from './accent'
+import type { TextTools } from './dict'
+import { furigana } from './furigana'
+import { isKana, latinToKana, splitMorae, toHira } from './kana'
+import { fullWidthDigits, isNumberText, kanjiNumber, numberToKana, parseNumber, withCounter } from './numbers'
+
+interface Piece {
+  surface: string; pos: string; sub1: string; sub2: string; ctype: string; cform: string; lemma: string
+  /** hiragana, '' when there is nothing to say */
+  reading: string
+  /** as pronounced, long vowels in their usual spelling; keeps katakana for katakana words */
+  said: string
+  accent?: number
+}
+const SPEAKABLE = /[\p{L}\p{N}]/u
+/** Words IPADIC reads in an unusual way for everyday speech. */
+const READINGS: Record<string, string> = { 日本: 'にほん', 一人: 'ひとり', 二人: 'ふたり', 一日: 'いちにち', 今日: 'きょう', 昨日: 'きのう', 明日: 'あした', 大人: 'おとな', 今年: 'ことし', 一昨日: 'おととい', 上手: 'じょうず', 下手: 'へた', 今朝: 'けさ', 七夕: 'たなばた', 他人: 'たにん', 何人: 'なんにん', 何時: 'なんじ', 何日: 'なんにち', 何年: 'なんねん', 何月: 'なんがつ', 何回: 'なんかい', 何度: 'なんど', 何分: 'なんぷん', 何本: 'なんぼん', 何個: 'なんこ', 何歳: 'なんさい', 一番: 'いちばん', 一緒: 'いっしょ', 一度: 'いちど', 一回: 'いっかい' }
+
+function said(surface: string, reading: string, pron: string | undefined, pos: string): string {
+  const base = isKana(surface) && surface.length === reading.length ? surface : reading
+  const p = toHira(pron ?? '')
+  if (pos === '助詞' && surface === 'を') return 'お'
+  if (/^(言う|いう|ゆう)$/.test(surface) && reading === 'いう') return 'ゆう'
+  if (p.length !== reading.length) return base
+  // Only the readings that surprise a learner change: は→わ, へ→え, を→お, という→とゆう
+  return [...base].map((c, i) => { const h = toHira(c); return (h === 'は' && p[i] === 'わ') || (h === 'へ' && p[i] === 'え') || (h === 'を' && p[i] === 'お') || (h === 'い' && p[i] === 'ゆ') ? p[i] : c }).join('')
+}
+
+function pieces(text: string, { tokenizer }: TextTools): Piece[] {
+  const out: Piece[] = []
+  for (const chunk of text.split(/(\s+)/)) {
+    if (!chunk) continue
+    if (/^\s+$/.test(chunk)) { out.push({ surface: chunk, pos: '記号', sub1: '空白', sub2: '*', ctype: '*', cform: '*', lemma: chunk, reading: '', said: '' }); continue }
+    for (const t of tokenizer.tokenize(chunk)) {
+      const s = t.surface_form
+      let reading = '', pron = t.pronunciation, pos = t.pos, sub1 = t.pos_detail_1
+      if (SPEAKABLE.test(s) || /^ー+$/.test(s)) {
+        if (/^日本/.test(s) && /^ニッポン/.test(t.reading ?? '')) { reading = toHira(t.reading!).replace(/^にっぽん/, 'にほん'); pron = undefined }
+        else if (READINGS[s] && pos === '名詞') { reading = READINGS[s]; pron = undefined }
+        else if (t.reading && t.reading !== '*' && isKana(t.reading)) reading = toHira(t.reading)
+        else if (isKana(s)) reading = toHira(s)
+        else if (isNumberText(s)) { reading = numberToKana(s); sub1 = '数' }
+        else if (/[A-Za-zＡ-Ｚａ-ｚ]/.test(s)) reading = toHira(latinToKana(s))
+      } else { pos = '記号'; sub1 = '一般' }
+      const latin = /^[A-Za-zＡ-Ｚａ-ｚ]+$/.test(s)
+      out.push({ surface: s, pos, sub1, sub2: t.pos_detail_2, ctype: t.conjugated_type, cform: t.conjugated_form, lemma: t.basic_form === '*' ? s : t.basic_form, reading, said: latin ? latinToKana(s) : reading && said(s, reading, pron, pos) })
+    }
+  }
+  return out
+}
+
+/** 何 is なん before t, d, n sounds and counters, なに otherwise. */
+function fixNani(ps: Piece[]) {
+  ps.forEach((p, i) => {
+    if (p.surface !== '何' || p.pos !== '名詞') return
+    const nx = ps[i + 1]
+    const nan = nx && (nx.sub1 === '接尾' || nx.sub1 === '数' || /^(で|だ|です|でし|でしょ|だろ|だっ|の|と|という|て|って|なん|なの|なら)/.test(nx.surface))
+    p.reading = p.said = nan ? 'なん' : 'なに'
+  })
+}
+
+/** Joins digits with their counter, and neighbours that the accent dictionary lists as one word. */
+function joinWords(ps: Piece[], dict: AccentDict): Piece[] {
+  const out: Piece[] = []
+  for (let i = 0; i < ps.length;) {
+    const p = ps[i]
+    if (p.sub1 === '数' && isNumberText(p.surface)) {
+      let j = i + 1
+      const digits = (x?: Piece) => !!x && x.sub1 === '数' && isNumberText(x.surface)
+      while (digits(ps[j]) || (/^[.,．，]$/.test(ps[j]?.surface ?? '') && /^[0-9０-９]/.test(ps[j - 1].surface) && /^[0-9０-９]/.test(ps[j + 1]?.surface ?? ''))) j++
+      const num = ps.slice(i, j).map((x) => x.surface).join(''), v = parseNumber(num)
+      const c = ps[j], hasCounter = c && c.pos === '名詞' && (c.sub1 === '接尾' || /^[月日年時分]$/.test(c.surface)) && c.reading
+      if (v !== null || j > i + 1) {
+        const surface = num + (hasCounter ? c.surface : '')
+        const reading = READINGS[surface] ?? (hasCounter ? withCounter(num, c.surface, c.reading) : numberToKana(num))
+        const alt = [surface, fullWidthDigits(num) + (hasCounter ? c.surface : ''), kanjiNumber(v ?? 0) + (hasCounter ? c.surface : '')]
+        const accent = alt.flatMap((s) => dict.entries(s)).find((e) => e.kana === reading)?.accent
+        out.push({ ...p, surface, lemma: surface, reading, said: reading, sub1: '一般', accent })
+        i = hasCounter ? j + 1 : j
+        continue
+      }
+    }
+    let joined = false
+    if (/^(名詞|接頭詞)$/.test(p.pos) && !/^(代名詞|非自立|接尾|特殊)$/.test(p.sub1) && p.reading) {
+      for (let j = Math.min(ps.length, i + 5); j > i + 1; j--) {
+        const run = ps.slice(i, j), last = run[run.length - 1]
+        if (!run.every((x) => (x.reading || x.surface === '々') && (/^(名詞|接頭詞)$/.test(x.pos) || x.surface === '々') && !/^(代名詞|非自立|特殊)$/.test(x.sub1)) || !(last.pos === '名詞' || last.surface === '々')) continue
+        const surface = run.map((x) => x.surface).join(''), reading = run.map((x) => x.reading).join('')
+        const found = dict.entries(surface), want = READINGS[surface] ?? reading
+        // Sound changes at the join (にほん+ひと, て+かみ) make the dictionary reading the better one.
+        const hit = found.find((e) => e.kana === want) ?? (found.length === 1 && (last.surface === '々' || similar(found[0].kana, want)) ? found[0] : undefined)
+        if (!hit) continue
+        const kana = isKana(surface) ? surface : hit.kana
+        out.push({ ...last, pos: '名詞', surface, lemma: surface, reading: hit.kana, said: kana, sub1: last.sub1 === '接尾' ? '一般' : last.sub1, accent: hit.accent })
+        i = j; joined = true
+        break
+      }
+    }
+    if (!joined) { out.push(p); i++ }
+  }
+  return out
+}
+function similar(a: string, b: string): boolean {
+  let k = 0
+  while (k < a.length && a[k] === b[k]) k++
+  let t = 0
+  while (t < a.length - k && t < b.length - k && a[a.length - 1 - t] === b[b.length - 1 - t]) t++
+  return Math.max(a.length, b.length) - k - t <= 2 && k + t >= Math.max(a.length, b.length) / 2
+}
+
+function lemmaAccent(p: Piece, dict: AccentDict): number | undefined {
+  if (p.accent !== undefined || !p.reading) return p.accent
+  const inflects = p.pos === '動詞' || p.pos === '形容詞'
+  if (!inflects) return FIXED[`${p.surface}:${p.pos}`] ?? dict.lookup(p.surface, p.reading) ?? (p.surface !== p.lemma ? dict.lookup(p.lemma, p.reading) : undefined)
+  const l = p.lemma
+  if (l in VERBS) return VERBS[l]
+  const all = dict.entries(l)
+  if (!all.length) return isKana(l) ? dict.lookup(l, toHira(l)) : undefined
+  // 行く lists いく and ゆく: take the reading that shares the most kana with what was read here
+  let best = all[0], score = -1
+  for (const e of all) { let k = 0; while (k < p.reading.length && e.kana[k] === p.reading[k]) k++; if (k > score) { score = k; best = e } }
+  return score > 0 ? best.accent : undefined
+}
+const VERBS: Record<string, number> = { する: 0, 来る: 1, くる: 1, いる: 0, 居る: 0, ある: 1, なる: 1, 成る: 1, できる: 2, 出来る: 2, いく: 0, 行く: 0, おく: 0, しまう: 0, くれる: 0, もらう: 0, あげる: 0, みる: 1, くださる: 3, いう: 0, 言う: 0, 思う: 2, いい: 1, よい: 1, 良い: 1, ない: 1, 無い: 1, ほしい: 2, 欲しい: 2, おる: 1, やる: 0, わかる: 2, 分かる: 2 }
+const FIXED: Record<string, number> = { 'この:連体詞': 0, 'その:連体詞': 0, 'あの:連体詞': 0, 'どの:連体詞': 1, 'もの:名詞': 2, 'こと:名詞': 2, '事:名詞': 2, 'ため:名詞': 2, 'はず:名詞': 0, 'つもり:名詞': 0, 'ほう:名詞': 1, '方:名詞': 1, 'わけ:名詞': 1, 'まま:名詞': 0, 'これ:名詞': 0, 'それ:名詞': 0, 'あれ:名詞': 0, 'どれ:名詞': 1, 'ここ:名詞': 0, 'そこ:名詞': 0, 'あそこ:名詞': 0, 'どこ:名詞': 1, 'だれ:名詞': 1, '誰:名詞': 1, 'いつ:名詞': 1, '何:名詞': 1, '私:名詞': 0, 'もう:副詞': 1, 'そう:副詞': 0 }
+
+export function analyzeLine(text: string, tools: TextTools): LineText {
+  const raw = pieces(text, tools)
+  fixNani(raw)
+  // (笑) is a stage direction, not a word
+  raw.forEach((p, i) => { if (/^[笑泣汗拍手]+$/.test(p.surface) && /[(（【]$/.test(raw[i - 1]?.surface ?? '') && /^[)）】]/.test(raw[i + 1]?.surface ?? '')) p.reading = p.said = '' })
+  const ps = joinWords(raw, tools.accents)
+  for (const p of ps) p.accent = lemmaAccent(p, tools.accents)
+  const tokens: TextToken[] = [], morae: Mora[] = [], words: Word[] = []
+  ps.forEach((p, i) => {
+    const m = splitMorae(p.said)
+    words.push({ surface: p.surface, pos: p.pos, sub1: p.sub1, sub2: p.sub2, ctype: p.ctype, cform: p.cform, lemma: p.lemma, morae: m.map(toHira), accent: p.accent, adverbAccent: p.pos === '形容詞' && p.surface !== p.lemma ? tools.accents.entries(p.surface).find((e) => e.kana === p.reading)?.accent : undefined })
+    const content = /^(名詞|動詞|形容詞|副詞|連体詞|接続詞|感動詞)$/.test(p.pos)
+    tokens.push({ surface: p.surface, reading: p.reading, furigana: furigana(p.surface, p.reading), pos: p.pos, ...(p.lemma !== p.surface ? { dictionaryForm: p.lemma } : {}), ...(content && p.accent !== undefined ? { accent: p.accent } : {}), moraStart: morae.length, moraCount: m.length })
+    for (const kana of m) morae.push({ kana, tokenIndex: i })
+  })
+  for (const ph of accentPhrases(words)) {
+    if (ph.accent === undefined) continue
+    const at = tokens[ph.from].moraStart, T = ph.accent
+    for (let k = 1; k <= ph.morae; k++) {
+      const m = morae[at + k - 1]
+      m.high = T === 1 ? k === 1 : k > 1 && (T === 0 || k <= T)
+      if (k === T) m.dropAfter = true
+    }
+  }
+  return { text, tokens, morae }
+}

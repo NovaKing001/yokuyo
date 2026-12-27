@@ -1,0 +1,406 @@
+/**
+ * The contract between the three parts of the app:
+ *   src/main + src/preload  media, downloads, files, Anki   (exposed as window.yokuyo : YokuyoApi)
+ *   src/engine              pitch, Japanese text, scoring    (imported from '@engine' : EngineApi)
+ *   src/renderer            interface
+ * Times are SECONDS on the media clock unless a name ends in Ms.
+ */
+
+// ───────────── Library ─────────────
+export type MediaKind = 'video' | 'audio'
+export type MediaSource =
+  | { type: 'youtube'; url: string; videoId: string; channel?: string }
+  | { type: 'local'; path: string }
+  | { type: 'sample' }
+
+export type SubtitleOrigin = 'youtube' | 'youtube-auto' | 'local' | 'generated' | 'sample'
+export interface SubtitleTrack {
+  id: string
+  label: string
+  /** BCP-47-ish, 'ja', 'en', 'und' */
+  lang: string
+  origin: SubtitleOrigin
+  /** user nudge, added to every cue */
+  offsetMs: number
+}
+export interface CueWord { text: string; start: number; end: number }
+export interface Cue {
+  id: string
+  start: number
+  end: number
+  /** plain text, tags and speaker labels stripped, may contain \n */
+  text: string
+  /** word timings when the source has them (YouTube automatic captions, ASS \k) */
+  words?: CueWord[]
+}
+
+export interface MediaItem {
+  id: string
+  title: string
+  kind: MediaKind
+  source: MediaSource
+  durationSec: number
+  /** media:// URLs, usable in <video>, <img> and fetch(); mediaUrl and analysisUrl support Range */
+  mediaUrl: string
+  /** 16 kHz mono 16-bit PCM WAV with a canonical 44-byte header */
+  analysisUrl: string
+  thumbUrl?: string
+  addedAt: number
+  lastOpenedAt?: number
+  lastPositionSec?: number
+  subtitles: SubtitleTrack[]
+  /** track to practise with */
+  activeSubtitleId?: string
+  /** optional second track shown as translation */
+  translationSubtitleId?: string
+  bestScore?: number
+  takeCount: number
+  /** the local original can't be found (moved, deleted or its drive isn't mounted) */
+  missing?: boolean
+}
+export type MediaPatch = Partial<Pick<MediaItem,
+  'title' | 'lastOpenedAt' | 'lastPositionSec' | 'activeSubtitleId' | 'translationSubtitleId'>>
+
+export interface FolderEntry {
+  path: string
+  name: string
+  kind: MediaKind
+  sizeBytes: number
+  /** sidecar subtitle files with a matching basename (name.srt, name.ja.srt …) */
+  sidecarSubtitles: string[]
+  /** set when already in the library */
+  mediaId?: string
+}
+
+// ───────────── Jobs (download / import) ─────────────
+export interface RemoteSubtitle { lang: string; label: string; auto: boolean }
+export interface ProbeResult {
+  url: string
+  videoId: string
+  title: string
+  channel?: string
+  durationSec: number
+  thumbnail?: string
+  /** heights on offer, descending, e.g. [1080,720,480] */
+  heights: number[]
+  subtitles: RemoteSubtitle[]
+  playlist?: { title: string; entries: { url: string; title: string; durationSec?: number }[] }
+}
+export interface DownloadRequest {
+  url: string
+  title?: string
+  kind: MediaKind
+  /** max height for video, default 720 */
+  maxHeight?: number
+  /** subtitle languages to fetch; empty = none */
+  subtitles: { lang: string; auto: boolean }[]
+}
+export type JobStage = 'queued' | 'installing-tools' | 'downloading' | 'preparing' | 'done' | 'error' | 'cancelled'
+export interface Job {
+  id: string
+  kind: 'download' | 'import'
+  title: string
+  stage: JobStage
+  /** 0..1 within the stage, undefined = indeterminate */
+  progress?: number
+  speed?: string
+  eta?: string
+  /** plain-language and actionable */
+  error?: string
+  /** technical tail for a "details" disclosure */
+  errorDetail?: string
+  mediaId?: string
+  createdAt: number
+}
+
+// ───────────── Tools ─────────────
+export interface ToolStatus {
+  ytdlp: { ok: boolean; version?: string; path?: string; source?: 'managed' | 'system' | 'custom' }
+  ffmpeg: { ok: boolean; version?: string; path?: string; source?: 'bundled' | 'system' | 'custom' }
+}
+
+// ───────────── Settings ─────────────
+export type PracticeMode = 'shadow' | 'karaoke'
+export interface AnkiSettings {
+  enabled: boolean
+  url: string
+  deck: string
+  noteType: string
+  /** note field name -> what to put in it */
+  fieldMap: Record<string, AnkiFieldSource>
+  tags: string[]
+}
+export type AnkiFieldSource = 'none' | 'sentence' | 'sentenceFurigana' | 'sentenceAudio' | 'picture' | 'translation' | 'source'
+export interface Settings {
+  theme: 'system' | 'dark' | 'light'
+  micDeviceId?: string
+  /** input latency subtracted from takes, from calibration */
+  latencyMs: number
+  /** 0..1 how forgiving the grade is: 0 relaxed, 0.5 normal, 1 strict */
+  strictness: number
+  /** compare absolute notes (octave-folded) instead of speaker-relative intonation */
+  songMode: boolean
+  mode: PracticeMode
+  playbackRate: number
+  /** volume of the original while you speak in karaoke mode, 0..1 */
+  guideVolume: number
+  repeatOriginal: number
+  autoAdvance: boolean
+  showFurigana: boolean
+  showRomaji: boolean
+  showAccent: boolean
+  showTranslation: boolean
+  saveTakes: boolean
+  libraryDir?: string
+  ytdlpPath?: string
+  ffmpegPath?: string
+  /** e.g. 'firefox', lets yt-dlp use that browser's YouTube cookies; user opt-in */
+  cookiesFromBrowser?: string
+  dailyGoalLines: number
+  onboarded: boolean
+  anki: AnkiSettings
+}
+
+// ───────────── Pitch ─────────────
+/** Uniform frames. hz = 0 where unvoiced. Stored on disk as base64 Float32/Uint8. */
+export interface PitchTrack {
+  version: number
+  hopSec: number
+  /** media time of frame 0 */
+  startSec: number
+  hz: Float32Array
+  /** 0..1 */
+  confidence: Float32Array
+  /** RMS level, dBFS, about -90..0 */
+  energyDb: Float32Array
+}
+export interface LivePitchFrame {
+  /** seconds since the mic session's recording started (audio clock): the CENTRE of the 40 ms analysis window */
+  t: number
+  hz: number
+  confidence: number
+  rmsDb: number
+}
+
+// ───────────── Japanese text ─────────────
+export interface Mora {
+  /** hiragana/katakana as displayed, e.g. 'きょ', 'っ', 'ー' */
+  kana: string
+  tokenIndex: number
+  /** dictionary pitch level; undefined when unknown */
+  high?: boolean
+  /** true if pitch drops right after this mora according to the dictionary */
+  dropAfter?: boolean
+}
+export interface FuriganaPart { text: string; ruby?: string }
+export interface TextToken {
+  surface: string
+  /** hiragana reading, '' for punctuation */
+  reading: string
+  furigana: FuriganaPart[]
+  pos: string
+  dictionaryForm?: string
+  /** downstep position (0 = heiban) of the word */
+  accent?: number
+  moraStart: number
+  moraCount: number
+}
+export interface LineText { text: string; tokens: TextToken[]; morae: Mora[] }
+export interface MoraTiming { start: number; end: number }
+
+// ───────────── Scoring ─────────────
+export type Grade = 'S' | 'A' | 'B' | 'C' | 'D'
+export type MoraVerdict = 'great' | 'ok' | 'high' | 'low' | 'early' | 'late' | 'missed' | 'unscored'
+export interface MoraResult {
+  index: number
+  /** 0..100, undefined when unscored (devoiced, no reference pitch) */
+  score?: number
+  /** yours minus original, semitones, after voice-range normalisation */
+  deltaSt?: number
+  /** yours minus original, seconds */
+  deltaSec?: number
+  verdict: MoraVerdict
+}
+export interface CurvePoint { t: number; st: number | null }
+export interface FeedbackNote {
+  severity: 'good' | 'tip' | 'fix'
+  /** one plain sentence to the learner */
+  text: string
+  moraIndexes?: number[]
+}
+export interface TakeResult {
+  total: number
+  grade: Grade
+  parts: { melody: number; rhythm: number; sound: number }
+  /** both curves on the ORIGINAL line's clock (t = seconds from line start),
+   *  semitones relative to each speaker's own centre */
+  original: CurvePoint[]
+  yours: CurvePoint[]
+  /** the learner's curve after time alignment, same axes */
+  yoursAligned: CurvePoint[]
+  morae: MoraResult[]
+  notes: FeedbackNote[]
+  /** set when there was nothing to grade */
+  problem?: 'too-quiet' | 'no-voice' | 'no-reference' | 'clipped'
+}
+
+export interface TakeMeta {
+  id: string
+  mediaId: string
+  cueId: string
+  cueText: string
+  cueStart: number
+  cueEnd: number
+  mode: PracticeMode
+  total: number
+  grade: Grade
+  parts: TakeResult['parts']
+  /** semitone deltas by kana, for the weak-spots view */
+  morae: { kana: string; score?: number; deltaSt?: number }[]
+  createdAt: number
+  /** media:// URL when the recording was kept */
+  audioUrl?: string
+}
+
+// ───────────── window.yokuyo ─────────────
+export interface YokuyoApi {
+  platform: string
+  /** real path for a File dropped on the window */
+  pathForFile(file: File): string
+  settings: { get(): Promise<Settings>; set(patch: Partial<Settings>): Promise<Settings> }
+  dialogs: {
+    pickMedia(): Promise<string[]>
+    pickSubtitles(): Promise<string[]>
+    pickFolder(): Promise<string | null>
+    pickExecutable(): Promise<string | null>
+  }
+  library: {
+    list(): Promise<MediaItem[]>
+    get(id: string): Promise<MediaItem | null>
+    update(id: string, patch: MediaPatch): Promise<MediaItem>
+    /** deletes app-owned files; never a local original */
+    remove(id: string): Promise<void>
+    scanFolder(dir: string): Promise<FolderEntry[]>
+    /** queues one import job per path; sidecar subtitles are picked up automatically */
+    importLocal(paths: string[]): Promise<Job[]>
+    showInFolder(id: string): Promise<void>
+    onChange(cb: (items: MediaItem[]) => void): () => void
+  }
+  youtube: {
+    probe(url: string): Promise<ProbeResult>
+    download(req: DownloadRequest): Promise<Job>
+    /** adds subtitle tracks to an item downloaded earlier */
+    fetchSubtitles(mediaId: string, subs: { lang: string; auto: boolean }[]): Promise<MediaItem>
+  }
+  jobs: {
+    list(): Promise<Job[]>
+    cancel(id: string): Promise<void>
+    retry(id: string): Promise<Job>
+    dismiss(id: string): Promise<void>
+    onChange(cb: (jobs: Job[]) => void): () => void
+  }
+  subtitles: {
+    /** cues sorted, with offset applied, overlapping duplicates merged */
+    cues(mediaId: string, trackId: string): Promise<Cue[]>
+    addFiles(mediaId: string, paths: string[]): Promise<MediaItem>
+    /** stores phrases found by the engine or edited by the user */
+    saveCues(mediaId: string, label: string, lang: string, cues: Cue[], replaceTrackId?: string): Promise<{ item: MediaItem; trackId: string }>
+    setOffset(mediaId: string, trackId: string, offsetMs: number): Promise<MediaItem>
+    remove(mediaId: string, trackId: string): Promise<MediaItem>
+  }
+  analysis: {
+    load(mediaId: string): Promise<unknown | null>
+    save(mediaId: string, data: unknown): Promise<void>
+  }
+  takes: {
+    /** wav: 16-bit PCM file bytes; ignored when settings.saveTakes is false */
+    save(meta: Omit<TakeMeta, 'id' | 'audioUrl' | 'createdAt'>, wav: ArrayBuffer | null): Promise<TakeMeta>
+    /** newest first */
+    list(filter?: { mediaId?: string; since?: number }): Promise<TakeMeta[]>
+    remove(id: string): Promise<void>
+    onChange(cb: () => void): () => void
+  }
+  tools: {
+    status(): Promise<ToolStatus>
+    /** installs or updates the managed yt-dlp */
+    installYtdlp(): Promise<ToolStatus>
+    onProgress(cb: (p: { tool: 'yt-dlp'; progress?: number }) => void): () => void
+  }
+  anki: {
+    ping(): Promise<{ ok: boolean; error?: string }>
+    decks(): Promise<string[]>
+    noteTypes(): Promise<string[]>
+    fields(noteType: string): Promise<string[]>
+    /** a sensible field map guessed from field names (knows Kiku, Lapis and similar) */
+    guessFieldMap(noteType: string): Promise<Record<string, AnkiFieldSource>>
+    /** clips the line's audio and a video frame with ffmpeg.
+     *  'update-last' fills the most recently added card, for cards just mined with Yomitan */
+    send(req: { mode: 'new' | 'update-last'; mediaId: string; start: number; end: number; sentence: string; sentenceFurigana?: string; translation?: string }): Promise<{ noteId: number }>
+  }
+  openExternal(url: string): Promise<void>
+}
+
+// ───────────── '@engine' ─────────────
+export interface AnalyzeOptions {
+  durationSec: number
+  /** analyse outwards from here first */
+  priorityTime?: number
+  onProgress?: (p: { fraction: number; partial: PitchTrack }) => void
+  signal?: AbortSignal
+}
+export interface Recording { samples: Float32Array; sampleRate: number; durationSec: number; peak: number }
+export interface MicSession {
+  /** what the browser really opened */
+  label: string
+  /** starts collecting; resolves once the first audio block arrives. t=0 of live frames is here */
+  startRecording(): Promise<void>
+  stopRecording(): Promise<Recording>
+  /** seconds on the recording clock right now (the clock of LivePitchFrame.t), -1 when not recording.
+   *  Steadier than timing startRecording() yourself, whose promise can resolve tens of ms late */
+  recordingTime?(): number
+  /** live frames flow the whole time the session is open, also between recordings (t is then -1) */
+  onFrame(cb: (f: LivePitchFrame) => void): () => void
+  close(): Promise<void>
+}
+export interface ScoreInput {
+  reference: PitchTrack
+  /** the line on the media clock */
+  start: number
+  end: number
+  take: Recording
+  /** seconds into the take where the line's start falls (karaoke: known; shadow: undefined = find it) */
+  takeOffset?: number
+  /** playbackRate during a karaoke take, so its clock can be stretched back; default 1 */
+  rate?: number
+  line?: LineText
+  words?: CueWord[]
+  /** 16 kHz mono samples of the original line, for the 'sound' part; optional */
+  referenceSamples?: Float32Array
+  settings: Pick<Settings, 'strictness' | 'songMode' | 'latencyMs'>
+}
+export interface EngineApi {
+  /** loads model, dictionary and accents; idempotent */
+  init(): Promise<void>
+  analyzeMedia(analysisUrl: string, opts: AnalyzeOptions): Promise<PitchTrack>
+  analyzeSamples(samples: Float32Array, sampleRate: number): Promise<PitchTrack>
+  serializeTrack(t: PitchTrack): unknown
+  /** null if the data is missing, corrupt or from an older version */
+  deserializeTrack(data: unknown): PitchTrack | null
+  /** reads just [start,end] of the analysis WAV with a Range request */
+  loadSamples(analysisUrl: string, start: number, end: number): Promise<Float32Array>
+  /** phrases cut at pauses, for media without subtitles; text is '' */
+  findPhrases(t: PitchTrack): Cue[]
+  listMics(): Promise<{ deviceId: string; label: string }[]>
+  openMic(deviceId?: string): Promise<MicSession>
+  /** plays clicks and listens for them; null when it can't hear them */
+  calibrateLatency(deviceId?: string): Promise<number | null>
+  analyzeText(text: string): Promise<LineText>
+  /** when each mora is spoken, from acoustics plus word timings if present.
+   *  Pass `samples` (what loadSamples(url, start, end) returned) when at hand: clearly more exact, above all over music */
+  alignMorae(line: LineText, track: PitchTrack, start: number, end: number, words?: CueWord[], samples?: Float32Array): MoraTiming[]
+  /** speaker-relative semitone curve for drawing; t in media seconds */
+  toSemitones(track: PitchTrack, start: number, end: number): { points: CurvePoint[]; centreHz: number }
+  scoreTake(input: ScoreInput): Promise<TakeResult>
+  encodeWav(rec: Recording): ArrayBuffer
+  toRomaji(kana: string): string
+}

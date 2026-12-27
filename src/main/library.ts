@@ -1,0 +1,359 @@
+import { randomUUID } from 'node:crypto'
+import { mkdir, readFile, readdir, rename, rm, stat } from 'node:fs/promises'
+import { basename, dirname, extname, join, resolve } from 'node:path'
+import type { Cue, MediaItem, MediaKind, MediaPatch, MediaSource, SubtitleOrigin, SubtitleTrack } from '@shared/types'
+import { UserError } from './errors'
+import { ANALYSIS_FILE } from './media/prepare'
+import { SUBTITLE_EXTENSIONS, guessLang, langFromFilename, langLabel, readSubtitles } from './subtitles'
+import { readJson, writeJson } from './store'
+
+/** What item.json holds. Paths inside the item's folder are bare file names. */
+interface StoredItem {
+  version: 1
+  id: string
+  title: string
+  kind: MediaKind
+  source: MediaSource & { sizeBytes?: number }
+  durationSec: number
+  /** undefined: the local original is played directly */
+  mediaFile?: string
+  thumbFile?: string
+  addedAt: number
+  lastOpenedAt?: number
+  lastPositionSec?: number
+  subtitles: SubtitleTrack[]
+  activeSubtitleId?: string
+  translationSubtitleId?: string
+}
+interface Entry { dir: string; item: StoredItem; missing: boolean }
+export interface NewSubtitle { label: string; lang: string; origin: SubtitleOrigin; cues: Cue[] }
+export interface NewItem {
+  title: string
+  kind: MediaKind
+  source: StoredItem['source']
+  durationSec: number
+  mediaFile?: string
+  thumbFile?: string
+  subtitles: NewSubtitle[]
+}
+
+const ID = /^[0-9a-f]{12}$/
+const isItem = (v: unknown): v is StoredItem => {
+  const i = v as StoredItem
+  return !!i && ID.test(i.id) && typeof i.title === 'string' && !!i.source?.type && Array.isArray(i.subtitles)
+}
+const base = (lang: string): string => lang.split('-')[0]
+const clampOffset = (n: number): number => (Number.isFinite(n) ? Math.round(Math.max(-3.6e6, Math.min(3.6e6, n))) : 0)
+
+export class Library {
+  private entries = new Map<string, Entry>()
+  constructor(
+    private readonly indexFile: string,
+    private readonly defaultRoot: string,
+    private readonly root: () => string | undefined,
+    private readonly stats: (id: string) => { takeCount: number; bestScore?: number },
+    private readonly changed: () => void,
+  ) {}
+
+  /** New items go here. Older ones stay where they were made when the setting changes. */
+  private get home(): string {
+    return this.root() ?? this.defaultRoot
+  }
+
+  async load(): Promise<void> {
+    const index = await readJson<{ dirs?: string[] }>(this.indexFile)
+    const roots = new Set([this.defaultRoot, this.home])
+    const dirs = new Set<string>((index?.dirs ?? []).filter((d) => typeof d === 'string' && ID.test(basename(d))))
+    for (const root of roots) {
+      for (const name of await readdir(root).catch(() => [])) {
+        if (ID.test(name)) dirs.add(join(root, name))
+        // left over from a download or import that was cut off
+        else if (name.startsWith('.work-')) await rm(join(root, name), { recursive: true, force: true }).catch(() => undefined)
+      }
+    }
+    await Promise.all(
+      [...dirs].map(async (dir) => {
+        const item = await readJson<StoredItem>(join(dir, 'item.json'))
+        if (isItem(item) && item.id === basename(dir) && !this.entries.has(item.id)) this.entries.set(item.id, { dir, item, missing: false })
+      }),
+    )
+    await this.checkOriginals()
+    await this.saveIndex()
+  }
+
+  private saveIndex = (): Promise<void> => writeJson(this.indexFile, { version: 1, dirs: [...this.entries.values()].map((e) => e.dir) })
+  private saveItem = (e: Entry): Promise<void> => writeJson(join(e.dir, 'item.json'), e.item)
+
+  private async checkOriginals(): Promise<void> {
+    await Promise.all(
+      [...this.entries.values()].map(async (e) => {
+        const path = this.playablePath(e)
+        e.missing = !path || !(await stat(path).then((s) => s.isFile(), () => false))
+      }),
+    )
+  }
+
+  private playablePath(e: Entry): string | undefined {
+    return e.item.mediaFile ? join(e.dir, e.item.mediaFile) : e.item.source.type === 'local' ? e.item.source.path : undefined
+  }
+
+  private entry(id: string): Entry {
+    const e = this.entries.get(id)
+    if (!e) throw new UserError('This item is no longer in the library.')
+    return e
+  }
+
+  private view(e: Entry): MediaItem {
+    const { version: _v, mediaFile: _m, thumbFile, source, ...rest } = e.item
+    const { sizeBytes: _s, ...plainSource } = source
+    const path = this.playablePath(e)
+    return {
+      ...structuredClone(rest),
+      source: plainSource as MediaSource,
+      mediaUrl: `media://item/${rest.id}/media${path ? extname(path).toLowerCase() : ''}`,
+      analysisUrl: `media://item/${rest.id}/${ANALYSIS_FILE}`,
+      ...(thumbFile ? { thumbUrl: `media://item/${rest.id}/thumb.jpg` } : {}),
+      ...this.stats(rest.id),
+      ...(e.missing ? { missing: true } : {}),
+    }
+  }
+
+  /** The only way from a media:// URL to a file: three fixed names per known item. */
+  filePath(id: string, name: string): string | undefined {
+    const e = this.entries.get(id)
+    if (!e) return undefined
+    if (name === ANALYSIS_FILE) return join(e.dir, ANALYSIS_FILE)
+    if (name === 'thumb.jpg') return e.item.thumbFile && join(e.dir, e.item.thumbFile)
+    return /^media(\.[a-z0-9]+)?$/.test(name) ? this.playablePath(e) : undefined
+  }
+
+  list(): MediaItem[] {
+    return [...this.entries.values()].map((e) => this.view(e)).sort((a, b) => (b.lastOpenedAt ?? b.addedAt) - (a.lastOpenedAt ?? a.addedAt))
+  }
+  async refresh(): Promise<MediaItem[]> {
+    await this.checkOriginals()
+    return this.list()
+  }
+  get(id: string): MediaItem | null {
+    const e = this.entries.get(id)
+    return e ? this.view(e) : null
+  }
+  /** For ffmpeg and the file manager. */
+  playable(id: string): { path: string; thumb?: string; kind: MediaKind; title: string } {
+    const e = this.entry(id)
+    return { path: this.playablePath(e)!, thumb: e.item.thumbFile && join(e.dir, e.item.thumbFile), kind: e.item.kind, title: e.item.title }
+  }
+  findLocal(path: string): MediaItem | undefined {
+    const wanted = resolve(path)
+    for (const e of this.entries.values()) if (e.item.source.type === 'local' && resolve(e.item.source.path) === wanted) return this.view(e)
+    return undefined
+  }
+  findYoutube(videoId: string, kind: MediaKind): MediaItem | undefined {
+    for (const e of this.entries.values()) if (e.item.source.type === 'youtube' && e.item.source.videoId === videoId && e.item.kind === kind) return this.view(e)
+    return undefined
+  }
+
+  /** A file that was moved and imported again gets its old item back, with takes and analysis. */
+  async relink(path: string, sizeBytes: number): Promise<MediaItem | undefined> {
+    await this.checkOriginals()
+    for (const e of this.entries.values()) {
+      const s = e.item.source
+      if (s.type !== 'local' || s.sizeBytes !== sizeBytes || basename(s.path) !== basename(path)) continue
+      if (await stat(s.path).catch(() => null)) continue
+      s.path = path
+      e.missing = false
+      await this.saveItem(e)
+      this.changed()
+      return this.view(e)
+    }
+    return undefined
+  }
+
+  /** A scratch folder on the same disk as the library, so that finishing is a rename. */
+  async workDir(): Promise<string> {
+    const dir = join(this.home, `.work-${randomUUID().slice(0, 8)}`)
+    try {
+      await mkdir(dir, { recursive: true })
+    } catch (e) {
+      if (this.root()) throw new UserError(`Yokuyo can't write to the library folder “${this.home}”. Choose another one in Settings.`, String(e))
+      throw e
+    }
+    return dir
+  }
+
+  /** Turns a finished work folder into an item. */
+  async add(work: string, fresh: NewItem): Promise<MediaItem> {
+    const id = randomUUID().replace(/-/g, '').slice(0, 12)
+    const item: StoredItem = {
+      version: 1, id, title: fresh.title, kind: fresh.kind, source: fresh.source, durationSec: fresh.durationSec,
+      mediaFile: fresh.mediaFile, thumbFile: fresh.thumbFile, addedAt: Date.now(), subtitles: [],
+    }
+    const entry: Entry = { dir: join(dirname(work), id), item, missing: false }
+    await this.putTracks(work, item, fresh.subtitles)
+    await writeJson(join(work, 'item.json'), item)
+    await rename(work, entry.dir)
+    this.entries.set(id, entry)
+    await this.saveIndex()
+    this.changed()
+    return this.view(entry)
+  }
+
+  private async putTracks(dir: string, item: StoredItem, subs: NewSubtitle[]): Promise<void> {
+    const sizes = new Map<string, number>()
+    for (const s of subs) {
+      const track: SubtitleTrack = { id: randomUUID().slice(0, 8), label: this.freeLabel(item, s.label), lang: s.lang, origin: s.origin, offsetMs: 0 }
+      await writeJson(join(dir, 'subtitles', `${track.id}.json`), s.cues)
+      item.subtitles.push(track)
+      sizes.set(track.id, s.cues.length)
+    }
+    // fill empty choices only; what the user picked stays
+    const rank: Record<SubtitleOrigin, number> = { sample: 0, youtube: 1, local: 1, 'youtube-auto': 2, generated: 3 }
+    const best = (lang: string): string | undefined =>
+      item.subtitles
+        .filter((t) => base(t.lang) === lang)
+        // among equals the longest: signs-only and forced tracks are short
+        .sort((a, b) => rank[a.origin] - rank[b.origin] || (sizes.get(b.id) ?? 0) - (sizes.get(a.id) ?? 0))[0]?.id
+    item.activeSubtitleId ??= best('ja') ?? (item.subtitles.length === 1 && item.subtitles[0].lang === 'und' ? item.subtitles[0].id : undefined)
+    item.translationSubtitleId ??= best('en') ?? item.subtitles.find((t) => t.id !== item.activeSubtitleId && t.lang !== 'und' && base(t.lang) !== 'ja')?.id
+  }
+
+  private freeLabel(item: StoredItem, wanted: string): string {
+    const taken = new Set(item.subtitles.map((t) => t.label))
+    let label = wanted.trim() || 'Subtitles'
+    for (let n = 2; taken.has(label); n++) label = `${wanted.trim() || 'Subtitles'} ${n}`
+    return label
+  }
+
+  async update(id: string, patch: MediaPatch): Promise<MediaItem> {
+    const e = this.entry(id)
+    const has = (k: keyof MediaPatch): boolean => Object.hasOwn(patch, k)
+    if (typeof patch.title === 'string' && patch.title.trim()) e.item.title = patch.title.trim().slice(0, 500)
+    for (const k of ['lastOpenedAt', 'lastPositionSec'] as const) if (has(k) && (patch[k] === undefined || Number.isFinite(patch[k]))) e.item[k] = patch[k]
+    for (const k of ['activeSubtitleId', 'translationSubtitleId'] as const) {
+      if (has(k) && (!patch[k] || e.item.subtitles.some((t) => t.id === patch[k]))) e.item[k] = patch[k] || undefined
+    }
+    await this.saveItem(e)
+    this.changed()
+    return this.view(e)
+  }
+
+  async remove(id: string): Promise<void> {
+    const e = this.entries.get(id)
+    if (!e) return
+    this.entries.delete(id)
+    await this.saveIndex()
+    // the folder holds only files the app made; a local original lives elsewhere
+    await rm(e.dir, { recursive: true, force: true, maxRetries: 3 })
+    this.changed()
+  }
+
+  // ───────── subtitles ─────────
+  private track(e: Entry, trackId: string): SubtitleTrack {
+    const t = e.item.subtitles.find((s) => s.id === trackId)
+    if (!t) throw new UserError('This subtitle track no longer exists.')
+    return t
+  }
+
+  async cues(id: string, trackId: string): Promise<Cue[]> {
+    const e = this.entry(id)
+    const track = this.track(e, trackId)
+    const cues = await readJson<Cue[]>(join(e.dir, 'subtitles', `${track.id}.json`))
+    if (!Array.isArray(cues)) throw new UserError('This subtitle track is damaged. Remove it and add it again.')
+    const by = track.offsetMs / 1000
+    if (!by) return cues
+    const move = (t: number): number => Math.max(0, Math.round((t + by) * 1000) / 1000)
+    return cues
+      .map((c) => ({ ...c, start: move(c.start), end: move(c.end), ...(c.words ? { words: c.words.map((w) => ({ ...w, start: move(w.start), end: move(w.end) })) } : {}) }))
+      .filter((c) => c.end > c.start)
+  }
+
+  async addTracks(id: string, subs: NewSubtitle[], replaceAuto = false): Promise<MediaItem> {
+    const e = this.entry(id)
+    if (replaceAuto) for (const s of subs) {
+      // fetching the same YouTube track again refreshes it
+      const old = e.item.subtitles.find((t) => t.origin === s.origin && t.lang === s.lang)
+      if (!old) continue
+      await writeJson(join(e.dir, 'subtitles', `${old.id}.json`), s.cues)
+      subs = subs.filter((x) => x !== s)
+    }
+    await this.putTracks(e.dir, e.item, subs)
+    await this.saveItem(e)
+    this.changed()
+    return this.view(e)
+  }
+
+  async saveCues(id: string, label: string, lang: string, cues: Cue[], replaceTrackId?: string): Promise<{ item: MediaItem; trackId: string }> {
+    const e = this.entry(id)
+    const used = new Set<string>()
+    const clean: Cue[] = cues
+      .filter((c) => Number.isFinite(c.start) && c.end > c.start)
+      .sort((a, b) => a.start - b.start)
+      .map((c) => {
+        let cid = String(c.id || `c${Math.round(c.start * 1000)}`)
+        while (used.has(cid)) cid += 'b'
+        used.add(cid)
+        return { id: cid, start: c.start, end: c.end, text: String(c.text ?? ''), ...(c.words?.length ? { words: c.words } : {}) }
+      })
+    let track = replaceTrackId ? e.item.subtitles.find((t) => t.id === replaceTrackId) : undefined
+    if (track) {
+      track.label = label.trim() || track.label
+      track.lang = lang || track.lang
+      track.offsetMs = 0 // the times that come in are what was on screen, offset included
+    } else {
+      track = { id: randomUUID().slice(0, 8), label: this.freeLabel(e.item, label), lang: lang || 'und', origin: 'generated', offsetMs: 0 }
+      e.item.subtitles.push(track)
+      e.item.activeSubtitleId ??= track.id
+    }
+    await writeJson(join(e.dir, 'subtitles', `${track.id}.json`), clean)
+    await this.saveItem(e)
+    this.changed()
+    return { item: this.view(e), trackId: track.id }
+  }
+
+  async setOffset(id: string, trackId: string, offsetMs: number): Promise<MediaItem> {
+    const e = this.entry(id)
+    this.track(e, trackId).offsetMs = clampOffset(offsetMs)
+    await this.saveItem(e)
+    this.changed()
+    return this.view(e)
+  }
+
+  async removeTrack(id: string, trackId: string): Promise<MediaItem> {
+    const e = this.entry(id)
+    const track = this.track(e, trackId)
+    e.item.subtitles = e.item.subtitles.filter((t) => t !== track)
+    if (e.item.activeSubtitleId === track.id) e.item.activeSubtitleId = undefined
+    if (e.item.translationSubtitleId === track.id) e.item.translationSubtitleId = undefined
+    await this.putTracks(e.dir, e.item, []) // next best track takes over
+    await this.saveItem(e)
+    await rm(join(e.dir, 'subtitles', `${track.id}.json`), { force: true })
+    this.changed()
+    return this.view(e)
+  }
+
+  // ───────── analysis cache ─────────
+  loadAnalysis = (id: string): Promise<unknown | null> => readJson(join(this.entry(id).dir, 'pitch.json'))
+  saveAnalysis = (id: string, data: unknown): Promise<void> => writeJson(join(this.entry(id).dir, 'pitch.json'), data ?? null)
+}
+
+/** Reads a subtitle file of the user's. `mediaBase` is the media file's name without extension, for the suffix. */
+export async function readSubtitleFile(path: string, mediaBase = ''): Promise<NewSubtitle> {
+  const name = basename(path)
+  if (!SUBTITLE_EXTENSIONS.includes(extname(path).slice(1).toLowerCase())) {
+    throw new UserError(`“${name}” isn't a subtitle file Yokuyo can read. It takes .srt, .vtt, .ass and .ssa.`)
+  }
+  if ((await stat(path)).size > 50e6) throw new UserError(`“${name}” is too large to be a subtitle file.`)
+  let cues: Cue[]
+  try {
+    cues = readSubtitles(await readFile(path), name)
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code) throw e
+    throw new UserError(`“${name}” is damaged and can't be read.`, String(e))
+  }
+  if (!cues.length) throw new UserError(`There are no spoken lines in “${name}”.`)
+  const stem = basename(name, extname(name))
+  const heard = guessLang(cues.map((c) => c.text))
+  const lang = heard === 'ja' ? 'ja' : (langFromFilename(stem, mediaBase) ?? heard)
+  return { label: lang === 'und' ? stem : `${langLabel(lang)} (${extname(name).slice(1).toLowerCase()})`, lang, origin: 'local', cues }
+}
+

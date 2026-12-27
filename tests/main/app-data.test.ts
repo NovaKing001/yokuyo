@@ -1,0 +1,106 @@
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { guessFieldMap, isWordField } from '../../src/main/anki-fields'
+import { keepBold } from '../../src/main/anki'
+import { Jobs, type JobContext, type JobOutcome, type JobSpec } from '../../src/main/jobs'
+import { mergeSettings } from '../../src/main/settings'
+import { DEFAULT_SETTINGS } from '@shared/defaults'
+
+const used = (map: Record<string, string>): Record<string, string> => Object.fromEntries(Object.entries(map).filter(([, v]) => v !== 'none'))
+
+describe('Anki fields', () => {
+  it('knows Kiku and Lapis', () => {
+    const fields = ['Expression', 'ExpressionFurigana', 'ExpressionReading', 'ExpressionAudio', 'SelectionText', 'MainDefinition', 'DefinitionPicture', 'Sentence', 'SentenceFurigana', 'SentenceAudio', 'Picture', 'Glossary', 'Hint', 'IsSentenceCard', 'PitchPosition', 'Frequency', 'MiscInfo']
+    const map = guessFieldMap(fields)
+    expect(Object.keys(map)).toEqual(fields)
+    expect(used(map)).toEqual({ Sentence: 'sentence', SentenceFurigana: 'sentenceFurigana', SentenceAudio: 'sentenceAudio', Picture: 'picture', MiscInfo: 'source' })
+  })
+  it('manages other note types', () => {
+    expect(used(guessFieldMap(['Word', 'Reading', 'Meaning', 'Sentence', 'Sentence Audio', 'Sentence Meaning', 'Image', 'Audio', 'Source']))).toEqual({ Sentence: 'sentence', 'Sentence Audio': 'sentenceAudio', 'Sentence Meaning': 'translation', Image: 'picture', Source: 'source' })
+    expect(used(guessFieldMap(['Front', 'Back']))).toEqual({ Front: 'sentence', Back: 'sentenceAudio' })
+    expect(used(guessFieldMap(['単語', '例文', '例文音声', '画像']))).toEqual({ 例文: 'sentence', 例文音声: 'sentenceAudio', 画像: 'picture' })
+  })
+  it('protects the word itself', () => {
+    for (const f of ['Expression', 'ExpressionReading', 'Expression Audio', 'Word', '単語', 'MainDefinition']) expect(isWordField(f), f).toBe(true)
+    for (const f of ['Sentence', 'SentenceAudio', 'Picture', 'MiscInfo']) expect(isWordField(f), f).toBe(false)
+  })
+  it('keeps the bold word', () => {
+    expect(keepBold('いい<b>天気</b>だ', '今日は天気がいい')).toBe('今日は<b>天気</b>がいい')
+    expect(keepBold('<b>雨</b>', 'a < b')).toBe('a &lt; b')
+  })
+})
+
+describe('settings', () => {
+  it('fills gaps, ignores wrong types, clears optional values', () => {
+    expect(mergeSettings(null)).toEqual(DEFAULT_SETTINGS)
+    const s = mergeSettings({ latencyMs: 'x', strictness: 0.9, micDeviceId: 'm', extra: 1, anki: { deck: '日本語', tags: 'no', fieldMap: { A: 'sentence' } } })
+    expect(s).toMatchObject({ latencyMs: 0, strictness: 0.9, micDeviceId: 'm', anki: { deck: '日本語', tags: ['yokuyo'], url: DEFAULT_SETTINGS.anki.url } })
+    expect(s).not.toHaveProperty('extra')
+    expect(mergeSettings(s, { micDeviceId: undefined, anki: { fieldMap: { B: 'picture' } } })).toMatchObject({ anki: { deck: '日本語', fieldMap: { B: 'picture' } } })
+    expect(mergeSettings(s, { micDeviceId: undefined })).not.toHaveProperty('micDeviceId')
+    expect(DEFAULT_SETTINGS.anki.fieldMap).toEqual({})
+  })
+})
+
+describe('jobs', () => {
+  let dir: string
+  beforeEach(async () => void (dir = await mkdtemp(join(tmpdir(), 'yokuyo-jobs-'))))
+  afterEach(() => rm(dir, { recursive: true, force: true }))
+  const spec = (path: string): JobSpec => ({ type: 'import', path })
+  const until = async (ok: () => boolean): Promise<void> => {
+    while (!ok()) await new Promise((r) => setTimeout(r, 5))
+  }
+
+  it('runs two at a time, cancels, retries and dismisses', async () => {
+    let active = 0
+    let most = 0
+    const open = new Map<string, () => void>()
+    const work = (s: JobSpec, ctx: JobContext): Promise<JobOutcome> => {
+      most = Math.max(most, ++active)
+      const name = (s as { path: string }).path
+      return new Promise<JobOutcome>((resolve, reject) => {
+        open.set(name, () => resolve({ mediaId: name, notes: name === 'a' ? ['note'] : undefined }))
+        ctx.signal.addEventListener('abort', () => reject(new Error('stopped')))
+      }).finally(() => active--)
+    }
+    const jobs = new Jobs(join(dir, 'jobs.json'), work, () => undefined)
+    const [a, b, c] = ['a', 'b', 'c'].map((n) => jobs.add(spec(n), n))
+    expect(jobs.add(spec('a'), 'a').id).toBe(a.id)
+    const stage = (id: string) => jobs.list().find((j) => j.id === id)?.stage
+    expect([stage(a.id), stage(b.id), stage(c.id)]).toEqual(['preparing', 'preparing', 'queued'])
+    await jobs.cancel(b.id)
+    expect(stage(b.id)).toBe('cancelled')
+    await until(() => open.has('c'))
+    open.get('a')!()
+    await until(() => stage(a.id) === 'done')
+    expect(jobs.list()[0]).toMatchObject({ mediaId: 'a', errorDetail: 'note' })
+    open.delete('b')
+    expect(jobs.retry(b.id).id).toBe(b.id)
+    await until(() => open.has('b'))
+    await jobs.dismiss(b.id)
+    await jobs.dismiss(a.id)
+    expect(jobs.list().map((j) => j.id)).toEqual([c.id])
+    expect(most).toBe(2)
+    await jobs.close()
+  })
+
+  it('offers a retry for what was cut off', async () => {
+    const file = join(dir, 'jobs.json')
+    const jobs = new Jobs(file, (_s, ctx) => new Promise((_r, no) => ctx.signal.addEventListener('abort', () => no(new Error('x')))), () => undefined)
+    const j = jobs.add(spec('a'), 'a')
+    await jobs.close()
+    const again = new Jobs(file, async () => ({ mediaId: 'm' }), () => undefined)
+    await again.load()
+    expect(again.list()).toMatchObject([{ id: j.id, stage: 'error', error: expect.stringMatching(/Interrupted/) }])
+    again.retry(j.id)
+    await until(() => again.list()[0].stage === 'done')
+    await again.close()
+    await writeFile(file, '{broken')
+    const third = new Jobs(file, async () => ({ mediaId: 'm' }), () => undefined)
+    await third.load()
+    expect(third.list()).toEqual([])
+    expect(await readFile(`${file}.corrupt`, 'utf8')).toBe('{broken')
+  })
+})

@@ -1,0 +1,158 @@
+/** window.yokuyo for a plain browser. Everything lives in memory; nothing is downloaded or saved. */
+import { DEFAULT_SETTINGS } from '@shared/defaults'
+import type { Cue, Job, MediaItem, ProbeResult, Settings, SubtitleTrack, TakeMeta, YokuyoApi } from '@shared/types'
+
+const WAV = '/sample/first-lines.wav'
+const DAY = 86_400_000
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+const LONG = [
+  '昨日友達と一緒に新しい映画を見に行ったんだけど、すごく楽しくて、帰りの電車に乗る駅を間違えちゃって大変だったんだよ、本当に。',
+  'だから言ったでしょう、ちゃんと確かめてから行ったほうがいいって。',
+  'えっ、うそ。',
+  'きょうちょっとちゅうちょしちゃったけど、しゅっぱつしようかなってきゅうにおもったんだ。',
+]
+
+const track = (id: string, lang: string, label: string, origin: SubtitleTrack['origin']): SubtitleTrack => ({ id, lang, label, origin, offsetMs: 0 })
+
+export function createMockApi(): YokuyoApi {
+  const q = new URLSearchParams(location.search)
+  const now = Date.now()
+  let settings: Settings = { ...DEFAULT_SETTINGS, onboarded: !q.has('welcome'), theme: (q.get('theme') as Settings['theme']) ?? 'dark', ...(q.has('anki') ? { anki: { ...DEFAULT_SETTINGS.anki, enabled: true, deck: '日本語', noteType: 'Kiku', fieldMap: {} } } : {}) }
+  const base = { mediaUrl: WAV, analysisUrl: WAV, durationSec: 27.9, takeCount: 0, addedAt: now - 9 * DAY }
+  const pair = (o: SubtitleTrack['origin']) => [track('ja', 'ja', 'Japanese', o), track('en', 'en', 'English', o)]
+  let items: MediaItem[] = [
+    { ...base, id: 'sample', title: 'First lines', kind: 'audio', source: { type: 'sample' }, subtitles: pair('sample'), activeSubtitleId: 'ja', translationSubtitleId: 'en' },
+  ]
+  if (!q.has('fresh')) {
+    items[0] = { ...items[0], bestScore: 91.4, takeCount: 14, lastOpenedAt: now - 2 * DAY, lastPositionSec: 9 }
+    items.push(
+      { ...base, id: 'video', title: '【朝の散歩】下町の商店街でおばあちゃんと話してみた、ゆっくり聞き取れる日本語の会話', kind: 'video', source: { type: 'youtube', url: 'https://youtu.be/x', videoId: 'x', channel: 'まちあるきチャンネル' }, mediaUrl: '/sample/dev-clip.webm', subtitles: pair('youtube'), activeSubtitleId: 'ja', translationSubtitleId: 'en', lastOpenedAt: now - 3 * 3600_000, lastPositionSec: 13.5, bestScore: 78, takeCount: 6, addedAt: now - 3 * DAY },
+      { ...base, id: 'dense', title: '早口の雑談、長い文だらけ', kind: 'audio', source: { type: 'local', path: '/home/me/audio/zatsudan.mp3' }, subtitles: [track('long', 'ja', 'zatsudan.ja.srt', 'local')], activeSubtitleId: 'long', addedAt: now - DAY },
+      { ...base, id: 'radio', title: '深夜ラジオ 第142回', kind: 'audio', durationSec: 10_800, source: { type: 'youtube', url: 'https://youtu.be/y', videoId: 'y', channel: '深夜の声' }, subtitles: [track('hours', 'ja', 'Japanese', 'youtube-auto')], activeSubtitleId: 'hours', addedAt: now - 2 * DAY },
+      { ...base, id: 'bare', title: 'Voice memo from Osaka.m4a', kind: 'audio', source: { type: 'local', path: '/home/me/memo.m4a' }, subtitles: [], addedAt: now - 5 * DAY },
+    )
+  }
+  let jobs: Job[] = q.has('fresh') ? [] : [
+    { id: 'j1', kind: 'download', title: '電車で聞こえるアナウンスを全部まねしてみる', stage: 'downloading', progress: 0.42, speed: '3.1 MB/s', eta: '0:24', createdAt: now },
+    { id: 'j2', kind: 'download', title: '落語入門「寿限無」', stage: 'error', error: 'YouTube says this video is private. Try another link, or use your YouTube login in Settings.', errorDetail: 'ERROR: [youtube] abc: Private video. Sign in if you have been granted access', createdAt: now },
+  ]
+  const itemCbs = new Set<(i: MediaItem[]) => void>()
+  const jobCbs = new Set<(j: Job[]) => void>()
+  const takeCbs = new Set<() => void>()
+  const tell = () => { itemCbs.forEach((f) => f([...items])); jobCbs.forEach((f) => f([...jobs])) }
+  const change = (id: string, p: Partial<MediaItem>) => {
+    items = items.map((i) => (i.id === id ? { ...i, ...p } : i))
+    tell()
+    return items.find((i) => i.id === id)!
+  }
+  const cues = new Map<string, Cue[]>()
+  const ready = (async () => {
+    const rows = (await (await fetch('/sample/first-lines.json')).json()) as { start: number; end: number; ja: string; en: string }[]
+    cues.set('ja', rows.map((r, i) => ({ id: `s${i}`, start: r.start, end: r.end, text: r.ja })))
+    cues.set('en', rows.map((r, i) => ({ id: `t${i}`, start: r.start, end: r.end, text: r.en })))
+    cues.set('long', [[0.8, 7.9], [8.9, 12.06], [13.06, 13.8], [17.68, 24.28]].map(([start, end], i) => ({ id: `l${i}`, start, end, text: LONG[i] })))
+    cues.set('hours', Array.from({ length: 5200 }, (_, i) => ({ id: `h${i}`, start: i * 2.07 + 0.8, end: i * 2.07 + 2.6, text: rows[i % 8].ja + (i % 5 === 0 ? LONG[1] : '') })))
+  })()
+
+  const texts = ['おはようございます。', '今日はいい天気ですね。', 'すみません、駅はどこですか。', '橋の端を歩かないでください。', 'ゆっくり話してもらえますか。']
+  let takes: TakeMeta[] = q.has('fresh') || q.has('notakes') ? [] : Array.from({ length: 64 }, (_, i) => {
+    const line = [0, 1, 2, 5, 7][i % 5]
+    const total = Math.min(96, 52 + (64 - i) * 0.55 + ((i * 37) % 17))
+    return {
+      id: `k${i}`, mediaId: 'sample', cueId: `s${line}`, cueText: texts[i % 5], cueStart: [0.8, 2.954, 5.457, 17.679, 25.287][i % 5], cueEnd: 4, mode: 'shadow' as const, total,
+      grade: total >= 90 ? 'S' as const : total >= 80 ? 'A' as const : total >= 65 ? 'B' as const : 'C' as const, parts: { melody: total, rhythm: 80, sound: 75 },
+      morae: [...'おはすきかをでてん'].map((kana, k) => ({ kana, score: 70, deltaSt: [0.2, 1.9, -0.1, -1.4, 2.6, 0.3, -2.2, 0.9, 0.1][k] + (((i * 13 + k * 7) % 10) - 5) * 0.16 })),
+      createdAt: now - Math.floor(i / 5) * DAY * (i > 30 ? 1.3 : 1) - (i % 5) * 600_000, audioUrl: i % 3 ? WAV : undefined,
+    }
+  })
+
+  const probe: ProbeResult = {
+    url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', videoId: 'dQw4w9WgXcQ', title: '駅で道を聞くときの自然な言い方、三つのパターンで練習しよう', channel: 'にほんごの森の声', durationSec: 612, thumbnail: undefined, heights: [1080, 720, 480, 360],
+    subtitles: [{ lang: 'ja', label: 'Japanese', auto: false }, { lang: 'ja', label: 'Japanese', auto: true }, { lang: 'en', label: 'English', auto: false }, ...['de', 'fr', 'ko', 'es', 'zh-Hans', 'pt', 'it', 'vi'].map((lang) => ({ lang, label: lang, auto: true }))],
+  }
+
+  return {
+    platform: 'browser',
+    pathForFile: (f) => `/dropped/${f.name}`,
+    settings: { get: async () => settings, set: async (p) => (settings = { ...settings, ...p }) },
+    dialogs: { pickMedia: async () => ['/home/me/new clip.mp4'], pickSubtitles: async () => ['/home/me/subs.srt'], pickFolder: async () => '/home/me/Videos/日本語', pickExecutable: async () => '/usr/bin/yt-dlp' },
+    library: {
+      list: async () => items,
+      get: async (id) => items.find((i) => i.id === id) ?? null,
+      update: async (id, p) => change(id, p),
+      remove: async (id) => { items = items.filter((i) => i.id !== id); tell() },
+      scanFolder: async () => { await sleep(300); return [
+        { path: '/a/1.mkv', name: 'しろくまカフェ 第01話.mkv', kind: 'video', sizeBytes: 412e6, sidecarSubtitles: ['/a/1.ja.srt'] },
+        { path: '/a/2.mkv', name: 'しろくまカフェ 第02話.mkv', kind: 'video', sizeBytes: 1398e6, sidecarSubtitles: ['/a/2.ja.srt', '/a/2.en.srt'] },
+        { path: '/a/3.mp3', name: 'NHK ラジオ 朝のニュース 2026-11-30 とても長いファイル名の例として書いておく.mp3', kind: 'audio', sizeBytes: 9e6, sidecarSubtitles: [] },
+        { path: '/a/4.m4a', name: 'Voice memo from Osaka.m4a', kind: 'audio', sizeBytes: 2e6, sidecarSubtitles: [], mediaId: 'bare' },
+      ] },
+      importLocal: async (paths) => {
+        const add = paths.map((p, i): Job => ({ id: `i${Date.now()}${i}`, kind: 'import', title: p.split('/').pop()!, stage: 'preparing', progress: 0.1, createdAt: Date.now() }))
+        jobs = [...add, ...jobs]
+        tell()
+        setTimeout(() => { jobs = jobs.map((j) => (add.some((a) => a.id === j.id) ? { ...j, stage: 'done', mediaId: 'sample' } : j)); tell() }, 1500)
+        return add
+      },
+      showInFolder: async () => {},
+      onChange: (cb) => { itemCbs.add(cb); return () => void itemCbs.delete(cb) },
+    },
+    youtube: {
+      probe: async (url) => {
+        await sleep(500)
+        if (url.includes('bad')) throw new Error('This video is not available. It may have been removed or made private.')
+        if (url.includes('list=')) return { ...probe, url, title: 'シャドーイング用プレイリスト', subtitles: [], heights: [], playlist: { title: 'シャドーイング用プレイリスト', entries: Array.from({ length: 14 }, (_, i) => ({ url: `https://youtu.be/p${i}`, title: `第${i + 1}回 今日のひとこと`, durationSec: 90 + i * 31 })) } }
+        return { ...probe, url }
+      },
+      download: async (r) => {
+        const j: Job = { id: `d${Date.now()}`, kind: 'download', title: r.title ?? r.url, stage: 'installing-tools', progress: 0.3, createdAt: Date.now() }
+        jobs = [j, ...jobs]
+        tell()
+        return j
+      },
+      fetchSubtitles: async (id) => { await sleep(400); return items.find((i) => i.id === id)! },
+    },
+    jobs: {
+      list: async () => jobs,
+      cancel: async (id) => { jobs = jobs.map((j) => (j.id === id ? { ...j, stage: 'cancelled' } : j)); tell() },
+      retry: async (id) => { jobs = jobs.map((j) => (j.id === id ? { ...j, stage: 'queued' } : j)); tell(); return jobs.find((j) => j.id === id)! },
+      dismiss: async (id) => { jobs = jobs.filter((j) => j.id !== id); tell() },
+      onChange: (cb) => { jobCbs.add(cb); return () => void jobCbs.delete(cb) },
+    },
+    subtitles: {
+      cues: async (id, trackId) => {
+        await ready
+        const off = (items.find((i) => i.id === id)?.subtitles.find((s) => s.id === trackId)?.offsetMs ?? 0) / 1000
+        return (cues.get(trackId) ?? []).map((c) => ({ ...c, start: c.start + off, end: c.end + off }))
+      },
+      addFiles: async (id, paths) => { const n = track(`f${Date.now()}`, 'ja', paths[0].split('/').pop()!, 'local'); cues.set(n.id, cues.get('ja')!); return change(id, { subtitles: [...items.find((i) => i.id === id)!.subtitles, n] }) },
+      saveCues: async (id, label, lang, list, replace) => {
+        const trackId = replace ?? `g${Date.now()}`
+        cues.set(trackId, list)
+        const own = items.find((i) => i.id === id)!.subtitles
+        return { item: change(id, { subtitles: replace ? own : [...own, track(trackId, lang, label, 'generated')] }), trackId }
+      },
+      setOffset: async (id, t, offsetMs) => change(id, { subtitles: items.find((i) => i.id === id)!.subtitles.map((s) => (s.id === t ? { ...s, offsetMs } : s)) }),
+      remove: async (id, t) => change(id, { subtitles: items.find((i) => i.id === id)!.subtitles.filter((s) => s.id !== t) }),
+    },
+    analysis: { load: async () => null, save: async () => {} },
+    takes: {
+      save: async (m) => { const t: TakeMeta = { ...m, id: `n${Date.now()}`, createdAt: Date.now() }; takes = [t, ...takes]; takeCbs.forEach((f) => f()); return t },
+      list: async (f) => takes.filter((t) => !f?.mediaId || t.mediaId === f.mediaId),
+      remove: async (id) => { takes = takes.filter((t) => t.id !== id); takeCbs.forEach((f) => f()) },
+      onChange: (cb) => { takeCbs.add(cb); return () => void takeCbs.delete(cb) },
+    },
+    tools: {
+      status: async () => ({ ytdlp: { ok: true, version: '2026.12.08', source: 'managed' }, ffmpeg: { ok: true, version: '7.1', source: 'bundled' } }),
+      installYtdlp: async () => { await sleep(800); return { ytdlp: { ok: true, version: '2026.12.20', source: 'managed' }, ffmpeg: { ok: true, version: '7.1', source: 'bundled' } } },
+      onProgress: () => () => {},
+    },
+    anki: {
+      ping: async () => ({ ok: true }), decks: async () => ['日本語', 'Default'], noteTypes: async () => ['Kiku', 'Basic'],
+      fields: async () => ['Expression', 'Sentence', 'SentenceFurigana', 'SentenceAudio', 'Picture', 'MiscInfo'],
+      guessFieldMap: async () => ({ Sentence: 'sentence', SentenceFurigana: 'sentenceFurigana', SentenceAudio: 'sentenceAudio', Picture: 'picture', MiscInfo: 'source' }),
+      send: async () => { await sleep(300); return { noteId: 1 } },
+    },
+    openExternal: async (u) => void open(u, '_blank', 'noopener'),
+  }
+}

@@ -1,0 +1,178 @@
+import { useEffect, useRef, useState } from 'react'
+import { ChevronLeft, ChevronRight, Eye, Keyboard, Maximize2, Mic, MicOff, Minimize2, Minus, Pause, Play, Plus, Repeat, Square } from 'lucide-react'
+import type { PracticeMode } from '@shared/types'
+import { Button, IconButton, Popover, Segmented, Select, Slider, Switch } from '@/components/ui'
+import { MicMeter } from '@/components/MicMeter'
+import { engine } from '@/lib/engine'
+import { clock } from '@/lib/format'
+import { MIC_HELP } from '@/lib/mic'
+import { useApp } from '@/store/app'
+import { useController, useStudio } from './context'
+
+export const RATES = [0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1, 1.1, 1.25]
+export function stepRate(d: 1 | -1) {
+  const { settings, set } = useApp.getState()
+  const at = RATES.reduce((best, r, i) => (Math.abs(r - settings.playbackRate) < Math.abs(RATES[best] - settings.playbackRate) ? i : best), 0)
+  void set({ playbackRate: RATES[Math.min(RATES.length - 1, Math.max(0, at + d))] })
+}
+
+const MODES: Record<PracticeMode, [string, string]> = {
+  shadow: ['Listen, then repeat', 'Hear the line, then say it on your own.'],
+  karaoke: ['Speak along', 'Talk over the original while the lines roll by.'],
+}
+
+export function ModeSwitch() {
+  const c = useController()
+  const mode = useApp((s) => s.settings.mode)
+  const set = useApp((s) => s.set)
+  return (
+    <div className="mode">
+      <Segmented label="How to practise" value={mode} options={(['shadow', 'karaoke'] as const).map((m) => ({ value: m, label: MODES[m][0] }))}
+        onChange={(m) => { c.cancel(); c.store.setState({ take: null, phase: 'idle' }); c.live = []; void set({ mode: m }) }} />
+      <p>{MODES[mode][1]}</p>
+    </div>
+  )
+}
+
+export function ViewMenu() {
+  const { settings: s, set } = useApp()
+  return (
+    <Popover label="Show and hide" button={<Eye size={19} aria-hidden />} className="icon-btn" align="end">
+      {() => (
+        <div className="menu-form">
+          <Switch label="Furigana" checked={s.showFurigana} onChange={(v) => set({ showFurigana: v })} />
+          <Switch label="Dictionary accent" hint="A line over the high kana, with a hook where the pitch drops" checked={s.showAccent} onChange={(v) => set({ showAccent: v })} />
+          <Switch label="Romaji" checked={s.showRomaji} onChange={(v) => set({ showRomaji: v })} />
+          <Switch label="Translation" checked={s.showTranslation} onChange={(v) => set({ showTranslation: v })} />
+          {s.mode === 'shadow' ? (
+            <>
+              <Select label="Play the original" value={String(s.repeatOriginal)} onChange={(v) => set({ repeatOriginal: +v })}
+                options={[{ value: '0', label: 'Not first, I start' }, { value: '1', label: 'Once first' }, { value: '2', label: 'Twice first' }, { value: '3', label: 'Three times first' }]} />
+              <Switch label="Move on by itself" hint="Goes to the next line after a B or better" checked={s.autoAdvance} onChange={(v) => set({ autoAdvance: v })} />
+            </>
+          ) : (
+            <Slider label="Volume of the original" min={0} max={1} step={0.05} value={s.guideVolume} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set({ guideVolume: v })} />
+          )}
+        </div>
+      )}
+    </Popover>
+  )
+}
+
+export function MicControl() {
+  const c = useController()
+  const mic = useStudio((s) => s.mic)
+  const chosen = useApp((s) => s.settings.micDeviceId)
+  const set = useApp((s) => s.set)
+  const [mics, setMics] = useState<{ deviceId: string; label: string }[]>([])
+  const load = () => engine.listMics().then(setMics, () => setMics([]))
+  const bad = mic.status === 'problem'
+  return (
+    <Popover label={bad ? 'Microphone problem' : 'Microphone'} align="end" className={`mic-btn ${bad ? 'is-bad' : ''}`}
+      button={<>{bad ? <MicOff size={18} aria-hidden /> : <Mic size={18} aria-hidden />}{bad ? <span>No microphone</span> : <MicMeter session={mic.session} />}</>}>
+      {() => <MicPanel mics={mics} load={load} chosen={chosen} onChoose={(id) => set({ micDeviceId: id || undefined })} problem={mic.problem ? MIC_HELP[mic.problem] : undefined} onRetry={() => c.reopenMic()} />}
+    </Popover>
+  )
+}
+function MicPanel({ mics, load, chosen, onChoose, problem, onRetry }: { mics: { deviceId: string; label: string }[]; load: () => void; chosen?: string; onChoose: (id: string) => void; problem?: string; onRetry: () => void }) {
+  useEffect(() => { load() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="menu-form">
+      {problem && <p role="alert" className="mic-problem">{problem}</p>}
+      <Select label="Microphone" value={chosen ?? ''} onChange={onChoose} options={[{ value: '', label: 'System default' }, ...mics.filter((m) => m.deviceId && m.deviceId !== 'default').map((m) => ({ value: m.deviceId, label: m.label || 'Unnamed microphone' }))]} />
+      {problem && <Button variant="solid" onClick={onRetry}>Try again</Button>}
+      <Button variant="plain" onClick={() => useApp.getState().go({ name: 'settings', section: 'microphone' })}>Test and calibrate</Button>
+    </div>
+  )
+}
+
+export function Timeline() {
+  const c = useController()
+  const duration = useStudio((s) => s.item?.durationSec ?? 0)
+  const cue = useStudio((s) => s.cues[s.index])
+  const input = useRef<HTMLInputElement>(null)
+  const now = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    const paint = () => {
+      const t = c.media.currentTime
+      const el = input.current
+      if (!el || el.matches(':active')) return
+      el.value = String(t)
+      el.style.setProperty('--fill', `${duration ? (t / duration) * 100 : 0}%`)
+      el.setAttribute('aria-valuetext', clock(t))
+      if (now.current) now.current.textContent = clock(t)
+    }
+    paint()
+    const timer = setInterval(paint, 120)
+    return () => clearInterval(timer)
+  }, [c, duration])
+  return (
+    <div className="timeline">
+      <span className="time" ref={now}>0:00</span>
+      <div className="timeline-track">
+        {cue && duration > 0 && <span className="timeline-line" aria-hidden style={{ left: `${(cue.start / duration) * 100}%`, width: `max(3px, ${((cue.end - cue.start) / duration) * 100}%)` }} />}
+        <input ref={input} type="range" min={0} max={duration || 1} step={0.01} defaultValue={0} aria-label="Position"
+          onKeyDown={(e) => { if (e.key.startsWith('Arrow')) e.preventDefault() }}
+          onInput={(e) => {
+            const t = +e.currentTarget.value
+            e.currentTarget.style.setProperty('--fill', `${duration ? (t / duration) * 100 : 0}%`)
+            if (now.current) now.current.textContent = clock(t)
+            void c.scrub(t)
+          }} />
+      </div>
+      <span className="time">{clock(duration)}</span>
+    </div>
+  )
+}
+
+export function Transport() {
+  const c = useController()
+  const { playing, phase, loop, index, advancing } = { playing: useStudio((s) => s.playing), phase: useStudio((s) => s.phase), loop: useStudio((s) => s.loop), index: useStudio((s) => s.index), advancing: useStudio((s) => s.advancing) }
+  const count = useStudio((s) => s.cues.length)
+  const mode = useApp((s) => s.settings.mode)
+  const rate = useApp((s) => s.settings.playbackRate)
+  const none = useStudio((s) => s.cuesState === 'none')
+  const finding = useStudio((s) => s.finding)
+  const busy = phase === 'scoring' || phase === 'finishing' || phase === 'ready'
+  const [label, icon] =
+    phase === 'recording' ? ['Stop', <Square key="i" size={17} fill="currentColor" aria-hidden />]
+      : phase === 'listen' ? ['Skip to my turn', <Mic key="i" size={19} aria-hidden />]
+        : phase === 'ready' ? ['Get ready', <Mic key="i" size={19} aria-hidden />]
+          : phase === 'scoring' || phase === 'finishing' ? ['Grading', <Mic key="i" size={19} aria-hidden />]
+            : phase === 'countin' ? ['Cancel', <Square key="i" size={17} fill="currentColor" aria-hidden />]
+              : phase === 'karaoke' ? ['Finish', <Square key="i" size={17} fill="currentColor" aria-hidden />]
+                : phase === 'result' ? [mode === 'karaoke' ? 'Speak along from here' : 'Try again', <Mic key="i" size={19} aria-hidden />]
+                  : mode === 'karaoke' ? [phase === 'summary' ? 'Speak along again' : 'Start speaking along', <Mic key="i" size={19} aria-hidden />]
+                    : ['Practise this line', <Mic key="i" size={19} aria-hidden />]
+  return (
+    <div className="transport">
+      <div className="transport-side">
+        <IconButton label="Previous line" keys="←" disabled={index <= 0} onClick={() => c.step(-1)}><ChevronLeft size={22} /></IconButton>
+        <IconButton label={playing ? 'Pause' : 'Play'} keys="Space" className="play-btn" onClick={() => c.togglePlay()}>{playing ? <Pause size={21} fill="currentColor" strokeWidth={0} /> : <Play size={21} fill="currentColor" strokeWidth={0} />}</IconButton>
+        <IconButton label="Next line" keys="→" disabled={index >= count - 1} onClick={() => c.step(1)}><ChevronRight size={22} /></IconButton>
+        <IconButton label="Loop this line" keys="L" pressed={loop} disabled={!count} onClick={() => c.toggleLoop()}><Repeat size={18} /></IconButton>
+        <div className="rate" role="group" aria-label="Speed">
+          <IconButton label="Slower" keys="[" disabled={rate <= RATES[0]} onClick={() => stepRate(-1)}><Minus size={16} /></IconButton>
+          <button type="button" className="rate-now" data-tip="Back to normal speed" onClick={() => useApp.getState().set({ playbackRate: 1 })}>{rate}×</button>
+          <IconButton label="Faster" keys="]" disabled={rate >= RATES[RATES.length - 1]} onClick={() => stepRate(1)}><Plus size={16} /></IconButton>
+        </div>
+      </div>
+      <div className="transport-main">
+        {none
+          ? <Button variant="solid" className="main-btn" disabled={finding} onClick={() => c.findPhrases()}>{finding ? 'Finding phrases' : 'Find phrases'}</Button>
+          : <Button variant="voice" className="main-btn" keys="R" tip={label} disabled={busy || !count} onClick={() => c.main()}>{icon}{label}</Button>}
+        {phase === 'result' && mode === 'shadow' && index < count - 1 && (
+          <Button variant="solid" className={`next-btn ${advancing ? 'is-advancing' : ''}`} keys="N" tip={advancing ? 'Starts by itself in a moment' : 'Next line'} onClick={() => c.nextAndPractise()}>Next line</Button>
+        )}
+      </div>
+      <div className="transport-side transport-right"><MicControl /></div>
+    </div>
+  )
+}
+
+export function FocusButton({ on, toggle }: { on: boolean; toggle: () => void }) {
+  return <IconButton label={on ? 'Show video and lines' : 'Only the stage'} keys="F" pressed={on} onClick={toggle}>{on ? <Minimize2 size={18} /> : <Maximize2 size={18} />}</IconButton>
+}
+export function KeysButton({ open }: { open: () => void }) {
+  return <IconButton label="Keyboard shortcuts" keys="?" onClick={open}><Keyboard size={19} /></IconButton>
+}

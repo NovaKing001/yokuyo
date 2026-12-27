@@ -1,0 +1,97 @@
+import { create } from 'zustand'
+import { DEFAULT_SETTINGS } from '@shared/defaults'
+import type { Job, MediaItem, Settings, ToolStatus } from '@shared/types'
+import { message } from '@/lib/format'
+import { applyTheme } from '@/lib/theme'
+
+export type Route = { name: 'library' } | { name: 'progress' } | { name: 'settings'; section?: string } | { name: 'studio'; mediaId: string; at?: number }
+export interface Toast { id: number; text: string; tone: 'info' | 'good' | 'error'; action?: { label: string; run: () => void } }
+
+interface AppState {
+  route: Route
+  settings: Settings
+  items: MediaItem[]
+  jobs: Job[]
+  tools: ToolStatus | null
+  toolProgress: number | null | undefined
+  toasts: Toast[]
+  onboarding: boolean
+  /** link pasted or dropped anywhere, picked up by the library */
+  pendingLink: string | null
+  go(route: Route): void
+  start(): Promise<void>
+  set(patch: Partial<Settings>): Promise<void>
+  toast(text: string, tone?: Toast['tone'], action?: Toast['action']): void
+  dismissToast(id: number): void
+  fail(e: unknown): void
+  putItem(item: MediaItem): void
+  refreshTools(): Promise<void>
+}
+
+let toastId = 0
+
+export const useApp = create<AppState>((set, get) => ({
+  route: { name: 'library' },
+  settings: DEFAULT_SETTINGS,
+  items: [],
+  jobs: [],
+  tools: null,
+  toolProgress: null,
+  toasts: [],
+  onboarding: false,
+  pendingLink: null,
+
+  go: (route) => set({ route }),
+
+  async start() {
+    const api = window.yokuyo
+    const [settings, items, jobs] = await Promise.all([api.settings.get(), api.library.list(), api.jobs.list()])
+    set({ settings, items, jobs, onboarding: !settings.onboarded })
+    api.library.onChange((next) => set({ items: next }))
+    api.jobs.onChange((next) => {
+      const before = new Map(get().jobs.map((j) => [j.id, j.stage]))
+      set({ jobs: next })
+      for (const j of next) {
+        if (j.stage === 'done' && before.has(j.id) && before.get(j.id) !== 'done' && get().route.name !== 'studio') {
+          const mediaId = j.mediaId
+          get().toast(`“${j.title}” is ready`, 'good', mediaId ? { label: 'Practise', run: () => get().go({ name: 'studio', mediaId }) } : undefined)
+        }
+      }
+    })
+    api.tools.onProgress((p) => set({ toolProgress: p.progress }))
+    void get().refreshTools()
+  },
+
+  async set(patch) {
+    const before = get().settings
+    // Show the change at once; the main process has the last word.
+    set({ settings: { ...before, ...patch } })
+    if (patch.theme) applyTheme(patch.theme)
+    try {
+      const saved = await window.yokuyo.settings.set(patch)
+      // Only take over the keys of this patch: a later change may already be on screen.
+      const now = get().settings
+      const merged: Settings = { ...now }
+      for (const k of Object.keys(patch) as (keyof Settings)[]) if (Object.is(now[k], patch[k])) Object.assign(merged, { [k]: saved[k] })
+      set({ settings: merged })
+    } catch (e) {
+      set({ settings: before })
+      if (patch.theme) applyTheme(before.theme)
+      get().fail(e)
+    }
+  },
+
+  toast(text, tone = 'info', action) {
+    const id = ++toastId
+    set({ toasts: [...get().toasts.filter((t) => t.text !== text).slice(-2), { id, text, tone, action }] })
+    setTimeout(() => get().dismissToast(id), tone === 'error' ? 12000 : 6000)
+  },
+  dismissToast: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
+  fail: (e) => get().toast(message(e), 'error'),
+  putItem: (item) => set({ items: get().items.map((i) => (i.id === item.id ? item : i)) }),
+  async refreshTools() {
+    try {
+      set({ tools: await window.yokuyo.tools.status() })
+    } catch { /* the settings page shows "could not check" */ }
+  },
+}))

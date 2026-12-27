@@ -1,0 +1,50 @@
+import { RotateCcw, X } from 'lucide-react'
+import type { Job } from '@shared/types'
+import { Button, IconButton, Progress } from '@/components/ui'
+import { useApp } from '@/store/app'
+
+export function jobText(j: Job): string {
+  const pct = j.progress === undefined ? '' : ` ${Math.round(j.progress * 100)}%`
+  switch (j.stage) {
+    case 'queued': return 'Waiting for its turn'
+    case 'installing-tools': return `Setting up the YouTube downloader first${pct}. This happens once.`
+    case 'downloading': return `Downloading${pct}${j.speed ? `, ${j.speed}` : ''}${j.eta ? `, ${j.eta} left` : ''}`
+    case 'preparing': return `Preparing the sound for practice${pct}`
+    case 'done': return 'Ready'
+    case 'cancelled': return 'Cancelled'
+    case 'error': return j.error ?? 'Something went wrong. Try again.'
+  }
+}
+
+export function Jobs({ jobs }: { jobs: Job[] }) {
+  const go = useApp((s) => s.go)
+  const fail = useApp((s) => s.fail)
+  if (!jobs.length) return null
+  const api = window.yokuyo.jobs
+  return (
+    <section className="jobs" aria-label="Downloads and imports">
+      <ul>
+        {jobs.map((j) => {
+          const active = !['done', 'error', 'cancelled'].includes(j.stage)
+          return (
+            <li key={j.id} className={`job job-${j.stage}`}>
+              <div className="job-text">
+                <strong lang="ja">{j.title}</strong>
+                <span className="job-stage">{jobText(j)}</span>
+                {j.stage === 'error' && j.errorDetail && <details><summary>Details</summary><pre>{j.errorDetail}</pre></details>}
+              </div>
+              {active && <Progress value={j.stage === 'queued' ? 0 : j.progress} label={`${j.title}: ${jobText(j)}`} />}
+              <div className="job-actions">
+                {j.stage === 'done' && j.mediaId && <Button variant="solid" onClick={() => go({ name: 'studio', mediaId: j.mediaId! })}>Practise</Button>}
+                {(j.stage === 'error' || j.stage === 'cancelled') && <Button onClick={() => api.retry(j.id).catch(fail)}><RotateCcw size={16} aria-hidden />Try again</Button>}
+                {active
+                  ? <Button variant="plain" onClick={() => api.cancel(j.id).catch(fail)}>Cancel</Button>
+                  : <IconButton label="Dismiss" onClick={() => api.dismiss(j.id).catch(fail)}><X size={17} /></IconButton>}
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
