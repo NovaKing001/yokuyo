@@ -29,7 +29,7 @@ export function toggleMute() {
   const { settings: s, set } = useApp.getState()
   void set(s.volume === 0 ? { volume: 0.5, muted: false } : { muted: !s.muted })
 }
-function Volume() {
+export function Volume() {
   const { volume, muted } = useApp((s) => s.settings)
   const set = useApp((s) => s.set)
   const now = muted ? 0 : volume
@@ -105,6 +105,7 @@ export function ViewMenu() {
           <Switch label="Dictionary accent" hint="A line over the high kana, with a hook where the pitch drops, in the colour of its pattern" checked={s.showAccent} onChange={(v) => set({ showAccent: v })} />
           <Switch label="Romaji" checked={s.showRomaji} onChange={(v) => set({ showRomaji: v })} />
           <Switch label="Translation" checked={s.showTranslation} onChange={(v) => set({ showTranslation: v })} />
+          <Switch label="Correct my pitch too" hint="After your own voice you hear it again with the original’s pitch, so you can tell what was off" checked={s.correctPitch} onChange={(v) => set({ correctPitch: v })} />
           {s.mode === 'shadow' ? (
             <>
               <Select label="Play the original" value={String(s.repeatOriginal)} onChange={(v) => set({ repeatOriginal: +v })}

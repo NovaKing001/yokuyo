@@ -17,7 +17,7 @@ import { isStill, letGo } from './WordPick'
 
 const KEYS: [string, string][] = [
   ['Space', 'Play or pause'], ['R', 'Practise, stop, or try again'], ['←  →', 'Previous or next line'], ['N', 'Practise the next line'],
-  ['A', 'Hear the original'], ['S', 'Hear yours'], ['D', 'Hear both, back to back'],
+  ['A', 'Hear the original'], ['S', 'Hear yours'], ['C', 'Hear yours with the pitch corrected'], ['D', 'Hear both, back to back'],
   ['L', 'Loop this line or the picked words'], ['[  ]', 'Slower or faster'], ['↑  ↓', 'Original louder or quieter'], ['M', 'Mute the original'], ['T', 'Metronome on or off'],
   ['G', 'Curve, or word by word'], ['E', 'Edit this line'], ['F', 'Only the stage'], ['Esc', 'Stop, or let go of the picked words'], ['?', 'This list'],
 ]
@@ -63,7 +63,7 @@ function StudioView() {
         ' ': () => c.togglePlay(), r: () => c.main(), n: () => void c.nextAndPractise(),
         ArrowLeft: () => c.step(-1), ArrowRight: () => c.step(1), ArrowUp: () => stepVolume(1), ArrowDown: () => stepVolume(-1),
         m: toggleMute, t: () => { const { settings: s, set } = useApp.getState(); void set({ metronome: !s.metronome }) }, g: () => setView(view === 'words' ? 'curve' : 'words'),
-        a: () => void c.hear('original'), s: () => void c.hear('yours'), d: () => void c.hear('both'),
+        a: () => void c.hear('original'), s: () => void c.hear('yours'), c: () => void c.hear('corrected'), d: () => void c.hear('both'),
         l: () => c.toggleLoop(), '[': () => stepRate(-1), ']': () => stepRate(1),
         e: () => { if (c.s.cues.length) { c.cancel(); setSheet('edit') } }, f: () => setFocus(!focus), '?': () => setSheet('keys'),
       }

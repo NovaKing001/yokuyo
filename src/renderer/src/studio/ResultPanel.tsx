@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { AudioLines, Check, CircleCheck, Ear, Layers, Lightbulb, Mic, Wrench } from 'lucide-react'
+import { AudioLines, Check, CircleCheck, Ear, History, Layers, Lightbulb, Mic, WandSparkles, Wrench } from 'lucide-react'
 import type { TakeResult } from '@shared/types'
 import { Button, IconButton, Popover } from '@/components/ui'
 import { X } from 'lucide-react'
-import { GRADE_WORD, isGreat, plural } from '@/lib/format'
+import { GRADE_WORD, ago, isGreat, plural } from '@/lib/format'
 import { reducedMotion } from '@/lib/theme'
 import { useApp } from '@/store/app'
 import { OTHER_WORDS } from '@/lib/heard'
@@ -66,13 +66,14 @@ function AnkiButton() {
   )
 }
 
-export function ResultPanel({ take }: { take: TakeView }) {
+export function ResultPanel({ take, fixed }: { take: TakeView; fixed?: boolean }) {
   const c = useController()
   const hearing = useStudio((s) => s.hearing)
   const fromKaraoke = useStudio((s) => take.mode === 'karaoke' && s.karaoke.size > 0)
   const heard = useStudio((s) => s.heard.get(take))
   const { result } = take
-  const part = take.part && (
+  const first = useStudio(() => c.firstTake(take))
+  const part = take.part && !fixed && (
     <p className="result-part">You practised <b lang="ja">{take.cue.text.replace(/[\s、。，．]+$/, '')}</b><Button variant="plain" onClick={() => c.pickWords(null)}>Back to the whole line</Button></p>
   )
   const heading = useRef<HTMLHeadingElement>(null)
@@ -120,8 +121,15 @@ export function ResultPanel({ take }: { take: TakeView }) {
         <div className="result-listen">
           <Button data-on={hearing === 'original'} tip="Hear original" keys="A" onClick={() => c.hear('original')}><Ear size={16} aria-hidden />Original</Button>
           <Button data-on={hearing === 'yours'} tip="Hear yours" keys="S" onClick={() => c.hear('yours')}><Mic size={16} aria-hidden />Yours</Button>
+          <Button data-on={hearing === 'corrected'} tip="Hear your own voice with the original’s pitch" keys="C" onClick={() => c.hear('corrected')}><WandSparkles size={16} aria-hidden />Corrected</Button>
           <Button tip="Hear both, back to back" keys="D" onClick={() => c.hear('both')}><AudioLines size={16} aria-hidden />Both</Button>
         </div>
+        {first && (
+          <p className="result-then">
+            <span data-tip={`Recorded ${ago(first.createdAt)}`}>First take <b>{Math.round(first.total)}</b></span>
+            <Button variant="plain" data-on={hearing === 'first'} tip="Your first take, then this one" onClick={() => c.hearThenNow(first, take)}><History size={16} aria-hidden />Then and now</Button>
+          </p>
+        )}
         <div className="result-more">
           <AnkiButton />
           {fromKaraoke && <Button variant="plain" onClick={() => c.backToSummary()}>Back to the summary</Button>}

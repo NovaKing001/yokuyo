@@ -1,5 +1,6 @@
-import type { LessonAnswer } from '@shared/types'
+import type { LessonAnswer, PairKind } from '@shared/types'
 import { patternOf, type PatternId } from './patterns'
+export { extraKana } from '@engine/core/pairs'
 
 /** What public/lessons/lessons.json holds. */
 export interface Clip {
@@ -22,7 +23,9 @@ export interface Clip {
   curve: (number | null)[]
 }
 type Pair = [string[], string[]]
-export interface Lesson { id: string; pairs?: Pair[]; clips?: string[] }
+/** What the speaking exercise needs to know of a sound pair: what tells its words apart, and the middle between recordings of both (see engine/core/pairs.ts). */
+export interface Drill { kind: PairKind; mid: number[] }
+export interface Lesson { id: string; pairs?: Pair[]; clips?: string[]; /** for sound pairs, one for each of `pairs`, whose second word is the longer one */ drills?: Drill[] }
 export interface LessonBook { clips: Map<string, Clip>; lessons: Lesson[] }
 
 export const LESSON_TEXT: Record<string, { title: string; about: string }> = {
@@ -31,6 +34,10 @@ export const LESSON_TEXT: Record<string, { title: string; about: string }> = {
   three: { title: 'Three kana', about: 'Three melodies: it falls early, falls late, or stays up.' },
   four: { title: 'Four kana', about: 'Four melodies in longer words.' },
   particle: { title: 'What happens on が', about: 'Some words sound the same until a particle follows. Listen for whether が stays up.' },
+  long: { title: 'Long vowels', about: 'とる or とおる? A long vowel lasts a whole beat more.' },
+  stop: { title: 'Small っ', about: 'おと or おっと? っ is a beat of silence.' },
+  n: { title: 'ん', about: 'かじ or かんじ? ん is a beat of its own.' },
+  everyday: { title: 'Everyday words', about: 'おばさん or おばあさん? Common words with all three.' },
   'more-pairs': { title: 'More word pairs', about: 'Another set of words that only the pitch tells apart.' },
 }
 export const SOURCE_TEXT: Record<Clip['source'], string> = {
@@ -56,8 +63,14 @@ export function patternName(accent: number, kana: string[], particle?: boolean):
   return accent === kana.length ? 'Rises at the end' : `Falls after ${kana[accent - 1]}`
 }
 
-export interface Choice { accent: number; /** the word, where it is what tells the choices apart */ word?: string; meaning?: string; /** recordings to compare with */ clips: string[] }
-export interface Question { clip: Clip; choices: Choice[]; answer: number }
+export const SOUND_NAME: Record<PairKind, [short: string, long: string]> = {
+  long: ['Short vowel', 'Long vowel'], stop: ['Without っ', 'With っ'], n: ['Without ん', 'With ん'],
+}
+/** Answers of the speaking exercise are kept apart from those of the listening one. */
+export const sayId = (lesson: string) => `${lesson}:say`
+
+export interface Choice { accent: number; /** for sound pairs, where the kana are what differs */ kana?: string[]; name?: string; /** the word, where it is what tells the choices apart */ word?: string; meaning?: string; /** recordings to compare with */ clips: string[] }
+export interface Question { clip: Clip; choices: Choice[]; answer: number; /** for sound pairs */ kind?: PairKind }
 
 export const ROUND = 10
 
@@ -90,7 +103,11 @@ export function makeRound(lesson: Lesson, book: LessonBook, answers: LessonAnswe
     const id = pick(pair[side], weight)
     // a word that sits in two pairs is asked for once
     pairs = pairs.filter((p) => p !== pair && !p.flat().includes(id))
-    questions.push({ clip: clip(id), answer: side, choices: pair.map((ids) => { const c = clip(ids[0]); return { accent: c.accent, word: c.word, meaning: c.meaning, clips: ids } }) })
+    const drill = lesson.drills?.[lesson.pairs!.indexOf(pair)]
+    questions.push({
+      clip: clip(id), answer: side, kind: drill?.kind,
+      choices: pair.map((ids, i) => { const c = clip(ids[0]); return { accent: c.accent, word: c.word, meaning: c.meaning, clips: ids, ...(drill ? { kana: c.kana, name: SOUND_NAME[drill.kind][i] } : {}) } }),
+    })
   }
 
   const byAnswer = (c: Clip) => (c.particle ? Math.min(1, c.accent) : c.accent)
@@ -115,4 +132,19 @@ export function makeRound(lesson: Lesson, book: LessonBook, answers: LessonAnswe
 export function standing(lesson: string, answers: LessonAnswer[]): { count: number; share: number } | null {
   const recent = answers.filter((a) => a.lesson === lesson).slice(-2 * ROUND)
   return recent.length ? { count: recent.length, share: recent.filter((a) => a.right).length / recent.length } : null
+}
+
+export interface SayPair { short: Clip; long: Clip; drill: Drill }
+/** Pairs to say, the ones that went wrong the last time coming up more often. Both words come from the same source where possible. */
+export function makeSayRound(lesson: Lesson, book: LessonBook, answers: LessonAnswer[], rnd: () => number = Math.random): SayPair[] {
+  const last = new Map(answers.filter((a) => a.lesson === sayId(lesson.id)).map((a) => [a.clip, a.right]))
+  const all = (lesson.pairs ?? []).flatMap((pair, i): (SayPair & { at: number })[] => {
+    const drill = lesson.drills?.[i]
+    if (!drill) return []
+    const [short, long] = pair.map((ids) => book.clips.get(ids[0])!)
+    const known = pair.flat().flatMap((id) => (last.has(id) ? [last.get(id)] : []))
+    const weight = known.includes(false) ? 4 : known.length ? 1 : 2
+    return [{ short, long, drill, at: rnd() ** (1 / weight) }]
+  })
+  return all.sort((a, b) => b.at - a.at).slice(0, 5).map(({ short, long, drill }) => ({ short, long, drill }))
 }

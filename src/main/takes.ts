@@ -11,12 +11,13 @@ type Stored = Omit<TakeMeta, 'audioUrl'> & { audio?: boolean }
 const ID = /^[0-9a-f-]{36}$/
 
 /** The newer details of a take; anything malformed is left out rather than kept. */
-function details({ part, rate, offset }: Partial<Stored>): Pick<Stored, 'part' | 'rate' | 'offset'> {
+function details({ part, rate, offset, span }: Partial<Stored>): Pick<Stored, 'part' | 'rate' | 'offset' | 'span'> {
   const index = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0
   return {
     ...(part && index(part.from) && index(part.to) && part.from <= part.to ? { part: { from: part.from, to: part.to } } : {}),
     ...(Number.isFinite(rate) && rate! > 0 ? { rate } : {}),
     ...(Number.isFinite(offset) ? { offset } : {}),
+    ...(Number.isFinite(span?.yours) && Number.isFinite(span?.original) ? { span: { yours: span!.yours, original: span!.original } } : {}),
   }
 }
 
@@ -32,8 +33,8 @@ export class Takes {
     const text = await readFile(this.log, 'utf8').catch(() => '')
     this.all = text.split('\n').flatMap((line) => {
       try {
-        const { part, rate, offset, ...t } = JSON.parse(line) as Stored
-        return ID.test(t.id) && typeof t.mediaId === 'string' && Number.isFinite(t.total) ? [{ ...t, ...details({ part, rate, offset }) }] : []
+        const { part, rate, offset, span, ...t } = JSON.parse(line) as Stored
+        return ID.test(t.id) && typeof t.mediaId === 'string' && Number.isFinite(t.total) ? [{ ...t, ...details({ part, rate, offset, span }) }] : []
       } catch {
         return []
       }

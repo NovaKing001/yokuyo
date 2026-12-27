@@ -10,6 +10,8 @@ import { covers, decodeWav, isFinished, moraInTake, sameRange, sliceLine, takesW
 import { compareHeard, type Heard } from '@/lib/heard'
 import { LiveJudge, type LiveMark, type LiveTally } from '@/lib/karaoke'
 import { beatsBetween, beatsOf, playTick, type Beat, type BeatKind } from '@/lib/metronome'
+import { savedMorae, spanOfTake } from '@/lib/habits'
+import { loadTake } from '@/lib/thennow'
 import { MIC_HELP, micProblem, openMic } from '@/lib/mic'
 import type { MicProblem } from '@/lib/mic'
 import { useApp } from '@/store/app'
@@ -46,6 +48,8 @@ export interface TakeView {
   /** set when only these words of the line were practised; `cue` and `line` then cover just them */
   part?: WordRange
 }
+/** what to listen to; `corrected` is the learner's own voice with the original's melody */
+export type Hear = 'original' | 'yours' | 'corrected' | 'both'
 export interface StudioState {
   item: MediaItem | null
   loadError: string | null
@@ -66,7 +70,7 @@ export interface StudioState {
   take: TakeView | null
   timing: 'aligned' | 'raw'
   mora: number | null
-  hearing: 'original' | 'yours' | null
+  hearing: 'original' | 'yours' | 'corrected' | 'first' | null
   countIn: number
   karaoke: Map<string, TakeView>
   karaokeFrom: number
@@ -482,7 +486,7 @@ export class StudioController {
   }
 
   /** Plays the picked words (or the given ones): the original, the learner's recording, or both in turn. */
-  async hearWords(what: 'original' | 'yours' | 'both', range: WordRange | null = this.s.pick): Promise<void> {
+  async hearWords(what: Hear, range: WordRange | null = this.s.pick): Promise<void> {
     if (!range) return this.hear(what)
     const { index, phase } = this.s
     const line = this.wholeLine()
@@ -495,7 +499,7 @@ export class StudioController {
       // Looked up meanwhile, so that yours follows the original without a wait.
       const mine = what === 'original' ? null : this.takeWith(index, own)
       mine?.catch(() => {})
-      if (what !== 'yours') {
+      if (what === 'original' || what === 'both') {
         this.set({ hearing: 'original' })
         this.noteMuted()
         if (!(await this.playWords(words.cue, run))) return
@@ -505,12 +509,10 @@ export class StudioController {
       if (run !== this.run || what === 'original') return
       const at = view && wordsInTake(view, own)
       if (!at) {
-        if (what === 'yours') app().toast(view ? 'These words were not heard in your recording.' : 'There is no recording of these words yet. Practise them, or the whole line, first.', 'info')
+        if (what !== 'both') app().toast(view ? 'These words were not heard in your recording.' : 'There is no recording of these words yet. Practise them, or the whole line, first.', 'info')
         return
       }
-      this.set({ hearing: 'yours' })
-      const { samples, sampleRate, peak } = view.recording
-      await this.playSamples(samples, sampleRate, at.from - 0.05, at.to + 0.06, peak, run, { clock: (sec) => this.headIn(view, sec) })
+      await this.playMine(view, at.from - 0.05, at.to + 0.06, run, what === 'corrected')
     } catch (e) { if (run === this.run) app().fail(e) } finally {
       if (run === this.run) this.set({ hearing: null })
     }
@@ -1029,7 +1031,7 @@ export class StudioController {
       const meta: Omit<TakeMeta, 'id' | 'audioUrl' | 'createdAt'> = {
         mediaId: this.mediaId, cueId: cue.id, cueText: cue.text, cueStart: cue.start, cueEnd: cue.end, mode: o.mode, part: o.part, rate: o.rate, offset,
         total: result.total, grade: result.grade, parts: result.parts,
-        morae: result.morae.map((m) => ({ kana: ref.line.kana[m.index] ?? '', score: m.score, deltaSt: m.deltaSt, ownSt: m.ownSt })).filter((m) => m.kana),
+        morae: savedMorae(ref.line, result, o.rate), span: spanOfTake(result),
       }
       window.yokuyo.takes.save(meta, s.saveTakes ? engine.encodeWav(recording) : null).then((saved) => { entry.id = saved.id }).catch((e: unknown) => app().toast(`Your grade is here, but it could not be saved. ${message(e)}`, 'error'))
       if (!o.part) this.set({ best: new Map(this.s.best).set(cue.id, Math.max(this.s.best.get(cue.id) ?? 0, result.total)) })
@@ -1311,7 +1313,7 @@ export class StudioController {
     })
   }
 
-  async hear(what: 'original' | 'yours' | 'both'): Promise<void> {
+  async hear(what: Hear): Promise<void> {
     const { take, cues, index, phase, pick } = this.s
     if (FLOW.includes(phase)) return
     if (pick && !(take?.part && sameRange(take.part, pick))) return this.hearWords(what)
@@ -1319,7 +1321,7 @@ export class StudioController {
     if (!cue) return
     const run = this.cancel()
     try {
-      if (what !== 'yours') {
+      if (what === 'original' || what === 'both') {
         this.set({ hearing: 'original' })
         this.noteMuted()
         if (!(take?.part ? await this.playWords(cue, run) : await this.playRange(cue.start - PAD, cue.end + PAD, run))) return
@@ -1328,15 +1330,81 @@ export class StudioController {
         if (!take) return
         if (what === 'both') await wait(250)
         if (run !== this.run) return
-        this.set({ hearing: 'yours' })
         const len = (cue.end - cue.start) / take.rate
-        const { samples, sampleRate, peak, durationSec } = take.recording
+        const { durationSec } = take.recording
         // Slow speakers are still talking when the original would long be over.
         const to = take.result.problem ? durationSec : Math.max(take.offset + len + 0.6, ...take.result.morae.map((m) => (m.takeEnd ?? 0) + 0.3))
         const from = take.result.problem ? 0 : Math.min(take.offset, ...take.result.morae.map((m) => m.takeStart ?? Infinity)) - 0.15
-        await this.playSamples(samples, sampleRate, from, to, peak, run, { clock: (sec) => this.headIn(take, sec) })
+        await this.playMine(take, from, to, run, what === 'corrected')
       }
     } catch (e) { app().fail(e) } finally {
+      if (run === this.run) this.set({ hearing: null })
+    }
+  }
+
+  /** The learner's recording, and after it (or only) the same with the pitch corrected. */
+  private async playMine(view: TakeView, from: number, to: number, run: number, onlyCorrected: boolean) {
+    const clock = (sec: number) => this.headIn(view, sec)
+    const wanted = onlyCorrected || settings().correctPitch
+    const better = wanted ? this.corrected(view) : null
+    better?.catch(() => {})
+    if (!onlyCorrected) {
+      this.set({ hearing: 'yours' })
+      const { samples, sampleRate, peak } = view.recording
+      if (!(await this.playSamples(samples, sampleRate, from, to, peak, run, { clock })) || !better) return
+      await wait(250)
+    }
+    const fixed = await better
+    if (run !== this.run) return
+    if (!fixed) {
+      if (onlyCorrected) app().toast('There is too little voice in this recording to correct its pitch.', 'info')
+      return
+    }
+    this.set({ hearing: 'corrected' })
+    // At the level of the real take, so that only the pitch differs.
+    await this.playSamples(fixed.samples, fixed.sampleRate, from, to, view.recording.peak, run, { clock })
+  }
+  private readonly fixed = new WeakMap<TakeView, Promise<Recording | null>>()
+  private corrected(view: TakeView): Promise<Recording | null> {
+    let p = this.fixed.get(view)
+    if (!p) {
+      const { result, line, recording, rate, cue } = view
+      const places: [number, number][] = []
+      for (const m of result.morae) {
+        const t = line.timings[m.index]
+        if (!t || m.takeStart === undefined || m.takeEnd === undefined) continue
+        for (const [x, y] of [[m.takeStart, t.start - cue.start], [m.takeEnd, t.end - cue.start]]) {
+          const last = places[places.length - 1]
+          if (!last || (x > last[0] && y >= last[1])) places.push([x, y])
+        }
+      }
+      p = result.problem ? Promise.resolve(null) : engine.correctPitch(recording, result.original, places, rate)
+      this.fixed.set(view, p)
+      p.catch(() => this.fixed.delete(view))
+    }
+    return p
+  }
+
+  /** The first kept recording of what this take is about, when it is an earlier one. */
+  firstTake(view: TakeView): TakeMeta | null {
+    const same = this.s.history.filter((t) => t.audioUrl && t.cueId === view.cue.id && t.cueText === view.cue.text && sameRange(t.part, view.part) && t.createdAt < view.createdAt - 1000)
+    return same[same.length - 1] ?? null
+  }
+  /** The first take, and right after it this one. */
+  async hearThenNow(first: TakeMeta, view: TakeView) {
+    const run = this.cancel()
+    try {
+      const before = await loadTake(first)
+      if (run !== this.run) return
+      this.set({ hearing: 'first' })
+      if (!(await this.playSamples(before.samples, before.sampleRate, before.from, before.to, before.peak, run))) return
+      await wait(300)
+      if (run !== this.run) return
+      this.set({ hearing: 'yours' })
+      const len = (view.cue.end - view.cue.start) / view.rate
+      const { samples, sampleRate, peak } = view.recording
+      await this.playSamples(samples, sampleRate, view.offset - 0.15, view.offset + len + 0.6, peak, run, { clock: (sec) => this.headIn(view, sec) })
+    } catch (e) { if (run === this.run) app().fail(e) } finally {
       if (run === this.run) this.set({ hearing: null })
     }
   }

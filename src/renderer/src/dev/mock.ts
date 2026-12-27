@@ -1,6 +1,6 @@
 /** window.yokuyo for a plain browser. Everything lives in memory; nothing is downloaded or saved. */
 import { DEFAULT_SETTINGS } from '@shared/defaults'
-import type { Cue, Job, LessonAnswer, MediaItem, ProbeResult, Settings, SubtitleTrack, TakeMeta, WhisperModelId, YokuyoApi } from '@shared/types'
+import type { Cue, Job, LessonAnswer, ReviewEntry, MediaItem, ProbeResult, Settings, SubtitleTrack, TakeMeta, WhisperModelId, YokuyoApi } from '@shared/types'
 import { splitMorae } from '@/lib/kana'
 
 const WAV = '/sample/first-lines.wav'
@@ -65,7 +65,12 @@ export function createMockApi(): YokuyoApi {
     return {
       id: `k${i}`, mediaId: 'sample', cueId: `s${line}`, cueText: texts[i % 5], cueStart: [0.8, 2.954, 5.457, 17.679, 25.287][i % 5], cueEnd: 4, mode: 'shadow' as const, total,
       grade: total >= 90 ? 'S' as const : total >= 80 ? 'A' as const : total >= 65 ? 'B' as const : 'C' as const, parts: { melody: total, rhythm: 80, sound: 75 },
-      morae: kana[i % 5].map((m, k) => ({ kana: m, score: 70, deltaSt: (i * 3 + k) % 23 === 4 ? undefined : (habit[m] ?? 0.3) + (((i * 13 + k * 7) % 10) - 5) * 0.16 })),
+      morae: kana[i % 5].map((m, k) => {
+        const deltaSt = (i * 3 + k) % 23 === 4 ? undefined : (habit[m] ?? 0.3) + (((i * 13 + k * 7) % 10) - 5) * 0.16
+        const refLen = 0.16
+        return { kana: m, score: deltaSt === undefined ? 50 : Math.max(0, Math.round(100 - 17 * Math.abs(deltaSt))), deltaSt, refSt: [-2, 2.5, 2, -1.5, -2, 1.5, 3, -0.5, -1, 1, -2, -3, -3.5, -2, -3, -4][k], refLen, len: refLen * (m === 'ん' ? 0.4 : 1) }
+      }),
+      span: { yours: 5, original: 7 },
       createdAt: now - Math.floor(i / 5) * DAY * (i > 30 ? 1.3 : 1) - (i % 5) * 600_000, audioUrl: i % 3 ? WAV : undefined,
     }
   })
@@ -86,6 +91,7 @@ export function createMockApi(): YokuyoApi {
   let voiceHere = q.has('voice')
   const voiceCbs = new Set<(p: { progress?: number; done?: boolean }) => void>()
   const voiceStatus = async () => ({ ok: true, installed: voiceHere, sizeBytes: 108_515_329, partBytes: 0, downloading: false })
+  const reviewLog: ReviewEntry[] = []
   const lessonAnswers: LessonAnswer[] = q.has('fresh') ? [] : Array.from({ length: 17 }, (_, i) => ({ lesson: i % 3 ? 'pairs' : 'two', clip: 'w000', right: i % 4 > 0, at: now - i * 1000 }))
 
   return {
@@ -228,6 +234,10 @@ export function createMockApi(): YokuyoApi {
     lessons: {
       answers: async () => lessonAnswers,
       save: async (a) => { const made = { ...a, at: Date.now() }; lessonAnswers.push(made); return made },
+    },
+    review: {
+      log: async () => reviewLog,
+      save: async (e) => { const made = { ...e, at: Date.now() }; reviewLog.push(made); return made },
     },
     anki: {
       ping: async () => ({ ok: true }), decks: async () => ['日本語', 'Default'], noteTypes: async () => ['Kiku', 'Basic'],

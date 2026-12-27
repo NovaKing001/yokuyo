@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react'
-import { AudioLines, ChevronRight, Mic } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { AudioLines, ChevronRight, Ear, Mic } from 'lucide-react'
 import type { LessonAnswer } from '@shared/types'
 import { Button, Progress } from '@/components/ui'
 import { plural } from '@/lib/format'
-import { LESSON_TEXT, isReal, lessonClips, makeRound, standing, type Lesson, type LessonBook, type Question } from '@/lib/lessons'
+import { LESSON_TEXT, isReal, lessonClips, makeRound, makeSayRound, sayId, standing, type Lesson, type LessonBook, type Question, type SayPair } from '@/lib/lessons'
 import { useApp } from '@/store/app'
 import { loadBook } from './sound'
 import { PatternKey } from './Pattern'
 import { Round } from './Round'
+import { SayRound } from './SayRound'
 
 export function LessonsPage() {
   const go = useApp((s) => s.go)
@@ -15,20 +17,23 @@ export function LessonsPage() {
   const [book, setBook] = useState<LessonBook | null>(null)
   const [answers, setAnswers] = useState<LessonAnswer[]>([])
   const [round, setRound] = useState<{ lesson: Lesson; questions: Question[]; n: number } | null>(null)
+  const [saying, setSaying] = useState<{ lesson: Lesson; pairs: SayPair[]; n: number } | null>(null)
   useEffect(() => {
     Promise.all([loadBook(), window.yokuyo.lessons.answers()]).then(([b, a]) => { setAnswers([...a]); setBook(b) }, fail)
   }, [fail])
   const start = (lesson: Lesson) => setRound({ lesson, questions: makeRound(lesson, book!, answers), n: Date.now() })
-  const answered = (clip: string, right: boolean) => {
-    window.yokuyo.lessons.save({ lesson: round!.lesson.id, clip, right }).then((a) => setAnswers((all) => [...all, a]), fail)
+  const say = (lesson: Lesson) => setSaying({ lesson, pairs: makeSayRound(lesson, book!, answers), n: Date.now() })
+  const answered = (clip: string, right: boolean, lesson = round!.lesson.id) => {
+    window.yokuyo.lessons.save({ lesson, clip, right }).then((a) => setAnswers((all) => [...all, a]), fail)
   }
+  if (saying) return <SayRound key={saying.n} lesson={saying.lesson} pairs={saying.pairs} onAnswer={(clip, right) => answered(clip, right, sayId(saying.lesson.id))} onAgain={() => say(saying.lesson)} onClose={() => setSaying(null)} />
   if (round && book) return <Round key={round.n} lesson={round.lesson} questions={round.questions} book={book} onAnswer={answered} onAgain={() => start(round.lesson)} onClose={() => setRound(null)} />
   return (
     <main className="page lessons-page">
       <h1>Train your ear</h1>
       <p className="page-lead">In Japanese, a word is said high in some places and low in others. Listen, and pick the melody you heard. A round has ten questions.</p>
       <ul className="lesson-list">
-        {book?.lessons.map((l) => {
+        {book?.lessons.filter((l) => !l.drills).map((l) => {
           const text = LESSON_TEXT[l.id]
           const real = lessonClips(l).every((id) => isReal(book.clips.get(id)!))
           const done = standing(l.id, answers)
@@ -46,6 +51,27 @@ export function LessonsPage() {
           )
         })}
       </ul>
+      <section aria-labelledby="beats-title">
+        <h2 id="beats-title">Long or short?</h2>
+        <p className="page-lead">Some words differ only in length. Pick the word you hear, or say both words and see how long your beats are.</p>
+        <ul className="lesson-list">
+          {book?.lessons.filter((l) => l.drills).map((l) => {
+            const real = lessonClips(l).every((id) => isReal(book.clips.get(id)!))
+            const text = LESSON_TEXT[l.id]
+            const part = (name: string, id: string, icon: ReactNode, open: () => void) => {
+              const done = standing(id, answers)
+              return <Button onClick={open} aria-label={`${text.title}: ${name}`}>{icon}{name}{done && <small>{Math.round(done.share * 100)}%</small>}</Button>
+            }
+            return (
+              <li key={l.id} className="lesson-two">
+                <span className="lesson-text"><strong>{text.title}</strong><span className="quiet">{text.about}</span></span>
+                <span className={`voice-kind ${real ? 'is-real' : ''}`}>{real ? <Mic size={15} aria-hidden /> : <AudioLines size={15} aria-hidden />}{real ? 'Real recordings' : 'Synthetic voice'}</span>
+                <span className="lesson-parts">{part('Listen', l.id, <Ear size={16} aria-hidden />, () => start(l))}{part('Say', sayId(l.id), <Mic size={16} aria-hidden />, () => say(l))}</span>
+              </li>
+            )
+          })}
+        </ul>
+      </section>
       <section aria-labelledby="key-title">
         <h2 id="key-title">The four pitch patterns</h2>
         <p className="quiet">The colours are the same everywhere in Yokuyo.</p>

@@ -68,6 +68,7 @@ function Practice() {
       <LiveFeedbackSetting />
       <MetronomeSetting />
       <Switch label="Move on to the next line by itself" hint="After a B or better in “Listen, then repeat”" checked={s.autoAdvance} onChange={(v) => set({ autoAdvance: v })} />
+      <Switch label="Correct my pitch too" hint="After your own voice you hear it again with the original’s pitch, so you can tell what was off" checked={s.correctPitch} onChange={(v) => set({ correctPitch: v })} />
       <Switch label="Keep my recordings" hint="So you can listen to old takes on the Progress page. Grades are kept either way." checked={s.saveTakes} onChange={(v) => set({ saveTakes: v })} />
     </Section>
   )

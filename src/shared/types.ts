@@ -207,6 +207,8 @@ export interface Settings {
   metronomeSound: boolean
   /** 0..1 */
   metronomeVolume: number
+  /** after your own voice, play it again with the original's pitch */
+  correctPitch: boolean
   showFurigana: boolean
   showRomaji: boolean
   showAccent: boolean
@@ -323,6 +325,36 @@ export interface TakeResult {
   problem?: 'too-quiet' | 'no-voice' | 'no-reference' | 'clipped'
 }
 
+export interface SavedMora {
+  kana: string
+  score?: number
+  deltaSt?: number
+  /** see MoraResult */
+  ownSt?: number
+  /** the original's height, on the scale of deltaSt; this and the lengths are absent in takes from before 1.5 */
+  refSt?: number
+  /** seconds this kana lasted, and how long it should have at the speed of the take */
+  len?: number
+  refLen?: number
+}
+/** What tells the two words of a sound pair apart: a long vowel, a small っ or an ん. */
+export type PairKind = 'long' | 'stop' | 'n'
+export interface PairMeasure {
+  x: number[]
+  /** seconds of each kana, laid out as either word */
+  short: number[]
+  long: number[]
+}
+export type PairVerdict = 'short' | 'long' | 'between'
+/** One answer of the daily review, or a word that was taken out of it. */
+export interface ReviewEntry {
+  /** surface and reading of the word */
+  card: string
+  /** 0..100, the first try of the day */
+  score?: number
+  drop?: true
+  at: number
+}
 export interface TakeMeta {
   id: string
   mediaId: string
@@ -335,7 +367,9 @@ export interface TakeMeta {
   grade: Grade
   parts: TakeResult['parts']
   /** semitone deltas by kana, for the weak-spots view */
-  morae: { kana: string; score?: number; deltaSt?: number; /** see MoraResult */ ownSt?: number }[]
+  morae: SavedMora[]
+  /** how far the voice moved in this take and in the original, in semitones; absent in takes from before 1.5 */
+  span?: { yours: number; original: number }
   createdAt: number
   /** set when only some words of the line were practised: the first and last token, counted in the whole line.
    *  cueId stays the line's id; cueText, cueStart, cueEnd and morae describe just those words */
@@ -440,6 +474,10 @@ export interface YokuyoApi {
     answers(): Promise<LessonAnswer[]>
     save(answer: Omit<LessonAnswer, 'at'>): Promise<LessonAnswer>
   }
+  review: {
+    log(): Promise<ReviewEntry[]>
+    save(entry: Omit<ReviewEntry, 'at'>): Promise<ReviewEntry>
+  }
   anki: {
     ping(): Promise<{ ok: boolean; error?: string }>
     decks(): Promise<string[]>
@@ -521,6 +559,11 @@ export interface EngineApi {
   /** speaker-relative semitone curve for drawing; t in media seconds */
   toSemitones(track: PitchTrack, start: number, end: number): { points: CurvePoint[]; centreHz: number }
   scoreTake(input: ScoreInput): Promise<TakeResult>
+  /** the take with the original's melody, in the learner's own voice, height and timing; null when there is too little voice.
+   *  places: moments of the recording and the moments of the line (seconds from its start) that belong to them */
+  correctPitch(take: Recording, original: CurvePoint[], places: [take: number, line: number][], rate: number): Promise<Recording | null>
+  /** how long the beats of a word are, laid out as each word of a sound pair; null when there is no voice in it */
+  measurePair(take: Recording, short: string[], long: string[], kind: PairKind): Promise<PairMeasure | null>
   encodeWav(rec: Recording): ArrayBuffer
   toRomaji(kana: string): string
 }

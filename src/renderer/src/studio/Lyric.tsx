@@ -78,7 +78,7 @@ export function Lyric({ onEdit }: { onEdit: () => void }) {
     if (!pick || !inRange(pick, i) || (!tok.moraCount && (i === pick.from || i === pick.to))) return ''
     return `is-picked ${i === pick.from ? 'is-first' : ''} ${i === pick.to ? 'is-last' : ''}`
   }
-  const yours = phase === 'recording' || hearing === 'yours'
+  const yours = phase === 'recording' || hearing === 'yours' || hearing === 'corrected'
   return (
     <div className={`lyric lyric-${size} ${yours ? 'is-yours' : ''} ${showAccent ? 'has-accent' : ''} ${showFurigana ? 'has-furigana' : ''}`}>
       {cue.text.trim() ? (
