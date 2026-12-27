@@ -9,6 +9,7 @@ import { AUDIO_EXTENSIONS, VIDEO_EXTENSIONS, mediaKind, scanFolder } from './fil
 import { Importer } from './importer'
 import { CALL, type Events, type MainApi, type Reply } from './ipc'
 import { Jobs, type JobContext, type JobOutcome, type JobSpec } from './jobs'
+import { Lessons } from './lessons'
 import { Library, readSubtitleFile } from './library'
 import { Ffmpeg } from './media/ffmpeg'
 import { ANALYSIS_FILE } from './media/prepare'
@@ -19,6 +20,8 @@ import { flushWrites, readJson, writeJson } from './store'
 import { SUBTITLE_EXTENSIONS } from './subtitles'
 import { Takes } from './takes'
 import { Tools } from './tools'
+import { voiceStyle } from '@shared/voices'
+import { Voice } from './voice'
 import { DEV_URL, createWindow, isOurs, lockNavigation, lockPermissions, openExternal } from './window'
 import { Whisper } from './whisper'
 import { linesFrom, timeWords, type Transcript } from './whisper/transcript'
@@ -69,8 +72,12 @@ async function start(): Promise<void> {
   const ffmpeg = new Ffmpeg(tools.ffmpegPath)
   const youtube = new YoutubeClient(tools, () => settings.get(), inlineImage)
   const importer = new Importer(library, ffmpeg, youtube)
+  const programs = (name: string): string => (app.isPackaged ? join(process.resourcesPath, name) : join(app.getAppPath(), 'resources', name, `${process.platform}-${process.arch}`))
+  const voice = new Voice(programs('voice'), at('voice'), (url, init) => net.fetch(url, init), (p) => send('voice:progress', p))
+  const lessons = new Lessons(at('lessons.jsonl'))
+  await lessons.load()
   const whisper = new Whisper(
-    app.isPackaged ? join(process.resourcesPath, 'whisper') : join(app.getAppPath(), 'resources/whisper', `${process.platform}-${process.arch}`),
+    programs('whisper'),
     at('models'), app.getPath('temp'), () => settings.get(), (url, init) => net.fetch(url, init), (p) => send('whisper:progress', p),
   )
   const transcribe = async ({ mediaId, want, trackId }: Extract<JobSpec, { type: 'transcribe' }>, ctx: JobContext): Promise<JobOutcome> => {
@@ -245,6 +252,27 @@ async function start(): Promise<void> {
       },
       hear: (wav) => whisper.hear(new Uint8Array(wav)),
     },
+    voice: {
+      status: () => voice.status(),
+      install: async () => {
+        await voice.install()
+        return voice.status()
+      },
+      cancelInstall: async () => {
+        await voice.cancelInstall()
+        return voice.status()
+      },
+      remove: async () => {
+        await voice.remove()
+        return voice.status()
+      },
+      read: (text, style) => voice.read(String(text), voiceStyle(style)),
+      say: async (text, style, accents) => importer.addSpeech(String(text).trim(), voiceStyle(style), await voice.say(String(text), voiceStyle(style), accents)),
+    },
+    lessons: {
+      answers: async () => lessons.answers(),
+      save: (answer) => lessons.save(answer),
+    },
     anki: {
       ping: () => anki.ping(),
       decks: () => anki.decks(),
@@ -290,7 +318,7 @@ async function start(): Promise<void> {
     quitting = true
     // clean up, but never keep someone waiting for a stuck program
     const patience = new Promise((r) => setTimeout(r, 4000))
-    void Promise.race([Promise.all([jobs.close(), whisper.cancelInstall()]).then(flushWrites), patience]).finally(() => {
+    void Promise.race([Promise.all([jobs.close(), whisper.cancelInstall(), voice.cancelInstall()]).then(flushWrites), patience]).finally(() => {
       killAll()
       app.quit()
     })

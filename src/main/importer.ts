@@ -1,6 +1,6 @@
 import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, extname, join } from 'node:path'
-import type { DownloadRequest, MediaItem } from '@shared/types'
+import type { Cue, DownloadRequest, MediaItem } from '@shared/types'
 import { UserError, isCancelled, plainMessage } from './errors'
 import { findSidecars } from './files'
 import { Library, readSubtitleFile, type NewSubtitle } from './library'
@@ -103,6 +103,22 @@ export class Importer {
       if (!subs.length) throw new UserError(notes[0] ?? 'No subtitles were chosen.', notes.join('\n'))
       const updated = await this.library.addTracks(item.id, subs.map((s) => ({ label: s.label, lang: s.lang, cues: s.cues, origin: s.auto ? 'youtube-auto' : 'youtube' })), true)
       return { item: updated, notes }
+    })
+  }
+
+  /** A typed sentence, said by the synthetic voice. */
+  async addSpeech(text: string, style: number, speech: { wav: Buffer; cues: Cue[]; durationSec: number; accents: number[][] }): Promise<MediaItem> {
+    const source = { type: 'voice' as const, text, style, accents: speech.accents }
+    const known = this.library.findSaid(source)
+    if (known) return known
+    return this.withWorkDir(async (dir) => {
+      const mediaFile = 'media.wav'
+      await writeFile(join(dir, mediaFile), speech.wav)
+      await prepareMedia(this.ff, join(dir, mediaFile), dir, { kind: 'audio', embeddedSubtitles: false })
+      return this.library.add(dir, {
+        title: text.replace(/\s+/g, ' ').slice(0, 80), kind: 'audio', source, durationSec: speech.durationSec, mediaFile,
+        subtitles: [{ label: 'Japanese', lang: 'ja', origin: 'voice', cues: speech.cues }],
+      })
     })
   }
 

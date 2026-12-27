@@ -1,17 +1,16 @@
-import { createHash, randomUUID } from 'node:crypto'
-import { createReadStream } from 'node:fs'
-import { mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { cpus } from 'node:os'
 import { join } from 'node:path'
 import type { Settings, WhisperModelId, WhisperStatus } from '@shared/types'
-import { CancelledError, UserError, isCancelled } from '../errors'
+import { fetchFile, type Fetch } from '../download'
+import { CancelledError, UserError } from '../errors'
 import { tail } from '../media/ffmpeg'
 import { parseWav } from '../media/wav'
 import { isExecutable, run } from '../proc'
 import { MODELS, modelUrl, type WhisperModel } from './models'
 import { readTranscript, speechLine, type Speech, type Transcript } from './transcript'
 
-type Fetch = (url: string, init?: RequestInit) => Promise<Response>
 export interface WhisperProgress { model: WhisperModelId; progress?: number; done?: boolean }
 
 const PROGRAM = process.platform === 'win32' ? 'whisper-cli.exe' : 'whisper-cli'
@@ -86,51 +85,11 @@ export class Whisper {
     await Promise.all([rm(this.path(m), { force: true }), rm(`${this.path(m)}.part`, { force: true })])
   }
 
-  private async fetchModel(m: WhisperModel, signal: AbortSignal): Promise<void> {
-    if (await stat(this.path(m)).catch(() => null)) return
-    await mkdir(this.modelDir, { recursive: true })
-    const tmp = `${this.path(m)}.part`
-    const hash = createHash('sha1')
-    let have = await stat(tmp).then((s) => s.size, () => 0)
-    let res: Response
-    try {
-      res = await this.fetch(modelUrl(m), { signal, headers: have ? { range: `bytes=${have}-` } : {} })
-    } catch (e) {
-      if (signal.aborted) throw new CancelledError()
-      throw new UserError("Yokuyo couldn't reach huggingface.co to download the model. Check your internet connection and try again.", String(e))
-    }
-    // 416: everything was there already and only the last check is missing
-    if (!res.ok && !(res.status === 416 && have)) throw new UserError(`huggingface.co didn't hand out the model (error ${res.status}). Try again later.`, modelUrl(m))
-    if (res.status === 200) have = 0
-    if (have) for await (const chunk of createReadStream(tmp)) hash.update(chunk as Buffer)
-    const left = res.status === 416 ? 0 : Number(res.headers.get('content-length')) || 0
-    const total = left ? have + left : 0
-    const file = await open(tmp, have ? 'a' : 'w')
-    try {
-      let done = have
-      let told = 0
-      if (res.status !== 416) for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
-        if (signal.aborted) throw new CancelledError()
-        await file.writeFile(chunk)
-        hash.update(chunk)
-        done += chunk.length
-        if (Date.now() - told > 150) {
-          told = Date.now()
-          this.onProgress({ model: m.id, progress: Math.min(0.995, done / (total || m.approxBytes)) })
-        }
-      }
-    } catch (e) {
-      if (signal.aborted || isCancelled(e)) throw new CancelledError()
-      if ((e as NodeJS.ErrnoException).code === 'ENOSPC') throw e
-      throw new UserError('The download of the model was interrupted. Try again: it goes on where it stopped.', String(e))
-    } finally {
-      await file.close()
-    }
-    if (hash.digest('hex') !== m.sha1) {
-      await rm(tmp, { force: true })
-      throw new UserError("The downloaded model doesn't match its published checksum, so it was thrown away. Try again.")
-    }
-    await rename(tmp, this.path(m))
+  private fetchModel(m: WhisperModel, signal: AbortSignal): Promise<void> {
+    return fetchFile({
+      url: modelUrl(m), dest: this.path(m), hash: { algorithm: 'sha1', hex: m.sha1 }, what: 'the model', signal, fetch: this.fetch,
+      onBytes: (done, total) => this.onProgress({ model: m.id, progress: Math.min(0.995, done / (total || m.approxBytes)) }),
+    })
   }
 
   // ───────── listening ─────────

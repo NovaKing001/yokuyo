@@ -15,5 +15,6 @@ export interface Events {
   'jobs:change': Parameters<Parameters<YokuyoApi['jobs']['onChange']>[0]>[0]
   'takes:change': undefined
   'whisper:progress': Parameters<Parameters<YokuyoApi['whisper']['onProgress']>[0]>[0]
+  'voice:progress': Parameters<Parameters<YokuyoApi['voice']['onProgress']>[0]>[0]
   'tools:progress': Parameters<Parameters<YokuyoApi['tools']['onProgress']>[0]>[0]
 }

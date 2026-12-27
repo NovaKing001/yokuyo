@@ -1,6 +1,6 @@
 /** window.yokuyo for a plain browser. Everything lives in memory; nothing is downloaded or saved. */
 import { DEFAULT_SETTINGS } from '@shared/defaults'
-import type { Cue, Job, MediaItem, ProbeResult, Settings, SubtitleTrack, TakeMeta, WhisperModelId, YokuyoApi } from '@shared/types'
+import type { Cue, Job, LessonAnswer, MediaItem, ProbeResult, Settings, SubtitleTrack, TakeMeta, WhisperModelId, YokuyoApi } from '@shared/types'
 import { splitMorae } from '@/lib/kana'
 
 const WAV = '/sample/first-lines.wav'
@@ -82,6 +82,11 @@ export function createMockApi(): YokuyoApi {
     ok: true, custom: false, active: installed.has(settings.whisperModel) ? settings.whisperModel : [...installed][0],
     models: ([['small', 487_601_967], ['turbo', 574_041_195], ['medium', 1_533_763_059]] as const).map(([id, sizeBytes]) => ({ id, sizeBytes, installed: installed.has(id), partBytes: 0 })),
   })
+
+  let voiceHere = q.has('voice')
+  const voiceCbs = new Set<(p: { progress?: number; done?: boolean }) => void>()
+  const voiceStatus = async () => ({ ok: true, installed: voiceHere, sizeBytes: 108_515_329, partBytes: 0, downloading: false })
+  const lessonAnswers: LessonAnswer[] = q.has('fresh') ? [] : Array.from({ length: 17 }, (_, i) => ({ lesson: i % 3 ? 'pairs' : 'two', clip: 'w000', right: i % 4 > 0, at: now - i * 1000 }))
 
   return {
     platform: 'browser',
@@ -195,6 +200,34 @@ export function createMockApi(): YokuyoApi {
         return j
       },
       hear: async () => { await sleep(900); return q.get('heard') ?? '今日はいい電気ですね' },
+    },
+    voice: {
+      status: voiceStatus,
+      install: async () => {
+        stopInstall = false
+        for (let i = 0; i <= 20; i++) {
+          if (stopInstall) throw new Error('Cancelled')
+          voiceCbs.forEach((f) => f({ progress: i / 20 }))
+          await sleep(100)
+        }
+        voiceHere = true
+        voiceCbs.forEach((f) => f({ done: true }))
+        return voiceStatus()
+      },
+      cancelInstall: async () => { stopInstall = true; return voiceStatus() },
+      remove: async () => { voiceHere = false; return voiceStatus() },
+      onProgress: (cb) => { voiceCbs.add(cb); return () => void voiceCbs.delete(cb) },
+      read: async (text) => [{ text, phrases: [{ morae: ['キョ', 'オ', 'ワ'], accent: 1 }, { morae: ['イ', 'イ'], accent: 1 }, { morae: ['テ', 'ン', 'キ', 'デ', 'ス', 'ネ'], accent: 1 }] }],
+      say: async (text, style, accents) => {
+        const item: MediaItem = { ...base, id: `say${Date.now()}`, title: text, kind: 'audio', source: { type: 'voice', text, style, accents: accents ?? [[1, 1, 1]] }, subtitles: [track('ja', 'ja', 'Japanese', 'voice')], activeSubtitleId: 'ja', addedAt: Date.now() }
+        items = [item, ...items]
+        tell()
+        return item
+      },
+    },
+    lessons: {
+      answers: async () => lessonAnswers,
+      save: async (a) => { const made = { ...a, at: Date.now() }; lessonAnswers.push(made); return made },
     },
     anki: {
       ping: async () => ({ ok: true }), decks: async () => ['日本語', 'Default'], noteTypes: async () => ['Kiku', 'Basic'],

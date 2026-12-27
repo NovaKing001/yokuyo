@@ -81,6 +81,7 @@ function StudioView() {
   }
   if (!item) return <main className="studio studio-loading" aria-busy="true" />
   const video = item.kind === 'video'
+  const typed = item.source.type === 'voice'
   const panel = phase === 'result' && take ? <ResultPanel take={take} /> : phase === 'summary' ? <KaraokeSummary /> : null
   const drag = (e: React.PointerEvent) => {
     e.currentTarget.setPointerCapture(e.pointerId)
@@ -93,7 +94,7 @@ function StudioView() {
   return (
     <main className={`studio ${focus ? 'is-focus' : ''} studio-${item.kind}`}>
       <header className="studio-bar">
-        <IconButton label="Back to the library" onClick={() => go({ name: 'library' })}><ArrowLeft size={20} /></IconButton>
+        <IconButton label={typed ? 'Back to your sentences' : 'Back to the library'} onClick={() => go({ name: typed ? 'say' : 'library' })}><ArrowLeft size={20} /></IconButton>
         <h1 lang="ja" title={item.title}>{item.title}</h1>
         <Button variant="plain" onClick={() => setSheet('subs')}><Captions size={18} aria-hidden />Subtitles</Button>
         <ViewMenu />

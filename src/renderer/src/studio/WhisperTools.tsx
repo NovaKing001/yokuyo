@@ -60,7 +60,7 @@ export function WhisperTools({ onLeave }: { onLeave: () => void }) {
   const { running, failed } = useWork()
   const track = pickTrack(item)
   if (!whisper) return null
-  const untimed = !!track && !track.timed && track.lang.startsWith('ja') && cues.some((c) => c.text) && !cues.some((c) => c.words?.length)
+  const untimed = !!track && track.origin !== 'voice' && !track.timed && track.lang.startsWith('ja') && cues.some((c) => c.text) && !cues.some((c) => c.words?.length)
   return (
     <div className="whisper-tools">
       <h3>Whisper</h3>

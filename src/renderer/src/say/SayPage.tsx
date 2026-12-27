@@ -1,0 +1,132 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Trash2 } from 'lucide-react'
+import type { MediaItem, VoiceSentence } from '@shared/types'
+import { MAX_TEXT, VOICES, voiceName, voiceStyle } from '@shared/voices'
+import { Button, IconButton, Select } from '@/components/ui'
+import { ago, message, plural } from '@/lib/format'
+import { useLocal } from '@/lib/hooks'
+import { isHigh } from '@/lib/lessons'
+import { useApp } from '@/store/app'
+import { VoiceSetup } from './VoiceSetup'
+
+const IDEAS = ['今日はいい天気ですね。', 'すみません、トイレはどこですか？', '週末に友達と映画を見に行きました。']
+
+/** The reading of the voice. A click on a kana puts the fall right after it; another click on the same one takes it away. */
+function Reading({ sentences, accents, onChange }: { sentences: VoiceSentence[]; accents: number[][]; onChange: (a: number[][]) => void }) {
+  const move = (s: number, p: number, i: number) => {
+    const n = sentences[s].phrases[p].morae.length
+    const to = accents[s][p] === i + 1 ? n : i + 1
+    onChange(accents.map((x, a) => (a === s ? x.map((y, b) => (b === p ? to : y)) : x)))
+  }
+  return (
+    <div className="reading" lang="ja">
+      {sentences.map((s, si) => (
+        <p key={si}>
+          {s.phrases.map((ph, pi) => {
+            const n = ph.morae.length
+            const accent = accents[si][pi]
+            return (
+              <span key={pi} className={`reading-phrase ${ph.pause ? 'has-pause' : ''}`}>
+                {ph.morae.map((k, i) => {
+                  const falls = accent === i + 1 && accent < n
+                  return <button key={i} type="button" className={`${isHigh(accent, i) ? 'hi' : ''} ${falls ? 'drop' : ''}`} aria-pressed={falls} aria-label={`${k}, ${falls ? 'the pitch falls after it' : 'let the pitch fall after it'}`} onClick={() => move(si, pi, i)}>{k}</button>
+                })}
+              </span>
+            )
+          })}
+        </p>
+      ))}
+    </div>
+  )
+}
+
+export function SayPage() {
+  const { voice, items, settings, set, go, fail, toast } = useApp()
+  const [text, setText] = useLocal('yokuyo.say', '')
+  const [heard, setHeard] = useState<{ text: string; style: number; sentences: VoiceSentence[] } | null>(null)
+  const [accents, setAccents] = useState<number[][]>([])
+  const [problem, setProblem] = useState('')
+  const [busy, setBusy] = useState(false)
+  const area = useRef<HTMLTextAreaElement>(null)
+  const style = voiceStyle(settings.voiceStyle)
+  const ready = !!voice?.ok && voice.installed
+  const clean = text.trim()
+  const own = (s: VoiceSentence[]) => s.map((x) => x.phrases.map((p) => p.accent))
+
+  useEffect(() => {
+    setProblem('')
+    if (!ready || !clean) return setHeard(null)
+    let live = true
+    const t = setTimeout(() => {
+      window.yokuyo.voice.read(clean, style).then((sentences) => {
+        if (!live) return
+        setHeard((before) => {
+          // another voice reads the same words: the accents that were set by hand stay
+          if (before?.text !== clean) setAccents(own(sentences))
+          return { text: clean, style, sentences }
+        })
+      }, (e) => { if (live) { setHeard(null); setProblem(message(e)) } })
+    }, 400)
+    return () => { live = false; clearTimeout(t) }
+  }, [clean, style, ready])
+
+  const current = heard?.text === clean ? heard : null
+  const changed = !!current && JSON.stringify(accents) !== JSON.stringify(own(current.sentences))
+  const said = useMemo(() => items.filter((m) => m.source.type === 'voice').sort((a, b) => (b.lastOpenedAt ?? b.addedAt) - (a.lastOpenedAt ?? a.addedAt)), [items])
+
+  const practise = async () => {
+    if (!clean || busy) return
+    setBusy(true)
+    try {
+      const item = await window.yokuyo.voice.say(clean, style, changed ? accents : undefined)
+      if (!useApp.getState().items.some((i) => i.id === item.id)) useApp.setState((s) => ({ items: [item, ...s.items] }))
+      go({ name: 'studio', mediaId: item.id })
+    } catch (e) { fail(e); setBusy(false) }
+  }
+  const remove = (m: MediaItem) => window.yokuyo.library.remove(m.id).then(() => toast('Removed the sentence'), fail)
+
+  return (
+    <main className="page say-page">
+      <h1>Say anything</h1>
+      <p className="page-lead">Type a sentence. A synthetic voice says it, and you practise the pitch it used.</p>
+      {!ready ? <section className="say-setup"><VoiceSetup /></section> : (
+        <form className="say-form" onSubmit={(e) => { e.preventDefault(); void practise() }}>
+          <textarea ref={area} lang="ja" rows={3} maxLength={MAX_TEXT} autoFocus value={text} aria-label="Your sentence" placeholder="ここに日本語を書いてください。" spellCheck={false}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void practise() } }} />
+          {!clean && <div className="row">{IDEAS.map((i) => <Button key={i} lang="ja" onClick={() => { setText(i); area.current?.focus() }}>{i}</Button>)}</div>}
+          {problem && <p className="is-error" role="status">{problem}</p>}
+          {current && (
+            <div className="say-reading">
+              <Reading sentences={current.sentences} accents={accents} onChange={setAccents} />
+              <p className="quiet">This is how the voice reads it. It can guess an accent wrong, above all in names. Click a kana to let the pitch fall after it, or click where it falls now to keep it up. If a word is misread, write it in kana.</p>
+              {changed && <div className="row"><Button variant="plain" onClick={() => setAccents(own(current.sentences))}>Back to the voice’s own accents</Button></div>}
+            </div>
+          )}
+          <div className="row say-go">
+            <Select hideLabel label="Voice" value={String(style)} onChange={(v) => void set({ voiceStyle: +v })} options={VOICES.map((v) => ({ value: String(v.style), label: v.name }))} />
+            <Button type="submit" variant="solid" disabled={!clean || busy || !!problem}>{busy ? 'Getting it ready' : 'Practise this'}</Button>
+          </div>
+        </form>
+      )}
+      {said.length > 0 && (
+        <section aria-labelledby="said-title">
+          <h2 id="said-title">Your sentences</h2>
+          <ul className="said-list">
+            {said.map((m) => (
+              <li key={m.id}>
+                <button type="button" onClick={() => go({ name: 'studio', mediaId: m.id })}>
+                  <strong lang="ja">{m.title}</strong>
+                  <span className="quiet">{m.source.type === 'voice' && voiceName(m.source.style)}, {ago(m.lastOpenedAt ?? m.addedAt)}{m.takeCount > 0 && `, ${plural(m.takeCount, 'take')}`}</span>
+                </button>
+                {m.bestScore !== undefined && <span className="best" aria-label={`Best score ${Math.round(m.bestScore)}`}><b>{Math.round(m.bestScore)}</b></span>}
+                <IconButton label="Remove" onClick={() => remove(m)}><Trash2 size={17} /></IconButton>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {ready && <p className="credits quiet">Voice: VOICEVOX Nemo</p>}
+    </main>
+  )
+}

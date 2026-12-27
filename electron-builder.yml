@@ -26,6 +26,9 @@ asarUnpack:
 extraResources:
   - from: resources/whisper/${os}-${arch}
     to: whisper
+  # the small program from `npm run voice` that talks to VOICEVOX
+  - from: resources/voice/${os}-${arch}
+    to: voice
 
 npmRebuild: false
 electronLanguages: [en-US, ja, es]

@@ -7,6 +7,8 @@ import { Library } from './library/Library'
 import { Studio } from './studio/Studio'
 import { ProgressPage } from './progress/ProgressPage'
 import { SettingsPage } from './settings/SettingsPage'
+import { LessonsPage } from './lessons/LessonsPage'
+import { SayPage } from './say/SayPage'
 import { Onboarding } from './onboarding/Onboarding'
 import { useApp } from './store/app'
 import { findYoutubeUrl } from './lib/youtube'
@@ -45,9 +47,9 @@ function TopNav() {
     <header className="top-nav">
       <button type="button" className="brand" onClick={() => go({ name: 'library' })} aria-label="Yokuyo, library"><Logo /><span>Yokuyo</span></button>
       <nav aria-label="Main">
-        {(['library', 'progress', 'settings'] as const).map((name) => (
+        {(['library', 'lessons', 'say', 'progress', 'settings'] as const).map((name) => (
           <button key={name} type="button" aria-current={route.name === name ? 'page' : undefined} onClick={() => go({ name })}>
-            {{ library: 'Library', progress: 'Progress', settings: 'Settings' }[name]}
+            {{ library: 'Library', lessons: 'Lessons', say: 'Say anything', progress: 'Progress', settings: 'Settings' }[name]}
             {name === 'library' && running > 0 && <span className="nav-count" aria-label={`${running} running`}>{running}</span>}
           </button>
         ))}
@@ -148,6 +150,8 @@ export function App() {
           {route.name !== 'studio' && <TopNav />}
           <Boundary reset={route.name}>
             {route.name === 'library' && <Library />}
+            {route.name === 'lessons' && <LessonsPage />}
+            {route.name === 'say' && <SayPage />}
             {route.name === 'progress' && <ProgressPage />}
             {route.name === 'settings' && <SettingsPage section={route.section} />}
             {route.name === 'studio' && <Studio key={route.mediaId} mediaId={route.mediaId} at={route.at} />}

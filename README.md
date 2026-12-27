@@ -14,6 +14,7 @@ pitch drawn over the original. Each take is graded on melody, rhythm and sound.
 `npm run dev` reloads as you edit. `npm run dist` makes an AppImage and a tar.gz in `dist/`.
 `npm run whisper` builds whisper.cpp for the app first (needs git, cmake and a C++ compiler); without it
 everything but Whisper works.
+`npm run voice` builds the small program behind **Say anything** (needs a C compiler).
 Needs Node 22 or newer. ffmpeg comes with the app; yt-dlp is downloaded on the first YouTube download.
 
 ## Two ways to practise
@@ -24,6 +25,18 @@ Needs Node 22 or newer. ffmpeg comes with the app; yt-dlp is downloaded on the f
 
 Pick words to work on just that part of a line: click a word to hear it, Shift+click or drag for more, then
 press R. **By word** (G) shows one dot per kana for the original and for you, for one take or the middle of all.
+
+## Lessons
+
+Short rounds that train your ear: listen, and pick the melody you heard. Four lessons use real recordings.
+Two use a synthetic voice, and say so: words with が after them, and extra word pairs. The curve under each
+answer is measured from the recording itself.
+
+## Say anything
+
+Type a sentence, and a synthetic voice (VOICEVOX Nemo, downloaded once, 109 MB) says it on your own computer.
+You see the accents it will use and can move them, then practise the sentence like any other line.
+The voice can guess an accent or a reading wrong. Linux on Intel or AMD only.
 
 ## Whisper
 
@@ -54,6 +67,8 @@ Space play, R record, ←/→ previous/next line, A original, S yours, D both, L
 |---|---|
 | `src/main`, `src/preload` | Files, library, yt-dlp, ffmpeg, subtitles, Anki |
 | `src/main/whisper` | Model downloads, running whisper.cpp, lines and word times |
+| `src/main/voice`, `native/voice.c` | Download of the synthetic voice, and talking to VOICEVOX |
+| `public/lessons` | Sounds and data of the listening lessons, with their licences |
 | `src/engine` | Pitch tracking, Japanese text, scoring |
 | `src/renderer` | Interface. Colours are in `styles/tokens.css` |
 | `src/shared/types.ts` | The contract between the three |
@@ -64,5 +79,8 @@ Your library is in `~/.config/Yokuyo`. Local files are played from where they ar
 
 SwiftF0 pitch model (MIT), kuromoji and IPADIC, pitch accents from Kanjium (CC BY-SA 4.0),
 Zen Maru Gothic (OFL), yt-dlp, ffmpeg (GPL),
-whisper.cpp and Silero VAD (MIT). The starter lesson is a synthetic voice made with Open JTalk.
+whisper.cpp and Silero VAD (MIT).
+Lessons: recordings from Kanji alive (CC BY 4.0) and WaniKani by Tofugu (CC BY-SA 4.0), and VOICEVOX Nemo.
+Synthetic voice: VOICEVOX Nemo with VOICEVOX CORE (MIT), VOICEVOX ONNX Runtime (its own terms, stored with the
+download) and the Open JTalk dictionary (BSD). The starter lesson is a synthetic voice made with Open JTalk.
 Only download videos you have the right to use.

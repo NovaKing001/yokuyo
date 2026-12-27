@@ -7,6 +7,12 @@ import { CancelledError } from './errors'
 
 const live = new Set<ChildProcess>()
 
+/** Has a program that stays open stopped together with the app. */
+export function track(child: ChildProcess): void {
+  live.add(child)
+  child.on('close', () => live.delete(child))
+}
+
 /** Stops a process and everything it started. */
 export function killTree(child: ChildProcess): void {
   if (child.pid === undefined || child.exitCode !== null || child.signalCode !== null) return

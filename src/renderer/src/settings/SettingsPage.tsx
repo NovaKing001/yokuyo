@@ -9,9 +9,11 @@ import { message, plural } from '@/lib/format'
 import { loadCustomCss, saveCustomCss } from '@/lib/theme'
 import { useApp } from '@/store/app'
 import { WhisperSettings } from './Whisper'
+import { VoiceSetup } from '@/say/VoiceSetup'
+import { VOICES, voiceStyle } from '@shared/voices'
 import { CountdownSetting } from '@/studio/Controls'
 
-const SECTIONS = [['microphone', 'Microphone'], ['grading', 'Grading'], ['practice', 'Practice'], ['look', 'Look'], ['whisper', 'Whisper'], ['downloads', 'Downloads'], ['anki', 'Anki'], ['css', 'Custom CSS']] as const
+const SECTIONS = [['microphone', 'Microphone'], ['grading', 'Grading'], ['practice', 'Practice'], ['look', 'Look'], ['whisper', 'Whisper'], ['voice', 'Voice'], ['downloads', 'Downloads'], ['anki', 'Anki'], ['css', 'Custom CSS']] as const
 
 export function strictnessText(v: number): string {
   if (v < 0.2) return 'Relaxed. Getting the general melody right is enough. Good for fast speech and brand new lines.'
@@ -79,6 +81,17 @@ function Look() {
       <Switch label="Dictionary accent" hint="A line over the high kana, with a hook where the pitch drops" checked={s.showAccent} onChange={(v) => set({ showAccent: v })} />
       <Switch label="Romaji" checked={s.showRomaji} onChange={(v) => set({ showRomaji: v })} />
       <Switch label="Translation" hint="When the item has a second subtitle track" checked={s.showTranslation} onChange={(v) => set({ showTranslation: v })} />
+    </Section>
+  )
+}
+
+function Voice() {
+  const { settings: s, set, voice } = useApp()
+  return (
+    <Section id="voice" title="Voice">
+      <p>A synthetic voice says the sentences you type under “Say anything”.</p>
+      <VoiceSetup />
+      {voice?.installed && <Select label="Who speaks" value={String(voiceStyle(s.voiceStyle))} onChange={(v) => set({ voiceStyle: +v })} options={VOICES.map((v) => ({ value: String(v.style), label: v.name }))} />}
     </Section>
   )
 }
@@ -231,7 +244,7 @@ export function SettingsPage({ section }: { section?: string }) {
       </nav>
       <div className="settings-main">
         <h1>Settings</h1>
-        <Microphone /><Grading /><Practice /><Look /><WhisperSettings Section={Section} /><Downloads /><Anki /><CustomCss />
+        <Microphone /><Grading /><Practice /><Look /><WhisperSettings Section={Section} /><Voice /><Downloads /><Anki /><CustomCss />
       </div>
     </main>
   )

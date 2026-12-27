@@ -43,7 +43,9 @@ function subsText(m: MediaItem) {
 }
 
 export function Library() {
-  const { items, jobs, pendingLink, go, fail, toast } = useApp()
+  const { items: all, jobs, pendingLink, go, fail, toast } = useApp()
+  // typed sentences have a page of their own
+  const items = useMemo(() => all.filter((m) => m.source.type !== 'voice'), [all])
   const [field, setField] = useState('')
   const [link, setLink] = useState<string | null>(null)
   const [folder, setFolder] = useState<string | null>(null)

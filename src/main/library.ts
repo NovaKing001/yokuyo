@@ -153,6 +153,13 @@ export class Library {
     return undefined
   }
 
+  /** A sentence that the same voice has already said in the same way. */
+  findSaid(source: Extract<MediaSource, { type: 'voice' }>): MediaItem | undefined {
+    const key = (s: typeof source): string => JSON.stringify([s.text, s.style, s.accents])
+    for (const e of this.entries.values()) if (e.item.source.type === 'voice' && !e.missing && key(e.item.source) === key(source)) return this.view(e)
+    return undefined
+  }
+
   /** A file that was moved and imported again gets its old item back, with takes and analysis. */
   async relink(path: string, sizeBytes: number): Promise<MediaItem | undefined> {
     await this.checkOriginals()
@@ -207,7 +214,7 @@ export class Library {
       sizes.set(track.id, s.cues.length)
     }
     // fill empty choices only; what the user picked stays
-    const rank: Record<SubtitleOrigin, number> = { sample: 0, youtube: 1, local: 1, 'youtube-auto': 2, whisper: 3, generated: 4 }
+    const rank: Record<SubtitleOrigin, number> = { sample: 0, voice: 0, youtube: 1, local: 1, 'youtube-auto': 2, whisper: 3, generated: 4 }
     const best = (lang: string): string | undefined =>
       item.subtitles
         .filter((t) => base(t.lang) === lang)
@@ -298,7 +305,7 @@ export class Library {
         let cid = String(c.id || `c${Math.round(c.start * 1000)}`)
         while (used.has(cid)) cid += 'b'
         used.add(cid)
-        return { id: cid, start: c.start, end: c.end, text: String(c.text ?? ''), ...(c.words?.length ? { words: c.words } : {}) }
+        return { id: cid, start: c.start, end: c.end, text: String(c.text ?? ''), ...(c.words?.length ? { words: c.words } : {}), ...(c.said?.length ? { said: c.said } : {}) }
       })
     let track = replaceTrackId ? e.item.subtitles.find((t) => t.id === replaceTrackId) : undefined
     if (track) {

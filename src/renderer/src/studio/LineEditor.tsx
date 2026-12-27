@@ -59,7 +59,7 @@ export function LineEditor({ onClose }: { onClose: () => void }) {
   const area = useRef<HTMLTextAreaElement>(null)
   const edited = useMemo(() => {
     const changed = text !== cue.text || start !== cue.start || end !== cue.end
-    return { changed, cue: { ...cue, text, start, end, ...(text !== cue.text ? { words: undefined } : {}) } as Cue }
+    return { changed, cue: { ...cue, text, start, end, ...(text !== cue.text ? { words: undefined, said: undefined } : {}) } as Cue }
   }, [cue, text, start, end])
   const save = async (next: Cue[], at = start) => {
     setBusy(true)

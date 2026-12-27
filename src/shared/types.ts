@@ -12,8 +12,10 @@ export type MediaSource =
   | { type: 'youtube'; url: string; videoId: string; channel?: string }
   | { type: 'local'; path: string }
   | { type: 'sample' }
+  /** said by the synthetic voice; accents: where the pitch falls in each accent phrase of each sentence */
+  | { type: 'voice'; text: string; style: number; accents: number[][] }
 
-export type SubtitleOrigin = 'youtube' | 'youtube-auto' | 'local' | 'whisper' | 'generated' | 'sample'
+export type SubtitleOrigin = 'youtube' | 'youtube-auto' | 'local' | 'whisper' | 'generated' | 'sample' | 'voice'
 export interface SubtitleTrack {
   id: string
   label: string
@@ -25,6 +27,8 @@ export interface SubtitleTrack {
   /** Whisper has timed the words of these lines */
   timed?: boolean
 }
+/** One mora as the synthetic voice said it, in katakana. */
+export interface SaidMora { kana: string; high: boolean; dropAfter?: boolean }
 export interface CueWord { text: string; start: number; end: number }
 export interface Cue {
   id: string
@@ -34,6 +38,8 @@ export interface Cue {
   text: string
   /** word timings when the source has them (YouTube automatic captions, ASS \k) or Whisper heard them */
   words?: CueWord[]
+  /** how the synthetic voice read this line; goes before the dictionary */
+  said?: SaidMora[]
 }
 
 export interface MediaItem {
@@ -140,6 +146,24 @@ export interface WhisperStatus {
   downloading?: WhisperModelId
 }
 
+// ───────────── The synthetic voice ─────────────
+export interface VoiceStatus {
+  /** the program that runs the voice is part of this build */
+  ok: boolean
+  installed: boolean
+  /** of the whole download, and how much of it an unfinished one left behind */
+  sizeBytes: number
+  partBytes: number
+  downloading: boolean
+}
+/** accent: the pitch falls after this many morae; all of them means that it stays up */
+export interface VoicePhrase { morae: string[]; accent: number; pause?: boolean }
+export interface VoiceSentence { text: string; phrases: VoicePhrase[] }
+
+// ───────────── Lessons ─────────────
+/** One answer in a listening lesson. */
+export interface LessonAnswer { lesson: string; clip: string; right: boolean; at: number }
+
 // ───────────── Settings ─────────────
 export type PracticeMode = 'shadow' | 'karaoke'
 export interface AnkiSettings {
@@ -189,6 +213,8 @@ export interface Settings {
   whisperPath?: string
   /** let Whisper say what it heard in each take; never changes the grade */
   checkWords: boolean
+  /** which synthetic voice says typed sentences */
+  voiceStyle: number
   dailyGoalLines: number
   onboarded: boolean
   anki: AnkiSettings
@@ -382,6 +408,22 @@ export interface YokuyoApi {
     transcribe(mediaId: string, want: TranscribeWant, trackId?: string): Promise<Job>
     /** what is said in a take (WAV file bytes); '' when nothing is */
     hear(wav: ArrayBuffer): Promise<string>
+  }
+  voice: {
+    status(): Promise<VoiceStatus>
+    /** goes on where an earlier try stopped */
+    install(): Promise<VoiceStatus>
+    cancelInstall(): Promise<VoiceStatus>
+    remove(): Promise<VoiceStatus>
+    onProgress(cb: (p: { progress?: number; done?: boolean }) => void): () => void
+    /** how the voice would read a text, sentence by sentence */
+    read(text: string, style: number): Promise<VoiceSentence[]>
+    /** says it and puts it in the library; the same sentence again gives the same item. Without accents the voice decides */
+    say(text: string, style: number, accents?: number[][]): Promise<MediaItem>
+  }
+  lessons: {
+    answers(): Promise<LessonAnswer[]>
+    save(answer: Omit<LessonAnswer, 'at'>): Promise<LessonAnswer>
   }
   anki: {
     ping(): Promise<{ ok: boolean; error?: string }>

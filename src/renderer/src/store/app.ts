@@ -1,10 +1,10 @@
 import { create } from 'zustand'
 import { DEFAULT_SETTINGS } from '@shared/defaults'
-import type { Job, MediaItem, Settings, ToolStatus, WhisperModelId, WhisperStatus } from '@shared/types'
+import type { Job, MediaItem, Settings, ToolStatus, VoiceStatus, WhisperModelId, WhisperStatus } from '@shared/types'
 import { message } from '@/lib/format'
 import { applyTheme } from '@/lib/theme'
 
-export type Route = { name: 'library' } | { name: 'progress' } | { name: 'settings'; section?: string } | { name: 'studio'; mediaId: string; at?: number }
+export type Route = { name: 'library' } | { name: 'lessons' } | { name: 'say' } | { name: 'progress' } | { name: 'settings'; section?: string } | { name: 'studio'; mediaId: string; at?: number }
 export interface Toast { id: number; text: string; tone: 'info' | 'good' | 'error'; action?: { label: string; run: () => void } }
 
 interface AppState {
@@ -17,6 +17,8 @@ interface AppState {
   whisper: WhisperStatus | null
   /** the model that is downloading; progress is undefined until its size is known */
   whisperLoading: { model: WhisperModelId; progress?: number } | null
+  voice: VoiceStatus | null
+  voiceLoading: { progress?: number } | null
   toasts: Toast[]
   onboarding: boolean
   /** link pasted or dropped anywhere, picked up by the library */
@@ -30,6 +32,7 @@ interface AppState {
   putItem(item: MediaItem): void
   refreshTools(): Promise<void>
   refreshWhisper(): Promise<void>
+  refreshVoice(): Promise<void>
 }
 
 let toastId = 0
@@ -43,6 +46,8 @@ export const useApp = create<AppState>((set, get) => ({
   toolProgress: null,
   whisper: null,
   whisperLoading: null,
+  voice: null,
+  voiceLoading: null,
   toasts: [],
   onboarding: false,
   pendingLink: null,
@@ -68,6 +73,10 @@ export const useApp = create<AppState>((set, get) => ({
     api.whisper.onProgress(({ model, progress, done }) => {
       set({ whisperLoading: done ? null : { model, progress } })
       if (done) void get().refreshWhisper()
+    })
+    api.voice.onProgress(({ progress, done }) => {
+      set({ voiceLoading: done ? null : { progress } })
+      if (done) void get().refreshVoice()
     })
     void get().refreshTools()
     void get().refreshWhisper()
@@ -104,6 +113,11 @@ export const useApp = create<AppState>((set, get) => ({
     try {
       set({ whisper: await window.yokuyo.whisper.status() })
     } catch { /* features that need it stay hidden */ }
+  },
+  async refreshVoice() {
+    try {
+      set({ voice: await window.yokuyo.voice.status() })
+    } catch { /* the page keeps saying that it is checking */ }
   },
   async refreshTools() {
     try {

@@ -1,6 +1,7 @@
 import { createStore } from 'zustand/vanilla'
-import type { Cue, CurvePoint, LineText, LivePitchFrame, MediaItem, MicSession, MoraTiming, PitchTrack, Recording, SubtitleTrack, TakeMeta, TakeResult, WordRange } from '@shared/types'
+import type { Cue, CurvePoint, LineText, LivePitchFrame, MediaItem, MicSession, MoraTiming, PitchTrack, Recording, SaidMora, SubtitleTrack, TakeMeta, TakeResult, WordRange } from '@shared/types'
 import { keepRecording, LEAD } from '@engine/core/turns'
+import { asSaid } from '@engine/text/said'
 import { engine } from '@/lib/engine'
 import { clamp, findTakeOffset, lerp, longestGap, median, moraHeights, stRange } from '@/lib/geometry'
 import { ankiFurigana, writtenMorae } from '@/lib/kana'
@@ -319,12 +320,14 @@ export class StudioController {
     void this.ensureLine(index + 1)
   }
 
-  private textFor(text: string): Promise<LineText | null> {
+  /** said: how the synthetic voice read the line, which counts for more than the dictionary. */
+  private textFor(text: string, said?: SaidMora[]): Promise<LineText | null> {
     if (!text.trim()) return Promise.resolve(null)
-    let p = this.texts.get(text)
+    const key = said ? `${text}\n${JSON.stringify(said)}` : text
+    let p = this.texts.get(key)
     if (!p) {
-      p = engine.analyzeText(text.replace(/\s*\n\s*/g, ' ')).catch(() => null)
-      this.texts.set(text, p)
+      p = engine.analyzeText(text.replace(/\s*\n\s*/g, ' ')).then((line) => (said ? asSaid(line, said) : line)).catch(() => null)
+      this.texts.set(key, p)
       if (this.texts.size > 600) this.texts.delete(this.texts.keys().next().value!)
     }
     return p
@@ -361,7 +364,7 @@ export class StudioController {
     if (running) return running
     const token = this.cueToken
     const p = (async () => {
-      const text = await this.textFor(cue.text)
+      const text = await this.textFor(cue.text, cue.said)
       if (token !== this.cueToken || this.disposed) return null
       const track = this.track
       const settled = this.s.analysis.status === 'done'
@@ -401,7 +404,7 @@ export class StudioController {
     const from = Math.max(0, cue.start - 0.5)
     const local = await engine.analyzeSamples(await engine.loadSamples(item.analysisUrl, from, cue.end + 0.5), 16000)
     const track: PitchTrack = { ...local, startSec: from + local.startSec }
-    const line = this.build(cue, await this.textFor(cue.text), track, true, await this.samplesOf(cue))
+    const line = this.build(cue, await this.textFor(cue.text, cue.said), track, true, await this.samplesOf(cue))
     this.lines.set(cue.id, line)
     this.set({ version: this.s.version + 1, ...(this.s.index === index ? { line: this.words ?? line } : {}) })
     return { line, track }
