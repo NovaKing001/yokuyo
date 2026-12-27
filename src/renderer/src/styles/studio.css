@@ -78,6 +78,8 @@
 .kana-hit:hover { background: color-mix(in srgb, var(--text) 9%, transparent); }
 .stage-status { position: absolute; left: 1.25rem; bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem; padding: 0.3rem 1rem 0.3rem 0.8rem; border-radius: 99px; background: var(--original); color: #10302a; font-weight: 700; }
 .stage-status.is-yours { background: var(--voice); color: var(--on-voice); }
+.stage-status.is-counting { padding: 0.35rem 1.3rem 0.35rem 1rem; font-size: var(--size-3, 1.1rem); }
+.stage-status.is-counting b { min-width: 1.2ch; font-size: 2.2rem; line-height: 1; font-weight: 900; text-align: center; font-variant-numeric: tabular-nums; }
 .stage-count { position: absolute; left: 30%; top: 50%; translate: -50% -50%; font-size: 7rem; font-weight: 900; pointer-events: none; text-shadow: 0 0 24px var(--stage), 0 0 24px var(--stage); }
 .stage-analysis { position: absolute; right: 1.25rem; top: 0.5rem; display: grid; gap: 0.25rem; width: 19rem; max-width: 50%; font-size: var(--size-1); color: var(--muted); font-variant-numeric: tabular-nums; }
 .stage-message { position: absolute; inset: 0; display: grid; place-content: center; justify-items: start; gap: 0.8rem; padding: 1rem; pointer-events: none; }

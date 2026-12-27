@@ -57,12 +57,13 @@ export function Select({ label, value, options, onChange, disabled, hideLabel }:
 export function Slider({ label, value, min, max, step, onChange, onCommit, format, hideLabel }: {
   label: string; value: number; min: number; max: number; step: number; onChange: (v: number) => void; onCommit?: (v: number) => void; format?: (v: number) => string; hideLabel?: boolean
 }) {
+  const id = useId() // the readout is labelable too, so the label has to name the slider itself
   const fill = ((value - min) / (max - min)) * 100
   return (
-    <label className="slider">
+    <label className="slider" htmlFor={id}>
       <span className={hideLabel ? 'sr-only' : 'field-label'}>{label}{format && <output>{format(value)}</output>}</span>
       <input
-        type="range" min={min} max={max} step={step} value={value} style={{ '--fill': `${fill}%` } as React.CSSProperties}
+        id={id} type="range" min={min} max={max} step={step} value={value} style={{ '--fill': `${fill}%` } as React.CSSProperties}
         aria-valuetext={format?.(value)} onChange={(e) => onChange(+e.target.value)}
         onPointerUp={(e) => onCommit?.(+e.currentTarget.value)} onKeyUp={(e) => onCommit?.(+e.currentTarget.value)}
       />
