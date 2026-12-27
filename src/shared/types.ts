@@ -145,6 +145,10 @@ export interface Settings {
   /** volume of the original while you speak in karaoke mode, 0..1 */
   guideVolume: number
   repeatOriginal: number
+  /** shadow mode: count down between the original and the recording */
+  countdown: boolean
+  /** whole seconds, 1..10 */
+  countdownSec: number
   autoAdvance: boolean
   showFurigana: boolean
   showRomaji: boolean

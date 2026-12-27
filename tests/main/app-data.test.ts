@@ -42,6 +42,10 @@ describe('settings', () => {
     expect(mergeSettings(s, { micDeviceId: undefined })).not.toHaveProperty('micDeviceId')
     expect(DEFAULT_SETTINGS.anki.fieldMap).toEqual({})
   })
+  it('gives settings saved before the countdown existed a 3 second one', () => {
+    expect(mergeSettings({ repeatOriginal: 2 })).toMatchObject({ repeatOriginal: 2, countdown: true, countdownSec: 3 })
+    expect(mergeSettings({ countdown: false, countdownSec: 5 })).toMatchObject({ countdown: false, countdownSec: 5 })
+  })
 })
 
 describe('jobs', () => {

@@ -33,6 +33,9 @@ function Status() {
   const hearing = useStudio((s) => s.hearing)
   const setup = useStudio((s) => s.mic.status === 'opening')
   if (phase === 'countin') return <div className="stage-count" role="status" key={countIn}>{countIn}</div>
+  if (phase === 'ready' && countIn > 0) {
+    return <div className="stage-status is-yours is-counting" role="status"><Mic size={20} aria-hidden />Your turn in <b key={countIn}>{countIn}</b></div>
+  }
   const text = setup && phase === 'listen' ? 'Opening the microphone'
     : phase === 'listen' ? 'Listen'
       : phase === 'ready' ? 'Your turn'

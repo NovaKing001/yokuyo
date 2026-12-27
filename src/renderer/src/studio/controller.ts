@@ -517,6 +517,7 @@ export class StudioController {
     this.media.pause()
     this.stopTake()
     this.shadow = null
+    this.skipCountdown = null
     for (const m of this.recordingOn) this.micIdle = Promise.allSettled([this.micIdle, m.stopRecording()])
     this.recordingOn.clear()
     this.set({ hearing: null, countIn: 0, advancing: false, ...(FLOW.includes(this.s.phase) ? { phase: 'idle' as const } : {}) })
@@ -601,7 +602,8 @@ export class StudioController {
     if (phase === 'listen') { this.skipListen?.(); return }
     if (phase === 'karaoke') return void this.finishKaraoke()
     if (phase === 'countin') return void this.cancel()
-    if (phase === 'scoring' || phase === 'ready' || phase === 'finishing') return
+    if (phase === 'ready') { this.skipCountdown?.(); return }
+    if (phase === 'scoring' || phase === 'finishing') return
     const go = settings().mode === 'karaoke' ? this.startKaraoke() : this.startShadow()
     go.catch((e: unknown) => {
       this.cancel()
@@ -610,6 +612,7 @@ export class StudioController {
   }
   private stopShadow: (() => void) | null = null
   private skipListen: (() => void) | null = null
+  private skipCountdown: (() => void) | null = null
 
   async startShadow() {
     const run = this.cancel()
@@ -642,7 +645,10 @@ export class StudioController {
       return
     }
 
-    this.set({ phase: 'ready' })
+    const { countdown, countdownSec } = settings()
+    this.set({ phase: 'ready', countIn: countdown ? clamp(Math.round(countdownSec), 1, 10) : 0 })
+    if (countdown) await this.countDown(run)
+    if (run !== this.run) return
     await this.tick(740, 0.09)
     await wait(140)
     await this.micIdle
@@ -895,6 +901,19 @@ export class StudioController {
     this.ctx ??= new AudioContext()
     if (this.ctx.state === 'suspended') void this.ctx.resume()
     return this.ctx
+  }
+  /** One beat a second from countIn down to zero. Ends early when skipped or cancelled. */
+  private async countDown(run: number) {
+    let skipped = false
+    const skip = new Promise<void>((r) => { this.skipCountdown = () => { skipped = true; r() } })
+    for (let n = this.s.countIn; n > 0 && !skipped && run === this.run; n--) {
+      this.set({ countIn: n })
+      void this.tick(520, 0.07)
+      await Promise.race([wait(1000), skip])
+    }
+    if (run !== this.run) return
+    this.skipCountdown = null
+    this.set({ countIn: 0 })
   }
   private async tick(freq: number, sec: number) {
     const ctx = this.audio()

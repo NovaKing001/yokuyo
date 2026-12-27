@@ -4,7 +4,7 @@ import type { PracticeMode } from '@shared/types'
 import { Button, IconButton, Popover, Segmented, Select, Slider, Switch } from '@/components/ui'
 import { MicMeter } from '@/components/MicMeter'
 import { engine } from '@/lib/engine'
-import { clock } from '@/lib/format'
+import { clock, plural } from '@/lib/format'
 import { MIC_HELP } from '@/lib/mic'
 import { useApp } from '@/store/app'
 import { useController, useStudio } from './context'
@@ -34,6 +34,17 @@ export function ModeSwitch() {
   )
 }
 
+/** Shared by the Studio menu and the Settings page. */
+export function CountdownSetting() {
+  const { settings: s, set } = useApp()
+  return (
+    <>
+      <Switch label="Count down before I speak" hint="In “Listen, then repeat”, after the original has played" checked={s.countdown} onChange={(v) => set({ countdown: v })} />
+      {s.countdown && <Slider label="Countdown length" min={1} max={10} step={1} value={s.countdownSec} format={(v) => plural(v, 'second')} onChange={(v) => set({ countdownSec: v })} />}
+    </>
+  )
+}
+
 export function ViewMenu() {
   const { settings: s, set } = useApp()
   return (
@@ -48,6 +59,7 @@ export function ViewMenu() {
             <>
               <Select label="Play the original" value={String(s.repeatOriginal)} onChange={(v) => set({ repeatOriginal: +v })}
                 options={[{ value: '0', label: 'Not first, I start' }, { value: '1', label: 'Once first' }, { value: '2', label: 'Twice first' }, { value: '3', label: 'Three times first' }]} />
+              <CountdownSetting />
               <Switch label="Move on by itself" hint="Goes to the next line after a B or better" checked={s.autoAdvance} onChange={(v) => set({ autoAdvance: v })} />
             </>
           ) : (
@@ -133,11 +145,12 @@ export function Transport() {
   const rate = useApp((s) => s.settings.playbackRate)
   const none = useStudio((s) => s.cuesState === 'none')
   const finding = useStudio((s) => s.finding)
-  const busy = phase === 'scoring' || phase === 'finishing' || phase === 'ready'
+  const counting = useStudio((s) => s.phase === 'ready' && s.countIn > 0)
+  const busy = phase === 'scoring' || phase === 'finishing' || (phase === 'ready' && !counting)
   const [label, icon] =
     phase === 'recording' ? ['Stop', <Square key="i" size={17} fill="currentColor" aria-hidden />]
       : phase === 'listen' ? ['Skip to my turn', <Mic key="i" size={19} aria-hidden />]
-        : phase === 'ready' ? ['Get ready', <Mic key="i" size={19} aria-hidden />]
+        : phase === 'ready' ? [counting ? 'Start now' : 'Get ready', <Mic key="i" size={19} aria-hidden />]
           : phase === 'scoring' || phase === 'finishing' ? ['Grading', <Mic key="i" size={19} aria-hidden />]
             : phase === 'countin' ? ['Cancel', <Square key="i" size={17} fill="currentColor" aria-hidden />]
               : phase === 'karaoke' ? ['Finish', <Square key="i" size={17} fill="currentColor" aria-hidden />]
