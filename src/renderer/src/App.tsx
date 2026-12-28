@@ -7,6 +7,7 @@ import { Library } from './library/Library'
 import { Studio } from './studio/Studio'
 import { ProgressPage } from './progress/ProgressPage'
 import { SettingsPage } from './settings/SettingsPage'
+import { DictionaryPage } from './dictionary/DictionaryPage'
 import { LessonsPage } from './lessons/LessonsPage'
 import { SpeakersPage } from './speakers/SpeakersPage'
 import { SayPage } from './say/SayPage'
@@ -51,9 +52,9 @@ function TopNav() {
     <header className="top-nav">
       <button type="button" className="brand" onClick={() => go({ name: 'library' })} aria-label="Yokuyo, library"><Logo /><span>Yokuyo</span></button>
       <nav aria-label="Main">
-        {(['library', 'review', 'lessons', 'say', 'speakers', 'progress', 'settings'] as const).map((name) => (
+        {(['library', 'review', 'dictionary', 'lessons', 'say', 'speakers', 'progress', 'settings'] as const).map((name) => (
           <button key={name} type="button" aria-current={route.name === name ? 'page' : undefined} onClick={() => go({ name })}>
-            {{ library: 'Library', review: 'Review', lessons: 'Lessons', say: 'Say anything', speakers: 'Speakers', progress: 'Progress', settings: 'Settings' }[name]}
+            {{ library: 'Library', review: 'Review', dictionary: 'Dictionary', lessons: 'Lessons', say: 'Say anything', speakers: 'Speakers', progress: 'Progress', settings: 'Settings' }[name]}
             {name === 'review' && due > 0 && <span className="nav-count" aria-label={`${due} due today`}>{due}</span>}
             {name === 'library' && running > 0 && <span className="nav-count" aria-label={`${running} running`}>{running}</span>}
           </button>
@@ -156,6 +157,7 @@ export function App() {
           <Boundary reset={route.name}>
             {route.name === 'library' && <Library />}
             {route.name === 'review' && <ReviewPage />}
+            {route.name === 'dictionary' && <DictionaryPage />}
             {route.name === 'lessons' && <LessonsPage />}
             {route.name === 'say' && <SayPage />}
             {route.name === 'speakers' && <SpeakersPage />}

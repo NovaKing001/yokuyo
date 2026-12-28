@@ -50,6 +50,18 @@ function start(buffer: AudioBuffer, level: number): Promise<void> {
   now = src
   return new Promise((done) => { src.onended = () => done(); src.start() })
 }
+/** Plays the bytes of a sound file as loud as the settings say. */
+export async function playBytes(bytes: ArrayBuffer): Promise<void> {
+  hush()
+  const mine = turn
+  ctx ??= new AudioContext()
+  if (ctx.state === 'suspended') await ctx.resume()
+  // decoding takes the bytes away, and they may be wanted again
+  const buffer = await ctx.decodeAudioData(bytes.slice(0))
+  if (mine !== turn) return
+  const { volume, muted } = useApp.getState().settings
+  await start(buffer, muted ? 0 : volume)
+}
 /** Plays a clip and resolves at its end, or as soon as something else is played. */
 export async function play(c: Clip): Promise<void> {
   hush()

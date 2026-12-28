@@ -71,6 +71,22 @@ export function latinToKana(word: string): string {
   }
   return toKata(out)
 }
+/** What someone types to find a word: hashi, toukyou, tōkyō, konnichiwa. Null when it isn't romaji. */
+export function romajiToKana(text: string): string | null {
+  const s = text.normalize('NFC').toLowerCase().replace(/[āâ]/g, 'aa').replace(/[īî]/g, 'ii').replace(/[ūû]/g, 'uu').replace(/[ēê]/g, 'ei').replace(/[ōô]/g, 'ou').replace(/[\s-]/g, '').replace(/’/g, "'")
+  let out = ''
+  for (let i = 0; i < s.length;) {
+    // kanna, konna: the n before n is ん unless a vowel follows only the second
+    if (s[i] === 'n' && (i + 1 === s.length || !/[aiueoy]/.test(s[i + 1]))) { out += 'ん'; i += s[i + 1] === "'" ? 2 : 1; continue }
+    if (/[bcdfghjkpstvwyzr]/.test(s[i]) && (s[i] === s[i + 1] || s.startsWith('tch', i))) { out += 'っ'; i++; continue }
+    let n = 3
+    while (n && !ROMAJI[s.slice(i, i + n)]) n--
+    if (!n || /^[bcdfghjkpqstvwxyzrlm]$/.test(s.slice(i, i + n))) return null
+    out += ROMAJI[s.slice(i, i + n)]
+    i += n
+  }
+  return out || null
+}
 const KNOWN_WORDS: Record<string, string> = {
   youtube: 'ユーチューブ', ok: 'オーケー', google: 'グーグル', twitter: 'ツイッター', instagram: 'インスタグラム', line: 'ライン', iphone: 'アイフォーン', app: 'アプリ',
   apple: 'アップル', amazon: 'アマゾン', netflix: 'ネットフリックス', game: 'ゲーム', live: 'ライブ', love: 'ラブ', music: 'ミュージック', japan: 'ジャパン', tokyo: 'トーキョー',

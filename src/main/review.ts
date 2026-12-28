@@ -9,6 +9,12 @@ function clean(e: Partial<ReviewEntry> | null, at: unknown): ReviewEntry | null 
   if (typeof e?.card !== 'string' || !e.card || !Number.isFinite(at)) return null
   const card = e.card.slice(0, 120)
   if (e.drop) return { card, drop: true, at: at as number }
+  if (e.add) {
+    const { mediaId, cueId, cueText, cueStart, cueEnd, range } = e.add
+    const whole = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0
+    if (![mediaId, cueId, cueText].every((s) => typeof s === 'string' && s) || ![cueStart, cueEnd].every(Number.isFinite) || !whole(range?.from) || !whole(range.to) || range.to < range.from) return null
+    return { card, add: { mediaId, cueId, cueText: cueText.slice(0, 2000), cueStart, cueEnd, range: { from: range.from, to: range.to } }, at: at as number }
+  }
   return Number.isFinite(e.score) ? { card, score: Math.min(100, Math.max(0, e.score!)), at: at as number } : null
 }
 
@@ -33,7 +39,7 @@ export class Review {
 
   async save(entry: Omit<ReviewEntry, 'at'>): Promise<ReviewEntry> {
     const e = clean(entry, Date.now())
-    if (!e) throw new UserError("This answer could not be saved, so the word will come back.")
+    if (!e) throw new UserError("This could not be saved for the review.")
     this.all.push(e)
     await serial(this.file, async () => {
       await mkdir(dirname(this.file), { recursive: true })

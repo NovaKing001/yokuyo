@@ -11,7 +11,7 @@ For 64-bit Linux on Intel or AMD:
 
 1. Get the newest `.AppImage` file from [Releases](https://github.com/NovaKing001/yokuyo/releases/latest). No account is needed.
 2. Make it executable: in your file manager's Properties, or with `chmod +x Yokuyo-*.AppImage`.
-3. Double-click it, or run it in a terminal: `./Yokuyo-1.6.0-linux-x86_64.AppImage`
+3. Double-click it, or run it in a terminal: `./Yokuyo-1.7.0-linux-x86_64.AppImage`
 
 If it stops with an error about FUSE, add `--appimage-extract-and-run` to the end of that command.
 There is no ready-made Windows or Mac version yet.
@@ -59,11 +59,28 @@ voice next to yours, how close your latest lines came, and whether that is getti
 speak work best. Each speaker has an emulate switch of their own. The daily review and song mode work as before: the
 review never emulates, and song mode rests while you emulate a voice.
 
+**Check their accent**, on the same page, compares the nouns in someone's recordings with the Tokyo dictionary. It answers
+"mostly matches Tokyo", "often differs", "possibly Kansai" or "not sure", and lists the words that differed so that you
+can listen yourself. It needs 40 words and Japanese
+subtitles that fit the sound. In a test with recordings of single speakers, standard speech was never said to differ, and
+came out as "mostly matches Tokyo" about four times in five. Strong regional accents were often noticed, and otherwise
+"not sure". One speaker from Hiroshima, whose accent is close to Tokyo's, was wrongly said to differ. Pitch alone can't
+tell which region someone is from, so "possibly Kansai" always needs words such as へん, ねん or あかん too.
+It has only been tested on clean recordings, not on videos with music or several people.
+
 ## Review
 
 The words you scored lowest on come back as cards, at most five new ones a day. You hear the word in its own line and say
 it. A word that goes well (80 or more) comes back after 1, 3, 7, 16 and 35 days and then counts as learned; under 65
-it starts over. Only the first try of a day counts.
+it starts over. Only the first try of a day counts. Words you save from the dictionary come on top of the five.
+
+## Dictionary
+
+Look up a word in kanji, kana, romaji or English, and see its Tokyo pitch pattern, how it is said and what it means.
+About 124,000 words are in it, and it works offline. Hear a word from a real recording where there is one, or from the
+synthetic voice, which says nouns with が because 橋 and 端 differ in nothing else. **Save to review** puts the word into
+your daily review. In a video, pick a word in the subtitles and press W: its entry opens, together with how the pitch
+moves in that very line, and saving it keeps the original voice.
 
 ## Habits
 
@@ -114,7 +131,7 @@ Loud music or people talking over each other make the original's pitch curve les
 
 ## Shortcuts
 
-Space play, R record, ←/→ previous/next line, A original, S yours, C yours corrected, D both, L loop, [ ] speed, F focus, G by word, M mute, T metronome, V emulate, ↑/↓ volume, ? all of them.
+Space play, R record, ←/→ previous/next line, A original, S yours, C yours corrected, D both, L loop, [ ] speed, F focus, G by word, W look up, M mute, T metronome, V emulate, ↑/↓ volume, ? all of them.
 
 ## Where things are
 
@@ -125,6 +142,7 @@ Space play, R record, ←/→ previous/next line, A original, S yours, C yours c
 | `src/main/voice`, `native/voice.c` | Download of the synthetic voice, and talking to VOICEVOX |
 | `public/lessons` | Sounds and data of the listening lessons, with their licences |
 | `src/engine` | Pitch tracking, Japanese text, scoring |
+| `public/dict` | Word lists for reading, accents and meanings, with their licences. `scripts/build-meanings.mjs` renews the meanings |
 | `src/renderer` | Interface. Colours are in `styles/tokens.css` |
 | `src/shared/types.ts` | The contract between the three |
 
@@ -133,8 +151,10 @@ Your library is in `~/.config/Yokuyo`. Local files are played from where they ar
 ## Credits
 
 SwiftF0 pitch model (MIT), kuromoji and IPADIC, pitch accents from Kanjium (CC BY-SA 4.0),
+meanings from [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project) by the Electronic Dictionary Research and Development Group (CC BY-SA 4.0),
 Zen Maru Gothic (OFL), yt-dlp, ffmpeg (GPL),
 whisper.cpp and Silero VAD (MIT).
+The melodies of the accent check follow textbook rules and hold no speech data. Its limits were tested with the JSUT and JMD corpora (Saruwatari Lab, University of Tokyo), FLEURS (Google, CC BY 4.0) and a set of dialect readings; none of them is included.
 Lessons: recordings from Kanji alive (CC BY 4.0) and WaniKani by Tofugu (CC BY-SA 4.0), and VOICEVOX Nemo.
 Synthetic voice: VOICEVOX Nemo with VOICEVOX CORE (MIT), VOICEVOX ONNX Runtime (its own terms, stored with the
 download) and the Open JTalk dictionary (BSD). The starter lesson is a synthetic voice made with Open JTalk.

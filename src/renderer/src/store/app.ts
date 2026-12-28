@@ -4,7 +4,7 @@ import type { Job, MediaItem, Settings, Speaker, ToolStatus, VoiceStatus, Whispe
 import { message } from '@/lib/format'
 import { applyTheme } from '@/lib/theme'
 
-export type Route = { name: 'library' } | { name: 'review' } | { name: 'lessons' } | { name: 'say' } | { name: 'speakers' } | { name: 'progress' } | { name: 'settings'; section?: string } | { name: 'studio'; mediaId: string; at?: number }
+export type Route = { name: 'library' } | { name: 'review' } | { name: 'dictionary' } | { name: 'lessons' } | { name: 'say' } | { name: 'speakers' } | { name: 'progress' } | { name: 'settings'; section?: string } | { name: 'studio'; mediaId: string; at?: number }
 export interface Toast { id: number; text: string; tone: 'info' | 'good' | 'error'; action?: { label: string; run: () => void } }
 
 interface AppState {

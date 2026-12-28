@@ -9,6 +9,7 @@ import { byDay } from '@/progress/stats'
 import { ScoreChart } from '@/progress/charts'
 import { HeightSetting, heightText, VoiceParts } from '@/studio/Emulate'
 import { useApp } from '@/store/app'
+import { AccentPanel } from './AccentPanel'
 
 /** Both voices on one scale of height, theirs with its range. */
 function HeightScale({ hz, range, mine, aim, latest }: { hz: number; range: number; mine: number; aim: number; latest?: number }) {
@@ -105,6 +106,7 @@ function SpeakerSection({ speaker, takes }: { speaker: Speaker; takes: TakeMeta[
           ) : <p className="quiet">{speaker.emulate ? 'Practise a line of theirs, and this shows how your height, range and pace compare.' : 'This fills up while you emulate their voice.'}</p>}
         </div>
       </div>
+      <AccentPanel speaker={speaker} media={media} />
       <h3>Their recordings</h3>
       <ul className="speaker-media">
         {media.map((m) => (

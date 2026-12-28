@@ -60,3 +60,8 @@
   .has-voice .part-bar { grid-column: 1; }
   .has-voice .voice-match { gap: 0.2rem; padding-block: 0.45rem 0.55rem; }
 }
+.speaker-accent { display: grid; gap: 0.6rem; max-width: 46rem; margin: 0.5rem 0 1.25rem; }
+.accent-title { font-size: 1.5rem; font-weight: 900; }
+.accent-words { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.accent-words strong { font-size: 1.05rem; }
+.speaker-accent .progress { align-self: center; width: min(20rem, 60%); }

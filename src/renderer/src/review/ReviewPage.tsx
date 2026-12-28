@@ -36,7 +36,7 @@ export function ReviewPage() {
   return (
     <main className="page review-page">
       <h1>Review</h1>
-      <p className="page-lead">The words you scored lowest on come back here over the next days, a little later each time you say them well.</p>
+      <p className="page-lead">The words you scored lowest on come back here over the next days, a little later each time you say them well. So do words you save from the dictionary.</p>
       {list.length > 0 ? (
         <>
           <div className="review-start">
@@ -48,8 +48,8 @@ export function ReviewPage() {
               <li key={d.word.card}>
                 <span className="review-word" lang="ja"><strong>{d.word.surface}</strong>{d.word.reading !== d.word.surface && <small>{d.word.reading}</small>}</span>
                 <span className="review-line"><span lang="ja"><InLine due={d} /></span>{d.word.slip && <small className="quiet">Last time, {d.word.slip}</small>}</span>
-                <span className="review-when quiet">{d.standing ? (d.standing.step ? `Went well ${d.standing.step === 1 ? 'once' : `${d.standing.step} times`}` : 'Again') : 'New'}</span>
-                <span className="review-score"><b>{Math.round(d.word.score)}</b></span>
+                <span className="review-when quiet">{d.standing ? (d.standing.step ? `Went well ${d.standing.step === 1 ? 'once' : `${d.standing.step} times`}` : 'Again') : d.word.saved ? 'Saved' : 'New'}</span>
+                <span className="review-score">{!d.word.unsaid && <b>{Math.round(d.word.score)}</b>}</span>
               </li>
             ))}
           </ul>
@@ -59,7 +59,7 @@ export function ReviewPage() {
           {log.length > 0 || takes.length > 0 ? <h2><Check size={24} aria-hidden />Nothing to review today</h2> : <h2>No words yet</h2>}
           <p>{next ? `The next words come back ${inDays(next)}.`
             : takes.length ? `None of the words you have said lately scores below ${WEAK}. Practise new lines and the weak words turn up here by themselves.`
-              : 'Practise a few lines first. The words that go wrong turn up here by themselves.'}</p>
+              : 'Practise a few lines first. The words that go wrong turn up here by themselves. You can also save words from the dictionary.'}</p>
           <Button variant="solid" onClick={() => go(sample ? { name: 'studio', mediaId: sample.id } : { name: 'library' })}>{sample ? `Practise “${sample.title}”` : 'Go to the library'}</Button>
         </div>
       )}

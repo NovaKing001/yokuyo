@@ -24,6 +24,7 @@ import { Takes } from './takes'
 import { Tools } from './tools'
 import { voiceStyle } from '@shared/voices'
 import { Voice } from './voice'
+import { cleanWord, wordText } from './voice/speech'
 import { DEV_URL, createWindow, isOurs, lockNavigation, lockPermissions, openExternal } from './window'
 import { Whisper } from './whisper'
 import { linesFrom, timeWords, type Transcript } from './whisper/transcript'
@@ -273,6 +274,8 @@ async function start(): Promise<void> {
         return voice.status()
       },
       read: (text, style) => voice.read(String(text), voiceStyle(style)),
+      word: async (word, style) => { const { wav } = await voice.sayWord(cleanWord(word), voiceStyle(style)); return wav.buffer.slice(wav.byteOffset, wav.byteOffset + wav.byteLength) as ArrayBuffer },
+      sayWord: async (word, style) => { const w = cleanWord(word); return importer.addSpeech(wordText(w), voiceStyle(style), await voice.sayWord(w, voiceStyle(style))) },
       say: async (text, style, accents) => importer.addSpeech(String(text).trim(), voiceStyle(style), await voice.say(String(text), voiceStyle(style), accents)),
     },
     lessons: {

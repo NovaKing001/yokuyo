@@ -158,6 +158,8 @@ export interface VoiceStatus {
 }
 /** accent: the pitch falls after this many morae; all of them means that it stays up */
 export interface VoicePhrase { morae: string[]; accent: number; pause?: boolean }
+/** A single word to say, with が after it or without. The accent is that of the dictionary: 0 never falls. */
+export interface VoiceWord { word: string; kana: string; accent: number; particle: boolean }
 export interface VoiceSentence { text: string; phrases: VoicePhrase[] }
 
 // ───────────── Lessons ─────────────
@@ -311,6 +313,32 @@ export interface TextToken {
 export interface LineText { text: string; tokens: TextToken[]; morae: Mora[] }
 /** Neighbouring words of a line, as token indexes, both included. */
 export interface WordRange { from: number; to: number }
+
+// ───────────── The dictionary ─────────────
+export interface DictWord {
+  word: string
+  /** as it is written in kana, katakana for katakana words */
+  kana: string
+  morae: string[]
+  /** where the pitch falls, 0 = never; the commonest first, then others that are right too */
+  accents: number[]
+  /** in English, shortened */
+  meaning?: string
+  /** noun, verb, adjective, or other */
+  kind?: 'n' | 'v' | 'a' | 'o'
+  common?: boolean
+  /** other spellings */
+  also?: string[]
+}
+/** text: kanji, kana, romaji or English; empty for the commonest words */
+export interface WordQuery { text: string; pattern?: 'heiban' | 'atamadaka' | 'nakadaka' | 'odaka'; limit?: number }
+export interface WordEntry {
+  word: DictWord
+  /** other words with the same kana */
+  others: DictWord[]
+  /** false when the word was only heard as kana, and words with other accents sound the same */
+  sure: boolean
+}
 export interface MoraTiming { start: number; end: number }
 
 // ───────────── Scoring ─────────────
@@ -392,13 +420,25 @@ export interface PairMeasure {
   long: number[]
 }
 export type PairVerdict = 'short' | 'long' | 'between'
-/** One answer of the daily review, or a word that was taken out of it. */
+/** Where a word that was put into the review by hand is said. */
+export interface SavedPlace {
+  mediaId: string
+  cueId: string
+  /** the whole line */
+  cueText: string
+  cueStart: number
+  cueEnd: number
+  /** the word in it, counted in tokens */
+  range: WordRange
+}
+/** One answer of the daily review, or a word that was put into it or taken out of it. */
 export interface ReviewEntry {
   /** surface and reading of the word */
   card: string
   /** 0..100, the first try of the day */
   score?: number
   drop?: true
+  add?: SavedPlace
   at: number
 }
 export interface TakeMeta {
@@ -517,6 +557,10 @@ export interface YokuyoApi {
     read(text: string, style: number): Promise<VoiceSentence[]>
     /** says it and puts it in the library; the same sentence again gives the same item. Without accents the voice decides */
     say(text: string, style: number, accents?: number[][]): Promise<MediaItem>
+    /** just the sound of a word, as WAV file bytes */
+    word(word: VoiceWord, style: number): Promise<ArrayBuffer>
+    /** a word for the library, so that it can be practised */
+    sayWord(word: VoiceWord, style: number): Promise<MediaItem>
   }
   lessons: {
     answers(): Promise<LessonAnswer[]>
@@ -612,6 +656,10 @@ export interface EngineApi {
   /** plays clicks and listens for them; null when it can't hear them */
   calibrateLatency(deviceId?: string): Promise<number | null>
   analyzeText(text: string): Promise<LineText>
+  /** the pitch accent dictionary */
+  searchWords(q: WordQuery): Promise<DictWord[]>
+  /** the entry of a word as it stands in a text; null when the dictionary doesn't have it */
+  wordEntry(w: { surface: string; /** dictionary form */ lemma?: string; reading?: string; pos?: string }): Promise<WordEntry | null>
   /** when each mora is spoken, from acoustics plus word timings if present.
    *  Pass `samples` (what loadSamples(url, start, end) returned) when at hand: clearly more exact, above all over music */
   alignMorae(line: LineText, track: PitchTrack, start: number, end: number, words?: CueWord[], samples?: Float32Array): MoraTiming[]

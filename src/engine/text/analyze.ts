@@ -124,6 +124,11 @@ function lemmaAccent(p: Piece, dict: AccentDict): number | undefined {
 }
 const VERBS: Record<string, number> = { する: 0, 来る: 1, くる: 1, いる: 0, 居る: 0, ある: 1, なる: 1, 成る: 1, できる: 2, 出来る: 2, いく: 0, 行く: 0, おく: 0, しまう: 0, くれる: 0, もらう: 0, あげる: 0, みる: 1, くださる: 3, いう: 0, 言う: 0, 思う: 2, いい: 1, よい: 1, 良い: 1, ない: 1, 無い: 1, ほしい: 2, 欲しい: 2, おる: 1, やる: 0, わかる: 2, 分かる: 2 }
 const FIXED: Record<string, number> = { 'この:連体詞': 0, 'その:連体詞': 0, 'あの:連体詞': 0, 'どの:連体詞': 1, 'もの:名詞': 2, 'こと:名詞': 2, '事:名詞': 2, 'ため:名詞': 2, 'はず:名詞': 0, 'つもり:名詞': 0, 'ほう:名詞': 1, '方:名詞': 1, 'わけ:名詞': 1, 'まま:名詞': 0, 'これ:名詞': 0, 'それ:名詞': 0, 'あれ:名詞': 0, 'どれ:名詞': 1, 'ここ:名詞': 0, 'そこ:名詞': 0, 'あそこ:名詞': 0, 'どこ:名詞': 1, 'だれ:名詞': 1, '誰:名詞': 1, 'いつ:名詞': 1, '何:名詞': 1, '私:名詞': 0, 'もう:副詞': 1, 'そう:副詞': 0 }
+/** For the dictionary page: the accent that was set by hand for this word, if any. */
+export const accentByHand = (word: string): number | undefined => BY_HAND.get(word)
+const BY_HAND = new Map([...Object.entries(VERBS), ...Object.entries(FIXED).map(([k, a]): [string, number] => [k.split(':')[0], a])])
+/** Verbs and adjectives, which stand in the dictionary under another form. */
+export const inflecting = (pos?: string): boolean => pos === '動詞' || pos === '形容詞'
 
 export function analyzeLine(text: string, tools: TextTools): LineText {
   const raw = pieces(text, tools)

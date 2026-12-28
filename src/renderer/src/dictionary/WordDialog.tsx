@@ -1,0 +1,63 @@
+import { useEffect, useState } from 'react'
+import type { Cue, DictWord, LineText, WordEntry, WordRange } from '@shared/types'
+import { Button, Dialog } from '@/components/ui'
+import { PatternName } from '@/components/PatternName'
+import { engine } from '@/lib/engine'
+import { moraPatterns, wordPatterns } from '@/lib/patterns'
+import { cardOf } from '@/lib/review'
+import { pickText } from '@/lib/wordgraph'
+import { saveWord } from '@/review/due'
+import { useApp } from '@/store/app'
+import { WordCard } from './WordCard'
+import { lookable, wholeWord, wordPattern } from './words'
+
+/** The word as it is said in this line, where other rules can move its fall: 食べる, but 食べます. */
+function InLine({ text, range, entry }: { text: LineText; range: WordRange; entry: DictWord }) {
+  const word = wordPatterns(text).find((w) => w.from === range.from && w.to === range.to)
+  const colours = moraPatterns(text)
+  const from = text.tokens[range.from].moraStart
+  const to = text.tokens[range.to].moraStart + text.tokens[range.to].moraCount
+  // nothing new when the line has the word just as the entry shows it
+  if (!word || (pickText(text, range) === entry.word && word.pattern === wordPattern(entry))) return null
+  return (
+    <p className="word-here">
+      <span className="quiet">In this line</span>
+      <strong lang="ja">{pickText(text, range)}</strong>
+      <span className="kana-marks" lang="ja">{text.morae.slice(from, to).map((m, i) => <span key={i} className={`${m.high ? 'hi' : ''} ${m.dropAfter ? 'drop' : ''} pat-${colours[from + i]}`}>{m.kana}</span>)}</span>
+      <PatternName id={word.pattern} />
+    </p>
+  )
+}
+
+/** The entry of a word picked in the subtitles. */
+export function WordDialog({ mediaId, cue, text, pick, onClose }: { mediaId: string; cue: Cue; text: LineText; pick: WordRange; onClose: () => void }) {
+  const fail = useApp((s) => s.fail)
+  const [choices] = useState(() => lookable(text, pick))
+  const [token, setToken] = useState(choices[0])
+  const [entry, setEntry] = useState<WordEntry | null | undefined>()
+  /** a word opened from the list of others is no longer the one in the line */
+  const [away, setAway] = useState(false)
+  useEffect(() => {
+    let live = true
+    setAway(false)
+    const t = text.tokens[token]
+    engine.wordEntry({ surface: t.surface, lemma: t.dictionaryForm, reading: t.reading, pos: t.pos }).then((e) => { if (live) setEntry(e) }, (e: unknown) => { fail(e); if (live) setEntry(null) })
+    return () => { live = false }
+  }, [text, token, fail])
+  const open = (w: DictWord) => { engine.wordEntry({ surface: w.word, reading: w.kana }).then((e) => { if (e) { setEntry(e); setAway(true) } }, fail) }
+
+  const range = wholeWord(text, { from: token, to: token })
+  const said = pickText(text, range)
+  const card = cardOf(said, text.tokens.slice(range.from, range.to + 1).map((t) => t.reading).join(''))
+  const save = { card, run: () => saveWord(card, { mediaId, cueId: cue.id, cueText: cue.text, cueStart: cue.start, cueEnd: cue.end, range }) }
+  return (
+    <Dialog title="Dictionary" onClose={onClose} className="word-dialog">
+      {choices.length > 1 && (
+        <div className="word-choices" role="group" aria-label="Words">{choices.map((i) => <Button key={i} lang="ja" data-on={i === token} aria-pressed={i === token} onClick={() => setToken(i)}>{text.tokens[i].surface}</Button>)}</div>
+      )}
+      {entry === undefined ? <p className="quiet" role="status">Looking it up</p>
+        : entry ? <WordCard word={entry.word} others={entry.others} sure={away || entry.sure} onOpen={open} save={away ? undefined : save}>{!away && <InLine text={text} range={range} entry={entry.word} />}</WordCard>
+          : <p>The dictionary doesn’t have <span lang="ja">{text.tokens[token].surface}</span>. Names and new words are often missing.</p>}
+    </Dialog>
+  )
+}

@@ -234,6 +234,8 @@ export function createMockApi(): YokuyoApi {
       remove: async () => { voiceHere = false; return voiceStatus() },
       onProgress: (cb) => { voiceCbs.add(cb); return () => void voiceCbs.delete(cb) },
       read: async (text) => [{ text, phrases: [{ morae: ['キョ', 'オ', 'ワ'], accent: 1 }, { morae: ['イ', 'イ'], accent: 1 }, { morae: ['テ', 'ン', 'キ', 'デ', 'ス', 'ネ'], accent: 1 }] }],
+      word: async () => (await fetch(WAV)).arrayBuffer(),
+      sayWord: async (w, style) => window.yokuyo.voice.say(w.word, style),
       say: async (text, style, accents) => {
         const item: MediaItem = { ...base, id: `say${Date.now()}`, title: text, kind: 'audio', source: { type: 'voice', text, style, accents: accents ?? [[1, 1, 1]] }, subtitles: [track('ja', 'ja', 'Japanese', 'voice')], activeSubtitleId: 'ja', addedAt: Date.now() }
         items = [item, ...items]

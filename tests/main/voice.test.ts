@@ -9,7 +9,7 @@ import { Lessons } from '../../src/main/lessons'
 import { parseWav, wavHeader } from '../../src/main/media/wav'
 import { Voice } from '../../src/main/voice'
 import { FILES, unzip } from '../../src/main/voice/files'
-import { joinSpeech, saidMorae, sentences, withAccents, type AccentPhrase } from '../../src/main/voice/speech'
+import { cleanWord, joinSpeech, saidMorae, sentences, spelledWord, withAccents, wordPhrase, wordText, type AccentPhrase } from '../../src/main/voice/speech'
 
 const phrase = (kana: string, accent: number): AccentPhrase => ({ moras: [...kana].map((text) => ({ text })), accent })
 
@@ -56,6 +56,26 @@ describe('a typed text', () => {
     expect(parseWav(wav, wav.length)?.dataBytes).toBe(2.4 * 48000)
     expect(wav.readInt16LE(44)).toBe(0)
     expect(wav.readInt16LE(44 + 2 * 24000 * 1.8)).toBe(19660)
+  })
+})
+
+describe('a single word', () => {
+  const phrase = (text: string, accent: number): AccentPhrase => ({ moras: text.split(' ').map((t) => ({ text: t, vowel: 'a', vowel_length: 0.1, pitch: 5 })), accent, pause_mora: null }) as unknown as AccentPhrase
+  it('is said with the accent of the dictionary', () => {
+    const hashi = cleanWord({ word: '橋', kana: 'はし', accent: 2, particle: true })
+    expect([wordText(hashi), spelledWord(hashi)]).toEqual(['橋が', 'ハシガ'])
+    expect(wordPhrase(hashi, [phrase('ハ シ ガ', 1)], [])![0].accent).toBe(2)
+    // never falls: for the voice that is an accent on the last kana
+    expect(wordPhrase({ ...hashi, accent: 0 }, [phrase('ハ シ ガ', 1)], [])![0].accent).toBe(3)
+  })
+  it('is spelled out when the voice reads the kanji another way', () => {
+    const word = cleanWord({ word: '市場', kana: 'しじょう', accent: 0, particle: false })
+    expect(wordPhrase(word, [phrase('イ チ バ', 1)], [phrase('シ ジョ オ', 1)])![0].moras.map((m) => m.text)).toEqual(['シ', 'ジョ', 'オ'])
+    expect(wordPhrase(word, [phrase('イ チ バ', 1)], [])).toBeNull()
+  })
+  it('must be kana', () => {
+    expect(() => cleanWord({ word: 'x', kana: 'abc', accent: 0, particle: false })).toThrow()
+    expect(cleanWord({ word: '橋', kana: 'はし', accent: 9, particle: false }).accent).toBe(0)
   })
 })
 

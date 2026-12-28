@@ -1,5 +1,8 @@
-import type { Cue, SaidMora, VoicePhrase } from '@shared/types'
+import type { Cue, SaidMora, VoicePhrase, VoiceWord } from '@shared/types'
 import { saidPhrase } from '@shared/voices'
+import { sameSound } from '@engine/text/said'
+import { splitMorae, toKata } from '@engine/text/kana'
+import { UserError } from '../errors'
 import { parseWav, wavHeader } from '../media/wav'
 
 /** What VOICEVOX writes and wants back; the fields it adds are passed on untouched. */
@@ -22,6 +25,31 @@ export function withAccents(phrases: AccentPhrase[], accents: number[] | undefin
   if (accents?.length !== phrases.length || !accents.every((a, i) => Number.isInteger(a) && a >= 1 && a <= phrases[i].moras.length)) return null
   return phrases.map((p, i) => ({ ...p, accent: accents[i] }))
 }
+
+// ───────── one word of the dictionary ─────────
+/** Exactly what a word may hold, whatever was sent. */
+export function cleanWord(w: VoiceWord): VoiceWord {
+  const kana = String(w?.kana ?? '').normalize('NFC').slice(0, 40)
+  const n = splitMorae(kana).length
+  if (!/^[ぁ-ゖァ-ヺー]+$/.test(kana) || !n) throw new UserError('This word can’t be said.')
+  return { word: String(w.word || kana).replace(/\s+/g, '').slice(0, 40), kana, accent: Number.isInteger(w.accent) && w.accent >= 0 && w.accent <= n ? w.accent : 0, particle: !!w.particle }
+}
+export const wordText = (w: VoiceWord): string => w.word + (w.particle ? 'が' : '')
+
+/**
+ * The word as one accent phrase that falls where the dictionary says.
+ * `written` is what the voice makes of the word as it is written, `spelled` of its kana: the first knows that
+ * おもう has two vowels and とう a long one, but it can read the kanji in another way.
+ */
+export function wordPhrase({ kana, accent, particle }: VoiceWord, written: AccentPhrase[], spelled: AccentPhrase[]): AccentPhrase[] | null {
+  const want = [...splitMorae(kana), ...(particle ? ['が'] : [])]
+  const moras = [written, spelled].map((p) => p.flatMap((x) => x.moras)).find((m) => sameSound(want, m.map((x) => x.text)))
+  const [first] = written.length ? written : spelled
+  // for the voice, all of them means that it stays up
+  return moras ? [{ ...first, moras, accent: accent || want.length, pause_mora: null }] : null
+}
+/** The kana for the voice to spell. */
+export const spelledWord = (w: VoiceWord): string => toKata(w.kana) + (w.particle ? 'ガ' : '')
 
 export const saidMorae = (phrases: AccentPhrase[]): SaidMora[] => phrases.flatMap(({ moras, accent }) => saidPhrase(moras.map((m) => m.text), accent))
 

@@ -1,5 +1,5 @@
 /** A stand-in engine for working on the interface in a plain browser: a rough pitch tracker and made-up grades. */
-import type { CurvePoint, EngineApi, Grade, LineText, LivePitchFrame, MicSession, MoraResult, MoraTiming, MoraVerdict, PitchTrack, Recording, TakeResult, TextToken } from '@shared/types'
+import type { DictWord, CurvePoint, EngineApi, Grade, LineText, LivePitchFrame, MicSession, MoraResult, MoraTiming, MoraVerdict, PitchTrack, Recording, TakeResult, TextToken } from '@shared/types'
 import { gradeFor } from '@/lib/format'
 import { median, moraHeights } from '@/lib/geometry'
 import { splitMorae } from '@/lib/kana'
@@ -102,6 +102,12 @@ const align = (line: LineText, _t: PitchTrack, start: number, end: number): Mora
   return line.morae.map((_, i) => ({ start: start + i * step, end: start + (i + 1) * step }))
 }
 
+const MOCK_WORDS: DictWord[] = [
+  { word: '橋', kana: 'はし', morae: ['は', 'し'], accents: [2], meaning: 'bridge', kind: 'n', common: true },
+  { word: '箸', kana: 'はし', morae: ['は', 'し'], accents: [1], meaning: 'chopsticks', kind: 'n', common: true },
+  { word: '端', kana: 'はし', morae: ['は', 'し'], accents: [0], meaning: 'end (e.g. of street), tip', kind: 'n', common: true },
+]
+
 /** What the fake microphone "says": the line on screen, a little late and a little off. */
 let onScreen: CurvePoint[] = []
 const wobble = (t: number) => Math.sin(t * 5.1) * 1.1 + Math.sin(t * 13.7) * 0.5
@@ -168,6 +174,8 @@ export const mockEngine: EngineApi = {
   },
   calibrateLatency: async () => { await sleep(1200); return 84 },
   analyzeText: async (text) => tokenise(text),
+  searchWords: async ({ text }) => MOCK_WORDS.filter((w) => !text || w.word.includes(text) || w.kana.startsWith(text)),
+  wordEntry: async ({ surface }) => ({ word: MOCK_WORDS.find((w) => w.word === surface) ?? MOCK_WORDS[0], others: MOCK_WORDS.slice(1, 3), sure: true }),
   alignMorae: align,
   toSemitones(t, start, end) { const c = curve(t, start, end); onScreen = c.points; return c },
   async measurePair(_take, short, long) { await sleep(300); return { x: [0, 0, 0, 0, 0, 0, 0, 0], short: short.map(() => 0.2), long: long.map(() => 0.17) } },

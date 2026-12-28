@@ -1,20 +1,25 @@
-import type { Cue, LineText, ReviewEntry, TakeMeta, WordRange } from '@shared/types'
+import type { Cue, LineText, ReviewEntry, SavedPlace, TakeMeta, WordRange } from '@shared/types'
 import { dayKey, daysBack } from '@/progress/stats'
 import { writtenMorae } from './kana'
 import { wordPatterns } from './patterns'
 
 // ───────── which words are weak ─────────
+export type Place = Pick<TakeMeta, 'mediaId' | 'cueId' | 'cueText' | 'cueStart' | 'cueEnd' | 'part' | 'createdAt'>
 export interface Word {
   /** surface and reading: the same word in another line is the same card */
   card: string
   surface: string
   reading: string
-  /** the newest take it was said in, which is where it is practised */
-  take: TakeMeta
+  /** the newest take it was said in, or the line it was saved from: where it is practised */
+  take: Place
   /** the word in that line, counted in tokens of the whole line */
   range: WordRange
-  /** 0..100 over the last few times, the newest counting most */
+  /** 0..100 over the last few times, the newest counting most; of no meaning while `unsaid` */
   score: number
+  /** put into the review by hand */
+  saved?: true
+  /** saved, and never said in a take yet */
+  unsaid?: true
   /** what went wrong with the pitch the last time, in one phrase */
   slip?: string
 }
@@ -73,6 +78,28 @@ export function allWords(takes: TakeMeta[], texts: Map<string, LineText | null>)
   }))
 }
 
+/** The saved words that are still in the review, by card, with the line each was saved from last. */
+export function savedPlaces(log: ReviewEntry[]): Map<string, ReviewEntry & { add: SavedPlace }> {
+  const out = new Map<string, ReviewEntry & { add: SavedPlace }>()
+  for (const e of [...log].sort((a, b) => a.at - b.at)) {
+    if (e.drop) out.delete(e.card)
+    else if (e.add) out.set(e.card, { ...e, add: e.add })
+  }
+  return out
+}
+/** Adds the saved words. One that has been said in a take since is practised there, like any other. */
+export function withSaved(words: Map<string, Word>, log: ReviewEntry[], here: (mediaId: string) => boolean): Map<string, Word> {
+  const out = new Map(words)
+  for (const [card, { add: { range, ...place }, at }] of savedPlaces(log)) {
+    const known = out.get(card)
+    if (known) { out.set(card, { ...known, saved: true }); continue }
+    if (!here(place.mediaId)) continue
+    const cut = card.indexOf('|')
+    out.set(card, { card, surface: card.slice(0, cut), reading: card.slice(cut + 1), take: { ...place, createdAt: at }, range, score: 0, saved: true, unsaid: true })
+  }
+  return out
+}
+
 // ───────── when a word comes back ─────────
 /** Days until a word comes back, for each time in a row that it went well. */
 export const STEPS = [1, 3, 7, 16, 35]
@@ -93,6 +120,7 @@ export function standings(log: ReviewEntry[]): Map<string, Standing> {
   for (const e of [...log].sort((a, b) => a.at - b.at)) {
     const s = out.get(e.card)
     if (e.drop) { out.set(e.card, { step: 0, due: Infinity, last: e.at, score: s?.score ?? 0, dropped: true }); continue }
+    if (e.add) { if (s?.dropped) out.delete(e.card); continue }
     if (e.score === undefined || (s && dayKey(s.last) === dayKey(e.at))) continue
     const step = e.score >= PASS ? (s?.step ?? 0) + 1 : e.score >= LAPSE ? s?.step ?? 0 : 0
     // Learned words stay away for good, unless they turn weak again in ordinary practice.
@@ -113,19 +141,24 @@ export function today(words: Map<string, Word>, log: ReviewEntry[], now = Date.n
   const start = daysBack(now, 0)
   const due: Due[] = []
   const fresh: Due[] = []
+  const saved: Due[] = []
   for (const word of words.values()) {
     const s = known.get(word.card)
     if (s?.dropped) continue
     // A learned word starts again when it went wrong after its last review.
+    if (!s && word.saved) { saved.push({ word }); continue }
     const again = s && s.due === Infinity && word.score < WEAK && word.take.createdAt > s.last
     if (!s || again) { if (word.score < WEAK) fresh.push({ word }) } else if (s.due <= start) due.push({ word, standing: s })
   }
   const first = new Map<string, number>()
-  for (const e of log) first.set(e.card, Math.min(first.get(e.card) ?? Infinity, e.at))
+  // Words that were saved by hand don't use up the day's share of new ones.
+  const byHand = new Set(log.flatMap((e) => (e.add ? [e.card] : [])))
+  for (const e of log) if (!byHand.has(e.card)) first.set(e.card, Math.min(first.get(e.card) ?? Infinity, e.at))
   const begun = [...first.values()].filter((at) => at >= start).length
   due.sort((a, b) => a.standing!.due - b.standing!.due || a.word.score - b.word.score)
   fresh.sort((a, b) => a.word.score - b.word.score)
-  return [...due, ...fresh.slice(0, Math.max(0, NEW_A_DAY - begun))].slice(0, MOST)
+  saved.sort((a, b) => a.word.take.createdAt - b.word.take.createdAt)
+  return [...due, ...saved, ...fresh.slice(0, Math.max(0, NEW_A_DAY - begun))].slice(0, MOST)
 }
 /** The next midnight on which something is due. */
 export function nextDue(words: Map<string, Word>, log: ReviewEntry[], now = Date.now()): number | null {

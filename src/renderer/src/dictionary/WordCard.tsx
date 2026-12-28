@@ -1,0 +1,129 @@
+import { useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
+import { AudioLines, BookmarkCheck, BookmarkPlus, Volume2 } from 'lucide-react'
+import type { DictWord } from '@shared/types'
+import { ipaOf } from '@engine/text/ipa'
+import { PatternName } from '@/components/PatternName'
+import { Button } from '@/components/ui'
+import { engine } from '@/lib/engine'
+import { isHigh, SOURCE_TEXT, type Clip } from '@/lib/lessons'
+import { Pattern } from '@/lessons/Pattern'
+import { play } from '@/lessons/sound'
+import { saveWord, unsaveWord, useSaved } from '@/review/due'
+import { VoiceSetup } from '@/say/VoiceSetup'
+import { useApp } from '@/store/app'
+import { voiceStyle } from '@shared/voices'
+import { cardOfWord, describeAccent, hearSynthetic, recordingOf, spoken, takesGa, wordKey, wordPattern } from './words'
+
+/** The kana with the line above them that shows the pitch, as over the subtitles. */
+export function KanaMarks({ word, accent = word.accents[0] }: { word: DictWord; accent?: number }) {
+  return (
+    <span className={`kana-marks pat-${wordPattern(word, accent)}`} lang="ja">
+      {word.morae.map((k, i) => <span key={i} className={`${isHigh(accent, i) ? 'hi' : ''} ${accent === i + 1 ? 'drop' : ''}`}>{k}</span>)}
+    </span>
+  )
+}
+
+interface Props {
+  word: DictWord
+  others: DictWord[]
+  sure?: boolean
+  onOpen: (w: DictWord) => void
+  /** how the word stands in the subtitle it was opened from */
+  children?: ReactNode
+  /** saves the word where it was found, in place of the synthetic voice */
+  save?: { card: string; run: () => Promise<void> }
+}
+/** Everything about one word: the same on the dictionary page and over a subtitle. */
+export function WordCard({ word, others, sure = true, onOpen, children, save }: Props) {
+  const { voice, refreshVoice, fail, toast, settings } = useApp()
+  const [clip, setClip] = useState<Clip | null>(null)
+  const [playing, setPlaying] = useState<'real' | 'voice' | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [setup, setSetup] = useState(false)
+  const key = wordKey(word)
+  const ga = takesGa(word)
+  const pattern = wordPattern(word)
+  const ready = !!voice?.ok && voice.installed
+  const card = save?.card ?? cardOfWord(word)
+  const saved = useSaved(card)
+
+  useEffect(() => { if (!voice) void refreshVoice() }, [voice, refreshVoice])
+  useEffect(() => {
+    let live = true
+    setClip(null)
+    setSetup(false)
+    recordingOf(word).then((c) => { if (live) setClip(c) }, () => {})
+    return () => { live = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
+
+  const hear = async (what: 'real' | 'voice') => {
+    if (what === 'voice' && !ready) return setSetup(true)
+    setPlaying(what)
+    try { await (what === 'real' ? play(clip!) : hearSynthetic(word)) } catch (e) { fail(e) } finally { setPlaying((p) => (p === what ? null : p)) }
+  }
+  const keep = async () => {
+    if (saving) return
+    if (!saved && !save && !ready) return setSetup(true)
+    setSaving(true)
+    try {
+      if (saved) { await unsaveWord(card); toast('Taken out of your review') } else {
+        if (save) await save.run()
+        else {
+          const item = await window.yokuyo.voice.sayWord(spoken(word), voiceStyle(settings.voiceStyle))
+          if (!useApp.getState().items.some((i) => i.id === item.id)) useApp.setState((s) => ({ items: [item, ...s.items] }))
+          const track = item.subtitles.find((t) => t.id === item.activeSubtitleId) ?? item.subtitles[0]
+          const [cue] = track ? await window.yokuyo.subtitles.cues(item.id, track.id) : []
+          const line = cue && (await engine.analyzeText(cue.text))
+          if (!line) throw new Error('The word could not be saved. Try again.')
+          await saveWord(card, { mediaId: item.id, cueId: cue.id, cueText: cue.text, cueStart: cue.start, cueEnd: cue.end, range: { from: 0, to: line.tokens.length - 1 } })
+        }
+        toast(`${word.word} is in your daily review`, 'good', { label: 'Review', run: () => useApp.getState().go({ name: 'review' }) })
+      }
+    } catch (e) { fail(e) } finally { setSaving(false) }
+  }
+  const missing = voice && !voice.ok
+
+  return (
+    <article className={`word-card pat-${pattern}`} aria-label={word.word}>
+      <div className="entry-head">
+        <h2 lang="ja">{word.word}</h2>
+        <p><span lang="ja">{word.kana !== word.word && word.kana}</span> {engine.toRomaji(word.kana)} <span className="word-ipa" data-tip="IPA, how it sounds">[{ipaOf(word.morae).join('')}]</span></p>
+        {word.meaning && <p className="word-meaning">{word.meaning}</p>}
+        {word.also && <p className="quiet">Also written <span lang="ja">{word.also.slice(0, 5).join('、')}</span></p>}
+      </div>
+      {children}
+      {!sure && <p className="word-unsure">Several words sound like this, and their pitch differs. This is the most common one. Compare the others below.</p>}
+      <div className="word-accent">
+        <Pattern kana={[...word.morae, ...(ga ? ['が'] : [])]} accent={word.accents[0]} id={pattern} />
+        <div><PatternName id={pattern} /><p>{describeAccent(word)}</p></div>
+      </div>
+      {word.accents.length > 1 && (
+        <ul className="word-more" aria-label="Also said as">
+          {word.accents.slice(1).map((a) => <li key={a}><span className="quiet">Some say</span><KanaMarks word={word} accent={a} /><PatternName id={wordPattern(word, a)} /></li>)}
+        </ul>
+      )}
+      <div className="row">
+        {clip && <Button data-on={playing === 'real'} tip={SOURCE_TEXT[clip.source]} onClick={() => hear('real')}><Volume2 size={17} aria-hidden />Real recording</Button>}
+        {!missing && <Button data-on={playing === 'voice'} tip="Synthetic voice, VOICEVOX Nemo" onClick={() => hear('voice')}><AudioLines size={17} aria-hidden />{ga ? <>Synthetic, with が</> : 'Synthetic voice'}</Button>}
+        {(save || !missing) && (
+          <Button variant={saved ? 'soft' : 'solid'} aria-pressed={saved} disabled={saving} tip={saved ? 'Take it out of the review' : undefined} onClick={keep}>
+            {saved ? <BookmarkCheck size={17} aria-hidden /> : <BookmarkPlus size={17} aria-hidden />}{saved ? 'In your review' : 'Save to review'}
+          </Button>
+        )}
+      </div>
+      {setup && !ready && <div className="word-setup"><p>The synthetic voice says the word with exactly this accent. It is downloaded once.</p><VoiceSetup /></div>}
+      {others.length > 0 && (
+        <section className="word-others">
+          <h3>Same kana, other words</h3>
+          <ul>
+            {others.map((o) => (
+              <li key={wordKey(o)}><button type="button" onClick={() => onOpen(o)}><strong lang="ja">{o.word}</strong><KanaMarks word={o} /><span className="quiet">{o.meaning}</span></button></li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </article>
+  )
+}

@@ -12,7 +12,8 @@ import { WavReader } from './core/wav'
 import type { PitchTrack } from '@shared/types'
 import type { JobName, Jobs, Reply, Request } from './protocol'
 import { analyzeLine } from './text/analyze'
-import { loadTextTools, type TextTools } from './text/dict'
+import { WordIndex } from './text/lookup'
+import { gunzip, loadTextTools, type TextTools } from './text/dict'
 
 const scope = self as unknown as DedicatedWorkerGlobalScope
 let base = ''
@@ -43,6 +44,11 @@ async function infer(s: ort.InferenceSession, audio: Float32Array, fmin: number,
 }
 const run: RunModel = async (audio, fmin, fmax) => infer(await session(), audio, fmin, fmax)
 const text: () => Promise<TextTools> = once(() => loadTextTools((n) => file(`dict/${n}`)))
+/** Built when somebody first looks a word up. */
+const words = once(async () => {
+  const [accents, meanings] = await Promise.all(['accents', 'meanings'].map(async (n) => new TextDecoder().decode(await gunzip(await file(`dict/${n}.txt.gz`)))))
+  return new WordIndex(accents, meanings)
+})
 
 let refined: { key: string; track: PitchTrack } | undefined
 let reader: { url: string; wav: WavReader } | undefined
@@ -55,6 +61,14 @@ const jobs: { [K in JobName]: (a: Jobs[K]['args']) => Promise<Jobs[K]['result']>
   },
   async samples({ samples, sampleRate }) { return makeTrack(await detect(run, resample(samples, sampleRate, SR), FMIN, FMAX_SONG)) },
   async text(a) { return analyzeLine(a.text, await text()) },
+  /** An inflected word is found under its dictionary form. */
+  async search(a) {
+    const index = await words(), found = index.search(a)
+    if (found.length || !a.text.trim()) return found
+    const token = analyzeLine(a.text.trim(), await text()).tokens.find((t) => t.dictionaryForm && t.moraCount)
+    return token ? index.search({ ...a, text: token.dictionaryForm! }) : found
+  },
+  async entry(a) { return (await words()).entry(a) },
   async pair({ take, short, long, kind }) {
     const x = resample(take.samples, take.sampleRate, SR), track = makeTrack(await detect(run, x, FMIN, FMAX_SPEECH), 0, FMAX_SPEECH)
     return track.hz.filter((v) => v > 0).length < 5 ? null : measurePair(x, track, short, long, kind)

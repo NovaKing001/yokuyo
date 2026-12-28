@@ -17,6 +17,9 @@ function sounds(morae: string[]): string[] {
   return out
 }
 
+/** Do these kana stand for the same sounds? とう and トオ do, はし and ハジ don't. */
+export const sameSound = (a: string[], b: string[]): boolean => sounds(a).join() === sounds(b).join()
+
 /** For each mora that was said, the mora of the text it belongs to: the pairing with the fewest changes. */
 function pair(text: string[], said: string[]): number[] {
   const [n, m] = [text.length, said.length]

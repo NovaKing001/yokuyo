@@ -3,6 +3,7 @@ import { ArrowLeft, Captions } from 'lucide-react'
 import { Button, Dialog, IconButton } from '@/components/ui'
 import { dialogOpen, isTyping, useLocal } from '@/lib/hooks'
 import { useApp } from '@/store/app'
+import { WordDialog } from '@/dictionary/WordDialog'
 import { StudioController } from './controller'
 import { StudioContext, useController, useStudio } from './context'
 import { FocusButton, KeysButton, ModeSwitch, Timeline, Transport, ViewMenu, stepRate, stepVolume, toggleMute } from './Controls'
@@ -20,7 +21,7 @@ const KEYS: [string, string][] = [
   ['Space', 'Play or pause'], ['R', 'Practise, stop, or try again'], ['←  →', 'Previous or next line'], ['N', 'Practise the next line'],
   ['A', 'Hear the original'], ['S', 'Hear yours'], ['C', 'Hear yours with the pitch corrected'], ['D', 'Hear both, back to back'],
   ['L', 'Loop this line or the picked words'], ['[  ]', 'Slower or faster'], ['↑  ↓', 'Original louder or quieter'], ['M', 'Mute the original'], ['T', 'Metronome on or off'], ['V', 'Emulate this voice, or the melody only'],
-  ['G', 'Curve, or word by word'], ['E', 'Edit this line'], ['F', 'Only the stage'], ['Esc', 'Stop, or let go of the picked words'], ['?', 'This list'],
+  ['W', 'Look up the picked words in the dictionary'], ['G', 'Curve, or word by word'], ['E', 'Edit this line'], ['F', 'Only the stage'], ['Esc', 'Stop, or let go of the picked words'], ['?', 'This list'],
 ]
 
 function VideoPane() {
@@ -46,6 +47,7 @@ function StudioView() {
   const mediaError = useStudio((s) => s.mediaError)
   const take = useStudio((s) => s.take)
   const phase = useStudio((s) => s.phase)
+  const looking = useStudio((s) => s.looking)
   const [focus, setFocus] = useLocal('yokuyo.focus', false)
   const [split, setSplit] = useLocal('yokuyo.split', 0.36)
   const [view, setView] = useLocal<StageView>('yokuyo.stageView', 'curve')
@@ -69,7 +71,7 @@ function StudioView() {
         ArrowLeft: () => c.step(-1), ArrowRight: () => c.step(1), ArrowUp: () => stepVolume(1), ArrowDown: () => stepVolume(-1),
         m: toggleMute, t: () => { const { settings: s, set } = useApp.getState(); void set({ metronome: !s.metronome }) }, v: toggleVoice, g: () => setView(view === 'words' ? 'curve' : 'words'),
         a: () => void c.hear('original'), s: () => void c.hear('yours'), c: () => void c.hear('corrected'), d: () => void c.hear('both'),
-        l: () => c.toggleLoop(), '[': () => stepRate(-1), ']': () => stepRate(1),
+        w: () => c.lookUp(), l: () => c.toggleLoop(), '[': () => stepRate(-1), ']': () => stepRate(1),
         e: () => { if (c.s.cues.length) { c.cancel(); setSheet('edit') } }, f: () => setFocus(!focus), '?': () => setSheet('keys'),
       }
       const f = act[e.key.length === 1 ? e.key.toLowerCase() : e.key]
@@ -131,6 +133,7 @@ function StudioView() {
       </div>
       <Timeline />
       <Transport />
+      {looking && <WordDialog mediaId={item.id} {...looking} onClose={() => c.lookUp(false)} />}
       {sheet === 'subs' && <SubtitlesDialog onClose={() => setSheet(null)} />}
       {sheet === 'edit' && <LineEditor onClose={() => setSheet(null)} />}
       {sheet === 'keys' && (

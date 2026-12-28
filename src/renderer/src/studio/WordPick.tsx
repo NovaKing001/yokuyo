@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { PointerEvent as ReactPointer, MouseEvent as ReactMouse } from 'react'
-import { Ear, Mic, X } from 'lucide-react'
+import { BookOpen, Ear, Mic, X } from 'lucide-react'
 import type { WordRange } from '@shared/types'
 import { Button, IconButton } from '@/components/ui'
 import { extendPick, inRange, pickCount, pickText, spanOf } from '@/lib/wordgraph'
@@ -98,6 +98,7 @@ export function PickBar({ line, pick }: { line: LineData; pick: WordRange }) {
       <b lang="ja">{pickText(line.text, pick)}</b>
       <Button variant="plain" keys="A" tip="Hear the original" data-on={hearing === 'original'} onClick={() => c.hearWords('original')}><Ear size={16} aria-hidden />Original</Button>
       <Button variant="plain" data-on={hearing === 'yours'} disabled={!yours} keys="S" tip="Hear yours" onClick={() => c.hearWords('yours')}><Mic size={16} aria-hidden />Yours</Button>
+      <Button variant="plain" keys="W" tip="Look it up in the dictionary" onClick={() => c.lookUp()}><BookOpen size={16} aria-hidden />Look up</Button>
       <Button variant="soft" onClick={() => c.main()}>Practise<span className="pick-more">{many ? 'these words' : 'this word'}</span></Button>
       <IconButton label="Back to the whole line" keys="Esc" onClick={() => letGo(c)}><X size={17} /></IconButton>
     </div>

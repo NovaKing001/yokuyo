@@ -89,6 +89,8 @@ export interface StudioState {
   heard: Map<TakeView, Heard>
   /** the voice in this recording; null until it has been measured, or when there is hardly any */
   voice: VoiceProfile | null
+  /** the words of the current line that are open in the dictionary */
+  looking: { cue: Cue; text: LineText; pick: WordRange } | null
 }
 
 const PAD = 0.06
@@ -122,7 +124,7 @@ export class StudioController {
     item: null, loadError: null, mediaError: null, cues: [], cuesState: 'loading', translations: [], index: 0, line: null, version: 0,
     phase: 'idle', playing: false, loop: false, analysis: { status: 'loading', fraction: 0 },
     mic: { status: 'closed', session: null }, take: null, timing: 'aligned', mora: null, hearing: null, countIn: 0,
-    karaoke: new Map(), karaokeFrom: 0, tally: null, best: new Map(), pick: null, history: [], advancing: false, finding: false, heard: new Map(), voice: null,
+    karaoke: new Map(), karaokeFrom: 0, tally: null, best: new Map(), pick: null, history: [], advancing: false, finding: false, heard: new Map(), voice: null, looking: null,
   }))
 
   /** the voice being recorded right now, on the media clock */
@@ -536,6 +538,16 @@ export class StudioController {
   }
 
   // ───────── picked words ─────────
+  /** Opens the picked words in the dictionary, or closes it. */
+  lookUp(open = true) {
+    const line = this.wholeLine()
+    const { pick, phase } = this.s
+    if (!open) return this.set({ looking: null })
+    if (!line?.text || !pick || !['idle', 'result'].includes(phase)) return
+    this.cancel()
+    this.media.pause()
+    this.set({ looking: { cue: line.cue, text: line.text, pick } })
+  }
   /** Picks a run of words in the current line; null lets go of them and brings the whole line back. */
   pickWords(range: WordRange | null) {
     const { phase, take, pick } = this.s

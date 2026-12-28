@@ -2,12 +2,12 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { MAX_TEXT } from '@shared/voices'
-import type { VoiceSentence, VoiceStatus } from '@shared/types'
+import type { VoiceSentence, VoiceStatus, VoiceWord } from '@shared/types'
 import { fetchFile, type Fetch } from '../download'
 import { CancelledError, UserError } from '../errors'
 import { cleanEnv, isExecutable, killTree, run, track } from '../proc'
 import { FILES, TOTAL_BYTES, unzip } from './files'
-import { audioQuery, joinSpeech, phraseView, saidMorae, sentences, withAccents, type AccentPhrase } from './speech'
+import { audioQuery, joinSpeech, phraseView, saidMorae, sentences, spelledWord, withAccents, wordPhrase, wordText, type AccentPhrase } from './speech'
 
 const PROGRAM = 'yokuyo-voice'
 /** Changes with the files in it, so that a newer app fetches what it needs. */
@@ -212,6 +212,20 @@ export class Voice {
 
   read(text: string, style: number): Promise<VoiceSentence[]> {
     return this.use(async (s) => (await this.phrases(s, text, style)).map((l) => ({ text: l.text, phrases: l.phrases.map(phraseView) })))
+  }
+
+  /** A word of the dictionary, with the accent it has there whatever the voice would do. */
+  sayWord(word: VoiceWord, style: number): ReturnType<Voice['say']> {
+    return this.use(async (s) => {
+      const read = (text: string) => s.ask('phrases', style, text).then((b) => JSON.parse(b.toString('utf8')) as AccentPhrase[], (e: Error) => { if (e instanceof UserError) throw e; return [] })
+      const phrase = wordPhrase(word, await read(wordText(word)), await read(spelledWord(word)))
+      if (!phrase) throw new UserError('The voice reads this word differently, so it can’t say it.')
+      const phrases = JSON.parse((await s.ask('pitch', style, JSON.stringify(phrase))).toString('utf8')) as AccentPhrase[]
+      const wav = await s.ask('speak', style, JSON.stringify(audioQuery(phrases)))
+      return { ...joinSpeech([{ text: wordText(word), said: saidMorae(phrases), wav }]), accents: [phrases.map((p) => p.accent)] }
+    }).catch((e: Error) => {
+      throw e instanceof UserError ? e : new UserError("The voice couldn't say this word.", e.message)
+    })
   }
 
   /** accents: where the pitch falls, for each phrase of each sentence; whatever doesn't fit is left to the voice. */

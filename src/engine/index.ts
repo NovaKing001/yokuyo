@@ -36,6 +36,8 @@ export const engine: EngineApi = {
   openMic: (id) => openMic(worklet(), id),
   calibrateLatency: (id) => calibrateLatency(worklet(), id),
   async analyzeText(text) { return (await brain()).call('text', { text }) },
+  async searchWords(q) { return (await brain()).call('search', q) },
+  async wordEntry(w) { return (await brain()).call('entry', w) },
   alignMorae,
   toSemitones,
   async scoreTake(input) {

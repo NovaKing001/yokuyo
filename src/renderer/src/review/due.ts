@@ -1,8 +1,8 @@
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import { create } from 'zustand'
-import type { LineText, ReviewEntry, TakeMeta } from '@shared/types'
+import type { LineText, ReviewEntry, SavedPlace, TakeMeta } from '@shared/types'
 import { engine } from '@/lib/engine'
-import { allWords, today, type Due, type Word } from '@/lib/review'
+import { allWords, savedPlaces, today, withSaved, type Due, type Word } from '@/lib/review'
 import { useApp } from '@/store/app'
 
 interface ReviewState {
@@ -32,11 +32,27 @@ export function refreshReview(): Promise<void> {
       for (const t of usable) {
         if (!texts.has(t.cueText)) texts.set(t.cueText, await engine.analyzeText(t.cueText.replace(/\s*\n\s*/g, ' ')).catch(() => null))
       }
-      const words = allWords(usable, texts)
+      const words = withSaved(allWords(usable, texts), log, (id) => here.has(id))
       useReview.setState({ ready: true, words, log: [...log], takes, list: today(words, log) })
     } while (again)
   })().finally(() => { running = null })
   return running
+}
+
+/** Puts a word into the review, to be practised where it was found. */
+export async function saveWord(card: string, add: SavedPlace): Promise<void> {
+  const e = await window.yokuyo.review.save({ card, add })
+  useReview.setState((s) => ({ log: [...s.log, e] }))
+  await refreshReview()
+}
+export async function unsaveWord(card: string): Promise<void> {
+  const e = await window.yokuyo.review.save({ card, drop: true })
+  useReview.setState((s) => ({ log: [...s.log, e] }))
+  await refreshReview()
+}
+export function useSaved(card: string | null): boolean {
+  const log = useReview((s) => s.log)
+  return useMemo(() => !!card && savedPlaces(log).has(card), [log, card])
 }
 
 /** Keeps the count in the navigation right. */
