@@ -12,6 +12,7 @@ import { WhisperSettings } from './Whisper'
 import { VoiceSetup } from '@/say/VoiceSetup'
 import { VOICES, voiceStyle } from '@shared/voices'
 import { HeightSetting } from '@/studio/Emulate'
+import { ByEarSwitch } from '@/studio/ByEar'
 import { CountdownSetting, LiveFeedbackSetting, MetronomeSetting } from '@/studio/Controls'
 
 const SECTIONS = [['microphone', 'Microphone'], ['grading', 'Grading'], ['practice', 'Practice'], ['look', 'Look'], ['whisper', 'Whisper'], ['voice', 'Voice'], ['downloads', 'Downloads'], ['anki', 'Anki'], ['css', 'Custom CSS']] as const
@@ -67,6 +68,7 @@ function Practice() {
     <Section id="practice" title="Practice">
       <Select label="Goal for a day" value={String(s.dailyGoalLines)} onChange={(v) => set({ dailyGoalLines: +v })} options={[...new Set([5, 10, 20, 30, 50, 100, s.dailyGoalLines])].sort((a, b) => a - b).map((n) => ({ value: String(n), label: plural(n, 'line') }))} />
       <Slider label="Volume of the original" min={0} max={1} step={0.05} value={s.muted ? 0 : s.volume} format={(v) => (v ? `${Math.round(v * 100)}%` : 'Off')} onChange={(v) => set({ volume: v, muted: false })} />
+      <ByEarSwitch />
       <CountdownSetting />
       <LiveFeedbackSetting />
       <MetronomeSetting />

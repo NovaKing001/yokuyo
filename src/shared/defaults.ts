@@ -1,6 +1,6 @@
 import type { Settings } from './types'
 export const DEFAULT_SETTINGS: Settings = {
-  theme: 'system', latencyMs: 0, strictness: 0.5, songMode: false, emulate: false, emulateHeight: 'auto', mode: 'shadow', playbackRate: 1, volume: 1, muted: false,
+  theme: 'system', latencyMs: 0, strictness: 0.5, songMode: false, emulate: false, emulateHeight: 'auto', mode: 'shadow', hideText: false, playbackRate: 1, volume: 1, muted: false,
   guideVolume: 0.35, repeatOriginal: 1, countdown: true, countdownSec: 3, autoAdvance: false, correctPitch: false,
   liveFeedback: true, metronome: false, metronomeBeat: 'kana', metronomeSound: true, metronomeVolume: 0.5,
   showFurigana: true, showRomaji: false, showIpa: false, showAccent: true, showTranslation: true,

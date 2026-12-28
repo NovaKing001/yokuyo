@@ -9,6 +9,7 @@ import { useApp } from '@/store/app'
 import { OTHER_WORDS } from '@/lib/heard'
 import { VoiceParts } from './Emulate'
 import { HeardNote } from './HeardNote'
+import { MissedNote } from './ByEar'
 import { useController, useStudio } from './context'
 import { karaokeAverage } from './controller'
 import type { TakeView } from './controller'
@@ -98,7 +99,7 @@ export function ResultPanel({ take, fixed }: { take: TakeView; fixed?: boolean }
         <p className="result-grade"><b>{result.grade}</b>{GRADE_WORD[result.grade]}</p>
       </div>
       {part}
-      <HeardNote heard={heard} />
+      {take.byEar && !fixed ? <MissedNote take={take} /> : <HeardNote heard={heard} />}
       <dl className="parts">
         {PARTS.map(([key, name, meaning]) => (
           <div key={key} data-tip={`${name}: ${meaning}`}>

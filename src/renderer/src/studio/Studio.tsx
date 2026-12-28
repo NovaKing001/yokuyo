@@ -16,12 +16,13 @@ import { KaraokeSummary, ResultPanel } from './ResultPanel'
 import { SubtitlesDialog } from './Subtitles'
 import { Transcript } from './Transcript'
 import { isStill, letGo } from './WordPick'
+import { toggleByEar } from './ByEar'
 
 const KEYS: [string, string][] = [
   ['Space', 'Play or pause'], ['R', 'Practise, stop, or try again'], ['←  →', 'Previous or next line'], ['N', 'Practise the next line'],
   ['A', 'Hear the original'], ['S', 'Hear yours'], ['C', 'Hear yours with the pitch corrected'], ['D', 'Hear both, back to back'],
   ['L', 'Loop this line or the picked words'], ['[  ]', 'Slower or faster'], ['↑  ↓', 'Original louder or quieter'], ['M', 'Mute the original'], ['T', 'Metronome on or off'], ['V', 'Emulate this voice, or the melody only'],
-  ['W', 'Look up the picked words in the dictionary'], ['G', 'Curve, or word by word'], ['E', 'Edit this line'], ['F', 'Only the stage'], ['Esc', 'Stop, or let go of the picked words'], ['?', 'This list'],
+  ['H', 'Practise by ear: hide or show the text'], ['W', 'Look up the picked words in the dictionary'], ['G', 'Curve, or word by word'], ['E', 'Edit this line'], ['F', 'Only the stage'], ['Esc', 'Stop, or let go of the picked words'], ['?', 'This list'],
 ]
 
 function VideoPane() {
@@ -48,6 +49,7 @@ function StudioView() {
   const take = useStudio((s) => s.take)
   const phase = useStudio((s) => s.phase)
   const looking = useStudio((s) => s.looking)
+  const hideText = useApp((s) => s.settings.hideText)
   const [focus, setFocus] = useLocal('yokuyo.focus', false)
   const [split, setSplit] = useLocal('yokuyo.split', 0.36)
   const [view, setView] = useLocal<StageView>('yokuyo.stageView', 'curve')
@@ -71,8 +73,8 @@ function StudioView() {
         ArrowLeft: () => c.step(-1), ArrowRight: () => c.step(1), ArrowUp: () => stepVolume(1), ArrowDown: () => stepVolume(-1),
         m: toggleMute, t: () => { const { settings: s, set } = useApp.getState(); void set({ metronome: !s.metronome }) }, v: toggleVoice, g: () => setView(view === 'words' ? 'curve' : 'words'),
         a: () => void c.hear('original'), s: () => void c.hear('yours'), c: () => void c.hear('corrected'), d: () => void c.hear('both'),
-        w: () => c.lookUp(), l: () => c.toggleLoop(), '[': () => stepRate(-1), ']': () => stepRate(1),
-        e: () => { if (c.s.cues.length) { c.cancel(); setSheet('edit') } }, f: () => setFocus(!focus), '?': () => setSheet('keys'),
+        h: toggleByEar, w: () => c.lookUp(), l: () => c.toggleLoop(), '[': () => stepRate(-1), ']': () => stepRate(1),
+        e: () => { if (c.s.cues.length) { c.cancel(); c.reveal(c.s.cues[c.s.index].id); setSheet('edit') } }, f: () => setFocus(!focus), '?': () => setSheet('keys'),
       }
       const f = act[e.key.length === 1 ? e.key.toLowerCase() : e.key]
       if (!f || (e.repeat && !e.key.startsWith('Arrow'))) return
@@ -102,7 +104,7 @@ function StudioView() {
     <main className={`studio ${focus ? 'is-focus' : ''} studio-${item.kind}`}>
       <header className="studio-bar">
         <IconButton label={typed ? 'Back to your sentences' : 'Back to the library'} onClick={() => go({ name: typed ? 'say' : 'library' })}><ArrowLeft size={20} /></IconButton>
-        <h1 lang="ja" title={item.title}>{item.title}</h1>
+        {typed && hideText ? <h1>Your sentence</h1> : <h1 lang="ja" title={item.title}>{item.title}</h1>}
         <EmulateMenu />
         <Button variant="plain" onClick={() => setSheet('subs')}><Captions size={18} aria-hidden />Subtitles</Button>
         <ViewMenu />

@@ -5,10 +5,11 @@ import { clock, gradeFor, isGreat } from '@/lib/format'
 import { IconButton } from '@/components/ui'
 import { reducedMotion } from '@/lib/theme'
 import { WhisperWrite } from './WhisperTools'
+import { useApp } from '@/store/app'
 import { useController, useStudio } from './context'
 
-const Row = memo(function Row({ cue, index, top, current, best, onPick, onHeight }: {
-  cue: Cue; index: number; top: number; current: boolean; best?: number; onPick: (i: number) => void; onHeight: (cue: Cue, h: number) => void
+const Row = memo(function Row({ cue, index, top, current, hidden, best, onPick, onHeight }: {
+  cue: Cue; index: number; top: number; current: boolean; hidden: boolean; best?: number; onPick: (i: number) => void; onHeight: (cue: Cue, h: number) => void
 }) {
   const ref = useRef<HTMLLIElement>(null)
   useLayoutEffect(() => {
@@ -21,7 +22,7 @@ const Row = memo(function Row({ cue, index, top, current, best, onPick, onHeight
     <li ref={ref} className="cue" style={{ transform: `translateY(${top}px)` }}>
       <button type="button" aria-current={current || undefined} onClick={() => onPick(index)}>
         <span className="time">{clock(cue.start)}</span>
-        <span className="cue-text" lang="ja">{cue.text.replace(/\n/g, ' ') || `Phrase ${index + 1}`}</span>
+        {hidden ? <span className="cue-text is-secret">Line {index + 1}</span> : <span className="cue-text" lang="ja">{cue.text.replace(/\n/g, ' ') || `Phrase ${index + 1}`}</span>}
         {best !== undefined && <span className={`cue-best ${isGreat(best) ? 'is-great' : ''}`} aria-label={`Best ${Math.round(best)}`}>{gradeFor(best)}<small>{Math.round(best)}</small></span>}
       </button>
     </li>
@@ -34,6 +35,8 @@ export function Transcript({ lyrics }: { lyrics: boolean }) {
   const cues = useStudio((s) => s.cues)
   const index = useStudio((s) => s.index)
   const best = useStudio((s) => s.best)
+  useStudio((s) => s.seen)
+  useApp((s) => s.settings.hideText)
   const state = useStudio((s) => s.cuesState)
   const analysis = useStudio((s) => s.analysis)
   const [query, setQuery] = useState('')
@@ -114,7 +117,7 @@ export function Transcript({ lyrics }: { lyrics: boolean }) {
         {list.length ? (
           <ol style={{ height: offsets[list.length] }}>
             {list.slice(first, last).map((i, k) => (
-              <Row key={cues[i].id} cue={cues[i]} index={i} top={offsets[first + k]} current={i === index} best={best.get(cues[i].id)} onPick={onPick} onHeight={onHeight} />
+              <Row key={cues[i].id} cue={cues[i]} index={i} top={offsets[first + k]} current={i === index} hidden={c.hidden(cues[i])} best={best.get(cues[i].id)} onPick={onPick} onHeight={onHeight} />
             ))}
           </ol>
         ) : <p className="quiet transcript-none">No line contains “{query}”.</p>}

@@ -8,7 +8,7 @@ import { clamp, findTakeOffset, lerp, longestGap, median, moraHeights, revive, s
 import { ankiFurigana, writtenMorae } from '@/lib/kana'
 import { gradeFor, message } from '@/lib/format'
 import { covers, decodeWav, isFinished, moraInTake, sameRange, sliceLine, takesWith, takeToLine, trimRange, wordsInTake } from '@/lib/words'
-import { compareHeard, type Heard } from '@/lib/heard'
+import { compareHeard, otherReadings, type Heard } from '@/lib/heard'
 import { LiveJudge, type LiveMark, type LiveTally } from '@/lib/karaoke'
 import { beatsBetween, beatsOf, playTick, type Beat, type BeatKind } from '@/lib/metronome'
 import { savedMorae, spanOfTake } from '@/lib/habits'
@@ -47,6 +47,8 @@ export interface TakeView {
   rate: number
   mode: 'shadow' | 'karaoke'
   createdAt: number
+  /** the text was hidden while this was said */
+  byEar?: boolean
   /** set when only these words of the line were practised; `cue` and `line` then cover just them */
   part?: WordRange
 }
@@ -89,6 +91,8 @@ export interface StudioState {
   heard: Map<TakeView, Heard>
   /** the voice in this recording; null until it has been measured, or when there is hardly any */
   voice: VoiceProfile | null
+  /** lines whose text may be seen although the text is hidden: said already, or looked at */
+  seen: Set<string>
   /** the words of the current line that are open in the dictionary */
   looking: { cue: Cue; text: LineText; pick: WordRange } | null
 }
@@ -124,7 +128,7 @@ export class StudioController {
     item: null, loadError: null, mediaError: null, cues: [], cuesState: 'loading', translations: [], index: 0, line: null, version: 0,
     phase: 'idle', playing: false, loop: false, analysis: { status: 'loading', fraction: 0 },
     mic: { status: 'closed', session: null }, take: null, timing: 'aligned', mora: null, hearing: null, countIn: 0,
-    karaoke: new Map(), karaokeFrom: 0, tally: null, best: new Map(), pick: null, history: [], advancing: false, finding: false, heard: new Map(), voice: null, looking: null,
+    karaoke: new Map(), karaokeFrom: 0, tally: null, best: new Map(), pick: null, history: [], advancing: false, finding: false, heard: new Map(), voice: null, seen: new Set(), looking: null,
   }))
 
   /** the voice being recorded right now, on the media clock */
@@ -201,6 +205,7 @@ export class StudioController {
         if (now.settings.playbackRate !== before.settings.playbackRate) this.media.playbackRate = now.settings.playbackRate
         if (now.settings.volume !== before.settings.volume || now.settings.muted !== before.settings.muted) this.loudness()
         if (now.settings.micDeviceId !== before.settings.micDeviceId) void this.reopenMic()
+        if (now.settings.hideText !== before.settings.hideText) this.hideAgain()
         if (now.settings !== before.settings || now.speakers !== before.speakers) this.redraw()
         if (now.speakers !== before.speakers) this.shareVoice()
       }))
@@ -313,7 +318,7 @@ export class StudioController {
       // Line ids can mean other lines now, and saved takes are checked by their text.
       this.recent = []
       this.reopened.clear()
-      this.set({ cues, translations, cuesState: cues.length ? 'ready' : 'none', take: null, phase: 'idle', karaoke: new Map(), heard: new Map(), line: null, pick: null })
+      this.set({ cues, translations, cuesState: cues.length ? 'ready' : 'none', take: null, phase: 'idle', karaoke: new Map(), heard: new Map(), seen: new Set(), line: null, pick: null })
       if (cues.length) this.setIndex(clamp(cueAt(cues, at + 0.05), 0, cues.length - 1), true)
       void this.measureVoice()
     } catch (e) {
@@ -535,6 +540,31 @@ export class StudioController {
     if (!target || !this.live.length) return line.range
     const mine = clamp(semitones(this.voiceHz || this.voiceCentre(), target), -9, 9)
     return { lo: Math.min(line.range.lo, mine - 3), hi: Math.max(line.range.hi, mine + 3) }
+  }
+
+  // ───────── practising by ear ─────────
+  /** Whether the text of a line has to stay out of sight. Phrases without text have nothing to hide. */
+  hidden(cue: Cue | undefined): boolean {
+    return !!cue && !this.options.plain && settings().hideText && !!cue.text.trim() && !this.s.seen.has(cue.id)
+  }
+  /** Shows the text of these lines although it is hidden elsewhere. */
+  reveal(...cueIds: string[]) {
+    if (cueIds.some((id) => !this.s.seen.has(id))) this.set({ seen: new Set([...this.s.seen, ...cueIds]), version: this.s.version + 1 })
+  }
+  private forget(cueId?: string) {
+    this.set({ seen: new Set(cueId ? [...this.s.seen].filter((id) => id !== cueId) : []), version: this.s.version + 1 })
+  }
+  /** Hides the text of one line again, or of all of them. */
+  hideAgain(cueId?: string) {
+    this.forget(cueId)
+    // Picked words, and a take with its marks, would give the line away.
+    const { phase, cues, index } = this.s
+    const here = settings().hideText && (!cueId || cueId === cues[index]?.id)
+    if (here && !FLOW.includes(phase)) {
+      this.cancel()
+      this.live = []
+    }
+    if (here) this.set({ pick: null, looking: null, mora: null, version: this.s.version + 1, ...(phase === 'result' || phase === 'summary' ? { take: null, phase: 'idle' as const } : {}) })
   }
 
   // ───────── picked words ─────────
@@ -960,8 +990,10 @@ export class StudioController {
   /** Practises the current line, or just the picked words of it. */
   async startShadow() {
     const run = this.cancel()
-    const { index, pick } = this.s
+    const { index, pick, take: before, cues } = this.s
     const part = pick ?? undefined
+    // Another try is by ear again; a line that was looked at beforehand stays in sight.
+    if (!part && before?.byEar) this.forget(cues[index]?.id)
     const rate = settings().playbackRate
     const whole = this.wholeLine()
     if (part) this.words = whole && sliceLine(whole, part)
@@ -1111,7 +1143,7 @@ export class StudioController {
     const s = settings()
     const result = await this.grade(ref, recording, o.rate, o.takeOffset)
     const offset = o.takeOffset !== undefined ? o.takeOffset + s.latencyMs / 1000 : findTakeOffset(o.frames, result.yours, o.rate, recording.durationSec)
-    const view: TakeView = { cue, line: ref.line, result, recording, offset, rate: o.rate, mode: o.mode, createdAt: Date.now(), part: o.part }
+    const view: TakeView = { cue, line: ref.line, result, recording, offset, rate: o.rate, mode: o.mode, createdAt: Date.now(), part: o.part, byEar: !o.part && this.hidden(cue) }
     if (!result.problem) {
       this.rememberVoice()
       const entry: { view: TakeView; id?: string } = { view }
@@ -1132,6 +1164,8 @@ export class StudioController {
     // The stage draws the take's own line; the words around it stay there to be picked.
     const line = view.part ? this.wholeLine() : view.line
     this.words = null
+    // Nothing was said yet when nothing was heard, so the line stays a secret.
+    if (!view.result.problem) this.reveal(view.cue.id)
     this.set({ take: view, phase: 'result', mora: null, line, version: this.s.version + 1 })
   }
   /** Asks Whisper what was said, after the grade is on screen and without any effect on it. */
@@ -1145,7 +1179,9 @@ export class StudioController {
       // Closed, or other subtitles meanwhile
       if (this.disposed || !this.s.heard.has(view)) return
       const said = await window.yokuyo.whisper.hear(engine.encodeWav(this.wordsOnly(view)))
-      const heard = compareHeard(text, said, said ? await this.textFor(said) : null)
+      const words = said ? await this.textFor(said) : null
+      const readings = words ? await otherReadings(words, (w) => engine.searchWords({ text: w, limit: 12 })).catch(() => undefined) : undefined
+      const heard = compareHeard(text, said, words, readings)
       if (this.s.heard.has(view)) put(heard)
     }).catch((e: unknown) => { console.error('Whisper could not listen to a take', e); if (this.s.heard.has(view)) put({ state: 'failed' }) })
   }
@@ -1158,7 +1194,8 @@ export class StudioController {
   }
   private async maybeAdvance(view: TakeView, run: number) {
     const { index, cues } = this.s
-    if (view.part || !settings().autoAdvance || view.result.problem || !'SAB'.includes(view.result.grade) || index >= cues.length - 1) return
+    // After a line said by ear there is something to read first.
+    if (view.part || view.byEar || !settings().autoAdvance || view.result.problem || !'SAB'.includes(view.result.grade) || index >= cues.length - 1) return
     this.set({ advancing: true })
     await wait(3000)
     if (run !== this.run || this.disposed) return
@@ -1179,6 +1216,7 @@ export class StudioController {
     const run = this.cancel()
     const { index: from, cues } = this.s
     const rate = settings().playbackRate
+    if (settings().hideText) this.forget()
     this.set({ take: null, mora: null, phase: 'countin', countIn: 3, karaoke: new Map(), karaokeFrom: from, tally: null })
     this.judge = settings().liveFeedback ? new LiveJudge() : null
     let looked = 0
@@ -1289,6 +1327,7 @@ export class StudioController {
       this.set({ phase: 'finishing' })
       await scoring
       if (run !== this.run) return
+      this.reveal(...this.s.karaoke.keys())
       this.set({ phase: this.s.karaoke.size ? 'summary' : 'idle' })
       // Only now, so that the computer has nothing else to do while the microphone is on.
       for (const view of this.s.karaoke.values()) this.checkWords(view)

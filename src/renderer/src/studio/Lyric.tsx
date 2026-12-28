@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { PencilLine } from 'lucide-react'
+import { EyeOff, PencilLine } from 'lucide-react'
 import type { TextToken } from '@shared/types'
 import { engine } from '@/lib/engine'
 import { lineIpa } from '@/lib/ipa'
@@ -11,6 +11,7 @@ import { PATTERNS, moraPatterns, wordPatterns } from '@/lib/patterns'
 import { inRange, pickMorae } from '@/lib/wordgraph'
 import { useController, useStudio } from './context'
 import { isStill, useWholeLine, useWordPicking } from './WordPick'
+import { HiddenLine, useHidden, useMissed } from './ByEar'
 
 /** Words that must not be torn apart at the end of a row: closing marks stay with the word before, opening ones with the word after. */
 export function wordGroups(tokens: TextToken[]): TextToken[][] {
@@ -28,7 +29,7 @@ export function wordGroups(tokens: TextToken[]): TextToken[][] {
 /** The line in large type: furigana, dictionary accent, and a fill that follows the voice. */
 export function Lyric({ onEdit }: { onEdit: () => void }) {
   const c = useController()
-  const { showFurigana, showRomaji, showIpa, showAccent, showTranslation } = useApp((s) => s.settings)
+  const { showFurigana, showRomaji, showIpa, showAccent, showTranslation, hideText } = useApp((s) => s.settings)
   const cue = useStudio((s) => s.cues[s.index])
   const index = useStudio((s) => s.index)
   const line = useWholeLine()
@@ -36,6 +37,8 @@ export function Lyric({ onEdit }: { onEdit: () => void }) {
   const phase = useStudio((s) => s.phase)
   const hearing = useStudio((s) => s.hearing)
   useStudio((s) => s.translations)
+  const hidden = useHidden()
+  const missed = useMissed()
   const box = useRef<HTMLParagraphElement>(null)
   const text = line?.text
   const romaji = useMemo(() => (showRomaji && text ? text.tokens.map((t) => (t.reading ? engine.toRomaji(t.reading) : '')).filter(Boolean).join(' ') : ''), [showRomaji, text])
@@ -69,9 +72,10 @@ export function Lyric({ onEdit }: { onEdit: () => void }) {
     kick()
     const off = c.store.subscribe(kick)
     return () => { cancelAnimationFrame(raf); off() }
-  }, [c, text, showFurigana, showAccent])
+  }, [c, text, showFurigana, showAccent, hidden])
 
   if (!cue) return <div className="lyric" />
+  if (hidden) return <HiddenLine cue={cue} />
   const translation = showTranslation ? c.translationFor(cue) : ''
   const chars = [...cue.text].length
   const size = chars > 44 ? 'long' : chars > 24 ? 'medium' : 'short'
@@ -89,7 +93,7 @@ export function Lyric({ onEdit }: { onEdit: () => void }) {
           {text ? wordGroups(text.tokens).map((group, gi) => (
             <span key={gi} className="token">
               {group.map((tok, ti) => (tok.moraCount ? (
-                <button key={ti} {...word(text.tokens.indexOf(tok))} className={`word ${picked(tok)}`} aria-label={tok.surface}>{partMorae(tok).map(({ part, from, count }, pi) => (
+                <button key={ti} {...word(text.tokens.indexOf(tok))} className={`word ${picked(tok)} ${missed?.has(text.tokens.indexOf(tok)) ? 'is-lost' : ''}`} aria-label={tok.surface}>{partMorae(tok).map(({ part, from, count }, pi) => (
                 <ruby key={pi} className="part" data-from={from} data-count={count}>
                   <span className="base">{part.text}</span>
                   {showFurigana && <rt>{part.ruby ?? '\u00a0'}</rt>}
@@ -103,6 +107,7 @@ export function Lyric({ onEdit }: { onEdit: () => void }) {
             </span>
           )) : cue.text}
           <IconButton className="lyric-edit" label="Edit this line" keys="E" onClick={onEdit}><PencilLine size={18} /></IconButton>
+          {hideText && isStill(phase) && <IconButton className="lyric-edit" label="Hide this line again" onClick={() => c.hideAgain(cue.id)}><EyeOff size={18} /></IconButton>}
         </p>
       ) : (
         <p className="lyric-line lyric-untitled">Phrase {index + 1}<button type="button" className="btn btn-plain" onClick={onEdit}>Write down what you hear</button></p>

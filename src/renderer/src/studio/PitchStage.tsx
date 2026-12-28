@@ -11,6 +11,7 @@ import type { Hit } from './stage'
 import { WordGraph, useYours } from './WordGraph'
 import type { TakesShown } from './WordGraph'
 import { PickBar, isStill, useWholeLine } from './WordPick'
+import { useHidden } from './ByEar'
 
 export type StageView = 'curve' | 'words'
 
@@ -75,7 +76,8 @@ export function PitchStage({ view, setView, fixed }: { view: StageView; setView:
   const pick = useStudio((s) => s.pick)
   const still = isStill(phase)
   // While you listen and speak the curve is on: it draws your voice live.
-  const graph = view === 'words' && still && !!whole?.text && whole.kana.length > 0
+  const hidden = useHidden()
+  const graph = view === 'words' && still && !hidden && !!whole?.text && whole.kana.length > 0
   const curve = useRef(!graph)
   curve.current = !graph
   const [shown, setShown] = useLocal<TakesShown>('yokuyo.takesShown', 'last')
@@ -144,7 +146,7 @@ export function PitchStage({ view, setView, fixed }: { view: StageView; setView:
   const graded = phase === 'result' && take && !take.result.problem ? take.result.morae : null
   const picked = mora !== null ? hits.list.find((h) => h.index === mora) : undefined
   const label = shownLine
-    ? `Pitch of the original voice for “${shownLine.cue.text || 'this phrase'}”${graded ? `, with your take on top. ${graded.filter((m) => m.verdict === 'great' || m.verdict === 'ok').length} of ${graded.filter((m) => m.verdict !== 'unscored').length} kana are close.` : ''}`
+    ? `Pitch of the original voice for ${hidden ? 'the hidden line' : `“${shownLine.cue.text || 'this phrase'}”`}${graded ? `, with your take on top. ${graded.filter((m) => m.verdict === 'great' || m.verdict === 'ok').length} of ${graded.filter((m) => m.verdict !== 'unscored').length} kana are close.` : ''}`
     : 'Pitch stage'
 
   return (
@@ -172,7 +174,7 @@ export function PitchStage({ view, setView, fixed }: { view: StageView; setView:
               <span>Wear headphones for this. Otherwise the microphone hears the original too, and you would be graded on it.</span>
               <Button variant="plain" onClick={() => setKnowsHeadphones(true)}>Got it</Button>
             </div>
-          ) : !knowsWords && !pick && !hearing && phase === 'idle' && !!whole?.text && (
+          ) : !knowsWords && !pick && !hearing && !hidden && phase === 'idle' && !!whole?.text && (
             <div className="stage-tip">
               <span>Click a word to hear it or practise just that part.</span>
               <Button variant="plain" onClick={() => setKnowsWords(true)}>Got it</Button>
@@ -189,7 +191,7 @@ export function PitchStage({ view, setView, fixed }: { view: StageView; setView:
             ) : graded && <Segmented label="Timing of your curve" value={timing} onChange={(v) => c.setTiming(v)} options={[
               { value: 'aligned', label: 'Lined up', tip: 'Your curve moved so each kana sits under the original' },
               { value: 'raw', label: 'As spoken', tip: 'Your curve with your own timing' }]} />}
-            {!fixed && <Segmented label="View" value={view} onChange={setView} options={[
+            {!fixed && !hidden && <Segmented label="View" value={view} onChange={setView} options={[
               { value: 'curve', label: 'Curve', tip: 'The melody as it flows' },
               { value: 'words', label: 'By word', tip: 'The height of each kana, word by word' }]} />}
           </div>

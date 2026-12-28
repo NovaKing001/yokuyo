@@ -349,6 +349,7 @@ export class StageRenderer {
     const { ctx, colors, w } = this
     const morae = line.kana
     if (!morae.length) return
+    const secret = this.c.hidden(line.cue)
     const { widths, xs } = this.places(line, x, font, bounds)
     const heights = line.voiced ? line.heights : moraHeights([], line.timings)
     const perSec = x(1) - x(0)
@@ -381,12 +382,18 @@ export class StageRenderer {
       ctx.strokeStyle = colors.ground
       ctx.lineWidth = Math.max(4, font * 0.2)
       ctx.globalAlpha = 1
-      ctx.strokeText(morae[i], cx, base)
+      if (!secret) ctx.strokeText(morae[i], cx, base)
       ctx.fillStyle = verdict === 'great' ? colors.goldText
         : verdict === 'high' || verdict === 'low' || verdict === 'early' || verdict === 'late' ? colors.voiceText
           : verdict === 'missed' || verdict === 'unscored' ? colors.muted
             : passed ? colors.text : colors.muted
-      ctx.fillText(morae[i], cx, base)
+      if (!secret) ctx.fillText(morae[i], cx, base)
+      else {
+        // By ear: a dot for each kana, which gives the rhythm away but not the words.
+        ctx.beginPath()
+        ctx.arc(cx, base - font * 0.3, clamp(size * 0.11, 3, 6), 0, Math.PI * 2)
+        ctx.fill()
+      }
       if (verdict && (shown || mark?.final)) this.mark(verdict, cx, base - font * 1.12, font)
       if (this.c.s.mora === i && hits) {
         ctx.strokeStyle = colors.text
@@ -396,7 +403,7 @@ export class StageRenderer {
         ctx.lineTo(cx + widths[i] / 2, base + font * 0.16)
         ctx.stroke()
       }
-      if (hits) this.hits.push({ index: i, x: cx - Math.max(12, widths[i] / 2), y: base - font * 1.4, w: Math.max(24, widths[i]), h: font * 1.75 + ribbon })
+      if (hits && !secret) this.hits.push({ index: i, x: cx - Math.max(12, widths[i] / 2), y: base - font * 1.4, w: Math.max(24, widths[i]), h: font * 1.75 + ribbon })
     }
   }
 

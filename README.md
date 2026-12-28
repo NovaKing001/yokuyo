@@ -125,6 +125,14 @@ Type a sentence, and a synthetic voice (VOICEVOX Nemo, downloaded once, 109 MB) 
 You see the accents it will use and can move them, then practise the sentence like any other line.
 The voice can guess an accent or a reading wrong. Linux on Intel or AMD only.
 
+## Practise by ear
+
+Press H or **By ear** and the text of every line disappears, with only its melody and a dot for each kana left.
+Listen, say the line, and then the text appears with the words you missed underlined. Click one to hear it in the
+original and in your recording. In Speak along the text appears at the end of the round. With a Whisper model,
+Yokuyo goes by what Whisper heard. Without one, it marks only the words that your recording has no sound for, and
+you compare the rest yourself. None of this changes the score.
+
 ## Whisper
 
 Optional: download a model in Settings, and Whisper listens to Japanese on your own computer. It can

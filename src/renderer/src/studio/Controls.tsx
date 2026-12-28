@@ -10,6 +10,7 @@ import { pickCount } from '@/lib/wordgraph'
 import { sameRange } from '@/lib/words'
 import { useApp } from '@/store/app'
 import { useController, useStudio } from './context'
+import { ByEarSwitch, ByEarToggle } from './ByEar'
 import { useWholeLine } from './WordPick'
 
 export const RATES = [0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1, 1.1, 1.25]
@@ -56,6 +57,7 @@ export function ModeSwitch() {
       <Segmented label="How to practise" value={mode} options={(['shadow', 'karaoke'] as const).map((m) => ({ value: m, label: MODES[m][0] }))}
         onChange={(m) => { c.cancel(); c.store.setState({ take: null, phase: 'idle' }); c.live = []; void set({ mode: m }) }} />
       <p>{MODES[mode][1]}</p>
+      <ByEarToggle />
     </div>
   )
 }
@@ -107,6 +109,7 @@ export function ViewMenu() {
           <Switch label="IPA" hint="Phonetic script: how each sound is really said" checked={s.showIpa} onChange={(v) => set({ showIpa: v })} />
           <Switch label="Translation" checked={s.showTranslation} onChange={(v) => set({ showTranslation: v })} />
           <Switch label="Correct my pitch too" hint="After your own voice you hear it again with the original’s pitch, so you can tell what was off" checked={s.correctPitch} onChange={(v) => set({ correctPitch: v })} />
+          <ByEarSwitch />
           {s.mode === 'shadow' ? (
             <>
               <Select label="Play the original" value={String(s.repeatOriginal)} onChange={(v) => set({ repeatOriginal: +v })}

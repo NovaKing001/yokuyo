@@ -221,6 +221,8 @@ export interface Settings {
   /** auto: an octave lower or higher when the speaker's voice is far from the learner's; exact: always their real height */
   emulateHeight: EmulateHeight
   mode: PracticeMode
+  /** practise by ear: a line's text stays hidden until it has been said */
+  hideText: boolean
   playbackRate: number
   /** loudness of the original everywhere, 0..1 */
   volume: number
