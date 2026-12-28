@@ -2,6 +2,8 @@
 
 ## Dictionary
 
+![The dictionary, open at 桜](images/dictionary.png)
+
 Look up a word in kanji, kana, romaji or English, and see its Tokyo pitch pattern, how it is said and what it means. About 124,000 words are in it, and it works offline. You hear a real recording where there is one, or the [synthetic voice](lessons.md#say-anything).
 
 In a video, pick a word in the subtitles and press W. Its entry opens, together with how the pitch moves in that very line.

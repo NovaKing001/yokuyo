@@ -1,5 +1,7 @@
 # Watching
 
+![Watching a video, with a word looked up in the pop-up dictionary](images/watch.png)
+
 ## Watch
 
 Press **Watch** beside a video for a big picture with the subtitles over it. Go line by line, hear a line again, stop after each line, or skip the parts where nobody speaks. No pitch is measured while you watch, so it needs less memory than Practice.

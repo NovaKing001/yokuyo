@@ -1,5 +1,7 @@
 # Practice
 
+![A graded take, with the score at the right and your pitch over the original](images/practice.png)
+
 ## Three ways to practice
 
 - **Listen, then repeat**: the line plays, then you say it on your own.
@@ -9,6 +11,8 @@
 Click a word to hear it, and Shift+click or drag for more, then press R to practice only that part. **By word** (G) shows one dot per kana for the original and for you.
 
 ## Loop
+
+![A line loops, and the learner's pitch fits better in the second round](images/loop.webp)
 
 A loop runs 20 times, for some minutes, or until you stop it. The round before stays in a paler color. The button beside **Loop this line** has more:
 

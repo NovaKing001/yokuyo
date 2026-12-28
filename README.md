@@ -16,7 +16,8 @@
 </p>
 
 Bring in a video or audio file, from YouTube or your own folders. Pick a line, say it, and see your pitch drawn over the
-original. Everything is measured on your own computer.
+original. Your voice
+[stays on your computer](docs/your-data.md#privacy).
 
 <p align="center">
   <img src="docs/images/loop.webp" alt="A line loops while the learner speaks. Their pitch is drawn in pink over the green pitch of the original, and in the second round it fits much better." width="100%">
@@ -76,7 +77,7 @@ For 64-bit Linux on Intel or AMD. There is no ready-made Windows or Mac version 
    ```
 
 With several versions in that folder, type the whole name of the one you want. If it stops with an error about FUSE, add `--appimage-extract-and-run` to the end of the second line. For anything else, see
-[Troubleshooting](docs/troubleshooting.md).
+[Yokuyo doesn't start](docs/troubleshooting.md#yokuyo-doesnt-start).
 
 > [!NOTE]
 > This page describes version 1.10.1. If the newest file in Releases is older, some of it isn't in there yet: Loop, the
@@ -126,8 +127,7 @@ npm start
 ## Help and bugs
 
 Look in [Troubleshooting](docs/troubleshooting.md) first. If that doesn't help,
-[open an issue](https://github.com/NovaKing001/yokuyo/issues) with your Yokuyo version, your Linux distribution, and what
-you did before it went wrong.
+[open an issue](https://github.com/NovaKing001/yokuyo/issues). [What to put in it](docs/troubleshooting.md#reporting-a-problem)
 
 ## License
 

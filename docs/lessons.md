@@ -23,6 +23,8 @@ Neither has been measured on learners.
 
 ## Sounds
 
+![The page for the sound う](images/sound.png)
+
 The second tab of Lessons shows where the tongue goes, how a sound differs from the nearest English one, and real words to compare with. The signs are IPA, an alphabet for sounds. To see them under subtitles too, turn on **IPA** in **Settings, Look**.
 
 - **Vowels**: hold one, and a dot shows where it lies on the vowel chart.
