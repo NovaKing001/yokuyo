@@ -1,7 +1,7 @@
 .page-lead { max-width: 44rem; margin-top: 0.5rem; }
 .credits { max-width: 60rem; margin-top: 2.5rem; font-size: var(--size-1); }
 
-.lesson-list { max-width: 66rem; margin-top: 1.75rem; border-bottom: 1px solid var(--line); }
+.lesson-list { margin-top: 1.75rem; border-bottom: 1px solid var(--line); }
 .lesson-open { display: grid; grid-template-columns: minmax(0, 1fr) 11rem 10rem auto; align-items: center; gap: 1.75rem; width: 100%; min-height: 5.2rem; padding: 0.75rem 0.5rem; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; }
 .lesson-open:hover strong { text-decoration: underline; text-decoration-color: var(--original); text-decoration-thickness: 2px; text-underline-offset: 0.3em; }
 .lesson-open > svg { color: var(--muted); }
@@ -27,7 +27,7 @@
 .say-link .btn-soft:hover:not(:disabled) { background: var(--ground); }
 
 .round { display: flex; flex-direction: column; }
-.page.round > * { width: 100%; margin-inline: auto; }
+.page.round > * { flex: none; width: 100%; margin-inline: auto; }
 .round-word kbd { opacity: 0.7; }
 .round-head { display: flex; align-items: center; gap: 0.75rem; max-width: 66rem; }
 .round-head h1 { flex: 1; font-size: 1.3rem; }
@@ -43,7 +43,7 @@
 .round-prompt { display: flex; align-items: center; gap: 0.5rem; min-height: 2rem; font-size: var(--size-3); font-weight: 700; }
 .choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem; }
 .choice { position: relative; display: grid; grid-template-rows: 1fr auto auto; justify-items: center; align-items: end; gap: 0.5rem; min-width: 13rem; padding: 1.6rem 1.25rem 0.9rem; border: 2px solid var(--control); border-radius: var(--round-m); background: none; }
-.choice:hover:not(:disabled) { background: var(--raised); border-color: var(--text); }
+.choice:not(.is-right, .is-wrong, .is-rest):hover:not(:disabled) { background: var(--raised); border-color: var(--text); }
 .choice > kbd { position: absolute; top: 0.6rem; left: 0.6rem; color: var(--muted); }
 .choice-word { display: grid; justify-items: center; max-width: 13rem; line-height: 1.3; }
 .choice-word strong { font-size: var(--size-5); font-weight: 700; }
@@ -52,6 +52,7 @@
 .choice.is-right { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 14%, transparent); }
 .choice.is-wrong { border-color: var(--voice); }
 .choice.is-rest { border-color: var(--line); }
+.choice:is(.is-wrong, .is-rest):hover { background: var(--raised); }
 .pattern { display: block; overflow: visible; }
 .pattern polyline { fill: none; stroke: var(--pat, var(--original)); stroke-width: 3; }
 .pattern circle { fill: var(--pat, var(--original)); }
@@ -96,4 +97,19 @@
 .said-list strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .said-list li > button:first-child:hover strong { text-decoration: underline; text-underline-offset: 0.3em; }
 .said-list .quiet { font-size: var(--size-2); }
+/* The answer fits under the choices in a low window. */
+@media (max-height: 760px) {
+  .big-play { width: 4.75rem; height: 4.75rem; }
+  .page > .round-ask { gap: 0.6rem; margin-top: 0; }
+  .choice { padding-top: 0.9rem; }
+  .choice-word strong { font-size: 1.8rem; }
+  .page > .round-answer { min-height: 0; height: 10.5rem; margin-top: 1rem; }
+  .measured svg { height: 100%; }
+}
+/* What you typed before stands beside the page's own field when there is room. */
+@media (min-width: 1181px) {
+  .say-page:has(.say-form):has(.said-list) { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); column-gap: 3.5rem; align-content: start; align-items: start; }
+  .say-page:has(.say-form):has(.said-list) > :is(h1, .page-lead, .credits) { grid-column: 1 / -1; }
+  .say-page:has(.say-form) > section:has(.said-list) { margin-top: 1.5rem; }
+}
 @media (max-width: 1000px) { .lesson-open { grid-template-columns: minmax(0, 1fr) 10rem 8rem auto; gap: 1rem; } }

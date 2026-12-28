@@ -39,11 +39,13 @@
   --size-4: 1.5rem;
   --size-5: 2.125rem;
   --size-6: 4.25rem;
+  --page: 75rem;          /* the column that every page and the navigation share */
   --round-s: 8px;
   --round-m: 14px;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
-:root[data-theme='light'] {
+/* :where keeps this as weak as :root, so that colours from Custom CSS win in the light theme too. */
+:root:where([data-theme='light']) {
   color-scheme: light;
   --ground: #eef3ee;
   --raised: #fafcf8;

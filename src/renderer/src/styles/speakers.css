@@ -1,7 +1,8 @@
 /* Emulating a voice, and the speakers the learner follows. */
 .emulate-btn { max-width: 14rem; border-width: 1.5px; }
 .emulate-btn span { overflow: hidden; text-overflow: ellipsis; }
-.emulate-btn.is-on { background: var(--original); color: #10302a; }
+.studio-bar .emulate-btn.is-on { border-color: color-mix(in srgb, var(--original) 55%, transparent); background: color-mix(in srgb, var(--original) 16%, transparent); color: var(--original-text); }
+.studio-bar .emulate-btn.is-on:hover { background: color-mix(in srgb, var(--original) 26%, transparent); }
 .emulate-btn.is-on:hover { text-decoration: none; }
 .who { display: grid; gap: 0.75rem; padding-top: 0.9rem; border-top: 1px solid var(--line); }
 .who p { display: grid; line-height: 1.5; }
@@ -30,7 +31,7 @@
 .speaker-score span { display: grid; line-height: 1.45; }
 .speaker-score small { color: var(--muted); }
 .speaker-score .is-better { color: var(--gold-text); font-weight: 700; }
-.height-scale { display: block; width: 100%; height: auto; }
+.height-scale { display: block; width: 100%; max-width: 36rem; height: auto; }
 .height-scale .is-theirs { fill: var(--original); opacity: 0.55; }
 .height-scale .is-aim { fill: none; stroke: var(--original); stroke-width: 2; stroke-dasharray: 5 4; }
 .height-scale .is-usual { stroke: var(--text); stroke-width: 3; stroke-linecap: round; }
@@ -49,7 +50,7 @@
 .speaker-pick .check > span { display: grid; min-width: 0; line-height: 1.4; }
 .speaker-pick .check small { margin-left: 0; }
 .new-speaker { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; align-items: end; gap: 1rem; margin-top: 1rem; }
-@media (max-width: 1050px) { .speaker-body { grid-template-columns: 1fr; gap: 1.5rem; } .top-nav { gap: 1.25rem; padding-inline: 1.5rem; } .top-nav nav button { padding-inline: 0.75rem; } }
+@media (max-width: 1050px) { .speaker-body { grid-template-columns: 1fr; gap: 1.5rem; } }
 /* In the result the three stand side by side, so that the notes keep their room. */
 .voice-match .voice-parts { grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 0.75rem; }
 .voice-match .voice-parts li { display: grid; gap: 0; line-height: 1.35; }

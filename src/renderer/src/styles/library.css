@@ -1,5 +1,4 @@
-.library { flex: 1; min-height: 0; overflow: auto; padding: 1.5rem 2.5rem 4rem; }
-.library > section { max-width: 76rem; }
+.library { flex: 1; min-height: 0; overflow: auto; padding: 1.5rem var(--side) 4rem; }
 .library > section + section { margin-top: 2.5rem; }
 .intake h1 { margin-bottom: 1rem; }
 .intake-row { display: flex; gap: 0.75rem; align-items: center; }
@@ -77,12 +76,9 @@ summary { cursor: pointer; width: fit-content; color: var(--original-text); font
 .sub-badge { display: flex; align-items: center; gap: 0.35rem; color: var(--original-text); font-size: var(--size-2); white-space: nowrap; }
 .sub-badge svg { color: inherit; }
 @media (max-width: 1180px) {
-  .library { padding-inline: 1.75rem; }
-  .top-nav { padding-inline: 1.75rem; }
   .link-thumb { width: 12rem; }
   .job { grid-template-columns: minmax(0, 1fr) 9rem auto; }
 }
 @media (min-width: 2100px) {
-  .library > .shelf { max-width: none; }
   .shelf-list { display: grid; grid-template-columns: 1fr 1fr; column-gap: 4rem; }
 }

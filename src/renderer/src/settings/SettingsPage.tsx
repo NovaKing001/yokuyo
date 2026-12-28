@@ -248,11 +248,11 @@ export function SettingsPage({ section }: { section?: string }) {
   }, [])
   return (
     <main className="page settings-page" ref={page}>
+      <h1>Settings</h1>
       <nav aria-label="Settings sections" className="settings-nav">
         {SECTIONS.map(([id, name]) => <button key={id} type="button" aria-current={current === id || undefined} onClick={() => { document.getElementById(`set-${id}`)?.scrollIntoView(); setCurrent(id) }}>{name}</button>)}
       </nav>
       <div className="settings-main">
-        <h1>Settings</h1>
         <Microphone /><Grading /><Practice /><Look /><WhisperSettings Section={Section} /><Voice /><Downloads /><Anki /><CustomCss />
       </div>
     </main>

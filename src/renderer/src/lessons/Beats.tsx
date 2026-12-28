@@ -30,7 +30,7 @@ export function Beats({ rows: given, extra, kind }: { rows: BeatRow[]; extra: nu
               return (
                 <g key={i}>
                   <rect className={r.long && i === extra ? 'is-extra' : ''} x={at + 1.5} y={y} width={Math.max(3, w - 3)} height={ROW - 14} rx={7} />
-                  <text x={at + w / 2} y={y + 29} textAnchor="middle" lang="ja">{k}</text>
+                  <text x={at + w / 2} y={y + 29} textAnchor="middle" lang="ja" style={{ fontSize: Math.max(9, Math.min(19, (w - 4) / Math.max(1, k.length * 0.85))) }}>{k}</text>
                 </g>
               )
             })}

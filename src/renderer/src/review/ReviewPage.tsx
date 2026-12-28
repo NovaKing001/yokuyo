@@ -31,12 +31,13 @@ export function ReviewPage() {
   }, [log, words])
 
   if (session) return <Session key={session.n} list={session.list} onClose={close} />
-  if (!ready) return <main className="page" aria-busy="true"><h1>Review</h1></main>
+  const lead = <p className="page-lead">The words you scored lowest on come back here over the next days, a little later each time you say them well. So do words you save from the dictionary.</p>
+  if (!ready) return <main className="page review-page" aria-busy="true"><h1>Review</h1>{lead}<p className="quiet review-counts" role="status">Looking through your takes</p></main>
   const sample = items.find((i) => i.source.type === 'sample') ?? items[0]
   return (
     <main className="page review-page">
       <h1>Review</h1>
-      <p className="page-lead">The words you scored lowest on come back here over the next days, a little later each time you say them well. So do words you save from the dictionary.</p>
+      {lead}
       {list.length > 0 ? (
         <>
           <div className="review-start">

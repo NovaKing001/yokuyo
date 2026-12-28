@@ -103,11 +103,13 @@ export function ViewMenu() {
     <Popover label="Show and hide" button={<Eye size={19} aria-hidden />} className="icon-btn" align="end">
       {() => (
         <div className="menu-form">
+          <h3>With the line</h3>
           <Switch label="Furigana" checked={s.showFurigana} onChange={(v) => set({ showFurigana: v })} />
           <Switch label="Dictionary accent" hint="A line over the high kana, with a hook where the pitch drops, in the colour of its pattern" checked={s.showAccent} onChange={(v) => set({ showAccent: v })} />
           <Switch label="Romaji" checked={s.showRomaji} onChange={(v) => set({ showRomaji: v })} />
           <Switch label="IPA" hint="Phonetic script: how each sound is really said" checked={s.showIpa} onChange={(v) => set({ showIpa: v })} />
           <Switch label="Translation" checked={s.showTranslation} onChange={(v) => set({ showTranslation: v })} />
+          <h3>While you practise</h3>
           <Switch label="Correct my pitch too" hint="After your own voice you hear it again with the original’s pitch, so you can tell what was off" checked={s.correctPitch} onChange={(v) => set({ correctPitch: v })} />
           <ByEarSwitch />
           {s.mode === 'shadow' ? (
