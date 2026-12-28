@@ -306,7 +306,7 @@ export class Library {
       .filter((c) => c.end > c.start)
   }
 
-  async addTracks(id: string, subs: NewSubtitle[], replaceAuto = false): Promise<MediaItem> {
+  async addTracks(id: string, subs: NewSubtitle[], replaceAuto = false, toPhrase = false): Promise<MediaItem> {
     const e = this.entry(id)
     if (replaceAuto) for (const s of subs) {
       // fetching the same YouTube track again refreshes it
@@ -317,14 +317,15 @@ export class Library {
       subs = subs.filter((x) => x !== s)
     }
     await this.putTracks(e.dir, e.item, subs)
+    if (toPhrase) for (const t of e.item.subtitles.slice(-subs.length)) t.toPhrase = true
     await this.saveItem(e)
     this.changed()
     return this.view(e)
   }
 
   /** Subtitles made by the app itself get a track of their own; nothing that is there is replaced. */
-  async addWritten(id: string, label: string, cues: Cue[]): Promise<{ item: MediaItem; trackId: string }> {
-    const item = await this.addTracks(id, [{ label, lang: 'ja', origin: 'whisper', cues }])
+  async addWritten(id: string, label: string, cues: Cue[], toPhrase = false): Promise<{ item: MediaItem; trackId: string }> {
+    const item = await this.addTracks(id, [{ label, lang: 'ja', origin: 'whisper', cues }], false, toPhrase)
     return { item, trackId: item.subtitles.at(-1)!.id }
   }
 
@@ -344,6 +345,7 @@ export class Library {
     if (track) {
       track.label = label.trim() || track.label
       track.lang = lang || track.lang
+      track.toPhrase = undefined
       track.offsetMs = 0 // the times that come in are what was on screen, offset included
     } else {
       track = { id: randomUUID().slice(0, 8), label: this.freeLabel(e.item, label), lang: lang || 'und', origin: 'generated', offsetMs: 0 }
@@ -397,7 +399,7 @@ export class Library {
   async restoreTrack(id: string, trackId: string): Promise<MediaItem> {
     const e = this.entry(id)
     const old = this.removed.get(trackId)
-    if (!old || old.media !== id) throw new UserError('These subtitles can’t be brought back any more.')
+    if (!old || old.media !== id) throw new UserError('These subtitles can’t be brought back anymore.')
     if (old.cues) await writeJson(join(e.dir, 'subtitles', `${trackId}.json`), old.cues)
     this.removed.delete(trackId)
     e.item.subtitles.splice(old.at, 0, old.track)

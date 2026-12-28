@@ -35,17 +35,17 @@ export function ByEarToggle() {
 /** Shared by the Studio menu and the Settings page. */
 export function ByEarSwitch() {
   const { settings: s, set } = useApp()
-  return <Switch label="Practise by ear" hint="Hides the text until you have said the line, then shows which words you missed" checked={s.hideText} onChange={(v) => set({ hideText: v })} />
+  return <Switch label="Practice by ear" hint="Hides the text until you have said the line, then shows which words you missed" checked={s.hideText} onChange={(v) => set({ hideText: v })} />
 }
 
 /** In place of the line while it is hidden. */
 export function HiddenLine({ cue }: { cue: Cue }) {
   const c = useController()
-  const speaking = useApp((s) => s.settings.mode === 'karaoke')
+  const mode = useApp((s) => s.settings.mode)
   return (
     <div className="lyric lyric-hidden">
-      <p className="lyric-line"><EyeOff size={24} aria-hidden />{speaking ? 'Speak along by ear' : 'Say what you hear'}</p>
-      <p className="lyric-translation">{speaking ? 'The text appears when you finish.' : 'The text appears once you have said it.'}<Button variant="plain" onClick={() => c.reveal(cue.id)}><Eye size={16} aria-hidden />Show it now</Button></p>
+      <p className="lyric-line"><EyeOff size={24} aria-hidden />{mode === 'karaoke' ? 'Speak along by ear' : 'Say what you hear'}</p>
+      <p className="lyric-translation">{mode === 'karaoke' ? 'The text appears when you finish.' : mode === 'loop' ? 'The text stays hidden while you loop.' : 'The text appears once you have said it.'}<Button variant="plain" onClick={() => c.reveal(cue.id)}><Eye size={16} aria-hidden />Show it now</Button></p>
     </div>
   )
 }

@@ -48,7 +48,7 @@ export function ProgressPage() {
       kana: weakKana(recent).slice(0, 8),
       patterns: weakPatterns(recent).slice(0, 4),
       recent: recent.length,
-      practised: [...lines].sort((a, b) => b.count - a.count || b.best - a.best).slice(0, 5),
+      practiced: [...lines].sort((a, b) => b.count - a.count || b.best - a.best).slice(0, 5),
       best: [...lines].sort((a, b) => b.best - a.best).slice(0, 5),
     }
   }, [takes])
@@ -71,7 +71,7 @@ export function ProgressPage() {
       <main className="page progress-empty">
         <h1>Progress</h1>
         <p>Grade your first line and this page starts to fill: your goal for the day, how your score moves, and which kana you tend to say too high or too low.</p>
-        {sample ? <Button variant="solid" onClick={() => go({ name: 'studio', mediaId: sample.id })}>Practise “{sample.title}”</Button> : <Button variant="solid" onClick={() => go({ name: 'library' })}>Add something to practise</Button>}
+        {sample ? <Button variant="solid" onClick={() => go({ name: 'studio', mediaId: sample.id })}>Practice “{sample.title}”</Button> : <Button variant="solid" onClick={() => go({ name: 'library' })}>Add something to practice</Button>}
       </main>
     )
   }
@@ -87,7 +87,7 @@ export function ProgressPage() {
           <h2 id="today">Today</h2>
           <p className="today-count"><b>{stats.today}</b> of {plural(goal, 'line')}</p>
           <Progress value={Math.min(1, stats.today / Math.max(1, goal))} label="Goal for today" />
-          <p className="quiet">{left ? `${plural(left, 'more line')} to reach your goal.` : 'You reached your goal for today.'} {stats.streak > 1 ? `You have practised ${stats.streak} days in a row.` : stats.streak === 1 ? 'Practise tomorrow too and a streak begins.' : ''}</p>
+          <p className="quiet">{left ? `${plural(left, 'more line')} to reach your goal.` : 'You reached your goal for today.'} {stats.streak > 1 ? `You have practiced ${stats.streak} days in a row.` : stats.streak === 1 ? 'Practice tomorrow too and a streak begins.' : ''}</p>
         </div>
         <div className="today-days"><h3>Lines per day</h3><GoalChart days={stats.twoWeeks} goal={goal} /></div>
       </section>
@@ -106,7 +106,7 @@ export function ProgressPage() {
         <h2 id="scores">Your score over time</h2>
         {stats.days.length >= 2 ? (
           <>
-            <p className="quiet">Average of all takes of whole lines on each day you practised, last {WINDOW} days.</p>
+            <p className="quiet">Average of all takes of whole lines on each day you practiced, last {WINDOW} days.</p>
             <ScoreChart days={stats.days} />
             <details className="chart-table"><summary>Show as a table</summary>
               <table><thead><tr><th>Day</th><th>Average</th><th>Takes</th><th>Lines</th></tr></thead>
@@ -131,7 +131,7 @@ export function ProgressPage() {
       </section>
 
       <section className="line-lists">
-        {([['Best lines', stats.best], ['Most practised', stats.practised]] as const).map(([name, list]) => (
+        {([['Best lines', stats.best], ['Most practiced', stats.practiced]] as const).map(([name, list]) => (
           <div key={name}>
             <h2>{name}</h2>
             <ol>{list.map((l) => (

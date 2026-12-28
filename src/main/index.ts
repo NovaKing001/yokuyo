@@ -91,7 +91,12 @@ async function start(): Promise<void> {
     programs('whisper'),
     at('models'), app.getPath('temp'), () => settings.get(), (url, init) => net.fetch(url, init), (p) => send('whisper:progress', p),
   )
-  const transcribe = async ({ mediaId, want, trackId }: Extract<JobSpec, { type: 'transcribe' }>, ctx: JobContext): Promise<JobOutcome> => {
+  const transcribe = async ({ mediaId, want, trackId, early }: Extract<JobSpec, { type: 'transcribe' }>, ctx: JobContext): Promise<JobOutcome> => {
+    if (early && !(await whisper.status()).active) {
+      ctx.update({ stage: 'installing-tools' })
+      await whisper.setUp(ctx.signal, (progress) => ctx.update({ progress }))
+      ctx.update({ stage: 'listening' })
+    }
     const model = await whisper.modelId()
     const wav = library.filePath(mediaId, ANALYSIS_FILE)
     if (!wav) throw new UserError('This item is no longer in the library.')
@@ -116,12 +121,23 @@ async function start(): Promise<void> {
     }
     const lines = linesFrom(heard)
     if (!lines.length) throw new UserError('Whisper heard no speech in this recording.')
-    const { trackId: made } = await library.addWritten(mediaId, 'Japanese (Whisper)', lines)
-    await library.update(mediaId, { activeSubtitleId: made })
+    const { trackId: made } = await library.addWritten(mediaId, 'Japanese (Whisper)', lines, settings.get().whisperPhrases)
+    // Subtitles that a person wrote are the better ones to practise with, unless Whisper's were asked for on the spot.
+    const now = library.get(mediaId)
+    const byPerson = now?.subtitles.some((t) => t.id === now.activeSubtitleId && t.origin === 'youtube' && t.lang.startsWith('ja'))
+    if (!early || !byPerson) await library.update(mediaId, { activeSubtitleId: made })
     return { mediaId }
   }
+  /** The recording is ready to practise at once; Whisper's work is a job of its own that can fail or be stopped without it. */
+  const download = async (request: DownloadRequest, ctx: JobContext): Promise<JobOutcome> => {
+    const done = await importer.download(request, ctx)
+    const item = library.get(done.mediaId)
+    const written = item?.subtitles.some((t) => t.origin === 'whisper') || jobs.busyWith(done.mediaId)
+    if (request.transcribe && item && !written) jobs.add({ type: 'transcribe', mediaId: item.id, want: 'subtitles', early: true }, item.title)
+    return done
+  }
   const anki = new Anki(() => settings.get().anki, library, ffmpeg, app.getPath('temp'))
-  const work = (spec: JobSpec, ctx: JobContext): Promise<JobOutcome> => (spec.type === 'download' ? importer.download(spec.request, ctx) : spec.type === 'transcribe' ? transcribe(spec, ctx) : importer.importLocal(spec.path, ctx))
+  const work = (spec: JobSpec, ctx: JobContext): Promise<JobOutcome> => (spec.type === 'download' ? download(spec.request, ctx) : spec.type === 'transcribe' ? transcribe(spec, ctx) : importer.importLocal(spec.path, ctx))
   const jobsChanged = throttled(100, () => send('jobs:change', jobs.list()))
   const jobs = new Jobs(at('jobs.json'), work, () => jobsChanged())
   await jobs.load()
@@ -161,7 +177,10 @@ async function start(): Promise<void> {
   const api: MainApi = {
     settings: {
       get: async () => settings.get(),
-      set: async (patch) => settings.set(patch),
+      set: async (patch) => {
+        if ('whisperGpu' in patch) whisper.retryGpu()
+        return settings.set(patch)
+      },
     },
     dialogs: {
       pickMedia: () =>
@@ -207,6 +226,7 @@ async function start(): Promise<void> {
         const request: DownloadRequest = {
           url: checkUrl(req.url), kind: req.kind === 'audio' ? 'audio' : 'video', title: req.title, maxHeight: req.maxHeight,
           subtitles: (req.subtitles ?? []).filter((s) => /^[\w.-]{1,64}$/.test(s.lang)).map((s) => ({ lang: s.lang, auto: !!s.auto })),
+          ...(req.transcribe ? { transcribe: true } : {}),
         }
         return jobs.add({ type: 'download', request }, req.title?.trim() || request.url)
       },
@@ -346,7 +366,7 @@ async function start(): Promise<void> {
   })
 
   const open = async (): Promise<void> => {
-    win = await createWindow(at('window.json'))
+    win = await createWindow(at('window.json'), settings.get().theme)
     win.on('closed', () => (win = undefined))
     await win.loadURL(DEV_URL ?? APP_URL)
   }

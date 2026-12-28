@@ -17,7 +17,7 @@ const results = (...v: MoraVerdict[]): MoraResult[] => v.map((verdict, index) =>
 const said = line(['駅', 'えき'], ['は', 'わ'], ['どこ', 'どこ'], ['です', 'です'], ['か', 'か'], ['。', ''])
 const fine = results(...Array<MoraVerdict>(8).fill('great'))
 
-describe('what was missed when practising by ear', () => {
+describe('what was missed when practicing by ear', () => {
   it('goes by what Whisper heard, whatever the grade says', () => {
     const heard = compareHeard(said, 'どこですか', line(['どこ', 'どこ'], ['です', 'です'], ['か', 'か']))
     expect([...missedWords(said, fine, heard)!]).toEqual([0, 1])
@@ -29,7 +29,7 @@ describe('what was missed when practising by ear', () => {
     expect([...missedWords(said, morae, { state: 'failed' })!]).toEqual([0])
     expect(missedWords(said, morae, { state: 'listening' })).toBeNull()
   })
-  it('joins neighbours into one gap', () => {
+  it('joins neighbors into one gap', () => {
     expect(gaps(said, new Set([0, 1, 4]))).toEqual([{ from: 0, to: 1 }, { from: 4, to: 4 }])
     expect(gaps(said, new Set())).toEqual([])
   })

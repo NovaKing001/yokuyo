@@ -1,8 +1,8 @@
 /*
- * Every colour in Yokuyo comes from here. Override any of these in Settings, Custom CSS.
+ * Every color in Yokuyo comes from here and from themes.css. Override any of these in Settings, Custom CSS.
  * The roles never change between themes: --original is the speaker, --voice is you, --gold is a match.
  */
-:root {
+:root, .theme-preview:where([data-theme='dark']) {
   color-scheme: dark;
   --ground: #16302f;      /* 鉄色, the wall of the room */
   --raised: #1e3d3b;
@@ -15,12 +15,14 @@
   --muted: #a9c2b8;
   --original: #9ccfb8;    /* 白緑 */
   --original-text: #9ccfb8;
+  --on-original: #10302a;
   --voice: #f78fa7;       /* 鴇色 */
   --voice-text: #f9a3b7;
   --voice-press: #ffabbe;
   --on-voice: #351019;
   --gold: #f2c14e;        /* 山吹 */
   --gold-text: #f2c14e;
+  --focus: #f2c14e;
   /* the four pitch patterns; none of them is the colour of the speaker, of you, or of a match */
   --heiban: #7db8ff;
   --atamadaka: #ff8a5c;
@@ -29,6 +31,7 @@
   --solid: #f1f4ec;
   --on-solid: #16302f;
   --error-text: #ffb3a3;
+  --tongue: #e27d8f;
   --veil: rgb(9 22 21 / 0.62);
   --lift: 0 12px 40px rgb(4 14 13 / 0.45);
 
@@ -45,7 +48,7 @@
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 /* :where keeps this as weak as :root, so that colours from Custom CSS win in the light theme too. */
-:root:where([data-theme='light']) {
+:root:where([data-theme='light']), .theme-preview:where([data-theme='light']) {
   color-scheme: light;
   --ground: #eef3ee;
   --raised: #fafcf8;
@@ -58,12 +61,14 @@
   --muted: #49645d;
   --original: #7db5a0;
   --original-text: #2b6f58;
+  --on-original: #10302a;
   --voice: #d0336b;
   --voice-text: #bd2459;
   --voice-press: #b3265a;
   --on-voice: #fffafb;
   --gold: #e3a51f;
   --gold-text: #875a00;
+  --focus: #a56f00;
   --heiban: #1d63c4;
   --atamadaka: #c2410c;
   --nakadaka: #7a3fd1;
@@ -71,6 +76,7 @@
   --solid: #1d3f3b;
   --on-solid: #f6faf5;
   --error-text: #a5301c;
+  --tongue: #e08a99;
   --veil: rgb(23 49 46 / 0.35);
   --lift: 0 12px 40px rgb(23 49 46 / 0.18);
 }

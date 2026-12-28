@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { EyeOff, PencilLine } from 'lucide-react'
+import { EyeOff, PencilLine, Scissors } from 'lucide-react'
 import type { TextToken } from '@shared/types'
 import { engine } from '@/lib/engine'
 import { lineIpa } from '@/lib/ipa'
@@ -27,7 +27,7 @@ export function wordGroups(tokens: TextToken[]): TextToken[][] {
 }
 
 /** The line in large type: furigana, dictionary accent, and a fill that follows the voice. */
-export function Lyric({ onEdit }: { onEdit: () => void }) {
+export function Lyric({ onEdit, onSplit }: { onEdit: () => void; onSplit: () => void }) {
   const c = useController()
   const { showFurigana, showRomaji, showIpa, showAccent, showTranslation, hideText } = useApp((s) => s.settings)
   const cue = useStudio((s) => s.cues[s.index])
@@ -46,7 +46,7 @@ export function Lyric({ onEdit }: { onEdit: () => void }) {
   const ipa = useMemo(() => (showIpa && text ? lineIpa(text) : ''), [showIpa, text])
 
   const words = useMemo(() => (showAccent && text ? wordPatterns(text) : []), [showAccent, text])
-  const colours = useMemo(() => (text ? moraPatterns(text, words) : []), [text, words])
+  const colors = useMemo(() => (text ? moraPatterns(text, words) : []), [text, words])
 
   useEffect(() => {
     let raf = 0
@@ -99,7 +99,7 @@ export function Lyric({ onEdit }: { onEdit: () => void }) {
                   {showFurigana && <rt>{part.ruby ?? '\u00a0'}</rt>}
                   {showAccent && (
                     <span className="accent" aria-hidden>
-                      {text.morae.slice(from, from + count).map((m, i) => <i key={i} className={`${m.high ? 'hi' : ''} ${m.dropAfter ? 'drop' : ''} ${colours[from + i] ? `pat-${colours[from + i]}` : ''}`} />)}
+                      {text.morae.slice(from, from + count).map((m, i) => <i key={i} className={`${m.high ? 'hi' : ''} ${m.dropAfter ? 'drop' : ''} ${colors[from + i] ? `pat-${colors[from + i]}` : ''}`} />)}
                     </span>
                   )}
                 </ruby>
@@ -107,6 +107,7 @@ export function Lyric({ onEdit }: { onEdit: () => void }) {
             </span>
           )) : cue.text}
           <IconButton className="lyric-edit" label="Edit this line" keys="E" onClick={onEdit}><PencilLine size={18} /></IconButton>
+          <IconButton className="lyric-edit" label="Split this line" keys="X" onClick={onSplit}><Scissors size={18} /></IconButton>
           {hideText && isStill(phase) && <IconButton className="lyric-edit" label="Hide this line again" onClick={() => c.hideAgain(cue.id)}><EyeOff size={18} /></IconButton>}
         </p>
       ) : (

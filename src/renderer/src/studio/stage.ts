@@ -15,7 +15,7 @@ const REVEAL_STEP = 48
 const SCROLL_DENSITY = 7.2
 
 /** One line at a time, also in Speak along: picked words are practised on their own there. */
-const ALONE: Phase[] = ['listen', 'ready', 'recording', 'scoring', 'result']
+const ALONE: Phase[] = ['listen', 'ready', 'recording', 'scoring', 'result', 'loop']
 
 const curveShift = new WeakMap<TakeView, number>()
 /** The grade's curves are centred on their own; this puts them back on the ribbon already on screen. */
@@ -157,8 +157,15 @@ export class StageRenderer {
     this.staff(top, bottom)
     this.needFonts(line.kana.join(''))
     this.ribbon(line, x, y, ribbon, head)
+    // The take from before the loop, pale behind the one that followed
+    if (yours.length && s.compare?.after === take) this.voice(voiceCurve(s.compare!.before, s.timing), x, y, 0.35)
     if (yours.length) this.voice(yours, x, y)
-    else if (this.c.live.length) this.liveVoice(line, x, y, s.phase === 'recording')
+    else {
+      const now = this.c.live[this.c.live.length - 1]?.t ?? -Infinity
+      const { ghost } = this.c
+      if (ghost?.cueId === cue.id && (s.playing || s.phase === 'loop')) this.voice(ghost.points.filter((p) => p.t > now + 0.12), x, y, 0.3)
+      if (this.c.live.length) this.liveVoice(line, x, y, s.phase === 'recording' || s.phase === 'loop' || s.playing)
+    }
     this.kana(line, x, y, fit.fontPx, ribbon, head, take, true, bounds)
     this.beats(line, x, head)
     if (head !== null) this.playhead(x(head), s.phase === 'recording' || !!take && (s.hearing === 'yours' || s.hearing === 'corrected'))
@@ -303,17 +310,18 @@ export class StageRenderer {
     ctx.globalAlpha = 1
   }
 
-  private voice(points: CurvePoint[], x: (t: number) => number, y: (st: number) => number) {
+  private voice(points: CurvePoint[], x: (t: number) => number, y: (st: number) => number, alpha = 1) {
     const { ctx, colors, h } = this
     const width = clamp(h * 0.011, 3, 5)
     this.trace(points, x, y, 0.06)
-    ctx.globalAlpha = 1
+    ctx.globalAlpha = alpha
     ctx.strokeStyle = colors.ground
     ctx.lineWidth = width + 3
     ctx.stroke()
     ctx.strokeStyle = colors.voice
     ctx.lineWidth = width
     ctx.stroke()
+    ctx.globalAlpha = 1
   }
 
   private liveVoice(line: LineData, x: (t: number) => number, y: (st: number) => number, tip: boolean) {
@@ -355,7 +363,7 @@ export class StageRenderer {
     const perSec = x(1) - x(0)
     const calm = reducedMotion()
     const since = performance.now() - this.c.revealAt
-    const live = take || !this.c.s.phase.startsWith('kara') && this.c.s.phase !== 'finishing' ? undefined : this.c.liveMarks(line.cue.id)
+    const live = take ? undefined : this.c.liveMarks(line.cue.id)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'alphabetic'
     ctx.lineJoin = 'round'

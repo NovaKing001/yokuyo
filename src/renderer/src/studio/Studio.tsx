@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Captions } from 'lucide-react'
 import { Button, Dialog, IconButton } from '@/components/ui'
 import { dialogOpen, isTyping, useLocal } from '@/lib/hooks'
@@ -19,10 +19,10 @@ import { isStill, letGo } from './WordPick'
 import { toggleByEar } from './ByEar'
 
 const KEYS: [string, string][] = [
-  ['Space', 'Play or pause'], ['R', 'Practise, stop, or try again'], ['←  →', 'Previous or next line'], ['N', 'Practise the next line'],
+  ['Space', 'Play or pause'], ['R', 'Practice or loop, stop, or try again'], ['←  →', 'Previous or next line'], ['N', 'Practice the next line'],
   ['A', 'Hear the original'], ['S', 'Hear yours'], ['C', 'Hear yours with the pitch corrected'], ['D', 'Hear both, back to back'],
   ['L', 'Loop this line or the picked words'], ['[  ]', 'Slower or faster'], ['↑  ↓', 'Original louder or quieter'], ['M', 'Mute the original'], ['T', 'Metronome on or off'], ['V', 'Emulate this voice, or the melody only'],
-  ['H', 'Practise by ear: hide or show the text'], ['W', 'Look up the picked words in the dictionary'], ['G', 'Curve, or word by word'], ['E', 'Edit this line'], ['F', 'Only the stage'], ['Esc', 'Stop, or let go of the picked words'], ['?', 'This list'],
+  ['H', 'Practice by ear: hide or show the text'], ['W', 'Look up the picked words in the dictionary'], ['G', 'Curve, or word by word'], ['E', 'Edit this line'], ['X', 'Split this line, or split off the picked words'], ['F', 'Only the stage'], ['Esc', 'Stop, or let go of the picked words'], ['?', 'This list'],
 ]
 
 function MediaError() {
@@ -67,13 +67,20 @@ function StudioView() {
   const [focus, setFocus] = useLocal('yokuyo.focus', false)
   const [split, setSplit] = useLocal('yokuyo.split', 0.36)
   const [view, setView] = useLocal<StageView>('yokuyo.stageView', 'curve')
-  const [sheet, setSheet] = useState<'subs' | 'edit' | 'keys' | null>(null)
+  const [sheet, setSheet] = useState<'subs' | 'edit' | 'split' | 'keys' | null>(null)
   const body = useRef<HTMLDivElement>(null)
+  const openLine = useCallback((how: 'edit' | 'split') => {
+    const cue = c.s.cues[c.s.index]
+    if (!cue) return
+    c.cancel()
+    c.reveal(cue.id)
+    setSheet(how)
+  }, [c])
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (isTyping(e.target) || dialogOpen() || e.ctrlKey || e.metaKey || e.altKey) return
-      if (e.key === 'Escape') return void (c.s.pick && isStill(c.s.phase) ? letGo(c) : c.cancel())
+      if (e.key === 'Escape') return void (c.s.phase === 'loop' ? c.stopLoop() : c.s.pick && isStill(c.s.phase) ? letGo(c) : c.cancel())
       // Let a focused button or option do its own thing with Space and arrows.
       const el = e.target as HTMLElement
       if (e.key === ' ' && el.matches?.('button, summary, input') && el.matches(':focus-visible')) return
@@ -88,7 +95,7 @@ function StudioView() {
         m: toggleMute, t: () => { const { settings: s, set } = useApp.getState(); void set({ metronome: !s.metronome }) }, v: toggleVoice, g: () => setView(view === 'words' ? 'curve' : 'words'),
         a: () => void c.hear('original'), s: () => void c.hear('yours'), c: () => void c.hear('corrected'), d: () => void c.hear('both'),
         h: toggleByEar, w: () => c.lookUp(), l: () => c.toggleLoop(), '[': () => stepRate(-1), ']': () => stepRate(1),
-        e: () => { if (c.s.cues.length) { c.cancel(); c.reveal(c.s.cues[c.s.index].id); setSheet('edit') } }, f: () => setFocus(!focus), '?': () => setSheet('keys'),
+        e: () => openLine('edit'), x: () => openLine('split'), f: () => setFocus(!focus), '?': () => setSheet('keys'),
       }
       const f = act[e.key.length === 1 ? e.key.toLowerCase() : e.key]
       if (!f || (e.repeat && !e.key.startsWith('Arrow'))) return
@@ -97,7 +104,7 @@ function StudioView() {
     }
     addEventListener('keydown', down)
     return () => removeEventListener('keydown', down)
-  }, [c, focus, setFocus, view, setView])
+  }, [c, focus, setFocus, view, setView, openLine])
 
   if (loadError) {
     return <main className="crash"><h1>This can’t be opened</h1><p>{loadError}</p><Button variant="solid" onClick={() => go({ name: 'library' })}>Go to the library</Button></main>
@@ -142,8 +149,8 @@ function StudioView() {
             }} />
         )}
         <section className={`studio-stage ${panel ? 'has-panel' : ''}`} aria-label="Stage">
-          <div className="stage-head"><Lyric onEdit={() => { c.cancel(); setSheet('edit') }} /><ModeSwitch /></div>
-          <PitchStage view={view} setView={setView} />
+          <div className="stage-head"><Lyric onEdit={() => openLine('edit')} onSplit={() => openLine('split')} /><ModeSwitch /></div>
+          <PitchStage view={view} setView={setView} onSplit={() => openLine('split')} />
           {panel}
         </section>
       </div>
@@ -151,7 +158,7 @@ function StudioView() {
       <Transport />
       {looking && <WordDialog mediaId={item.id} {...looking} onClose={() => c.lookUp(false)} />}
       {sheet === 'subs' && <SubtitlesDialog onClose={() => setSheet(null)} />}
-      {sheet === 'edit' && <LineEditor onClose={() => setSheet(null)} />}
+      {(sheet === 'edit' || sheet === 'split') && <LineEditor split={sheet === 'split'} onClose={() => setSheet(null)} />}
       {sheet === 'keys' && (
         <Dialog title="Keyboard shortcuts" onClose={() => setSheet(null)} className="dialog-small">
           <dl className="keys">{KEYS.map(([k, what]) => <div key={k}><dt>{k.split('  ').map((x) => <kbd key={x}>{x}</kbd>)}</dt><dd>{what}</dd></div>)}</dl>

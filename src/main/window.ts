@@ -1,5 +1,7 @@
-import { BrowserWindow, Menu, app, screen, session, shell, type MenuItemConstructorOptions, type Rectangle, type WebContents } from 'electron'
+import { BrowserWindow, Menu, app, nativeTheme, screen, session, shell, type MenuItemConstructorOptions, type Rectangle, type WebContents } from 'electron'
 import { join } from 'node:path'
+import { themeFor } from '@shared/themes'
+import type { ThemeChoice } from '@shared/themes'
 import { APP_URL } from './protocols'
 import { UserError } from './errors'
 import { readJson, writeJson } from './store'
@@ -70,7 +72,7 @@ interface Saved { bounds?: Rectangle; maximized?: boolean }
 const visible = (r: Rectangle): boolean =>
   screen.getAllDisplays().some(({ workArea: a }) => r.x < a.x + a.width - 100 && r.x + r.width > a.x + 100 && r.y >= a.y - 20 && r.y < a.y + a.height - 80)
 
-export async function createWindow(stateFile: string): Promise<BrowserWindow> {
+export async function createWindow(stateFile: string, theme: ThemeChoice): Promise<BrowserWindow> {
   Menu.setApplicationMenu(menu())
   const saved = await readJson<Saved>(stateFile)
   const b = saved?.bounds
@@ -82,7 +84,7 @@ export async function createWindow(stateFile: string): Promise<BrowserWindow> {
     minWidth: 1024,
     minHeight: 680,
     show: false,
-    backgroundColor: '#16302F',
+    backgroundColor: themeFor(theme, !nativeTheme.shouldUseDarkColors).ground,
     autoHideMenuBar: true,
     title: 'Yokuyo',
     ...(process.platform === 'linux' ? { icon: join(app.getAppPath(), 'resources/icon.png') } : {}),

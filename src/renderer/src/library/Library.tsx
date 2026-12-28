@@ -88,7 +88,7 @@ export function Library() {
 
   return (
     <main className="library">
-      <section className="intake" aria-label="Add something to practise">
+      <section className="intake" aria-label="Add something to practice">
         <h1>Bring something to say</h1>
         <form className="intake-row" onSubmit={(e) => { e.preventDefault(); submit(field) }}>
           <div className="link-field">

@@ -1,17 +1,25 @@
-import type { Settings } from '@shared/types'
+import { isThemeChoice, themeFor } from '@shared/themes'
+import type { ThemeChoice } from '@shared/themes'
 
 const CSS_KEY = 'yokuyo.customCss'
+const THEME_KEY = 'yokuyo.theme'
 const listeners = new Set<() => void>()
 const media = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: light)') : null
-let choice: Settings['theme'] = 'system'
+let choice: ThemeChoice = 'system'
 
-export function applyTheme(theme: Settings['theme']) {
+export function applyTheme(theme: ThemeChoice) {
   choice = theme
-  const light = theme === 'light' || (theme === 'system' && !!media?.matches)
-  document.documentElement.dataset.theme = light ? 'light' : 'dark'
+  localStorage.setItem(THEME_KEY, theme)
+  document.documentElement.dataset.theme = themeFor(theme, !!media?.matches).id
   listeners.forEach((l) => l())
 }
 media?.addEventListener('change', () => applyTheme(choice))
+
+/** The theme of last time, so that the window does not start in other colors while the settings load. */
+export function applyLastTheme() {
+  const last = localStorage.getItem(THEME_KEY)
+  if (isThemeChoice(last)) applyTheme(last)
+}
 
 /** Fires when colours may have changed, so canvases can read their tokens again. */
 export function onThemeChange(cb: () => void): () => void {

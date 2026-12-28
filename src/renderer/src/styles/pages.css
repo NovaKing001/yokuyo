@@ -91,6 +91,8 @@ textarea.code { font-family: ui-monospace, 'JetBrains Mono', monospace; font-siz
 }
 
 .models { display: grid; gap: 0.9rem; }
+.notice { display: flex; gap: 0.7rem; padding: 0.75rem 0.9rem; border-radius: 0.8rem; background: var(--raised); line-height: 1.5; }
+.notice svg { flex: none; margin-top: 0.2rem; color: var(--gold-text); }
 .model-active { margin-left: 0.6rem; padding: 0.05rem 0.6rem; border-radius: 99px; background: var(--raised); color: var(--muted); font-size: var(--size-1); font-weight: 700; }
 
 .dictionaries { display: grid; }
@@ -102,3 +104,23 @@ textarea.code { font-family: ui-monospace, 'JetBrains Mono', monospace; font-siz
 .dictionaries details { grid-column: 1 / -1; font-size: var(--size-2); }
 .dictionaries summary { width: max-content; color: var(--muted); cursor: pointer; }
 .dictionary-about { max-height: 12rem; margin-top: 0.3rem; overflow: auto; overflow-wrap: anywhere; white-space: pre-line; }
+
+/* The theme cards. Each preview carries its own theme, so it shows that theme's real colors. */
+.themes { display: grid; gap: 0.9rem; }
+.themes small { color: var(--muted); }
+.theme-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.8rem; margin-top: 0.3rem; }
+.theme-card { position: relative; display: grid; gap: 0.3rem; cursor: pointer; font-size: var(--size-2); font-weight: 700; color: var(--muted); }
+.theme-card:hover, .theme-card:has(:checked) { color: var(--text); }
+.theme-card input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.theme-card input + span { position: relative; height: 4.2rem; border-radius: var(--round-s); overflow: hidden; box-shadow: 0 0 0 1.5px var(--line); }
+.theme-card:hover input + span { box-shadow: 0 0 0 1.5px var(--control); }
+.theme-card input:checked + span { box-shadow: 0 0 0 2px var(--ground), 0 0 0 5px var(--original-text); }
+.theme-card input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 6px; }
+.theme-preview { display: block; background: var(--stage); border-top: 0.85rem solid var(--ground); }
+.theme-preview svg { display: block; width: 100%; height: 100%; fill: none; stroke-linecap: round; }
+.theme-both .theme-preview { position: absolute; inset: 0; }
+.theme-both .theme-preview + .theme-preview { clip-path: polygon(58% 0, 100% 0, 100% 100%, 42% 100%); }
+.tp-hair { stroke: var(--hair); }
+.tp-original { stroke: var(--original); stroke-width: 11; opacity: 0.72; }
+.tp-voice { stroke: var(--voice); stroke-width: 3; }
+.tp-gold { fill: var(--gold); }

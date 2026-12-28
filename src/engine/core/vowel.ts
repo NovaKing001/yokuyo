@@ -60,6 +60,21 @@ export function resonances(x: Float32Array, rate: number): Resonance[] {
     .filter((f) => f.hz > 150 && f.hz < rate / 2 - 100).sort((p, q) => p.hz - q.hz)
 }
 
+/** Below this, the sound of the room and the microphone says more than the mouth does. */
+const BASS = 250
+/**
+ * Takes the bass out (second order Butterworth high-pass). Close or bass-heavy microphones lift the lowest part of the
+ * voice so much that it pulls F1 down, and え then reads as い and お as う. Voices recorded evenly measure the same with it.
+ */
+function withoutBass(x: Float32Array): Float32Array {
+  const w = (2 * Math.PI * BASS) / SR, c = Math.cos(w), al = Math.sin(w) * Math.SQRT1_2, n = 1 + al
+  const b = (1 + c) / 2 / n, a1 = (-2 * c) / n, a2 = (1 - al) / n, y = new Float32Array(x.length)
+  // Starts as if the first value had always been there, so that the cut itself makes no click.
+  let x1 = x[0] ?? 0, x2 = x1, y1 = 0, y2 = 0
+  for (let i = 0; i < x.length; i++) { const v = b * (x[i] - 2 * x1 + x2) - a1 * y1 - a2 * y2; x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v }
+  return y
+}
+
 export interface Formants { f1: number; f2: number; /** how much the two moved about in this stretch, in log units: small = a steady, clear vowel */ spread: number }
 const mid = (v: number[]) => { const s = [...v].sort((a, b) => a - b), n = s.length; return n ? (s[(n - 1) >> 1] + s[n >> 1]) / 2 : NaN }
 /** F1 and F2 of one moment among its resonances. */
@@ -73,7 +88,8 @@ function firstTwo(r: Resonance[]): [number, number] | null {
  * Formants of a stretch of a vowel, given 16 kHz samples. The ceiling whose formants keep still the best wins:
  * a wrong one makes them jump between neighbours.
  */
-export function formantsOf(x: Float32Array, step = 0.01): Formants | null {
+export function formantsOf(sound: Float32Array, step = 0.01): Formants | null {
+  const x = withoutBass(sound)
   let best: Formants | null = null, bestCost = Infinity
   for (const top of CEILINGS) {
     const rate = top * 2, y = new Resampler(SR, rate).push(x, true), w = Math.round(WINDOW * rate), f: [number, number][] = []

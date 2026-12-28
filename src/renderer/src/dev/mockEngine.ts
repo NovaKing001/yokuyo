@@ -157,7 +157,7 @@ export const mockEngine: EngineApi = {
       const at = line.length && t >= 0 ? line[0].t + t - lead : performance.now() / 1000
       const p = line.length && t >= 0 ? line.find((q) => q.t >= at) : undefined
       const on = p ? p.st !== null && at >= line[0].t : t < 0 && Math.sin(performance.now() / 600) > -0.3
-      const f: LivePitchFrame = { t, hz: on ? 128 * 2 ** (((p?.st ?? Math.sin(performance.now() / 500) * 4) + wobble(at)) / 12) : 0, confidence: on ? 0.9 : 0, rmsDb: on ? -22 + Math.random() * 6 : -66 }
+      const f: LivePitchFrame = { t, at: performance.now() / 1000, hz: on ? 128 * 2 ** (((p?.st ?? Math.sin(performance.now() / 500) * 4) + wobble(at)) / 12) : 0, confidence: on ? 0.9 : 0, rmsDb: on ? -22 + Math.random() * 6 : -66 }
       cbs.forEach((cb) => cb(f))
     }, 16)
     return {
@@ -179,6 +179,7 @@ export const mockEngine: EngineApi = {
   searchWords: async ({ text }) => MOCK_WORDS.filter((w) => !text || w.word.includes(text) || w.kana.startsWith(text)),
   wordEntry: async ({ surface }) => ({ word: MOCK_WORDS.find((w) => w.word === surface) ?? MOCK_WORDS[0], others: MOCK_WORDS.slice(1, 3), sure: true }),
   alignMorae: align,
+  placeMorae: async (line, track, start, end) => align(line, track, start, end),
   toSemitones(t, start, end) { const c = curve(t, start, end); onScreen = c.points; return c },
   async measurePair(_take, short, long) { await sleep(300); return { x: [0, 0, 0, 0, 0, 0, 0, 0], short: short.map(() => 0.2), long: long.map(() => 0.17), at: 1 } },
   async correctPitch(take) { await sleep(200); return take },

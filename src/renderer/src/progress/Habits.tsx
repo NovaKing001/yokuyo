@@ -58,7 +58,7 @@ export function Habits({ takes, open, title }: { takes: TakeMeta[]; open: (media
                 <p><b>{h.now.hits} of {h.now.of}</b> {text.chance[1]}{TREND[h.trend] && <span className={`habit-trend is-${h.trend}`}>{h.trend === 'better' ? <TrendingDown size={16} aria-hidden /> : h.trend === 'worse' ? <TrendingUp size={16} aria-hidden /> : null}{TREND[h.trend]}</span>}</p>
                 <p className="quiet">{text.about}</p>
                 <p className="habit-tip">{text.tip}</p>
-                {examples.length > 0 && <p className="habit-try">Practise it here: {examples.map((e) => <Button key={e.take.id} variant="soft" onClick={() => open(e.take.mediaId, e.take.cueStart)}><Example {...e} /></Button>)}</p>}
+                {examples.length > 0 && <p className="habit-try">Practice it here: {examples.map((e) => <Button key={e.take.id} variant="soft" onClick={() => open(e.take.mediaId, e.take.cueStart)}><Example {...e} /></Button>)}</p>}
               </div>
               <Weeks habit={h} />
             </li>

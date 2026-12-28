@@ -54,8 +54,7 @@
 .mouth { display: block; width: 100%; border-radius: var(--round-m); background: var(--stage); }
 .mouth-flesh { fill: var(--line); }
 .mouth-velum { fill: color-mix(in srgb, var(--control) 70%, var(--line)); }
-.mouth-tongue { fill: #e27d8f; }
-:root[data-theme='light'] .mouth-tongue { fill: #e08a99; }
+.mouth-tongue { fill: var(--tongue); }
 .mouth-name { fill: var(--muted); font-size: 12px; }
 .mouth-name.is-tongue { fill: #3a0f1a; text-anchor: middle; }
 .mouth-ghost path { fill: none; stroke: var(--text); stroke-width: 2; stroke-dasharray: 5 5; }

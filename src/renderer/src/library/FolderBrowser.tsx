@@ -30,7 +30,7 @@ export function FolderBrowser({ dir, onClose, onChangeDir }: { dir: string; onCl
     } catch (e) { fail(e) }
   }
   return (
-    <Dialog title="Choose what to practise with" onClose={onClose} className="folder-dialog" footer={
+    <Dialog title="Choose what to practice with" onClose={onClose} className="folder-dialog" footer={
       <>
         <Button onClick={onChangeDir}><FolderOpen size={17} aria-hidden />Another folder</Button>
         <Button variant="solid" disabled={!picked.size} onClick={add}>{picked.size ? `Add ${plural(picked.size, 'file')}` : 'Add to library'}</Button>

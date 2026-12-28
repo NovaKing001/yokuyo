@@ -41,7 +41,7 @@ export function ReviewPage() {
       {list.length > 0 ? (
         <>
           <div className="review-start">
-            <Button variant="voice" className="main-btn" data-autofocus onClick={() => setSession({ list, n: Date.now() })}>Practise {plural(list.length, 'word')}<ArrowRight size={19} aria-hidden /></Button>
+            <Button variant="voice" className="main-btn" data-autofocus onClick={() => setSession({ list, n: Date.now() })}>Practice {plural(list.length, 'word')}<ArrowRight size={19} aria-hidden /></Button>
             <span className="quiet">About {plural(Math.max(1, Math.round(list.length / 3)), 'minute')}</span>
           </div>
           <ul className="review-list">
@@ -59,9 +59,9 @@ export function ReviewPage() {
         <div className="review-empty">
           {log.length > 0 || takes.length > 0 ? <h2><Check size={24} aria-hidden />Nothing to review today</h2> : <h2>No words yet</h2>}
           <p>{next ? `The next words come back ${inDays(next)}.`
-            : takes.length ? `None of the words you have said lately scores below ${WEAK}. Practise new lines and the weak words turn up here by themselves.`
-              : 'Practise a few lines first. The words that go wrong turn up here by themselves. You can also save words from the dictionary.'}</p>
-          <Button variant="solid" onClick={() => go(sample ? { name: 'studio', mediaId: sample.id } : { name: 'library' })}>{sample ? `Practise “${sample.title}”` : 'Go to the library'}</Button>
+            : takes.length ? `None of the words you have said lately scores below ${WEAK}. Practice new lines and the weak words turn up here by themselves.`
+              : 'Practice a few lines first. The words that go wrong turn up here by themselves. You can also save words from the dictionary.'}</p>
+          <Button variant="solid" onClick={() => go(sample ? { name: 'studio', mediaId: sample.id } : { name: 'library' })}>{sample ? `Practice “${sample.title}”` : 'Go to the library'}</Button>
         </div>
       )}
       {(counts.learned > 0 || counts.learning > 0) && <p className="quiet review-counts">{plural(counts.learning, 'word')} on the way, {counts.learned} learned.</p>}

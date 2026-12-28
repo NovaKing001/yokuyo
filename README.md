@@ -1,6 +1,6 @@
 # 抑揚 Yokuyo
 
-Practise Japanese pronunciation by matching the pitch of real speech, karaoke style.
+Practice Japanese pronunciation by matching the pitch of real speech, karaoke style.
 
 Bring in a video or audio file from YouTube or your own folders, pick a line, say it, and see your
 pitch drawn over the original. Each take is graded on melody, rhythm and sound.
@@ -11,7 +11,7 @@ For 64-bit Linux on Intel or AMD:
 
 1. Get the newest `.AppImage` file from [Releases](https://github.com/NovaKing001/yokuyo/releases/latest). No account is needed.
 2. Make it executable: in your file manager's Properties, or with `chmod +x Yokuyo-*.AppImage`.
-3. Double-click it, or run it in a terminal: `./Yokuyo-1.8.0-linux-x86_64.AppImage`
+3. Double-click it, or run it in a terminal: `./Yokuyo-1.9.0-linux-x86_64.AppImage`
 
 If it stops with an error about FUSE, add `--appimage-extract-and-run` to the end of that command.
 There is no ready-made Windows or Mac version yet.
@@ -23,20 +23,36 @@ There is no ready-made Windows or Mac version yet.
     npm start
 
 `npm run dev` reloads as you edit. `npm run dist` makes an AppImage and a tar.gz in `dist/`.
-`npm run whisper` builds whisper.cpp for the app first (needs git, cmake and a C++ compiler); without it
-everything but Whisper works.
+`npm run whisper` builds whisper.cpp for the app first (needs git, cmake, a C++ compiler and, for the
+graphics card, a few Vulkan packages listed at the top of `scripts/build-whisper.sh`); without it everything but
+Whisper works.
 `npm run voice` builds the small program behind **Say anything** (needs a C compiler).
 Needs Node 22 or newer. ffmpeg comes with the app; yt-dlp is downloaded on the first YouTube download.
 
-## Two ways to practise
+## Three ways to practice
 
 - **Listen, then repeat**: the line plays, then you say it on your own.
 - **Speak along**: you talk over the original while lines roll by, and each one is graded. Use headphones,
   or the microphone will hear the original too. Each kana lights up as you say it: gold when you follow the
   melody, pink with an arrow when you are too high or too low, with a running melody score and a streak.
+- **Loop**: one line, or the words you picked, comes round again and again: 20 times, for some minutes, or until you
+  stop it. You shadow it and see your pitch over the original as you speak, with the round before in a paler
+  color. Nothing is graded or saved. Behind the button next to **Loop this line** the original can also fade out over the
+  rounds until you are on your own, or start slow and get faster as you match it. Afterwards the words you kept
+  missing are offered as the next loop. **Before and after** records the line once before the loop and once after it, and
+  puts the two side by side. These two takes are graded, but not saved and not counted anywhere.
+
+To see your pitch in the same way whenever the original plays, turn on **Show my pitch while the original plays** under
+the eye button. **Play the original while I'm recorded**, in the same place, keeps it going softly under your voice in
+Listen, then repeat; its volume can be set. Use headphones for all of these.
 
 Pick words to work on just that part of a line: click a word to hear it, Shift+click or drag for more, then
 press R. **By word** (G) shows one dot per kana for the original and for you, for one take or the middle of all.
+
+**Split a line** (X, or the scissors beside it): click between any two characters to cut there, listen to each piece and
+move the cut if it is a little off. Pick words first, and X makes them a line of their own. **Edit** (E) corrects the
+text and the times, and joins a line with the one before or after it. Every change can be undone right after it, and
+subtitles that came from a file or from YouTube stay as they are: the changed lines go into a track called "Edited".
 
 **Metronome** (T, or the eye menu): a soft tick on each kana as the original speaker says it, or a steady beat at
 the pace of the line. The beat is also shown under the melody, so it works with the ticks turned off.
@@ -102,8 +118,8 @@ Short rounds that train your ear: listen, and pick the melody you heard. Four le
 Two use a synthetic voice, and say so: words with が after them, and extra word pairs. The curve under each
 answer is measured from the recording itself.
 
-The four pitch patterns have the same colours everywhere: 平板 heiban is blue, 頭高 atamadaka orange,
-中高 nakadaka purple and 尾高 odaka green. The colours can be changed with Custom CSS.
+The four pitch patterns have the same colors everywhere: 平板 heiban is blue, 頭高 atamadaka orange,
+中高 nakadaka purple and 尾高 odaka green. The colors can be changed with Custom CSS.
 
 **Say the pairs too.** Where two words differ only in pitch, such as 雨 and 飴, you can also say both. Yokuyo tells you which
 word came across, draws your melody over the original's, and says "this could be either word" when it isn't sure. On 5,300
@@ -115,7 +131,7 @@ how long your beats are. The app judges length only, by comparing you with recor
 between" when it isn't sure. On real recordings of other speakers it was sure about two times in three, and then right
 about 19 times in 20. It has not been measured on learners.
 
-**The accent of a single word.** When you practise one word of a line, the result also says whether its accent was right:
+**The accent of a single word.** When you practice one word of a line, the result also says whether its accent was right:
 "You dropped after し. The word stays up." This works for words of two to four kana and never changes the score. In a test
 it called a right accent wrong in at most 3 of 100 cases, noticed about half to three quarters of the wrong ones, and said
 "not clear enough to judge" for most of the rest.
@@ -139,10 +155,10 @@ The mouth pictures were drawn for Yokuyo and are simplified. The tab links to MR
 ## Say anything
 
 Type a sentence, and a synthetic voice (VOICEVOX Nemo, downloaded once, 109 MB) says it on your own computer.
-You see the accents it will use and can move them, then practise the sentence like any other line.
+You see the accents it will use and can move them, then practice the sentence like any other line.
 The voice can guess an accent or a reading wrong. Linux on Intel or AMD only.
 
-## Practise by ear
+## Practice by ear
 
 Press H or **By ear** and the text of every line disappears, with only its melody and a dot for each kana left.
 Listen, say the line, and then the text appears with the words you missed underlined. Click one to hear it in the
@@ -154,10 +170,18 @@ you compare the rest yourself. None of this changes the score.
 
 Optional: download a model in Settings, and Whisper listens to Japanese on your own computer. It can
 
-- write subtitles for a recording that has none. Press E on a line to correct it.
+- write subtitles for a recording that has none. Press E on a line to correct it. Tick it when you download a
+  video, and it starts by itself once the download is done. If there is no model yet, it downloads one first.
+- cut the lines it writes into natural phrases, going by the grammar and the pauses in the voice. This is on unless
+  you turn it off in Settings or next to the button. **Cut into natural phrases** under Subtitles does the same for
+  subtitles you already have, and keeps the old ones.
 - time each word of subtitles that come without word times.
 - show what it heard in your takes, next to the score. It never changes the score: Whisper guesses the word
   you meant, so it can't judge pronunciation, and it can be wrong.
+
+A graphics card (GPU) is recommended: Whisper is much faster on it. It works with AMD, Intel and NVIDIA cards through
+their Vulkan drivers, and is on by default (Settings, Whisper). Without a usable card, Whisper runs on the processor;
+the Small model is the best choice there.
 
 ## How the grade works
 
@@ -174,6 +198,12 @@ Loud music or people talking over each other make the original's pitch curve les
 
 Space play, R record, ←/→ previous/next line, A original, S yours, C yours corrected, D both, L loop, [ ] speed, F focus, G by word, W look up, M mute, T metronome, V emulate, ↑/↓ volume, ? all of them.
 
+## Themes
+
+Settings, Look has 21 themes: Yokuyo's own dark and light, Sumi (black) and Sakura (pink), the four Catppuccin flavors, Kanagawa, Tokyo Night,
+Rosé Pine, Gruvbox, Everforest, Nord, Dracula, One Dark and Solarized. Some colors are moved a little from the original palettes, so that the graph
+and the pitch patterns stay easy to read. Custom CSS goes on top of any of them.
+
 ## Where things are
 
 | Folder | What it does |
@@ -182,11 +212,11 @@ Space play, R record, ←/→ previous/next line, A original, S yours, C yours c
 | `src/main/dictionaries` | Adding Yomitan dictionaries, making them safe, and searching them |
 | `src/main/whisper` | Model downloads, running whisper.cpp, lines and word times |
 | `src/main/voice`, `native/voice.c` | Download of the synthetic voice, and talking to VOICEVOX |
-| `public/lessons` | Sounds and data of the listening lessons, with their licences |
-| `public/sounds` | Words for the Sounds tab, with their licence |
+| `public/lessons` | Sounds and data of the listening lessons, with their licenses |
+| `public/sounds` | Words for the Sounds tab, with their license |
 | `src/engine` | Pitch tracking, Japanese text, scoring |
-| `public/dict` | Word lists for reading, accents and meanings, with their licences. `scripts/build-meanings.mjs` renews the meanings |
-| `src/renderer` | Interface. Colours are in `styles/tokens.css` |
+| `public/dict` | Word lists for reading, accents and meanings, with their licenses. `scripts/build-meanings.mjs` renews the meanings |
+| `src/renderer` | Interface. Colors are in `styles/tokens.css` |
 | `src/shared/types.ts` | The contract between the three |
 
 Your library is in `~/.config/Yokuyo`. Local files are played from where they are and never changed.

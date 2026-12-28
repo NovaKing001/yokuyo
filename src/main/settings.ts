@@ -1,4 +1,5 @@
 import { DEFAULT_SETTINGS } from '@shared/defaults'
+import { isThemeChoice } from '@shared/themes'
 import type { Settings } from '@shared/types'
 import { readJson, writeJson } from './store'
 
@@ -19,6 +20,8 @@ export function mergeSettings(...layers: unknown[]): Settings {
       if (OPTIONAL_STRINGS.includes(k)) {
         if (typeof v === 'string' && v.trim()) out[k] = v
         else delete out[k]
+      } else if (k === 'theme') {
+        if (isThemeChoice(v)) out[k] = v
       } else if (k === 'anki') {
         if (!isDict(v)) continue
         const anki = out.anki as Dict

@@ -36,6 +36,19 @@ describe('vowels', () => {
   it.each([95, 130, 210])('knows all five in a voice at %i Hz', (hz) => {
     for (const v of VOWEL_IDS) { const p = liveSpot(say(v, hz), hz); expect(p && judgeVowel(p, v).fits, `${v} at ${hz}`).toBe(true) }
   })
+  it('is not misled by a microphone that lifts the bass', () => {
+    const clips = (JSON.parse(readFileSync('public/sounds/sounds.json', 'utf8')) as { sound: string; file: string; at: number; times: [number, number][] }[]).filter((c) => c.sound === 'e' || c.sound === 'o')
+    const f1 = (x: Float32Array, [a, b]: [number, number]) => formantsOf(x.slice(Math.round((a + (b - a) * 0.4) * 16000), Math.round((b - (b - a) * 0.15) * 16000)))?.f1 ?? NaN
+    const off = clips.map((c) => {
+      const b = execFileSync(ffmpeg as unknown as string, ['-v', 'error', '-i', `public/sounds/${c.file}`, '-ac', '1', '-ar', '16000', '-f', 'f32le', '-']), x = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength))
+      // As measured on a close desk microphone: some 15 dB more at 120 Hz than at 700 Hz
+      let low = 0
+      const y = x.map((v) => { low += 0.075 * (v - low); return 0.1 * (v + 9 * low) })
+      return Math.abs(Math.log(f1(y, c.times[c.at]) / f1(x, c.times[c.at])))
+    }).filter((v) => !Number.isNaN(v)).sort((a, b) => a - b)
+    expect(off.length).toBeGreaterThan(5)
+    expect(off[off.length >> 1]).toBeLessThan(0.15)
+  })
   it('says what to change', () => {
     const [f1, f2] = ZONES.u.mid
     expect(judgeVowel([f1, f2 - 0.7], 'u')).toMatchObject({ fits: false, faults: ['back'] })
@@ -46,7 +59,7 @@ describe('vowels', () => {
 })
 
 describe('consonants', () => {
-  it('recognises the recordings that the app plays, and not one sound for another', async () => {
+  it('recognizes the recordings that the app plays, and not one sound for another', async () => {
     const clips = JSON.parse(readFileSync('public/sounds/sounds.json', 'utf8')) as { sound: string; file: string; kana: string[]; at: number }[]
     const heard = async (file: string, kana: string[], at: number, target: OnsetTarget) => {
       const b = execFileSync(ffmpeg as unknown as string, ['-v', 'error', '-i', `public/sounds/${file}`, '-ac', '1', '-ar', '16000', '-f', 'f32le', '-']), x = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength))

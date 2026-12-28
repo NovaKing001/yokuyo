@@ -84,7 +84,7 @@ export function createMockApi(): YokuyoApi {
   const whisperCbs = new Set<(p: { model: WhisperModelId; progress?: number; done?: boolean }) => void>()
   let stopInstall = false
   const whisperStatus = async () => ({
-    ok: true, custom: false, active: installed.has(settings.whisperModel) ? settings.whisperModel : [...installed][0],
+    ok: true, custom: false, gpu: q.has('nogpu') ? { state: 'none' as const } : { state: settings.whisperGpu ? (q.has('gpufail') ? 'failed' as const : 'on' as const) : 'off' as const, name: 'AMD Radeon RX 9060 XT' }, active: installed.has(settings.whisperModel) ? settings.whisperModel : [...installed][0],
     models: ([['small', 487_601_967], ['turbo', 574_041_195], ['medium', 1_533_763_059]] as const).map(([id, sizeBytes]) => ({ id, sizeBytes, installed: installed.has(id), partBytes: 0 })),
   })
 
@@ -145,6 +145,7 @@ export function createMockApi(): YokuyoApi {
         await sleep(500)
         if (url.includes('bad')) throw new Error('This video is not available. It may have been removed or made private.')
         if (url.includes('list=')) return { ...probe, url, title: 'シャドーイング用プレイリスト', subtitles: [], heights: [], playlist: { title: 'シャドーイング用プレイリスト', entries: Array.from({ length: 14 }, (_, i) => ({ url: `https://youtu.be/p${i}`, title: `第${i + 1}回 今日のひとこと`, durationSec: 90 + i * 31 })) } }
+        if (url.includes('bare')) return { ...probe, url, subtitles: [] }
         return { ...probe, url }
       },
       download: async (r) => {

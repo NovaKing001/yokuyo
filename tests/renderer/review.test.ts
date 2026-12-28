@@ -52,6 +52,8 @@ describe('weak words', () => {
     expect(lineOf(word, [{ ...cue, id: 'other', text: 'x' }, cue])).toBe(1)
     expect(lineOf(word, [{ ...cue, id: 'new', start: 2 }])).toBe(0)
     expect(lineOf(word, [{ ...cue, text: '違う' }])).toBe(-1)
+    // The line was split: the word is in its second half now.
+    expect(lineOf(word, [{ ...cue, id: 'a', end: 1.5, text: 'さて、' }, { ...cue, id: 'b', start: 1.5, text: EKI.text.slice(0, 5) }])).toBe(1)
   })
 })
 
@@ -123,7 +125,7 @@ describe('habits', () => {
     expect(at('いえ')).toEqual([false, false])
   })
   const late = (i: number, on: boolean, at: number) => said('えきはです', [4, 0, -1, -1, -2], on ? [1, 4, 0, -1, -2] : [4, 0, -1, -1, -2], { createdAt: at - i * 1000, cueId: `c${i}` })
-  it('reports what happens often, with lines to practise', () => {
+  it('reports what happens often, with lines to practice', () => {
     const r = habitReport(Array.from({ length: 12 }, (_, i) => late(i, i < 8, NOW)), NOW)
     expect(r.now.map((h) => h.id)).toEqual<HabitId[]>(['late'])
     expect(r.now[0]).toMatchObject({ now: { hits: 8, of: 12 }, trend: 'unknown' })

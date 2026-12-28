@@ -68,6 +68,8 @@ export class LiveJudge {
   marks(id: string): (LiveMark | undefined)[] | undefined { return this.lines.get(id)?.marks }
   /** How far the voice sits above its usual height in this line, eased so that the drawn curve doesn't jump. */
   offset(id: string): number { return this.lines.get(id)?.shown ?? 0 }
+  /** The same line is about to be said again. How far the learner trails stays known. */
+  again(id: string) { this.lines.delete(id) }
   done(line: JudgedLine): boolean { return (this.lines.get(line.id)?.next ?? 0) >= line.timings.length }
 
   /** Looks at the newest sound. True when a kana got its final mark. */

@@ -37,7 +37,7 @@
 .round-dots .is-right { background: var(--gold); box-shadow: none; }
 .round-dots .is-wrong { background: var(--voice); box-shadow: none; }
 .page > .round-ask { display: grid; justify-items: center; gap: 1rem; margin-top: 1rem; }
-.big-play { display: grid; place-items: center; width: 6.5rem; height: 6.5rem; border: 0; border-radius: 50%; background: var(--original); color: #10302a; }
+.big-play { display: grid; place-items: center; width: 6.5rem; height: 6.5rem; border: 0; border-radius: 50%; background: var(--original); color: var(--on-original); }
 .big-play:hover { background: color-mix(in srgb, var(--original) 85%, var(--text)); }
 .big-play.is-on { box-shadow: 0 0 0 6px color-mix(in srgb, var(--original) 35%, transparent); }
 .round-prompt { display: flex; align-items: center; gap: 0.5rem; min-height: 2rem; font-size: var(--size-3); font-weight: 700; }

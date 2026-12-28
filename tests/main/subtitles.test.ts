@@ -218,7 +218,7 @@ describe('text helpers', () => {
     expect(normaliseLang('zh-hans')).toBe('zh-Hans')
     expect(normaliseLang('1080p')).toBeUndefined()
   })
-  it('recognises formats without a file extension', () => {
+  it('recognizes formats without a file extension', () => {
     expect(parseSubtitles('WEBVTT\n\n00:01.000 --> 00:02.000\nhi').format).toBe('vtt')
     expect(parseSubtitles('[Script Info]\n').format).toBe('ass')
     expect(parseSubtitles(SRT).format).toBe('srt')

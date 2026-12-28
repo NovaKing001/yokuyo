@@ -136,7 +136,7 @@ export function WordGraph({ line, shown }: { line: LineData; shown: TakesShown }
       <div className="wgraph-legend">
         <span><svg width="30" height="14" aria-hidden><path className="wg-line-original" d="M2 7H28" /><circle className="wg-original" cx="15" cy="7" r="5.5" /></svg>Original</span>
         {has && <span><svg width="30" height="14" aria-hidden><path className="wg-line-yours" d="M2 7H28" /><path className="wg-yours" d={gem(15, 7)} /></svg>{all ? `You, middle of ${plural(count, 'take')}` : live ? 'You, this take' : 'You, last take'}</span>}
-        {!has && <span className="wgraph-empty">Practise this line and your own voice appears next to it</span>}
+        {!has && <span className="wgraph-empty">Practice this line and your own voice appears next to it</span>}
       </div>
       <div className="wgraph-axis" aria-hidden style={{ width: AXIS }}>
         {height > 0 && scale.ticks.map((t) => <span key={t} style={{ top: y(t) }}>{t < 0 ? `−${-t}` : t}</span>)}

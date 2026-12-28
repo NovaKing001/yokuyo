@@ -43,7 +43,7 @@ function Reading({ sentences, accents, onChange, onWrite }: { sentences: VoiceSe
     if (!text) return null
     const line = asSaid(text, s.phrases.flatMap((p, pi) => saidPhrase(p.morae, accents[si][pi])))
     const words = wordPatterns(line)
-    return { text, line, words, colours: moraPatterns(line, words) }
+    return { text, line, words, colors: moraPatterns(line, words) }
   }), [sentences, accents, texts])
   const [doubts, setDoubts] = useState<{ of: typeof lines; found: Dispute[][] } | null>(null)
   useEffect(() => {
@@ -70,7 +70,7 @@ function Reading({ sentences, accents, onChange, onWrite }: { sentences: VoiceSe
               <span key={pi} className={`reading-phrase ${ph.pause ? 'has-pause' : ''}`}>
                 {ph.morae.map((k, i) => {
                   const falls = accent === i + 1 && accent < n
-                  return <button key={i} type="button" className={`${isHigh(accent, i) ? 'hi' : ''} ${falls ? 'drop' : ''} pat-${lines[si]?.colours[at + i] ?? 'none'}`} aria-pressed={falls} aria-label={`${k}, ${falls ? 'the pitch falls after it' : 'let the pitch fall after it'}`} onClick={() => move(si, pi, i)}>{k}</button>
+                  return <button key={i} type="button" className={`${isHigh(accent, i) ? 'hi' : ''} ${falls ? 'drop' : ''} pat-${lines[si]?.colors[at + i] ?? 'none'}`} aria-pressed={falls} aria-label={`${k}, ${falls ? 'the pitch falls after it' : 'let the pitch fall after it'}`} onClick={() => move(si, pi, i)}>{k}</button>
                 })}
               </span>
             )
@@ -137,7 +137,7 @@ export function SayPage() {
   const changed = !!current && JSON.stringify(accents) !== JSON.stringify(own(current.sentences))
   const said = useMemo(() => items.filter((m) => m.source.type === 'voice').sort((a, b) => (b.lastOpenedAt ?? b.addedAt) - (a.lastOpenedAt ?? a.addedAt)), [items])
 
-  const practise = async () => {
+  const practice = async () => {
     if (!clean || busy) return
     setBusy(true)
     try {
@@ -151,12 +151,12 @@ export function SayPage() {
   return (
     <main className="page say-page">
       <h1>Say anything</h1>
-      <p className="page-lead">Type a sentence. A synthetic voice says it, and you practise the pitch it used.</p>
+      <p className="page-lead">Type a sentence. A synthetic voice says it, and you practice the pitch it used.</p>
       {!ready ? <section className="say-setup"><VoiceSetup /></section> : (
-        <form className="say-form" onSubmit={(e) => { e.preventDefault(); void practise() }}>
+        <form className="say-form" onSubmit={(e) => { e.preventDefault(); void practice() }}>
           <textarea ref={area} lang="ja" rows={3} maxLength={MAX_TEXT} autoFocus value={text} aria-label="Your sentence" placeholder="ここに日本語を書いてください。" spellCheck={false}
             onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void practise() } }} />
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void practice() } }} />
           {!clean && <div className="row">{IDEAS.map((i) => <Button key={i} lang="ja" onClick={() => { setText(i); area.current?.focus() }}>{i}</Button>)}</div>}
           {problem && <p className="is-error" role="status">{problem}</p>}
           {current && (
@@ -168,7 +168,7 @@ export function SayPage() {
           )}
           <div className="row say-go">
             <Select hideLabel label="Voice" value={String(style)} onChange={(v) => void set({ voiceStyle: +v })} options={VOICES.map((v) => ({ value: String(v.style), label: v.name }))} />
-            <Button type="submit" variant="solid" disabled={!clean || busy || !!problem}>{busy ? 'Getting it ready' : 'Practise this'}</Button>
+            <Button type="submit" variant="solid" disabled={!clean || busy || !!problem}>{busy ? 'Getting it ready' : 'Practice this'}</Button>
           </div>
         </form>
       )}

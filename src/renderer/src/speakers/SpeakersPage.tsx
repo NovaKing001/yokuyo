@@ -80,7 +80,7 @@ function SpeakerSection({ speaker, takes }: { speaker: Speaker; takes: TakeMeta[
       <div className="speaker-head">
         <h2 id={`sp-${speaker.id}`} lang="ja">{speaker.name}</h2>
         <IconButton label="Rename" onClick={() => setSheet('name')}><Pencil size={16} /></IconButton>
-        {media[0] && <Button variant="voice" onClick={() => go({ name: 'studio', mediaId: media[0].id })}>Keep practising</Button>}
+        {media[0] && <Button variant="voice" onClick={() => go({ name: 'studio', mediaId: media[0].id })}>Keep practicing</Button>}
       </div>
       <div className="speaker-body">
         <div className="speaker-voice">
@@ -103,7 +103,7 @@ function SpeakerSection({ speaker, takes }: { speaker: Speaker; takes: TakeMeta[
               <VoiceParts voice={close.now} />
               {days.length >= 2 && <ScoreChart days={days} />}
             </>
-          ) : <p className="quiet">{speaker.emulate ? 'Practise a line of theirs, and this shows how your height, range and pace compare.' : 'This fills up while you emulate their voice.'}</p>}
+          ) : <p className="quiet">{speaker.emulate ? 'Practice a line of theirs, and this shows how your height, range and pace compare.' : 'This fills up while you emulate their voice.'}</p>}
         </div>
       </div>
       <AccentPanel speaker={speaker} media={media} />
@@ -113,7 +113,7 @@ function SpeakerSection({ speaker, takes }: { speaker: Speaker; takes: TakeMeta[
           <li key={m.id}>
             <button type="button" className="shelf-open" onClick={() => go({ name: 'studio', mediaId: m.id })}>
               <Artwork item={m} />
-              <span className="shelf-text"><strong lang="ja" title={m.title}>{m.title}</strong><span className="shelf-meta"><span>{lines(m) ? `${plural(lines(m), 'line')} practised` : 'Not practised yet'}</span>{m.lastOpenedAt && <span>{ago(m.lastOpenedAt)}</span>}</span></span>
+              <span className="shelf-text"><strong lang="ja" title={m.title}>{m.title}</strong><span className="shelf-meta"><span>{lines(m) ? `${plural(lines(m), 'line')} practiced` : 'Not practiced yet'}</span>{m.lastOpenedAt && <span>{ago(m.lastOpenedAt)}</span>}</span></span>
             </button>
             <IconButton label="Someone else speaks here" onClick={() => update({ mediaIds: speaker.mediaIds.filter((id) => id !== m.id) })}><X size={17} /></IconButton>
           </li>

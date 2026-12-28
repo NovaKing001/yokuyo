@@ -47,9 +47,9 @@ export const VOWELS: Sound[] = [
     not: { name: '“oo” in food', shape: T.oo, text: 'English “oo” pushes the lips out and pulls the tongue back.' },
     tips: ['Leave the lips relaxed, almost closed. Don’t push them into a circle.', 'Say い, then draw the tongue back a little without moving the lips.', 'After す, つ and ず the tongue stays even further forward.'] },
   { id: 'e', ipa: 'e', kana: 'え', row: 'え', name: 'Middle e', judge: { vowel: 'e' }, steps: vowel(T.e, 'Tongue halfway up at the front'),
-    tips: ['Like “e” in “bed”, with the tongue a little higher.', 'One steady sound. English “ay” slides towards い at the end; え doesn’t.'] },
+    tips: ['Like “e” in “bed”, with the tongue a little higher.', 'One steady sound. English “ay” slides toward い at the end; え doesn’t.'] },
   { id: 'o', ipa: 'o', kana: 'お', row: 'お', name: 'Rounded o', judge: { vowel: 'o' }, steps: vowel(T.o, 'Tongue back, lips gently rounded'),
-    tips: ['Round the lips a little and keep them still.', 'English “oh” slides towards “oo” at the end; お stays where it is.'] },
+    tips: ['Round the lips a little and keep them still.', 'English “oh” slides toward “oo” at the end; お stays where it is.'] },
 ]
 
 export const CONSONANTS: Sound[] = [

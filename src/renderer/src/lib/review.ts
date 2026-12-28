@@ -183,5 +183,9 @@ export function lineOf(word: Word, cues: Cue[]): number {
   const { take } = word
   const same = (c: Cue) => (take.part ? c.text.replace(/\s+/g, '').includes(take.cueText.replace(/\s+/g, '')) : c.text === take.cueText)
   const byId = cues.findIndex((c) => c.id === take.cueId && same(c))
-  return byId >= 0 ? byId : cues.findIndex((c) => same(c) && Math.abs(c.start - take.cueStart) < 30)
+  if (byId >= 0) return byId
+  const moved = cues.findIndex((c) => same(c) && Math.abs(c.start - take.cueStart) < 30)
+  if (moved >= 0) return moved
+  // The line was split, joined or corrected: the word is in one of the lines that are there now.
+  return cues.findIndex((c) => c.start < take.cueEnd && c.end > take.cueStart && c.text.replace(/\s+/g, '').includes(word.surface))
 }

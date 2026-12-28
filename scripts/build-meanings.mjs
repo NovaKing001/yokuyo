@@ -91,13 +91,13 @@ const out = found.map((f) => [f.surface, f.k, f.rank ?? 'x', f.kind, f.text.repl
 const gz = gzipSync(out.join('\n'), { level: 9 })
 writeFileSync(resolve(dict, 'meanings.txt.gz'), gz)
 writeFileSync(resolve(dict, 'MEANINGS-LICENSE.txt'), `meanings.txt.gz is made from JMdict (edition of ${jm.dictDate}), the property of the
-Electronic Dictionary Research and Development Group, and used in conformance with the Group's licence.
+Electronic Dictionary Research and Development Group, and used in conformance with the Group's license.
 https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project
-https://www.edrdg.org/edrdg/licence.html
-Licence: Creative Commons Attribution-ShareAlike 4.0 International
+https://www.edrdg.org/edrdg/license.html
+License: Creative Commons Attribution-ShareAlike 4.0 International
 https://creativecommons.org/licenses/by-sa/4.0/
 Taken as JSON from https://github.com/scriptin/jmdict-simplified.
 Changes: only words of the accent list, one entry for each, the first meanings shortened
-(scripts/build-meanings.mjs). The compiled file is shared under the same licence.
+(scripts/build-meanings.mjs). The compiled file is shared under the same license.
 `)
 console.log(`${out.length} meanings for ${seen.size} words, ${order.length} common, ${(gz.length / 1e6).toFixed(2)} MB`)

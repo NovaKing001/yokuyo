@@ -8,7 +8,6 @@ import { covers, decodeWav, isFinished, sameRange, sliceLine, sliceText, takesWi
 import { encodeWav } from '../../src/engine/core/wav'
 import type { LineData } from '../../src/renderer/src/studio/controller'
 import { byDay, daysBack, lineStats, streak, weakKana, weakPatterns } from '../../src/renderer/src/progress/stats'
-import { mergeCues, splitCue, timeOfChar } from '../../src/renderer/src/studio/LineEditor'
 
 const line = (tokens: [string, string, [string, string?][]][]): LineText => {
   const out: LineText = { text: tokens.map((t) => t[0]).join(''), tokens: [], morae: [] }
@@ -38,7 +37,7 @@ describe('stage geometry', () => {
     expect(dense.fontPx).toBeGreaterThanOrEqual(18)
     expect((dense.pxPerSec * 7) / 90).toBeGreaterThanOrEqual(18)
   })
-  it('fills unvoiced kana from their neighbours', () => {
+  it('fills unvoiced kana from their neighbors', () => {
     const pts: CurvePoint[] = Array.from({ length: 30 }, (_, i) => ({ t: i / 10, st: i < 10 ? 0 : i < 20 ? null : 4 }))
     expect(moraHeights(pts, [{ start: 0, end: 0.9 }, { start: 1, end: 1.9 }, { start: 2, end: 2.9 }])).toEqual([0, 2, 4])
     expect(moraHeights([], [{ start: 0, end: 1 }])).toEqual([0])
@@ -84,7 +83,7 @@ describe('kana', () => {
 })
 
 describe('links and subtitles', () => {
-  it('recognises YouTube links only', () => {
+  it('recognizes YouTube links only', () => {
     for (const ok of ['https://www.youtube.com/watch?v=abc', 'youtu.be/abc', 'look: https://m.youtube.com/shorts/xyz', 'https://youtube.com/playlist?list=PL1', 'https://music.youtube.com/watch?v=a&list=b'])
       expect(findYoutubeUrl(ok), ok).toBeTruthy()
     for (const no of ['', 'おはよう', 'https://example.com/watch?v=abc', 'https://youtube.com.evil.test/watch?v=a', 'https://www.youtube.com/', 'https://youtu.be/'])
@@ -223,21 +222,5 @@ describe('picked words', () => {
     expect(r.peak).toBeCloseTo(0.5, 3)
     expect([...r.samples].map((v) => +v.toFixed(3))).toEqual([0, 0.5, -0.25])
     expect(() => decodeWav(new ArrayBuffer(8))).toThrow('damaged')
-  })
-})
-
-describe('editing lines', () => {
-  const cues = [{ id: '1', start: 0, end: 2, text: 'あめがふる' }, { id: '2', start: 2, end: 3, text: 'かさ' }]
-  it('joins and splits', () => {
-    const joined = mergeCues(cues, 0)
-    expect(joined).toHaveLength(1)
-    expect(joined[0]).toMatchObject({ start: 0, end: 3, text: 'あめがふるかさ' })
-    expect(mergeCues(cues, 1)).toBe(cues)
-    expect(splitCue(cues, 0, 3, 1.1).map((c) => [c.start, c.end, c.text])).toEqual([[0, 1.1, 'あめが'], [1.1, 2, 'ふる'], [2, 3, 'かさ']])
-  })
-  it('cuts where the voice reaches the character', () => {
-    const l = line([['今日', 'きょう', [['今日', 'きょう']]], ['は', 'は', [['は']]]])
-    const t = [0, 1, 2].map((i) => ({ start: i, end: i + 1 }))
-    expect(timeOfChar({ id: 'x', start: 0, end: 3, text: '今日は' }, 2, l, t)).toBe(2)
   })
 })

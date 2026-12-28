@@ -22,7 +22,7 @@ export function accentText({ verdict, words, kansai }: Pick<SpeakerAccent, 'verd
   if (verdict === 'tokyo') {
     return kansai.likely
       ? { title: 'Kansai words, Tokyo pitch', text: `They use words such as ${clues}, but the pitch of ${count} mostly matches the Tokyo dictionary.` }
-      : { title: 'Mostly matches Tokyo', text: `The pitch of ${count} was compared with the Tokyo dictionary. You can copy this speaker and trust the pitch colours.` }
+      : { title: 'Mostly matches Tokyo', text: `The pitch of ${count} was compared with the Tokyo dictionary. You can copy this speaker and trust the pitch colors.` }
   }
   if (verdict === 'other') {
     return kansai.likely

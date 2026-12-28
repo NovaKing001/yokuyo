@@ -1,7 +1,9 @@
 import { AudioWaveform, PenLine } from 'lucide-react'
 import type { Job } from '@shared/types'
 import { Button, Progress } from '@/components/ui'
+import { PhraseSwitch } from '@/settings/Whisper'
 import { jobText } from '@/library/Jobs'
+import { slowNote } from '@/lib/whisper'
 import { useApp } from '@/store/app'
 import { useStudio } from './context'
 import { pickTrack } from './controller'
@@ -42,11 +44,12 @@ export function WhisperWrite() {
   const { whisper, fail } = useApp()
   const { running, failed } = useWork()
   if (!whisper) return null
-  if (running) return <Working job={running} />
+  if (running) return <Working job={running} note={slowNote(whisper)} />
   if (!whisper.active) return <SetUp />
   return (
     <>
       <Button variant="solid" onClick={() => window.yokuyo.whisper.transcribe(item.id, 'subtitles').catch(fail)}><PenLine size={17} aria-hidden />Write subtitles with Whisper</Button>
+      {slowNote(whisper) && <p className="quiet">{slowNote(whisper)}</p>}
       {failed && <Failed job={failed} />}
     </>
   )
@@ -64,7 +67,7 @@ export function WhisperTools({ onLeave }: { onLeave: () => void }) {
   return (
     <div className="whisper-tools">
       <h3>Whisper</h3>
-      {running ? <Working job={running} note="You can go on practising meanwhile." /> : !whisper.active ? (
+      {running ? <Working job={running} note={`${slowNote(whisper)} You can go on practicing meanwhile.`.trim()} /> : !whisper.active ? (
         <>
           <p className="quiet">Listens to the Japanese and writes the subtitles for you. It runs on this computer and needs a one-time download.</p>
           <div className="row"><SetUp onLeave={onLeave} /></div>
@@ -75,7 +78,9 @@ export function WhisperTools({ onLeave }: { onLeave: () => void }) {
             <Button onClick={() => window.yokuyo.whisper.transcribe(item.id, 'subtitles').catch(fail)}><PenLine size={17} aria-hidden />Write Japanese subtitles</Button>
             {untimed && <Button onClick={() => window.yokuyo.whisper.transcribe(item.id, 'words', track.id).catch(fail)}><AudioWaveform size={17} aria-hidden />Time each word</Button>}
           </div>
-          <p className="quiet">{untimed ? 'Timing the words helps Yokuyo find each word when you click or practise one, mostly over music. The text stays as it is.' : 'Whisper makes mistakes, mostly with names and over music. Press E on a line to correct it.'}</p>
+          <PhraseSwitch />
+          <p className="quiet">{untimed ? 'Timing the words helps Yokuyo find each word when you click or practice one, mostly over music. The text stays as it is.' : 'Whisper makes mistakes, mostly with names and over music. Press E on a line to correct it.'}</p>
+          {slowNote(whisper) && <p className="quiet">{slowNote(whisper)}</p>}
           {failed && <Failed job={failed} />}
         </>
       )}

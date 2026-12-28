@@ -39,6 +39,7 @@ export const engine: EngineApi = {
   async searchWords(q) { return (await brain()).call('search', q) },
   async wordEntry(w) { return (await brain()).call('entry', w) },
   alignMorae,
+  async placeMorae(line, track, start, end, words, samples) { return (await brain()).call('align', { line, track: sliceTrack(track, start - 0.5, end + 0.5), start, end, words, samples }) },
   toSemitones,
   async scoreTake(input) {
     // Only the neighbourhood of the line travels to the worker, not a whole film's pitch.

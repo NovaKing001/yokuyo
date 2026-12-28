@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto'
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { chmod, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS } from '@shared/defaults'
 import { Whisper, type WhisperProgress } from '../../src/main/whisper'
+import { readGpu } from '../../src/main/whisper/gpu'
 import { MODELS } from '../../src/main/whisper/models'
 import { linesFrom, readTranscript, speechLine, timeWords, toFileTime, type HeardWord } from '../../src/main/whisper/transcript'
 
@@ -63,7 +64,7 @@ describe('timing the words of other subtitles', () => {
     const own = { ...cue, words: [{ text: 'すみません', start: 10, end: 11 }] }
     expect(timeWords([own], words([['すみません', 10.4], ['駅は', 11.2], ['どこですか', 11.7]])).cues[0]).toBe(own)
   })
-  it('does not borrow words from the neighbours', () => {
+  it('does not borrow words from the neighbors', () => {
     const next = { id: 'b', start: 13.1, end: 15, text: '駅はあちらです。' }
     const { cues } = timeWords([cue, next], words([['すみません', 10.1], ['駅は', 11.2], ['どこですか', 11.7], ['駅は', 13.2], ['あちら', 13.8], ['です', 14.4]]))
     expect(cues[1].words!.map((w) => w.start)).toEqual([13.2, 13.8, 14.4])
@@ -136,10 +137,107 @@ describe('the model download', () => {
     await expect(running).rejects.toThrow('Cancelled')
     expect((await slow.status()).models[0]).toMatchObject({ installed: false, partBytes: 100 })
   })
+  it('gets its model for a job that needs one, and only stops the download that the job started', async () => {
+    const seen: number[] = []
+    const w = make(serve)
+    await w.setUp(new AbortController().signal, (f) => seen.push(f))
+    expect((await w.status()).active).toBe('small')
+    expect(seen.length).toBeGreaterThan(0)
+    await w.setUp(AbortSignal.abort(), () => undefined) // it is there: nothing to do or to stop
+    await w.remove('small')
+
+    const hanging = () => make(async (_u, init) => new Response(new ReadableStream({
+      start(c) { c.enqueue(body.subarray(0, 100)); init!.signal!.addEventListener('abort', () => c.error(new Error('aborted'))) },
+    })))
+    const own = hanging()
+    const stop = new AbortController()
+    const job = own.setUp(stop.signal, () => undefined)
+    while (!(await own.status()).downloading) await new Promise((r) => setTimeout(r, 5))
+    stop.abort()
+    await expect(job).rejects.toThrow('Cancelled')
+    while ((await own.status()).downloading) await new Promise((r) => setTimeout(r, 5))
+
+    const shared = hanging()
+    const settingsPage = shared.install('small')
+    settingsPage.catch(() => undefined)
+    const leave = new AbortController()
+    const waiting = shared.setUp(leave.signal, () => undefined)
+    await new Promise((r) => setTimeout(r, 20))
+    leave.abort()
+    await expect(waiting).rejects.toThrow('Cancelled')
+    expect((await shared.status()).downloading).toBe('small')
+    await shared.cancelInstall()
+  })
   it('says what is missing', async () => {
     await expect(make(serve).hear(new Uint8Array(10))).rejects.toThrow(/needs a model/)
     await writeFile(join(dir, real.file), body)
     await expect(make(serve).hear(new Uint8Array(10))).rejects.toThrow(/missing from this build/)
     await expect(make(async () => { throw new Error('offline') }).install('turbo')).rejects.toThrow(/internet connection/)
+  })
+})
+
+describe('the graphics card', () => {
+  const line = (i: number, name: string, uma: 0 | 1) => `ggml_vulkan: ${i} = ${name} | uma: ${uma} | fp16: 1 | matrix cores: none`
+  it('is found in what the program says, one with its own memory first', () => {
+    expect(readGpu(line(0, 'AMD Radeon RX 9060 XT (RADV GFX1200) (radv)', 0))).toEqual({ name: 'AMD Radeon RX 9060 XT' })
+    expect(readGpu([line(0, 'Intel(R) Iris(R) Xe Graphics (ADL GT2) (Intel open-source Mesa driver)', 1), line(1, 'NVIDIA GeForce RTX 4060 (NVIDIA)', 0)].join('\n'))).toEqual({ name: 'NVIDIA GeForce RTX 4060', device: 1 })
+    expect(readGpu(line(0, 'Intel(R) Iris(R) Xe Graphics (ADL GT2) (Intel open-source Mesa driver)', 1))).toEqual({ name: 'Intel(R) Iris(R) Xe Graphics' })
+    expect(readGpu('ggml_vulkan: No devices found.\nload_backend: loaded CPU backend from x')).toBeUndefined()
+    expect(readGpu('ggml_cuda_init: found 1 CUDA devices:\n  Device 0: NVIDIA GeForce RTX 3080, compute capability 8.6')).toEqual({ name: 'NVIDIA GeForce RTX 3080' })
+  })
+
+  describe.skipIf(process.platform === 'win32')('and a stand-in program', () => {
+    let dir: string
+    let settings = DEFAULT_SETTINGS
+    beforeEach(async () => { dir = await mkdtemp(join(tmpdir(), 'yokuyo-gpu-')); settings = DEFAULT_SETTINGS; await writeFile(join(dir, MODELS[0].file), 'x') })
+    afterEach(() => rm(dir, { recursive: true, force: true }))
+    /** `card`: what it says at the start; `works`: whether the card can do the job */
+    const make = async (card: string, works = true) => {
+      const program = join(dir, 'whisper-cli')
+      await writeFile(program, `#!/bin/sh
+echo '${card}' >&2
+ng=; out=
+case "$*" in *yokuyo-look*) exit 3 ;; esac
+echo "$*" >> '${dir}/calls'
+while [ $# -gt 0 ]; do case "$1" in -ng) ng=1 ;; -of) out=$2 ;; esac; shift; done
+[ -n "$ng" ] || ${works} || { echo 'ErrorOutOfDeviceMemory' >&2; exit 10; }
+echo '{"transcription":[]}' > "$out.json"
+`)
+      await chmod(program, 0o755)
+      return new Whisper(dir, dir, dir, () => settings, async () => new Response(), () => undefined)
+    }
+    const calls = async () => (await readFile(join(dir, 'calls'), 'utf8')).trim().split('\n')
+    const card = line(0, 'Test Card (driver)', 0)
+
+    it('is used unless it is turned off', async () => {
+      const w = await make(card)
+      expect((await w.status()).gpu).toEqual({ state: 'on', name: 'Test Card' })
+      await w.transcribe('a.wav')
+      settings = { ...settings, whisperGpu: false }
+      expect((await w.status()).gpu).toEqual({ state: 'off', name: 'Test Card' })
+      await w.transcribe('a.wav')
+      const [on, off] = await calls()
+      expect(on).not.toMatch(/ -ng\b| -dev\b/)
+      expect(off).toMatch(/ -ng\b/)
+    })
+    it('is chosen by number when it is not the first', async () => {
+      await (await make(`${line(0, 'Inside (driver)', 1)}\n${line(1, 'Card (driver)', 0)}`)).transcribe('a.wav')
+      expect((await calls())[0]).toMatch(/ -dev 1\b/)
+    })
+    it('gives way to the processor when there is none, or when it fails', async () => {
+      const none = await make('ggml_vulkan: No devices found.')
+      expect((await none.status()).gpu).toEqual({ state: 'none' })
+      await none.transcribe('a.wav')
+      expect((await calls()).at(-1)).toMatch(/ -ng\b/)
+
+      const bad = await make(card, false)
+      await bad.transcribe('a.wav')
+      expect((await calls()).slice(1).map((c) => / -ng\b/.test(c))).toEqual([false, true])
+      expect((await bad.status()).gpu).toEqual({ state: 'failed', name: 'Test Card' })
+      await bad.transcribe('a.wav')
+      expect(await calls()).toHaveLength(4) // the card isn't tried in vain again
+      bad.retryGpu()
+      expect((await bad.status()).gpu?.state).toBe('on')
+    })
   })
 })

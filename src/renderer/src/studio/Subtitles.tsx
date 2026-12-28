@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { FilePlus2, Minus, Plus, ScanText, Trash2 } from 'lucide-react'
+import { FilePlus2, Minus, Plus, ScanText, Scissors, Trash2 } from 'lucide-react'
 import type { RemoteSubtitle, SubtitleTrack } from '@shared/types'
 import { Button, Dialog, IconButton, Progress, Select } from '@/components/ui'
 import { SubtitleChoices } from '@/library/LinkSheet'
@@ -17,7 +17,7 @@ export function SubtitlesDialog({ onClose }: { onClose: () => void }) {
   const c = useController()
   const item = useStudio((s) => s.item)!
   const cues = useStudio((s) => s.cues)
-  const analysing = useStudio((s) => s.analysis.status === 'running')
+  const analyzing = useStudio((s) => s.analysis.status === 'running')
   const fail = useApp((s) => s.fail)
   const toast = useApp((s) => s.toast)
   const [busy, setBusy] = useState<string | null>(null)
@@ -29,13 +29,14 @@ export function SubtitlesDialog({ onClose }: { onClose: () => void }) {
     setBusy(what)
     try { await f() } catch (e) { fail(e) } finally { setBusy(null) }
   }
+  const phrasing = useApp((s) => (s.phrasing?.mediaId === item.id ? s.phrasing : null))
   const offset = track?.offsetMs ?? 0
   return (
     <Dialog title="Subtitles" onClose={onClose} className="subs-dialog">
       {item.subtitles.length > 0 ? (
         <>
           <div className="sub-pick">
-            <Select label="Practise with" value={track?.id ?? ''} disabled={!!busy} options={[...(track ? [] : [{ value: '', label: 'Choose subtitles' }]), ...item.subtitles.map((t) => ({ value: t.id, label: name(t) }))]} onChange={(v) => { if (v) void run('use', () => c.useTrack(v)) }} />
+            <Select label="Practice with" value={track?.id ?? ''} disabled={!!busy} options={[...(track ? [] : [{ value: '', label: 'Choose subtitles' }]), ...item.subtitles.map((t) => ({ value: t.id, label: name(t) }))]} onChange={(v) => { if (v) void run('use', () => c.useTrack(v)) }} />
             {track && <IconButton label="Remove these subtitles" disabled={!!busy} onClick={() => run('remove', () => c.removeTrack(track.id))}><Trash2 size={17} /></IconButton>}
           </div>
           {!track && <p className="quiet">None of these are in Japanese. Whisper can write down the Japanese it hears, below.</p>}
@@ -49,6 +50,17 @@ export function SubtitlesDialog({ onClose }: { onClose: () => void }) {
               {offset !== 0 && <Button variant="plain" onClick={() => run('nudge', () => c.nudge(-offset))}>Reset</Button>}
             </div>
           )}
+          {track?.lang.startsWith('ja') && track.origin !== 'voice' && cues.some((x) => x.text.trim()) && (phrasing ? (
+            <div className="whisper-work">
+              <p role="status">Finding the phrases</p>
+              <Progress value={phrasing.progress} label="Finding the phrases" />
+            </div>
+          ) : (
+            <div className="sub-phrases">
+              <Button disabled={!!busy} onClick={() => run('phrase', () => c.phraseLines())}><Scissors size={17} aria-hidden />Cut into natural phrases</Button>
+              <p className="quiet">For lines that are too long or break in the middle of a phrase. These subtitles stay as they are.</p>
+            </div>
+          ))}
         </>
       ) : <p>This {item.kind === 'video' ? 'video' : 'recording'} has no subtitles yet.</p>}
 
@@ -64,9 +76,9 @@ export function SubtitlesDialog({ onClose }: { onClose: () => void }) {
               setChosen(new Set(preselectSubtitles(p.subtitles).map(subKey)))
             })}>{busy === 'probe' ? 'Looking on YouTube' : 'From YouTube'}</Button>
           )}
-          <Button disabled={!!busy} onClick={() => run('phrases', async () => { onClose(); await c.findPhrases() })}><ScanText size={17} aria-hidden />{busy === 'phrases' ? (analysing ? 'Still listening' : 'Finding phrases') : 'Find phrases by pauses'}</Button>
+          <Button disabled={!!busy} onClick={() => run('phrases', async () => { onClose(); await c.findPhrases() })}><ScanText size={17} aria-hidden />{busy === 'phrases' ? (analyzing ? 'Still listening' : 'Finding phrases') : 'Find phrases by pauses'}</Button>
         </div>
-        {busy && busy !== 'nudge' && busy !== 'use' && <Progress label="Working" />}
+        {busy && busy !== 'nudge' && busy !== 'use' && busy !== 'phrase' && <Progress label="Working" />}
         {offer && (
           <>
             <SubtitleChoices subs={offer} chosen={chosen} onToggle={(k) => { const n = new Set(chosen); if (!n.delete(k)) n.add(k); setChosen(n) }} />

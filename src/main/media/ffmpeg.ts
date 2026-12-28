@@ -31,7 +31,7 @@ export class Ffmpeg {
     const { stderr } = await run(bin, ['-hide_banner', '-nostdin', '-i', path], { signal, timeoutMs: 60_000 })
     const probe = parseProbe(stderr)
     if (!probe) {
-      if (/No such file/i.test(stderr)) throw new UserError("That file can't be found any more.", tail(stderr))
+      if (/No such file/i.test(stderr)) throw new UserError("That file can't be found anymore.", tail(stderr))
       if (/Permission denied/i.test(stderr)) throw new UserError("Yokuyo isn't allowed to read this file. Check its permissions.", tail(stderr))
       throw new UserError("This doesn't look like a video or audio file, or it is damaged.", tail(stderr))
     }

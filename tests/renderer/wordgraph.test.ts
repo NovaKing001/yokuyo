@@ -59,7 +59,7 @@ describe('graph values', () => {
     expect(medianDeltas([take('えき', [1, undefined]), take('えき', [5, undefined]), take('えき', [2, -3])], 2)).toEqual([2, -3])
     expect(medianDeltas([], 2)).toEqual([undefined, undefined])
   })
-  it('puts practised words in their place in the line', () => {
+  it('puts practiced words in their place in the line', () => {
     const m = (index: number): MoraResult => ({ index, deltaSt: index, verdict: 'ok' })
     expect(placeMorae([m(0), m(1)], 2, 4).map((x) => x?.deltaSt)).toEqual([undefined, undefined, 0, 1])
     expect(placeMorae([m(0), m(1)], 3, 4)).toHaveLength(4)

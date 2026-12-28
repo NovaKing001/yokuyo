@@ -130,7 +130,7 @@ export async function openMic(workletUrl: string, deviceId?: string): Promise<Mi
       if (produced % LIVE_HOP || have < LIVE_WINDOW || !listeners.size) continue
       const f = tracker.frame(ring.subarray(have - LIVE_WINDOW, have))
       const at = clock0 / rate + (produced - LIVE_WINDOW / 2) / SR, t = blocks && origin >= 0 ? at - origin / rate : -1
-      for (const l of listeners) l({ t: t < 0 ? -1 : t, ...f })
+      for (const l of listeners) l({ t: t < 0 ? -1 : t, at: at + ahead, ...f })
     }
     afterBlock?.(); afterBlock = null
   })

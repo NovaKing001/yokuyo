@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 import * as ort from 'onnxruntime-web/wasm'
 import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url'
+import { alignMorae } from './core/align'
 import { judgeOnset, onsetFeatures } from './core/onset'
 import { phoneMap } from './core/phones'
 import { measureMelody } from './core/accent'
@@ -92,6 +93,7 @@ const jobs: { [K in JobName]: (a: Jobs[K]['args']) => Promise<Jobs[K]['result']>
     const samples = shiftPitch(take.samples, take.sampleRate, track, wanted)
     return { ...take, samples, peak: samples.reduce((a, b) => Math.max(a, Math.abs(b)), 0) }
   },
+  async align(a) { return alignMorae(a.line, a.track, a.start, a.end, a.words, a.samples) },
   async score(input) {
     const take16 = resample(input.take.samples, input.take.sampleRate, SR), fmax = input.settings.songMode ? FMAX_SONG : FMAX_SPEECH
     const takeTrack = makeTrack(await detect(run, take16, FMIN, fmax), 0, fmax)

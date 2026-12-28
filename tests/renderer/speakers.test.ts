@@ -18,7 +18,7 @@ describe('followed speakers', () => {
     expect(profileOf(yui)!.hz).toBeCloseTo(205, 0)
     expect(profileOf(ken)).toBeNull()
   })
-  it('are recognised by their channel', () => {
+  it('are recognized by their channel', () => {
     const items = [item('a', 'Yui TV'), item('c'), item('d', 'Yui TV'), item('e', 'Other')]
     expect(sameChannel([yui, ken], items, items[2])).toBe(yui)
     expect(sameChannel([yui, ken], items, items[3])).toBeUndefined()

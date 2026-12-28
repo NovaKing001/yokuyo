@@ -53,7 +53,7 @@ export function SoundPage({ sound, clips, onAnswer, onClose, onOpen, onLesson }:
           {judge && 'lesson' in judge && onLesson && (
             <section className="say-link">
               <div><h2>Is it long enough?</h2><p className="quiet">Say pairs such as {judge.lesson === 'n' ? 'かじ and かんじ' : 'おと and おっと'}. Yokuyo measures how long your beats are.</p></div>
-              <Button onClick={() => onLesson(judge.lesson)}>Practise the length</Button>
+              <Button onClick={() => onLesson(judge.lesson)}>Practice the length</Button>
             </section>
           )}
         </div>

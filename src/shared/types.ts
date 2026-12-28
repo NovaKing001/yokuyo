@@ -7,6 +7,7 @@
  */
 
 import type { OnsetTarget, OnsetVerdict } from '../engine/core/onset'
+import type { ThemeChoice } from './themes'
 
 // ───────────── Library ─────────────
 export type MediaKind = 'video' | 'audio'
@@ -28,6 +29,8 @@ export interface SubtitleTrack {
   offsetMs: number
   /** Whisper has timed the words of these lines */
   timed?: boolean
+  /** its lines are still to be cut into natural phrases, which needs the engine */
+  toPhrase?: boolean
 }
 /** One mora as the synthetic voice said it, in katakana. */
 export interface SaidMora { kana: string; high: boolean; dropAfter?: boolean }
@@ -104,6 +107,8 @@ export interface DownloadRequest {
   maxHeight?: number
   /** subtitle languages to fetch; empty = none */
   subtitles: { lang: string; auto: boolean }[]
+  /** let Whisper write Japanese subtitles as soon as the download is done; it fetches its model first if there is none */
+  transcribe?: boolean
 }
 export type JobStage = 'queued' | 'installing-tools' | 'downloading' | 'preparing' | 'listening' | 'done' | 'error' | 'cancelled'
 export interface Job {
@@ -134,6 +139,8 @@ export interface ToolStatus {
 
 // ───────────── Whisper ─────────────
 export type WhisperModelId = 'small' | 'turbo' | 'medium'
+/** Whisper on the graphics card: in use, switched off in Settings, not there, or there but failing since the app started */
+export interface WhisperGpu { state: 'on' | 'off' | 'none' | 'failed'; name?: string }
 /** new subtitles, or word times for the lines of a track that has none */
 export type TranscribeWant = 'subtitles' | 'words'
 export interface WhisperStatus {
@@ -143,6 +150,8 @@ export interface WhisperStatus {
   custom: boolean
   /** partBytes: what an unfinished download left behind */
   models: { id: WhisperModelId; installed: boolean; sizeBytes: number; partBytes: number }[]
+  /** what the program works on; undefined while the program can't be started */
+  gpu?: WhisperGpu
   /** the model in use; undefined when none is installed */
   active?: WhisperModelId
   downloading?: WhisperModelId
@@ -194,7 +203,8 @@ export interface Speaker {
 export type SpeakerPatch = Partial<Pick<Speaker, 'name' | 'mediaIds' | 'emulate' | 'voices'>>
 
 // ───────────── Settings ─────────────
-export type PracticeMode = 'shadow' | 'karaoke'
+export type PracticeMode = 'shadow' | 'karaoke' | 'loop'
+export type LoopUntil = 'times' | 'minutes' | 'stopped'
 export type EmulateHeight = 'auto' | 'exact'
 export interface AnkiSettings {
   enabled: boolean
@@ -207,7 +217,7 @@ export interface AnkiSettings {
 }
 export type AnkiFieldSource = 'none' | 'sentence' | 'sentenceFurigana' | 'sentenceAudio' | 'picture' | 'translation' | 'source'
 export interface Settings {
-  theme: 'system' | 'dark' | 'light'
+  theme: ThemeChoice
   micDeviceId?: string
   /** input latency subtracted from takes, from calibration */
   latencyMs: number
@@ -227,15 +237,33 @@ export interface Settings {
   /** loudness of the original everywhere, 0..1 */
   volume: number
   muted: boolean
-  /** volume of the original while you speak in karaoke mode, 0..1 */
+  /** volume of the original while you speak, as a share of `volume`, 0..1 */
   guideVolume: number
+  /** shadow mode: the original also plays, at guideVolume, while the learner is being recorded */
+  backing: boolean
+  /** draw the learner's pitch whenever the original plays, without recording or grading anything */
+  livePitch: boolean
+  /** loop mode: when it stops by itself */
+  loopUntil: LoopUntil
+  loopTimes: number
+  loopMinutes: number
+  /** loop mode: seconds of silence between two rounds */
+  loopPause: number
+  /** loop mode: the original gets quieter from round to round, until the learner is on their own */
+  loopFade: boolean
+  /** loop mode: start slower, and speed up to playbackRate as the learner matches the line */
+  loopRamp: boolean
+  /** loop mode: afterwards, offer to loop the words whose kana were missed most */
+  loopWeak: boolean
+  /** loop mode: record the line before the first and after the last round, and compare the two */
+  loopCheck: boolean
   repeatOriginal: number
   /** shadow mode: count down between the original and the recording */
   countdown: boolean
   /** whole seconds, 1..10 */
   countdownSec: number
   autoAdvance: boolean
-  /** karaoke mode: light up each kana while you speak, with a running score */
+  /** karaoke and loop mode: light up each kana while you speak; in karaoke mode with a running score */
   liveFeedback: boolean
   metronome: boolean
   /** a beat on each kana as the original says it, or an even one */
@@ -259,7 +287,11 @@ export interface Settings {
   /** e.g. 'firefox', lets yt-dlp use that browser's YouTube cookies; user opt-in */
   cookiesFromBrowser?: string
   whisperModel: WhisperModelId
-  /** a whisper-cli of the user's own, e.g. one that uses the graphics card */
+  /** cut the lines Whisper writes into natural phrases */
+  whisperPhrases: boolean
+  /** let Whisper use the graphics card when there is one */
+  whisperGpu: boolean
+  /** a whisper-cli of the user's own */
   whisperPath?: string
   /** let Whisper say what it heard in each take; never changes the grade */
   checkWords: boolean
@@ -291,6 +323,8 @@ export interface LivePitchFrame {
   rmsDb: number
   /** the pitch the frames just before this one turned out to have, oldest first; they were sent with hz 0 */
   before?: number[]
+  /** the same moment on the page's clock (performance.now() in seconds), also while nothing is being recorded */
+  at?: number
 }
 
 // ───────────── Japanese text ─────────────
@@ -499,7 +533,7 @@ export interface TakeMeta {
   cueText: string
   cueStart: number
   cueEnd: number
-  mode: PracticeMode
+  mode: Exclude<PracticeMode, 'loop'>
   total: number
   grade: Grade
   parts: TakeResult['parts']
@@ -714,6 +748,9 @@ export interface ScoreInput {
   take: Recording
   /** seconds into the take where the line's start falls (karaoke: known; shadow: undefined = find it) */
   takeOffset?: number
+  /** the same place when the original was playing softly during a take that is graded on its own: only to notice
+   *  a recording that holds nothing but the original */
+  playedAt?: number
   /** playbackRate during a karaoke take, so its clock can be stretched back; default 1 */
   rate?: number
   line?: LineText
@@ -748,6 +785,8 @@ export interface EngineApi {
   /** when each mora is spoken, from acoustics plus word timings if present.
    *  Pass `samples` (what loadSamples(url, start, end) returned) when at hand: clearly more exact, above all over music */
   alignMorae(line: LineText, track: PitchTrack, start: number, end: number, words?: CueWord[], samples?: Float32Array): MoraTiming[]
+  /** the same in the background, for long stretches */
+  placeMorae(line: LineText, track: PitchTrack, start: number, end: number, words?: CueWord[], samples?: Float32Array): Promise<MoraTiming[]>
   /** speaker-relative semitone curve for drawing; t in media seconds */
   toSemitones(track: PitchTrack, start: number, end: number): { points: CurvePoint[]; centreHz: number }
   scoreTake(input: ScoreInput): Promise<TakeResult>

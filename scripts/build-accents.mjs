@@ -25,10 +25,10 @@ const gz = gzipSync(out.join('\n'), { level: 9 })
 writeFileSync(resolve(dict, 'accents.txt.gz'), gz)
 writeFileSync(resolve(dict, 'ACCENTS-LICENSE.txt'), `accents.txt.gz is compiled from the pitch accent list of the kanjium project
 by mifunetoshiro and contributors: https://github.com/mifunetoshiro/kanjium
-Licence: Creative Commons Attribution-ShareAlike 4.0 International
+License: Creative Commons Attribution-ShareAlike 4.0 International
 https://creativecommons.org/licenses/by-sa/4.0/
 Changes: duplicate rows removed, at most two accent positions kept per reading,
 part-of-speech marks removed, compressed with gzip (scripts/build-accents.mjs).
-The compiled file is shared under the same licence.
+The compiled file is shared under the same license.
 `)
 console.log(`${out.length} entries, ${(gz.length / 1e6).toFixed(2)} MB`)

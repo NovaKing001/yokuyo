@@ -54,7 +54,7 @@ export function LessonsPage() {
     const done = standing(id, answers)
     return <Button onClick={open} aria-label={`${title}: ${name}`}>{icon}{name}{done && <small>{Math.round(done.share * 100)}%</small>}</Button>
   }
-  const tabs = <Segmented label="What to practise" value={tab} onChange={setTab} options={[{ value: 'melody', label: 'Melody' }, { value: 'sounds', label: 'Sounds' }]} />
+  const tabs = <Segmented label="What to practice" value={tab} onChange={setTab} options={[{ value: 'melody', label: 'Melody' }, { value: 'sounds', label: 'Sounds' }]} />
   if (tab === 'sounds') return <main className="page lessons-page sounds-tab"><header className="lessons-head"><h1>Make the sounds</h1>{tabs}</header><SoundsTab answers={answers} onOpen={setSound} /></main>
   return (
     <main className="page lessons-page">
@@ -106,11 +106,11 @@ export function LessonsPage() {
       </section>
       <section aria-labelledby="key-title">
         <h2 id="key-title">The four pitch patterns</h2>
-        <p className="quiet">The colours are the same everywhere in Yokuyo.</p>
+        <p className="quiet">The colors are the same everywhere in Yokuyo.</p>
         <PatternKey />
       </section>
       <section className="say-link">
-        <div><h2>Practise a sentence of your own</h2><p className="quiet">Type anything. A synthetic voice says it, and you match its pitch.</p></div>
+        <div><h2>Practice a sentence of your own</h2><p className="quiet">Type anything. A synthetic voice says it, and you match its pitch.</p></div>
         <Button onClick={() => go({ name: 'say' })}>Write a sentence</Button>
       </section>
       <p className="credits quiet">

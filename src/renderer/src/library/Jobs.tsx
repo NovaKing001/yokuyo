@@ -7,11 +7,11 @@ export function jobText(j: Job): string {
   const pct = j.progress === undefined ? '' : ` ${Math.round(j.progress * 100)}%`
   switch (j.stage) {
     case 'queued': return 'Waiting for its turn'
-    case 'installing-tools': return `Setting up the YouTube downloader first${pct}. This happens once.`
+    case 'installing-tools': return j.kind === 'transcribe' ? `Downloading Whisper first${pct}. This happens once.` : `Setting up the YouTube downloader first${pct}. This happens once.`
     case 'downloading': return `Downloading${pct}${j.speed ? `, ${j.speed}` : ''}${j.eta ? `, ${j.eta} left` : ''}`
     case 'preparing': return `Preparing the sound for practice${pct}`
     case 'listening': return `Whisper is ${j.want === 'words' ? 'timing the words' : 'writing the subtitles'}${pct}`
-    case 'done': return 'Ready'
+    case 'done': return j.kind !== 'transcribe' ? 'Ready' : j.want === 'words' ? 'The words are timed' : 'Subtitles written'
     case 'cancelled': return 'Cancelled'
     case 'error': return j.error ?? 'Something went wrong. Try again.'
   }
@@ -36,7 +36,7 @@ export function Jobs({ jobs }: { jobs: Job[] }) {
               </div>
               {active && <Progress value={j.stage === 'queued' ? 0 : j.progress} label={`${j.title}: ${jobText(j)}`} />}
               <div className="job-actions">
-                {j.stage === 'done' && j.mediaId && <Button variant="solid" onClick={() => go({ name: 'studio', mediaId: j.mediaId! })}>Practise</Button>}
+                {j.stage === 'done' && j.mediaId && <Button variant="solid" onClick={() => go({ name: 'studio', mediaId: j.mediaId! })}>Practice</Button>}
                 {(j.stage === 'error' || j.stage === 'cancelled') && <Button onClick={() => api.retry(j.id).catch(fail)}><RotateCcw size={16} aria-hidden />Try again</Button>}
                 {active
                   ? <Button variant="plain" onClick={() => api.cancel(j.id).catch(fail)}>Cancel</Button>

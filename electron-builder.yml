@@ -43,8 +43,8 @@ linux:
   syncDesktopName: true
   icon: resources/icon.png
   category: Education
-  synopsis: Practise Japanese pronunciation
-  description: Practise Japanese pronunciation by matching the pitch of real speech
+  synopsis: Practice Japanese pronunciation
+  description: Practice Japanese pronunciation by matching the pitch of real speech
   executableName: yokuyo
   target:
     - target: AppImage

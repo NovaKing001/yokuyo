@@ -1,3 +1,4 @@
+import { flushWrites } from '../../src/main/store'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -82,7 +83,7 @@ describe('takes', () => {
   afterEach(() => rm(dir, { recursive: true, force: true }))
   const meta = { mediaId: 'm', cueId: 'c', cueText: '雨', cueStart: 1, cueEnd: 2, mode: 'shadow' as const, total: 60, grade: 'C' as const, parts: { melody: 1, rhythm: 1, sound: 1 }, morae: [] }
 
-  it('keeps which words were practised, and leaves them out of the best score', async () => {
+  it('keeps which words were practiced, and leaves them out of the best score', async () => {
     const takes = new Takes(dir, () => undefined)
     await takes.save({ ...meta, rate: 0.75, offset: 0.4 }, null)
     await takes.save({ ...meta, total: 95, part: { from: 1, to: 2 }, rate: 1, offset: -0.1 }, null)
@@ -143,6 +144,19 @@ describe('jobs', () => {
     expect(jobs.list().map((j) => j.id)).toEqual([c.id])
     expect(most).toBe(2)
     await jobs.close()
+  })
+
+  it('lets Whisper take one recording at a time, without holding up downloads', async () => {
+    const jobs = new Jobs(join(dir, 'jobs.json'), (_s, ctx) => new Promise((_r, no) => ctx.signal.addEventListener('abort', () => no(new Error('x')))), () => undefined)
+    for (const mediaId of ['a', 'b']) jobs.add({ type: 'transcribe', mediaId, want: 'subtitles', early: true }, mediaId)
+    for (const n of ['c', 'd', 'e']) jobs.add(spec(n), n)
+    expect(jobs.list().map((j) => j.stage)).toEqual(['listening', 'queued', 'preparing', 'preparing', 'queued'])
+    expect([jobs.busyWith('b'), jobs.busyWith('c')]).toEqual([true, false])
+    await jobs.cancel(jobs.list()[0].id)
+    await until(() => jobs.list()[1].stage === 'listening')
+    expect(jobs.busyWith('a')).toBe(false)
+    await jobs.close()
+    await flushWrites()
   })
 
   it('offers a retry for what was cut off', async () => {

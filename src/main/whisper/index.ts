@@ -2,12 +2,13 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { cpus } from 'node:os'
 import { join } from 'node:path'
-import type { Settings, WhisperModelId, WhisperStatus } from '@shared/types'
+import type { Settings, WhisperGpu, WhisperModelId, WhisperStatus } from '@shared/types'
 import { fetchFile, type Fetch } from '../download'
 import { CancelledError, UserError } from '../errors'
 import { tail } from '../media/ffmpeg'
 import { parseWav } from '../media/wav'
-import { isExecutable, run } from '../proc'
+import { isExecutable, run, type RunResult } from '../proc'
+import { findGpu, type Gpu } from './gpu'
 import { MODELS, modelUrl, type WhisperModel } from './models'
 import { readTranscript, speechLine, type Speech, type Transcript } from './transcript'
 
@@ -22,7 +23,11 @@ const windowFor = (m: WhisperModel, seconds = 30): number => Math.min(1500, Math
 /** whisper.cpp as a separate program: a crash or a cancel never touches the app. */
 export class Whisper {
   private download?: { model: WhisperModelId; abort: AbortController; running: Promise<void> }
+  private waiting = new Set<(f: number) => void>()
   private queue: Promise<unknown> = Promise.resolve()
+  private looked?: { program: string; gpu: Promise<Gpu | undefined> }
+  /** the program whose work on the graphics card went wrong; from then on it uses the processor */
+  private gpuFailed?: string
   constructor(
     /** where the program and the voice detector are */
     private readonly programDir: string,
@@ -48,7 +53,37 @@ export class Whisper {
       const [whole, part] = await Promise.all([m.file, `${m.file}.part`].map((f) => stat(join(this.modelDir, f)).then((s) => s.size, () => 0)))
       return { id: m.id, installed: whole > 0, sizeBytes: whole || m.approxBytes, partBytes: part }
     }))
-    return { ok: await isExecutable(this.program), custom: !!this.settings().whisperPath, models, active: (await this.active())?.id, downloading: this.download?.model }
+    const ok = await isExecutable(this.program)
+    return { ok, custom: !!this.settings().whisperPath, gpu: ok ? await this.gpuStatus() : undefined, models, active: (await this.active())?.id, downloading: this.download?.model }
+  }
+
+  // ───────── the graphics card ─────────
+  /** Looked for once for each program. */
+  private gpu(): Promise<Gpu | undefined> {
+    const { program } = this
+    if (this.looked?.program !== program) this.looked = { program, gpu: this.look(program) }
+    return this.looked.gpu
+  }
+  private async look(program: string): Promise<Gpu | undefined> {
+    const empty = join(this.tempDir, `yokuyo-look-${randomUUID().slice(0, 8)}`)
+    try {
+      await mkdir(this.tempDir, { recursive: true })
+      await writeFile(empty, '')
+      return await findGpu(program, empty)
+    } catch {
+      return undefined
+    } finally {
+      await rm(empty, { force: true })
+    }
+  }
+  private async gpuStatus(): Promise<WhisperGpu> {
+    const name = (await this.gpu())?.name
+    if (!name) return { state: 'none' }
+    return { state: !this.settings().whisperGpu ? 'off' : this.gpuFailed === this.program ? 'failed' : 'on', name }
+  }
+  /** Gives the graphics card another chance, after the switch in Settings was used. */
+  retryGpu(): void {
+    this.gpuFailed = undefined
   }
 
   /** The chosen model, or whichever is there. */
@@ -79,6 +114,28 @@ export class Whisper {
     d?.abort.abort()
     await d?.running.catch(() => undefined)
   }
+  /** Fetches the chosen model when there is none yet, or waits for the one that is on its way. */
+  async setUp(signal: AbortSignal, onProgress: (f: number) => void): Promise<void> {
+    if (await this.active()) return
+    if (signal.aborted) throw new CancelledError()
+    const mine = !this.download
+    this.waiting.add(onProgress)
+    let stop = (): void => undefined
+    const stopped = new Promise<never>((_resolve, reject) => {
+      stop = () => {
+        // A download that was started in Settings goes on.
+        if (mine) void this.cancelInstall()
+        reject(new CancelledError())
+      }
+      signal.addEventListener('abort', stop, { once: true })
+    })
+    try {
+      await Promise.race([this.download?.running ?? this.install(this.settings().whisperModel), stopped])
+    } finally {
+      signal.removeEventListener('abort', stop)
+      this.waiting.delete(onProgress)
+    }
+  }
   async remove(id: WhisperModelId): Promise<void> {
     const m = this.known(id)
     if (this.download?.model === id) await this.cancelInstall()
@@ -88,7 +145,11 @@ export class Whisper {
   private fetchModel(m: WhisperModel, signal: AbortSignal): Promise<void> {
     return fetchFile({
       url: modelUrl(m), dest: this.path(m), hash: { algorithm: 'sha1', hex: m.sha1 }, what: 'the model', signal, fetch: this.fetch,
-      onBytes: (done, total) => this.onProgress({ model: m.id, progress: Math.min(0.995, done / (total || m.approxBytes)) }),
+      onBytes: (done, total) => {
+        const progress = Math.min(0.995, done / (total || m.approxBytes))
+        this.onProgress({ model: m.id, progress })
+        for (const tell of this.waiting) tell(progress)
+      },
     })
   }
 
@@ -144,14 +205,16 @@ export class Whisper {
     await mkdir(this.tempDir, { recursive: true })
     const out = join(this.tempDir, `yokuyo-whisper-${randomUUID().slice(0, 8)}`)
     const cores = cpus().length || 4
-    const speech: Speech[] = []
-    try {
-      const res = await run(program, [
+    let speech: Speech[] = []
+    const attempt = (gpu: Gpu | undefined): Promise<RunResult> => {
+      speech = []
+      return run(program, [
         '-m', this.path(model), '-f', wav, '-l', 'ja', '-t', String(Math.min(cores, 8, Math.max(4, Math.floor(cores / 2)))),
         '--vad', '-vm', join(this.programDir, VOICES), '-vp', '100',
         // no context from line to line: one invented sentence would otherwise bring the next
         '-sns', '-mc', '0', '-ojf', '-of', out, '-pp',
         ...(o.words ? ['-dtw', model.dtw, '-nfa'] : ['-nf', '-ac', String(windowFor(model, o.seconds))]),
+        ...(!gpu ? ['-ng'] : gpu.device ? ['-dev', String(gpu.device)] : []),
       ], {
         signal: o.signal, nice: o.nice, timeoutMs: o.timeoutMs,
         onStdoutLine: () => undefined,
@@ -162,6 +225,16 @@ export class Whisper {
           if (p) o.onProgress?.(Math.min(1, Number(p[1]) / 100))
         },
       })
+    }
+    try {
+      const gpu = this.settings().whisperGpu && this.gpuFailed !== program ? await this.gpu() : undefined
+      let res = await attempt(gpu)
+      if (gpu && res.code !== 0 && !res.timedOut) {
+        // Its memory may be full, or its driver may not be up to this. The processor always is.
+        await rm(`${out}.json`, { force: true })
+        res = await attempt(undefined)
+        if (res.code === 0) this.gpuFailed = program
+      }
       const json = await readFile(`${out}.json`, 'utf8').then((t) => JSON.parse(t) as unknown, () => undefined)
       if (res.code !== 0 || !json) {
         if (res.timedOut) throw new UserError('Whisper took too long.')

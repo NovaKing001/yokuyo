@@ -1,6 +1,7 @@
+import { TriangleAlert } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { ComponentType, ReactNode } from 'react'
-import type { WhisperModelId } from '@shared/types'
+import type { WhisperGpu, WhisperModelId } from '@shared/types'
 import { Button, Dialog, Progress, Switch } from '@/components/ui'
 import { fileSize } from '@/lib/format'
 import { useApp } from '@/store/app'
@@ -9,6 +10,20 @@ const ABOUT: Record<WhisperModelId, [string, string]> = {
   small: ['Small', 'The quickest. A good one to start with. Uses about 0.9 GB of memory.'],
   turbo: ['Large turbo', 'Writes more exactly, with punctuation, but takes several times as long as Small.'],
   medium: ['Medium', 'Between the two in quality, and a big download. Uses about 2.1 GB of memory.'],
+}
+
+function gpuHint(gpu?: WhisperGpu): string {
+  switch (gpu?.state) {
+    case 'on': return `Whisper runs on your ${gpu.name}. That is much faster than your processor.`
+    case 'off': return `Recommended: your ${gpu.name} would make Whisper much faster than your processor does.`
+    default: return 'Recommended. With a graphics card, Whisper is much faster.'
+  }
+}
+
+/** Where Whisper is asked for subtitles, and in its settings. */
+export function PhraseSwitch() {
+  const { settings: s, set } = useApp()
+  return <Switch label="Cut long lines into natural phrases" hint="Goes by the grammar and by the pauses in the voice, once Whisper is done." checked={s.whisperPhrases} onChange={(v) => set({ whisperPhrases: v })} />
 }
 
 export function WhisperSettings({ Section }: { Section: ComponentType<{ id: string; title: string; children: ReactNode }> }) {
@@ -26,6 +41,7 @@ export function WhisperSettings({ Section }: { Section: ComponentType<{ id: stri
     }
   }
   const use = async (id: WhisperModelId) => { await set({ whisperModel: id }); await refreshWhisper() }
+  const useGpu = async (on: boolean) => { await set({ whisperGpu: on }); await refreshWhisper() }
   const program = async (path?: string) => { await set({ whisperPath: path }); await refreshWhisper() }
   return (
     <Section id="whisper" title="Whisper">
@@ -50,9 +66,17 @@ export function WhisperSettings({ Section }: { Section: ComponentType<{ id: stri
           )
         })}
       </ul>
+      <Switch label="Use the graphics card (GPU)" hint={gpuHint(whisper?.gpu)} checked={s.whisperGpu} onChange={useGpu} />
+      {whisper?.gpu?.state === 'none' && (
+        <p className="notice" role="note"><TriangleAlert size={18} aria-hidden /><span><strong>No graphics card that Whisper can use.</strong> It works on your processor instead, which can take many times as long. A GPU with Vulkan drivers is recommended. Without one, Small is the best choice.</span></p>
+      )}
+      {whisper?.gpu?.state === 'failed' && (
+        <p className="notice" role="note"><TriangleAlert size={18} aria-hidden /><span><strong>Your {whisper.gpu.name} couldn’t run Whisper.</strong> Its memory may be full. Whisper uses your processor until you restart Yokuyo, or turn this off and on again.</span></p>
+      )}
+      <PhraseSwitch />
       <Switch label="Show what Whisper heard in my takes" hint="Appears next to your score a few seconds after it, so you notice when you said other words. It never changes the score." checked={s.checkWords} disabled={!whisper?.active} onChange={(v) => set({ checkWords: v })} />
       <div className="tool">
-        <div><strong>whisper.cpp</strong><span className="quiet">{!whisper ? 'Checking' : !whisper.ok ? 'This program can’t be started. Choose a whisper-cli program.' : whisper.custom ? 'Your own choice' : 'Comes with Yokuyo. Choose your own build if you have one that uses your graphics card.'}</span></div>
+        <div><strong>whisper.cpp</strong><span className="quiet">{!whisper ? 'Checking' : !whisper.ok ? 'This program can’t be started. Choose a whisper-cli program.' : whisper.custom ? 'Your own choice' : 'Comes with Yokuyo. You can choose your own build.'}</span></div>
         {s.whisperPath ? <Button variant="plain" onClick={() => program()}>Use the default</Button>
           : <Button variant="plain" onClick={async () => { try { const p = await window.yokuyo.dialogs.pickExecutable(); if (p) await program(p) } catch (e) { fail(e) } }}>Choose another</Button>}
       </div>

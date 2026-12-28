@@ -3,6 +3,7 @@ import '@fontsource/zen-maru-gothic/500.css'
 import '@fontsource/zen-maru-gothic/700.css'
 import '@fontsource/zen-maru-gothic/900.css'
 import './styles/tokens.css'
+import './styles/themes.css'
 import './styles/base.css'
 import './styles/library.css'
 import './styles/studio.css'
@@ -16,9 +17,10 @@ import './styles/sounds.css'
 import './styles/shadow.css'
 import { createRoot } from 'react-dom/client'
 import { loadEngine } from './lib/engine'
-import { applyCustomCss, applyTheme, loadCustomCss } from './lib/theme'
+import { applyCustomCss, applyLastTheme, applyTheme, loadCustomCss } from './lib/theme'
 
 async function boot() {
+  applyLastTheme()
   if (!window.yokuyo) {
     if (!import.meta.env.DEV) throw new Error('Yokuyo has to run inside its desktop window.')
     window.yokuyo = (await import('./dev/mock')).createMockApi()

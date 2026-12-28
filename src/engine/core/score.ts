@@ -246,7 +246,8 @@ function grade({ input, take16, takeTrack }: PreparedTake, behind: number): Take
   if (behind && (level < -52 || voicedSec < enough)) return tooLate()
   if (level < -52 || take16.length < 1600) return nothing('too-quiet', 'The recording is almost silent. Move closer to the microphone or choose another one in Settings.', original, moraCount)
   if (voicedSec < enough) return nothing('no-voice', `No voice was found in the recording. Say the ${it} out loud, in your normal speaking voice.`, original, moraCount)
-  if (input.takeOffset !== undefined && !behind && onlyOriginal(input, take16, refAt, takeAt, input.takeOffset, rate)) return nothing('only-original', 'The microphone heard the original, but not you. Use headphones or turn the original down, then speak along.', original, moraCount)
+  const played = input.takeOffset ?? input.playedAt
+  if (played !== undefined && !behind && onlyOriginal(input, take16, refAt, takeAt, played, rate)) return nothing('only-original', 'The microphone heard the original, but not you. Use headphones or turn the original down, then speak along.', original, moraCount)
   if (clipShare > 0.2) return nothing('clipped', 'The recording is too loud and distorted to grade. Turn the microphone level down or move back a little.', original, moraCount)
 
   // ───────── Sounds of the original ─────────

@@ -15,7 +15,7 @@ import { lookable, wholeWord, wordPattern } from './words'
 /** The word as it is said in this line, where other rules can move its fall: 食べる, but 食べます. */
 function InLine({ text, range, entry }: { text: LineText; range: WordRange; entry: DictWord }) {
   const word = wordPatterns(text).find((w) => w.from === range.from && w.to === range.to)
-  const colours = moraPatterns(text)
+  const colors = moraPatterns(text)
   const from = text.tokens[range.from].moraStart
   const to = text.tokens[range.to].moraStart + text.tokens[range.to].moraCount
   // nothing new when the line has the word just as the entry shows it
@@ -24,7 +24,7 @@ function InLine({ text, range, entry }: { text: LineText; range: WordRange; entr
     <p className="word-here">
       <span className="quiet">In this line</span>
       <strong lang="ja">{pickText(text, range)}</strong>
-      <span className="kana-marks" lang="ja">{text.morae.slice(from, to).map((m, i) => <span key={i} className={`${m.high ? 'hi' : ''} ${m.dropAfter ? 'drop' : ''} pat-${colours[from + i]}`}>{m.kana}</span>)}</span>
+      <span className="kana-marks" lang="ja">{text.morae.slice(from, to).map((m, i) => <span key={i} className={`${m.high ? 'hi' : ''} ${m.dropAfter ? 'drop' : ''} pat-${colors[from + i]}`}>{m.kana}</span>)}</span>
       <PatternName id={word.pattern} />
     </p>
   )

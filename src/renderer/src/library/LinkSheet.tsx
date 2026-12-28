@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { MediaKind, ProbeResult, RemoteSubtitle } from '@shared/types'
+import { PhraseSwitch } from '@/settings/Whisper'
+import type { MediaKind, ProbeResult, RemoteSubtitle, WhisperModelId, WhisperStatus } from '@shared/types'
 import { Button, Progress, Segmented, Select } from '@/components/ui'
 import { useApp } from '@/store/app'
-import { clock, message, plural } from '@/lib/format'
-import { preselectSubtitles, shortSubtitleList, subKey } from '@/lib/youtube'
+import { clock, fileSize, message, plural } from '@/lib/format'
+import { slowNote } from '@/lib/whisper'
+import { lacksJapanese, preselectSubtitles, shortSubtitleList, subKey } from '@/lib/youtube'
 
 export function SubtitleChoices({ subs, chosen, onToggle }: { subs: RemoteSubtitle[]; chosen: Set<string>; onToggle: (k: string) => void }) {
   const [all, setAll] = useState(false)
   const short = useMemo(() => shortSubtitleList(subs), [subs])
   const list = all ? subs : short.slice(0, 6)
-  if (!subs.length) return <p className="quiet">This video has no subtitles. That’s fine: Yokuyo can find the phrases by their pauses.</p>
+  if (!subs.length) return <p className="quiet">This video has no subtitles. Whisper can write them, or Yokuyo can find the phrases by their pauses.</p>
   return (
     <fieldset className="sub-choices">
       <legend className="field-label">Subtitles</legend>
@@ -22,14 +24,23 @@ export function SubtitleChoices({ subs, chosen, onToggle }: { subs: RemoteSubtit
           </label>
         )
       })}
-      {!list.length && <p className="quiet">No Japanese or English subtitles here. Without them, Yokuyo finds the phrases by their pauses.</p>}
+      {!list.length && <p className="quiet">No Japanese or English subtitles here. Whisper can write Japanese ones, or Yokuyo can find the phrases by their pauses.</p>}
       {(subs.length > list.length || all) && <Button variant="plain" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${subs.length}`}</Button>}
     </fieldset>
   )
 }
 
+/** What has to happen before Whisper can start, so that a big download never comes as a surprise. */
+function whisperHint(whisper: WhisperStatus, wanted: WhisperModelId): string {
+  if (!whisper.ok) return 'Whisper can’t be started. Choose another program for it in Settings.'
+  if (whisper.active) return `It starts when the download is done. ${slowNote(whisper) || 'You can already practice meanwhile.'}`
+  if (whisper.downloading) return 'It starts when Whisper has finished downloading.'
+  const model = whisper.models.find((m) => m.id === wanted)
+  return `Whisper listens on this computer. It has to be downloaded once first${model ? `, ${fileSize(model.sizeBytes - model.partBytes)}` : ''}.`
+}
+
 export function LinkSheet({ url, onClose }: { url: string; onClose: () => void }) {
-  const { fail, tools, toast } = useApp()
+  const { fail, tools, toast, whisper, settings } = useApp()
   const [probe, setProbe] = useState<ProbeResult | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
@@ -37,6 +48,8 @@ export function LinkSheet({ url, onClose }: { url: string; onClose: () => void }
   const [height, setHeight] = useState('720')
   const [chosen, setChosen] = useState<Set<string>>(new Set())
   const [entries, setEntries] = useState<Set<string>>(new Set())
+  /** undefined until the learner decides */
+  const [transcribe, setTranscribe] = useState<boolean>()
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -50,6 +63,7 @@ export function LinkSheet({ url, onClose }: { url: string; onClose: () => void }
       if (!p.heights.length && !p.playlist) setKind('audio')
       if (p.playlist) setEntries(new Set(p.playlist.entries.slice(0, 1).map((e) => e.url)))
       void useApp.getState().refreshTools()
+      void useApp.getState().refreshWhisper()
     }, (e: unknown) => live && setError(message(e)))
     return () => { live = false }
   }, [url, attempt])
@@ -80,12 +94,13 @@ export function LinkSheet({ url, onClose }: { url: string; onClose: () => void }
   }
 
   const list = probe.playlist?.entries
+  const write = !!whisper?.ok && (transcribe ?? (!!whisper.active && !list && lacksJapanese(probe.subtitles)))
   const download = async () => {
     setBusy(true)
     const subtitles = list
       ? [{ lang: 'ja', auto: false }, { lang: 'ja', auto: true }].filter((s) => chosen.size === 0 || chosen.has(subKey(s)) || !probe.subtitles.length)
       : probe.subtitles.filter((s) => chosen.has(subKey(s))).map(({ lang, auto }) => ({ lang, auto }))
-    const base = { kind, maxHeight: kind === 'video' ? +height : undefined, subtitles }
+    const base = { kind, maxHeight: kind === 'video' ? +height : undefined, subtitles, transcribe: write }
     try {
       if (list) for (const e of list.filter((x) => entries.has(x.url))) await window.yokuyo.youtube.download({ ...base, url: e.url, title: e.title })
       else await window.yokuyo.youtube.download({ ...base, url: probe.url, title: probe.title })
@@ -122,6 +137,13 @@ export function LinkSheet({ url, onClose }: { url: string; onClose: () => void }
         </div>
         {list ? <p className="quiet">Japanese subtitles are fetched where a video has them.</p>
           : <SubtitleChoices subs={probe.subtitles} chosen={chosen} onToggle={(k) => setChosen(toggle(chosen, k))} />}
+        {whisper && (
+          <label className="check whisper-choice">
+            <input type="checkbox" checked={write} disabled={!whisper.ok} onChange={(e) => setTranscribe(e.target.checked)} />
+            <span>Write Japanese subtitles with Whisper<small>{whisperHint(whisper, settings.whisperModel)}</small></span>
+          </label>
+        )}
+        {write && <div className="whisper-phrases"><PhraseSwitch /></div>}
         <div className="row">
           <Button variant="solid" disabled={busy || (!!list && !entries.size)} onClick={download}>{list && entries.size > 1 ? `Download ${entries.size}` : 'Download'}</Button>
           <Button variant="plain" onClick={onClose}>Cancel</Button>

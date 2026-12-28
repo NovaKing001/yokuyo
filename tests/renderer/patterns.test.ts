@@ -39,7 +39,7 @@ describe('pitch patterns', () => {
     expect(names(asSaid(await line('花'), said('ハナ', 2)))).toEqual(['花 odaka'])
     expect(names(asSaid(await line('鼻'), said('ハナ', 2)))).toEqual(['鼻 heiban'])
   })
-  it('colour the particle with its word, and nothing that has no accent', async () => {
+  it('color the particle with its word, and nothing that has no accent', async () => {
     const l = await line('雨が、')
     expect(moraPatterns(l)).toEqual(['atamadaka', 'atamadaka', 'atamadaka'])
     expect(moraPatterns({ ...l, morae: l.morae.map(({ high: _h, dropAfter: _d, ...m }) => m) })).toEqual([undefined, undefined, undefined])

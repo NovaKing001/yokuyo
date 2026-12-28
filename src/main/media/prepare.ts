@@ -33,7 +33,7 @@ export async function prepareMedia(
   const { signal } = opts
   const probe = await ff.probe(source, signal)
   const audio = pickAudio(probe.audio)
-  if (!audio) throw new UserError('There is no sound in this file, so there is nothing to practise with.')
+  if (!audio) throw new UserError('There is no sound in this file, so there is nothing to practice with.')
   const hasVideo = probe.video.some((v) => !v.cover)
   const kind: MediaKind = opts.kind === 'audio' || !hasVideo ? 'audio' : 'video'
   const plan = planPlayback(probe, extname(source), kind === 'video')

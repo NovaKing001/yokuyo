@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { Ear, Mic, Timer } from 'lucide-react'
-import { Button, Progress, Segmented } from '@/components/ui'
+import { Ear, Mic, Repeat, Timer, X } from 'lucide-react'
+import { Button, IconButton, Progress, Segmented } from '@/components/ui'
 import { onThemeChange } from '@/lib/theme'
 import { useLocal } from '@/lib/hooks'
-import { describeMora } from '@/lib/wordgraph'
+import { loopStatus } from '@/lib/loop'
+import type { WeakSpot } from '@/lib/loop'
+import { describeMora, pickText } from '@/lib/wordgraph'
 import { useApp } from '@/store/app'
 import { useController, useStudio } from './context'
+import type { LineData } from './controller'
 import { StageRenderer } from './stage'
 import type { Hit } from './stage'
 import { WordGraph, useYours } from './WordGraph'
@@ -22,22 +25,51 @@ function Status() {
   const countIn = useStudio((s) => s.countIn)
   const hearing = useStudio((s) => s.hearing)
   const setup = useStudio((s) => s.mic.status === 'opening')
+  const rounds = useStudio((s) => s.rounds)
+  const check = useStudio((s) => s.check)
+  const compare = useStudio((s) => s.compare)
+  const settings = useApp((s) => s.settings)
   if (phase === 'countin') return <div className="stage-count" role="status" key={countIn}>{countIn}</div>
   if (phase === 'ready' && countIn > 0) {
-    return <div className="stage-status is-yours is-counting" role="status"><Mic size={20} aria-hidden />Your turn in <b key={countIn}>{countIn}</b></div>
+    return <div className="stage-status is-yours is-counting" role="status"><Mic size={20} aria-hidden />{check === 'before' ? 'Before the loop: your' : check === 'after' ? 'After the loop: your' : 'Your'} turn in <b key={countIn}>{countIn}</b></div>
   }
-  const text = setup && phase === 'listen' ? 'Opening the microphone'
+  if (phase === 'loop' && rounds && !setup) return <div className="stage-status is-loop"><Repeat size={18} aria-hidden />{loopStatus(settings, rounds)}{settings.loopRamp && <span>{rounds.rate}×</span>}{settings.loopFade && rounds.share < 1 && <span>{rounds.share ? `Original at ${Math.round(rounds.share * 100)}%` : 'On your own'}</span>}</div>
+  const text = setup && (phase === 'listen' || phase === 'loop') ? 'Opening the microphone'
     : phase === 'listen' ? 'Listen'
       : phase === 'ready' ? 'Your turn'
         : phase === 'recording' ? (c.waitingForVoice() ? 'Speak now' : 'Recording')
           : phase === 'scoring' ? 'Comparing the two voices'
             : phase === 'finishing' ? 'Grading the last line'
-              : hearing === 'original' ? 'The original' : hearing === 'yours' ? 'Your voice' : hearing === 'corrected' ? 'Your voice, pitch corrected' : hearing === 'first' ? 'Your first take' : null
+              : hearing === 'original' ? 'The original' : hearing === 'yours' ? (compare ? 'After the loop' : 'Your voice') : hearing === 'corrected' ? 'Your voice, pitch corrected' : hearing === 'first' ? (compare ? 'Before the loop' : 'Your first take') : null
   if (!text) return null
   const yours = phase === 'ready' || phase === 'recording' || (hearing !== null && hearing !== 'original')
   return (
     <div className={`stage-status ${yours ? 'is-yours' : ''}`} role="status">
-      {yours ? <Mic size={18} aria-hidden /> : phase === 'scoring' || phase === 'finishing' ? <Timer size={18} aria-hidden /> : <Ear size={18} aria-hidden />}{text}
+      {yours ? <Mic size={18} aria-hidden /> : phase === 'scoring' || phase === 'finishing' ? <Timer size={18} aria-hidden /> : <Ear size={18} aria-hidden />}{check === 'before' && 'Before the loop: '}{check === 'after' && 'After the loop: '}{check ? text.toLowerCase() : text}
+    </div>
+  )
+}
+
+/** After a loop: the words to loop next. */
+export function WeakWords({ line, spots, short }: { line: LineData; spots: WeakSpot[]; short?: boolean }) {
+  const c = useController()
+  return spots.map((w) => {
+    const kana = w.morae.map((i) => line.kana[i]).join('・')
+    return (
+      <Button key={w.range.from} variant="solid" tip={`Off in up to ${Math.round(w.share * 100)}% of the rounds: ${kana}`} onClick={() => c.loopWords(w.range)}>
+        <Repeat size={15} aria-hidden />{short ? '' : 'Loop '}<span lang="ja">{pickText(line.text!, w.range)}</span>
+      </Button>
+    )
+  })
+}
+
+function WeakSpots({ line, spots }: { line: LineData; spots: WeakSpot[] }) {
+  const c = useController()
+  return (
+    <div className="stage-tip weak-spots" role="status">
+      {spots.length ? <span>Missed most:</span> : <span>No weak spots. You matched every kana in most rounds.</span>}
+      <WeakWords line={line} spots={spots} />
+      <IconButton label="Close" onClick={() => c.dropWeak()}><X size={16} /></IconButton>
     </div>
   )
 }
@@ -57,7 +89,7 @@ function LiveScore() {
 }
 
 /** fixed: the words are chosen already, as in the review, and stay that way */
-export function PitchStage({ view, setView, fixed }: { view: StageView; setView: (v: StageView) => void; fixed?: boolean }) {
+export function PitchStage({ view, setView, fixed, onSplit }: { view: StageView; setView: (v: StageView) => void; fixed?: boolean; onSplit?: () => void }) {
   const c = useController()
   const canvas = useRef<HTMLCanvasElement>(null)
   const wrap = useRef<HTMLDivElement>(null)
@@ -72,8 +104,10 @@ export function PitchStage({ view, setView, fixed }: { view: StageView; setView:
   const hearing = useStudio((s) => s.hearing)
   const cuesState = useStudio((s) => s.cuesState)
   const mode = useApp((s) => s.settings.mode)
+  const backing = useApp((s) => s.settings.backing)
   const whole = useWholeLine()
   const pick = useStudio((s) => s.pick)
+  const weak = useStudio((s) => s.weak)
   const still = isStill(phase)
   // While you listen and speak the curve is on: it draws your voice live.
   const hidden = useHidden()
@@ -140,7 +174,7 @@ export function PitchStage({ view, setView, fixed }: { view: StageView; setView:
   // Picking a word once shows the hint has done its work.
   useEffect(() => { if (pick && !knowsWords) setKnowsWords(true) }, [pick]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const headphones = mode === 'karaoke' && !knowsHeadphones && phase === 'idle' && cuesState === 'ready'
+  const headphones = (mode !== 'shadow' || backing) && !knowsHeadphones && phase === 'idle' && cuesState === 'ready'
   const shownLine = take?.line ?? line
   const morae = shownLine?.kana ?? []
   const graded = phase === 'result' && take && !take.result.problem ? take.result.morae : null
@@ -168,15 +202,15 @@ export function PitchStage({ view, setView, fixed }: { view: StageView; setView:
       )}
       <div className="stage-foot">
         <div className="stage-left">
-          {pick && still && whole && !fixed ? <PickBar line={whole} pick={pick} /> : <Status />}
-          {headphones ? (
+          {weak && mode === 'loop' && phase === 'idle' && whole && weak.cueId === whole.cue.id && !hidden ? <WeakSpots line={whole} spots={weak.spots} /> : pick && still && whole && !fixed ? <PickBar line={whole} pick={pick} onSplit={onSplit} /> : <Status />}
+          {weak ? null : headphones ? (
             <div className="stage-tip">
-              <span>Wear headphones for this. Otherwise the microphone hears the original too, and you would be graded on it.</span>
+              <span>Wear headphones for this. Otherwise the microphone hears the original too, and {mode === 'loop' ? 'its pitch is drawn as yours' : 'you would be graded on it'}.</span>
               <Button variant="plain" onClick={() => setKnowsHeadphones(true)}>Got it</Button>
             </div>
           ) : !knowsWords && !pick && !hearing && !hidden && phase === 'idle' && !!whole?.text && (
             <div className="stage-tip">
-              <span>Click a word to hear it or practise just that part.</span>
+              <span>Click a word to hear it or practice just that part.</span>
               <Button variant="plain" onClick={() => setKnowsWords(true)}>Got it</Button>
             </div>
           )}
@@ -206,10 +240,10 @@ export function PitchStage({ view, setView, fixed }: { view: StageView; setView:
       {analysis.status === 'error' && (
         <div className="stage-message" role="alert">
           <p><strong>The pitch could not be read</strong>{analysis.error}</p>
-          <Button variant="solid" onClick={() => c.analyse()}>Try again</Button>
+          <Button variant="solid" onClick={() => c.analyze()}>Try again</Button>
         </div>
       )}
-      {analysis.status !== 'error' && line?.settled && !line.voiced && cuesState === 'ready' && phase !== 'summary' && mode === 'shadow' && (
+      {analysis.status !== 'error' && line?.settled && !line.voiced && cuesState === 'ready' && phase !== 'summary' && mode !== 'karaoke' && (
         <div className="stage-message"><p><strong>No voice found in this line</strong>It may be music, noise or a whisper. Try the next line, or shift the subtitles if they are out of step.</p></div>
       )}
       {cuesState === 'none' && analysis.status !== 'error' && <div className="stage-message"><p>Once the sound is cut into phrases, the melody of each one appears here.</p></div>}

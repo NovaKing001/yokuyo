@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { DEFAULT_SETTINGS } from '@shared/defaults'
+import { phraseWaiting } from '@/lib/rephrase'
 import type { Dictionary, Job, MediaItem, Settings, Speaker, ToolStatus, VoiceStatus, WhisperModelId, WhisperStatus } from '@shared/types'
 import { message } from '@/lib/format'
 import { applyTheme } from '@/lib/theme'
@@ -26,6 +27,8 @@ interface AppState {
   voice: VoiceStatus | null
   voiceLoading: { progress?: number } | null
   toasts: Toast[]
+  /** subtitles whose lines are being cut into phrases */
+  phrasing: { mediaId: string; progress: number } | null
   onboarding: boolean
   /** link pasted or dropped anywhere, picked up by the library */
   pendingLink: string | null
@@ -60,6 +63,7 @@ export const useApp = create<AppState>((set, get) => ({
   voice: null,
   voiceLoading: null,
   toasts: [],
+  phrasing: null,
   onboarding: false,
   pendingLink: null,
 
@@ -69,7 +73,8 @@ export const useApp = create<AppState>((set, get) => ({
     const api = window.yokuyo
     const [settings, items, jobs, speakers, dictionaries] = await Promise.all([api.settings.get(), api.library.list(), api.jobs.list(), api.speakers.list(), api.dictionaries.list()])
     set({ settings, items, jobs, speakers, dictionaries, onboarding: !settings.onboarded })
-    api.library.onChange((next) => set({ items: next }))
+    api.library.onChange((next) => { set({ items: next }); phraseWaiting(next) })
+    phraseWaiting(items)
     api.speakers.onChange((next) => set({ speakers: next }))
     api.dictionaries.onChange((next) => set({ dictionaries: next }))
     api.dictionaries.onProgress(({ name, progress }) => set({ dictionaryAdding: name ? { name, progress } : null }))
@@ -79,7 +84,7 @@ export const useApp = create<AppState>((set, get) => ({
       for (const j of next) {
         if (j.stage === 'done' && before.has(j.id) && before.get(j.id) !== 'done' && get().route.name !== 'studio') {
           const mediaId = j.mediaId
-          get().toast(j.kind === 'transcribe' ? `Whisper is done with “${j.title}”` : `“${j.title}” is ready`, 'good', mediaId ? { label: 'Practise', run: () => get().go({ name: 'studio', mediaId }) } : undefined)
+          get().toast(j.kind === 'transcribe' ? `Whisper is done with “${j.title}”` : `“${j.title}” is ready`, 'good', mediaId ? { label: 'Practice', run: () => get().go({ name: 'studio', mediaId }) } : undefined)
         }
       }
     })

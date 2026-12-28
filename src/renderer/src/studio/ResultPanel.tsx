@@ -6,6 +6,8 @@ import { X } from 'lucide-react'
 import { GRADE_WORD, ago, isGreat, plural } from '@/lib/format'
 import { reducedMotion } from '@/lib/theme'
 import { useApp } from '@/store/app'
+import { LUCK, change } from '@/lib/loop'
+import { WeakWords } from './PitchStage'
 import { OTHER_WORDS } from '@/lib/heard'
 import { AccentNote } from './AccentNote'
 import { VoiceParts } from './Emulate'
@@ -70,15 +72,44 @@ function AnkiButton() {
   )
 }
 
+/** What the loop did: the same line, recorded before and after it. */
+function Compared({ before, after, rounds }: { before: TakeView; after: TakeView; rounds: number }) {
+  const c = useController()
+  const hearing = useStudio((s) => s.hearing)
+  const weak = useStudio((s) => s.weak)
+  const whole = useStudio(() => c.wholeLine())
+  const [a, b] = [before.result, after.result]
+  const gain = Math.round(b.total) - Math.round(a.total)
+  return (
+    <section className="compared" aria-label="Before and after the loop">
+      <h3>{change(a.total, b.total)}<small>after {plural(rounds, 'round')}</small></h3>
+      <table>
+        <thead><tr><td /><th scope="col">Before</th><th scope="col">After</th></tr></thead>
+        <tbody>
+          <tr className={gain >= LUCK ? 'is-better' : ''}><th scope="row">Total</th><td>{Math.round(a.total)}</td><td>{Math.round(b.total)}</td></tr>
+          {PARTS.map(([key, name]) => <tr key={key}><th scope="row">{name}</th><td>{Math.round(a.parts[key])}</td><td>{Math.round(b.parts[key])}</td></tr>)}
+        </tbody>
+      </table>
+      <Button data-on={hearing === 'first'} tip="The recording from before the loop, then the one after it" onClick={() => c.hearCompare()}><History size={16} aria-hidden />Hear before and after</Button>
+      {Math.abs(gain) < LUCK && <small className="quiet">A few points up or down can be chance.</small>}
+      {!!weak?.spots.length && whole?.cue.id === weak.cueId && (
+        <div className="weak-spots"><span>Loop what you missed most:</span><WeakWords short line={whole} spots={weak.spots} /></div>
+      )}
+    </section>
+  )
+}
+
 export function ResultPanel({ take, fixed }: { take: TakeView; fixed?: boolean }) {
   const c = useController()
   const hearing = useStudio((s) => s.hearing)
   const fromKaraoke = useStudio((s) => take.mode === 'karaoke' && s.karaoke.size > 0)
   const heard = useStudio((s) => s.heard.get(take))
   const { result } = take
-  const first = useStudio(() => c.firstTake(take))
+  const compare = useStudio((s) => (s.compare?.after === take ? s.compare : null))
+  const saved = useStudio(() => c.firstTake(take))
+  const first = compare ? null : saved
   const part = take.part && !fixed && (
-    <p className="result-part">You practised <b lang="ja">{take.cue.text.replace(/[\s、。，．]+$/, '')}</b><Button variant="plain" onClick={() => c.pickWords(null)}>Back to the whole line</Button></p>
+    <p className="result-part">You practiced <b lang="ja">{take.cue.text.replace(/[\s、。，．]+$/, '')}</b><Button variant="plain" onClick={() => c.pickWords(null)}>Back to the whole line</Button></p>
   )
   const heading = useRef<HTMLHeadingElement>(null)
   if (result.problem) {
@@ -100,10 +131,11 @@ export function ResultPanel({ take, fixed }: { take: TakeView; fixed?: boolean }
         <h2 ref={heading} className="result-total" aria-label={`${Math.round(result.total)} out of 100, grade ${result.grade}`}><CountUp to={result.total} run={take.createdAt} /></h2>
         <p className="result-grade"><b>{result.grade}</b>{GRADE_WORD[result.grade]}</p>
       </div>
+      {compare && <Compared {...compare} />}
       {part}
       {take.byEar && !fixed ? <MissedNote take={take} /> : <HeardNote heard={heard} />}
       <AccentNote take={take} />
-      <dl className="parts">
+      {!compare && <dl className="parts">
         {PARTS.map(([key, name, meaning]) => (
           <div key={key} data-tip={`${name}: ${meaning}`}>
             <dt>{name}<small>{meaning}</small></dt>
@@ -111,10 +143,10 @@ export function ResultPanel({ take, fixed }: { take: TakeView; fixed?: boolean }
             <span className="part-bar" aria-hidden><span style={{ width: `${result.parts[key]}%` }} /></span>
           </div>
         ))}
-      </dl>
+      </dl>}
       {result.voice && (
         <section className="voice-match" aria-label="Their voice and yours">
-          <h3 data-tip="How close you are to this speaker’s voice. It counts towards the grade while you emulate them">Like their voice <span>{result.voice.score}</span></h3>
+          <h3 data-tip="How close you are to this speaker’s voice. It counts toward the grade while you emulate them">Like their voice <span>{result.voice.score}</span></h3>
           <VoiceParts voice={result.voice} />
         </section>
       )}
@@ -163,7 +195,7 @@ export function KaraokeSummary() {
   const weakest = scored.length > 1 ? scored.reduce((a, b) => (b.result.total < a.result.total ? b : a)) : null
   const quiet = views.length - scored.length
   const why = views.some((v) => v.result.problem === 'only-original') ? 'only-original' : 'no-voice'
-  const practise = async (v: TakeView) => {
+  const practice = async (v: TakeView) => {
     const i = c.s.cues.findIndex((q) => q.id === v.cue.id)
     if (mode !== 'shadow') await useApp.getState().set({ mode: 'shadow' })
     await c.select(i)
@@ -190,7 +222,7 @@ export function KaraokeSummary() {
         ))}
       </ul>
       {quiet > 0 && scored.length > 0 && <p className="quiet">{plural(quiet, 'line')} without your voice {quiet === 1 ? 'is' : 'are'} left out of the average.</p>}
-      {weakest && <Button onClick={() => practise(weakest)}>Practise the weakest line</Button>}
+      {weakest && <Button onClick={() => practice(weakest)}>Practice the weakest line</Button>}
     </aside>
   )
 }

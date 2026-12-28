@@ -66,7 +66,7 @@ describe('the library', () => {
     expect(again.activeSubtitleId).toBe(track)
     expect((await (await open()).cues(item.id, track)).map((c) => c.text)).toEqual(['雨'])
   })
-  it('takes a moved file back, and its neighbours with it', async () => {
+  it('takes a moved file back, and its neighbors with it', async () => {
     const at = (d: string, n: string) => join(dir, d, n)
     await mkdir(join(dir, 'old')); await mkdir(join(dir, 'new'))
     for (const n of ['a.ogg', 'b.ogg', 'c.ogg']) await writeFile(at('old', n), 'abc')

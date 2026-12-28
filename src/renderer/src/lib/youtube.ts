@@ -23,6 +23,8 @@ export function preselectSubtitles(subs: RemoteSubtitle[]): RemoteSubtitle[] {
   const pick = (f: (s: RemoteSubtitle) => boolean) => subs.find((s) => f(s) && !s.auto) ?? subs.find((s) => f(s) && s.auto)
   return [pick(isJa), pick(isEn)].filter((s): s is RemoteSubtitle => !!s)
 }
+/** Whisper is suggested where nobody, and no machine, has written down the Japanese. */
+export const lacksJapanese = (subs: RemoteSubtitle[]): boolean => !subs.some(isJa)
 export const subKey = (s: { lang: string; auto: boolean }) => `${s.lang}${s.auto ? ':auto' : ''}`
 
 /** The short list worth showing first: Japanese, English and whatever was made by a person. */

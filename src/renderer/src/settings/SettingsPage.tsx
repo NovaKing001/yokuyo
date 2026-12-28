@@ -9,12 +9,13 @@ import { message, plural } from '@/lib/format'
 import { loadCustomCss, saveCustomCss } from '@/lib/theme'
 import { useApp } from '@/store/app'
 import { DictionarySettings } from './Dictionaries'
+import { ThemePicker } from './Themes'
 import { WhisperSettings } from './Whisper'
 import { VoiceSetup } from '@/say/VoiceSetup'
 import { VOICES, voiceStyle } from '@shared/voices'
 import { HeightSetting } from '@/studio/Emulate'
 import { ByEarSwitch } from '@/studio/ByEar'
-import { CountdownSetting, LiveFeedbackSetting, MetronomeSetting } from '@/studio/Controls'
+import { BackingSetting, CountdownSetting, GuideVolume, LiveFeedbackSetting, LivePitchSetting, LoopSetting, MetronomeSetting } from '@/studio/Controls'
 
 const SECTIONS = [['microphone', 'Microphone'], ['grading', 'Grading'], ['practice', 'Practice'], ['look', 'Look'], ['dictionaries', 'Dictionaries'], ['whisper', 'Whisper'], ['voice', 'Voice'], ['downloads', 'Downloads'], ['anki', 'Anki'], ['css', 'Custom CSS']] as const
 
@@ -71,6 +72,10 @@ function Practice() {
       <Slider label="Volume of the original" min={0} max={1} step={0.05} value={s.muted ? 0 : s.volume} format={(v) => (v ? `${Math.round(v * 100)}%` : 'Off')} onChange={(v) => set({ volume: v, muted: false })} />
       <ByEarSwitch />
       <CountdownSetting />
+      <BackingSetting />
+      {!s.backing && <GuideVolume />}
+      <LivePitchSetting />
+      <LoopSetting />
       <LiveFeedbackSetting />
       <MetronomeSetting />
       <Switch label="Move on to the next line by itself" hint="After a B or better in “Listen, then repeat”" checked={s.autoAdvance} onChange={(v) => set({ autoAdvance: v })} />
@@ -84,10 +89,9 @@ function Look() {
   const { settings: s, set } = useApp()
   return (
     <Section id="look" title="Look">
-      <div className="field"><span className="field-label">Theme</span>
-        <Segmented label="Theme" value={s.theme} onChange={(v) => set({ theme: v })} options={[{ value: 'system', label: 'Same as system' }, { value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }]} /></div>
+      <ThemePicker />
       <Switch label="Furigana" checked={s.showFurigana} onChange={(v) => set({ showFurigana: v })} />
-      <Switch label="Dictionary accent" hint="A line over the high kana, with a hook where the pitch drops, in the colour of its pattern" checked={s.showAccent} onChange={(v) => set({ showAccent: v })} />
+      <Switch label="Dictionary accent" hint="A line over the high kana, with a hook where the pitch drops, in the color of its pattern" checked={s.showAccent} onChange={(v) => set({ showAccent: v })} />
       <Switch label="Romaji" checked={s.showRomaji} onChange={(v) => set({ showRomaji: v })} />
       <Switch label="IPA" hint="The line in phonetic script: how each sound is really said" checked={s.showIpa} onChange={(v) => set({ showIpa: v })} />
       <Switch label="Translation" hint="When the item has a second subtitle track" checked={s.showTranslation} onChange={(v) => set({ showTranslation: v })} />
@@ -216,7 +220,7 @@ function CustomCss() {
   useEffect(() => () => clearTimeout(timer.current), [])
   return (
     <Section id="css" title="Custom CSS">
-      <p className="quiet">Applied as you type, on top of everything. Colours are variables on :root, for example --ground, --original, --voice, --gold and --text. The stage reads them too.</p>
+      <p className="quiet">Applied as you type, on top of everything. Colors are variables on :root, for example --ground, --original, --voice, --gold and --text. The stage reads them too.</p>
       <label className="field"><span className="sr-only">Custom CSS</span>
         <textarea className="code" rows={10} spellCheck={false} value={css} placeholder={':root {\n  --voice: #ffb454;\n}\n.lyric-line { font-weight: 500; }'}
           onChange={(e) => {

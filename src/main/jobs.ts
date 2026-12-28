@@ -3,7 +3,7 @@ import type { DownloadRequest, Job, TranscribeWant } from '@shared/types'
 import { UserError, errorDetail, isCancelled, plainMessage } from './errors'
 import { readJson, writeJson } from './store'
 
-export type JobSpec = { type: 'download'; request: DownloadRequest } | { type: 'import'; path: string } | { type: 'transcribe'; mediaId: string; want: TranscribeWant; trackId?: string }
+export type JobSpec = { type: 'download'; request: DownloadRequest } | { type: 'import'; path: string } | { type: 'transcribe'; mediaId: string; want: TranscribeWant; trackId?: string; /** asked for along with the download */ early?: boolean }
 export interface JobContext {
   signal: AbortSignal
   update(patch: Partial<Pick<Job, 'title' | 'stage' | 'progress' | 'speed' | 'eta'>>): void
@@ -11,7 +11,9 @@ export interface JobContext {
 export interface JobOutcome { mediaId: string; notes?: string[] }
 interface Entry { job: Job; spec: JobSpec; abort?: AbortController; running?: Promise<void> }
 
-const CONCURRENCY = 2
+/** Whisper keeps the whole computer busy, so it takes one recording at a time, and never the place of a download. */
+const LANES = { fetch: 2, whisper: 1 }
+const laneOf = (spec: JobSpec): keyof typeof LANES => (spec.type === 'transcribe' ? 'whisper' : 'fetch')
 const about = (spec: JobSpec): Partial<Job> => (spec.type === 'transcribe' ? { mediaId: spec.mediaId, want: spec.want } : {})
 const FINISHED = new Set(['done', 'error', 'cancelled'])
 
@@ -42,6 +44,9 @@ export class Jobs {
   /** Oldest first, copies. */
   list = (): Job[] => this.entries.map((e) => ({ ...e.job }))
 
+  /** Whisper is writing subtitles for this item, or will be. */
+  busyWith = (mediaId: string): boolean => this.entries.some((e) => e.spec.type === 'transcribe' && e.spec.want === 'subtitles' && e.spec.mediaId === mediaId && !FINISHED.has(e.job.stage))
+
   add(spec: JobSpec, title: string): Job {
     const same = this.entries.find((e) => !FINISHED.has(e.job.stage) && JSON.stringify(e.spec) === JSON.stringify(spec))
     if (same) return { ...same.job }
@@ -67,8 +72,9 @@ export class Jobs {
 
   private pump(): void {
     if (this.closing) return
-    while (this.entries.filter((e) => e.running).length < CONCURRENCY) {
-      const next = this.entries.find((e) => e.job.stage === 'queued' && !e.running)
+    for (;;) {
+      const free = (lane: keyof typeof LANES): boolean => this.entries.filter((e) => e.running && laneOf(e.spec) === lane).length < LANES[lane]
+      const next = this.entries.find((e) => e.job.stage === 'queued' && !e.running && free(laneOf(e.spec)))
       if (!next) return
       next.running = this.runOne(next).finally(() => {
         next.running = undefined
