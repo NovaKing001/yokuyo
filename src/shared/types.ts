@@ -6,6 +6,8 @@
  * Times are SECONDS on the media clock unless a name ends in Ms.
  */
 
+import type { OnsetTarget, OnsetVerdict } from '../engine/core/onset'
+
 // ───────────── Library ─────────────
 export type MediaKind = 'video' | 'audio'
 export type MediaSource =
@@ -244,6 +246,8 @@ export interface Settings {
   correctPitch: boolean
   showFurigana: boolean
   showRomaji: boolean
+  /** the line in phonetic script */
+  showIpa: boolean
   showAccent: boolean
   showTranslation: boolean
   saveTakes: boolean
@@ -617,6 +621,8 @@ export interface MicSession {
   /** seconds on the recording clock right now (the clock of LivePitchFrame.t), -1 when not recording.
    *  Steadier than timing startRecording() yourself, whose promise can resolve tens of ms late */
   recordingTime?(): number
+  /** the newest quarter of a second or less of sound, 16 kHz */
+  latest?(): Float32Array
   /** live frames flow the whole time the session is open, also between recordings (t is then -1) */
   onFrame(cb: (f: LivePitchFrame) => void): () => void
   close(): Promise<void>
@@ -672,6 +678,8 @@ export interface EngineApi {
   correctPitch(take: Recording, original: CurvePoint[], places: [take: number, line: number][], rate: number, middleHz?: number): Promise<Recording | null>
   /** how long the beats of a word are, laid out as each word of a sound pair; null when there is no voice in it */
   measurePair(take: Recording, short: string[], long: string[], kind: PairKind): Promise<PairMeasure | null>
+  /** which sound mora `at` of a word began with; `target` is the one it should be. null when there is no voice in it */
+  judgeOnset(take: Recording, kana: string[], at: number, target: OnsetTarget): Promise<OnsetVerdict | null>
   encodeWav(rec: Recording): ArrayBuffer
   toRomaji(kana: string): string
 }

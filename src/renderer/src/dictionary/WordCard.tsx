@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { AudioLines, BookmarkCheck, BookmarkPlus, Volume2 } from 'lucide-react'
 import type { DictWord } from '@shared/types'
-import { ipaOf } from '@engine/text/ipa'
 import { PatternName } from '@/components/PatternName'
 import { Button } from '@/components/ui'
 import { engine } from '@/lib/engine'
@@ -13,7 +12,7 @@ import { saveWord, unsaveWord, useSaved } from '@/review/due'
 import { VoiceSetup } from '@/say/VoiceSetup'
 import { useApp } from '@/store/app'
 import { voiceStyle } from '@shared/voices'
-import { cardOfWord, describeAccent, hearSynthetic, recordingOf, spoken, takesGa, wordKey, wordPattern } from './words'
+import { cardOfWord, describeAccent, hearSynthetic, recordingOf, spoken, takesGa, wordIpa, wordKey, wordPattern } from './words'
 
 /** The kana with the line above them that shows the pitch, as over the subtitles. */
 export function KanaMarks({ word, accent = word.accents[0] }: { word: DictWord; accent?: number }) {
@@ -89,7 +88,7 @@ export function WordCard({ word, others, sure = true, onOpen, children, save }: 
     <article className={`word-card pat-${pattern}`} aria-label={word.word}>
       <div className="entry-head">
         <h2 lang="ja">{word.word}</h2>
-        <p><span lang="ja">{word.kana !== word.word && word.kana}</span> {engine.toRomaji(word.kana)} <span className="word-ipa" data-tip="IPA, how it sounds">[{ipaOf(word.morae).join('')}]</span></p>
+        <p><span lang="ja">{word.kana !== word.word && word.kana}</span> {engine.toRomaji(word.kana)} <span className="word-ipa" data-tip="IPA, how it sounds">[{wordIpa(word)}]</span></p>
         {word.meaning && <p className="word-meaning">{word.meaning}</p>}
         {word.also && <p className="quiet">Also written <span lang="ja">{word.also.slice(0, 5).join('、')}</span></p>}
       </div>

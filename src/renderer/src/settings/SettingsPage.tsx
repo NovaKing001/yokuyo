@@ -86,6 +86,7 @@ function Look() {
       <Switch label="Furigana" checked={s.showFurigana} onChange={(v) => set({ showFurigana: v })} />
       <Switch label="Dictionary accent" hint="A line over the high kana, with a hook where the pitch drops, in the colour of its pattern" checked={s.showAccent} onChange={(v) => set({ showAccent: v })} />
       <Switch label="Romaji" checked={s.showRomaji} onChange={(v) => set({ showRomaji: v })} />
+      <Switch label="IPA" hint="The line in phonetic script: how each sound is really said" checked={s.showIpa} onChange={(v) => set({ showIpa: v })} />
       <Switch label="Translation" hint="When the item has a second subtitle track" checked={s.showTranslation} onChange={(v) => set({ showTranslation: v })} />
     </Section>
   )

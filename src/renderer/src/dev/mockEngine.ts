@@ -113,6 +113,7 @@ let onScreen: CurvePoint[] = []
 const wobble = (t: number) => Math.sin(t * 5.1) * 1.1 + Math.sin(t * 13.7) * 0.5
 
 export const mockEngine: EngineApi = {
+  judgeOnset: async (_r, _k, _at, target) => ({ fits: true, heard: target, sure: true, p: 0.9 }),
   init: async () => {},
   async analyzeMedia(url, { onProgress, signal }) {
     const full = track(await read(url), 16000)

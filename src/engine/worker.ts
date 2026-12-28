@@ -1,6 +1,8 @@
 /// <reference lib="webworker" />
 import * as ort from 'onnxruntime-web/wasm'
 import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url'
+import { judgeOnset, onsetFeatures } from './core/onset'
+import { phoneMap } from './core/phones'
 import { measurePair } from './core/pairs'
 import { shiftPitch, wantedPitch } from './core/correct'
 import { resample, SR } from './core/dsp'
@@ -72,6 +74,11 @@ const jobs: { [K in JobName]: (a: Jobs[K]['args']) => Promise<Jobs[K]['result']>
   async pair({ take, short, long, kind }) {
     const x = resample(take.samples, take.sampleRate, SR), track = makeTrack(await detect(run, x, FMIN, FMAX_SPEECH), 0, FMAX_SPEECH)
     return track.hz.filter((v) => v > 0).length < 5 ? null : measurePair(x, track, short, long, kind)
+  },
+  async onset({ take, kana, at, target }) {
+    const x = resample(take.samples, take.sampleRate, SR), track = makeTrack(await detect(run, x, FMIN, FMAX_SPEECH), 0, FMAX_SPEECH)
+    const f = track.hz.filter((v) => v > 0).length < 5 ? null : onsetFeatures(phoneMap(track, 0, x.length / SR, x), kana, at)
+    return f && judgeOnset(f, target)
   },
   async correct({ take, melody, rate }) {
     const track = makeTrack(await detect(run, resample(take.samples, take.sampleRate, SR), FMIN, FMAX_SPEECH), 0, FMAX_SPEECH)

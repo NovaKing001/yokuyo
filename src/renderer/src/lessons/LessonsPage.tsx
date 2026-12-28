@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { AudioLines, ChevronRight, Ear, Mic } from 'lucide-react'
 import type { LessonAnswer } from '@shared/types'
-import { Button, Progress } from '@/components/ui'
+import { Button, Progress, Segmented } from '@/components/ui'
 import { plural } from '@/lib/format'
 import { LESSON_TEXT, isReal, lessonClips, makeRound, makeSayRound, sayId, standing, type Lesson, type LessonBook, type Question, type SayPair } from '@/lib/lessons'
 import { useApp } from '@/store/app'
@@ -10,6 +10,14 @@ import { loadBook } from './sound'
 import { PatternKey } from './Pattern'
 import { Round } from './Round'
 import { SayRound } from './SayRound'
+import { SoundPage } from '@/sounds/SoundPage'
+import { SoundsTab, soundLesson } from '@/sounds/SoundsTab'
+import { loadSoundClips, type SoundClip } from '@/sounds/clips'
+import { soundById } from '@/lib/sounds'
+
+type Tab = 'melody' | 'sounds'
+/** Which tab was open last, for as long as the app runs. */
+let lastTab: Tab = 'melody'
 
 export function LessonsPage() {
   const go = useApp((s) => s.go)
@@ -18,6 +26,11 @@ export function LessonsPage() {
   const [answers, setAnswers] = useState<LessonAnswer[]>([])
   const [round, setRound] = useState<{ lesson: Lesson; questions: Question[]; n: number } | null>(null)
   const [saying, setSaying] = useState<{ lesson: Lesson; pairs: SayPair[]; n: number } | null>(null)
+  const [tab, setTab] = useState<Tab>(lastTab)
+  const [sound, setSound] = useState<string | null>(null)
+  const [words, setWords] = useState<SoundClip[]>([])
+  useEffect(() => { lastTab = tab }, [tab])
+  useEffect(() => { loadSoundClips().then(setWords, fail) }, [fail])
   useEffect(() => {
     Promise.all([loadBook(), window.yokuyo.lessons.answers()]).then(([b, a]) => { setAnswers([...a]); setBook(b) }, fail)
   }, [fail])
@@ -28,9 +41,16 @@ export function LessonsPage() {
   }
   if (saying) return <SayRound key={saying.n} lesson={saying.lesson} pairs={saying.pairs} onAnswer={(clip, right) => answered(clip, right, sayId(saying.lesson.id))} onAgain={() => say(saying.lesson)} onClose={() => setSaying(null)} />
   if (round && book) return <Round key={round.n} lesson={round.lesson} questions={round.questions} book={book} onAnswer={answered} onAgain={() => start(round.lesson)} onClose={() => setRound(null)} />
+  if (sound) {
+    const drill = (id: string) => book?.lessons.find((l) => l.id === id)
+    return <SoundPage key={sound} sound={soundById(sound)} clips={words.filter((c) => c.sound === sound)} onOpen={setSound} onClose={() => setSound(null)}
+      onAnswer={(clip, right) => answered(clip, right, soundLesson(sound))} onLesson={(id) => { const l = drill(id); if (l) say(l) }} />
+  }
+  const tabs = <Segmented label="What to practise" value={tab} onChange={setTab} options={[{ value: 'melody', label: 'Melody' }, { value: 'sounds', label: 'Sounds' }]} />
+  if (tab === 'sounds') return <main className="page lessons-page sounds-tab"><header className="lessons-head"><h1>Make the sounds</h1>{tabs}</header><SoundsTab answers={answers} onOpen={setSound} /></main>
   return (
     <main className="page lessons-page">
-      <h1>Train your ear</h1>
+      <header className="lessons-head"><h1>Train your ear</h1>{tabs}</header>
       <p className="page-lead">In Japanese, a word is said high in some places and low in others. Listen, and pick the melody you heard. A round has ten questions.</p>
       <ul className="lesson-list">
         {book?.lessons.filter((l) => !l.drills).map((l) => {

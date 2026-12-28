@@ -99,7 +99,9 @@ export async function openMic(workletUrl: string, deviceId?: string): Promise<Mi
   const rate = cap.ctx.sampleRate, listeners = new Set<(f: LivePitchFrame) => void>()
   let blocks: Float32Array[] | null = null, origin = -1, first: (() => void) | null = null, afterBlock: (() => void) | null = null, closed = false
   let down = new Resampler(rate, SR), tracker = new LiveTracker()
-  const ring = new Float32Array(LIVE_WINDOW + SR)
+  /** what latest() can look back at */
+  const LATEST = 3840
+  const ring = new Float32Array(LATEST + SR)
   let have = 0, clock0 = -1, produced = 0, expected = -1
 
   /** Seconds of the newest sound that are always at hand, whether or not it is being recorded */
@@ -120,7 +122,7 @@ export async function openMic(workletUrl: string, deviceId?: string): Promise<Mi
     const y = down.push(x)
     for (let i = 0; i < y.length;) {
       const take = Math.min(y.length - i, LIVE_HOP - (produced % LIVE_HOP))
-      if (have + take > ring.length) { ring.copyWithin(0, have - LIVE_WINDOW, have); have = LIVE_WINDOW }
+      if (have + take > ring.length) { const keep = Math.min(have, LATEST); ring.copyWithin(0, have - keep, have); have = keep }
       ring.set(y.subarray(i, i + take), have); have += take; produced += take; i += take
       if (produced % LIVE_HOP || have < LIVE_WINDOW || !listeners.size) continue
       const f = tracker.frame(ring.subarray(have - LIVE_WINDOW, have))
@@ -162,6 +164,7 @@ export async function openMic(workletUrl: string, deviceId?: string): Promise<Mi
       return { samples, sampleRate: rate, durationSec: samples.length / rate, peak }
     },
     recordingTime: () => (blocks && origin >= 0 ? performance.now() / 1000 - ahead - origin / rate : -1),
+    latest: () => ring.slice(Math.max(0, have - LATEST), have),
     onFrame(cb) { listeners.add(cb); return () => { listeners.delete(cb) } },
     async close() { closed = true; listeners.clear(); await cap.close() },
   }

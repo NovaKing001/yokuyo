@@ -1,4 +1,5 @@
 import type { DictWord, LineText, VoiceWord, WordRange } from '@shared/types'
+import { ipaOf } from '@engine/text/ipa'
 import { voiceStyle } from '@shared/voices'
 import { cardOf } from '@/lib/review'
 import { patternOf, wordPatterns, type PatternId } from '@/lib/patterns'
@@ -11,6 +12,8 @@ export const wordKey = (w: DictWord) => `${w.word}|${w.kana}`
 /** Nouns are said with が, because 橋 and 端 differ in nothing else. */
 export const takesGa = (w: DictWord) => w.kind === 'n'
 export const spoken = (w: DictWord, particle = takesGa(w)): VoiceWord => ({ word: w.word, kana: w.kana, accent: w.accents[0], particle })
+/** The う that ends a verb is a sound of its own: 思う, but not 妹. */
+export const wordIpa = (w: DictWord) => ipaOf(w.morae, w.kind === 'v' && /う$/.test(w.kana) ? [0, w.morae.length - 1] : undefined).join('')
 /** Under which name a word from the dictionary goes into the daily review. */
 export const cardOfWord = (w: DictWord) => { const ga = takesGa(w) ? 'が' : ''; return cardOf(w.word + ga, w.kana + ga) }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DictWord, LineText, ReviewEntry, SavedPlace, TextToken } from '@shared/types'
-import { cardOfWord, describeAccent, lookable, wordPattern } from '@/dictionary/words'
+import { cardOfWord, describeAccent, lookable, wordIpa, wordPattern } from '@/dictionary/words'
 import { savedPlaces, standings, today, withSaved, type Word } from '@/lib/review'
 import { accentText } from '@/speakers/AccentPanel'
 
@@ -16,6 +16,10 @@ describe('a word of the dictionary', () => {
     expect(describeAccent(word('箸', 'はし', 1))).toBe('Falls after は.')
     expect(describeAccent(word('橋', 'はし', 2))).toContain('falls only on what follows')
     expect(describeAccent(word('日', 'ひ', 0))).toContain('Low')
+  })
+  it('keeps the う of a verb apart in IPA', () => {
+    expect(wordIpa(word('思う', 'おもう', 2, 'v'))).toBe('omoɯ')
+    expect(wordIpa(word('芋', 'おもう', 2))).toBe('omoː')
   })
   it('is saved with が when it is a noun', () => {
     expect(cardOfWord(word('橋', 'はし', 2))).toBe('橋が|はしが')

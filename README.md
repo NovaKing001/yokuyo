@@ -103,6 +103,22 @@ how long your beats are. The app judges length only, by comparing you with recor
 between" when it isn't sure. On real recordings of other speakers it was sure about two times in three, and then right
 about 19 times in 20. It has not been measured on learners.
 
+## Sounds
+
+The second tab of Lessons is about the sounds themselves: where the tongue goes, how it differs from the nearest English
+sound, and real words to compare with. The signs are IPA, an alphabet for sounds. To see them under subtitles
+too, turn on **IPA** in Settings or under the eye button.
+
+- **Vowels**: hold one, and a dot shows where it lies on the vowel chart. The chart allows for the height of your voice.
+- **つ ち し ず ふ ひ ら**: say a word, and Yokuyo tells you whether the sound came across, or what it sounded like
+  instead. It often says "not clear enough to tell", because it only speaks up when it is fairly sure. On real recordings of native
+  speakers saying single words it wrongly faulted a right sound in 1 to 4 of 100 cases, and let a wrong one pass in up to 5. In
+  running speech it was wrong more often, so it is only used on single words. It has not been measured on learners.
+- **ん and っ**: how long they last is what counts, so they lead to the length practice.
+- For all other sounds only your ear judges: hear the word, say it, hear yourself.
+
+The mouth pictures were drawn for Yokuyo and are simplified. The tab links to MRI films of real speakers.
+
 ## Say anything
 
 Type a sentence, and a synthetic voice (VOICEVOX Nemo, downloaded once, 109 MB) says it on your own computer.
@@ -141,6 +157,7 @@ Space play, R record, ←/→ previous/next line, A original, S yours, C yours c
 | `src/main/whisper` | Model downloads, running whisper.cpp, lines and word times |
 | `src/main/voice`, `native/voice.c` | Download of the synthetic voice, and talking to VOICEVOX |
 | `public/lessons` | Sounds and data of the listening lessons, with their licences |
+| `public/sounds` | Words for the Sounds tab, with their licence |
 | `src/engine` | Pitch tracking, Japanese text, scoring |
 | `public/dict` | Word lists for reading, accents and meanings, with their licences. `scripts/build-meanings.mjs` renews the meanings |
 | `src/renderer` | Interface. Colours are in `styles/tokens.css` |
@@ -156,6 +173,8 @@ Zen Maru Gothic (OFL), yt-dlp, ffmpeg (GPL),
 whisper.cpp and Silero VAD (MIT).
 The melodies of the accent check follow textbook rules and hold no speech data. Its limits were tested with the JSUT and JMD corpora (Saruwatari Lab, University of Tokyo), FLEURS (Google, CC BY 4.0) and a set of dialect readings; none of them is included.
 Lessons: recordings from Kanji alive (CC BY 4.0) and WaniKani by Tofugu (CC BY-SA 4.0), and VOICEVOX Nemo.
+Sounds: recordings from Kanji alive (CC BY 4.0). The checks of vowels and consonants were fitted on recordings from
+Mozilla Common Voice (CC0), FLEURS by Google (CC BY 4.0) and Kanji alive (CC BY 4.0). IPA letters: Andika by SIL (OFL), cut down and renamed.
 Synthetic voice: VOICEVOX Nemo with VOICEVOX CORE (MIT), VOICEVOX ONNX Runtime (its own terms, stored with the
 download) and the Open JTalk dictionary (BSD). The starter lesson is a synthetic voice made with Open JTalk.
 Only download videos you have the right to use.

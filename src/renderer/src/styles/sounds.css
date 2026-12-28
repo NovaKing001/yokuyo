@@ -1,0 +1,98 @@
+/* Sounds: IPA, the mouth from the side, the vowel chart. */
+@font-face { font-family: 'Yokuyo IPA'; src: url('../assets/ipa-500.woff2') format('woff2'); font-weight: 400 500; }
+@font-face { font-family: 'Yokuyo IPA'; src: url('../assets/ipa-700.woff2') format('woff2'); font-weight: 600 900; }
+.ipa, .word-ipa { font-family: 'Yokuyo IPA', 'Noto Sans', 'DejaVu Sans', sans-serif; }
+.lyric-ipa { color: var(--muted); font-size: var(--size-2); line-height: 1.5; }
+
+.lessons-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 2rem; max-width: 66rem; }
+.sounds-tab .lessons-head, .sounds-tab > section { max-width: 76rem; }
+.hard-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 2rem; margin-top: 0.75rem; }
+.hard-list button { display: flex; align-items: center; gap: 1.1rem; width: 100%; min-height: 5.2rem; padding: 0.6rem 0.5rem; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; }
+.hard-list li:nth-last-child(-n + 4) button { border-bottom: 1px solid var(--line); }
+.hard-list button:hover { background: var(--raised); }
+.hard-list strong { min-width: 3rem; font-size: 2.6rem; font-weight: 900; line-height: 1; text-align: center; }
+.hard-list button > span { flex: 1; display: grid; line-height: 1.4; }
+.hard-list b { font-size: 1.25rem; color: var(--original-text); }
+.hard-list small, .hard-list svg { color: var(--muted); }
+.sound-charts { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 3rem; }
+.consonants { display: grid; margin-top: 0.75rem; }
+.consonants [role='row'] { display: grid; grid-template-columns: 6.5rem repeat(6, minmax(0, 1fr)); align-items: center; min-height: 3.5rem; border-top: 1px solid var(--line); }
+.consonants [role='row']:first-child { min-height: 2.6rem; border: 0; }
+.consonants [role='columnheader'] { color: var(--muted); font-size: var(--size-1); line-height: 1.25; text-align: center; }
+.consonants [role='rowheader'] { font-size: var(--size-2); font-weight: 700; line-height: 1.25; }
+.consonants [role='cell'] { display: flex; justify-content: center; }
+.sound-cell { display: inline-grid; justify-items: center; min-width: 2.9rem; padding: 0.3rem 0.45rem; border: 0; border-radius: var(--round-s); background: none; line-height: 1.2; }
+.sound-cell:hover { background: var(--raised); }
+.sound-cell .ipa { font-size: 1.35rem; font-weight: 700; }
+.sound-cell [lang] { color: var(--muted); font-size: var(--size-2); }
+.chart-extra { display: flex; align-items: center; gap: 0.6rem; border-top: 1px solid var(--line); }
+
+.sound-charts .vowel-chart { margin-top: 0.75rem; }
+.vowel-chart { display: block; width: 100%; max-width: 34rem; border-radius: var(--round-m); background: var(--stage); }
+.vowel-chart text { fill: var(--muted); font-size: 12px; }
+.vowel-chart .vowel-kana { fill: var(--muted); font-size: 26px; font-weight: 700; pointer-events: none; }
+.vowel-chart .vowel-kana.is-want, .vowel-pick .vowel-kana { fill: var(--text); }
+.vowel-zone { fill: color-mix(in srgb, var(--original) 9%, transparent); }
+.vowel-zone.is-want { fill: color-mix(in srgb, var(--original) 34%, transparent); stroke: var(--original); stroke-width: 2; }
+.vowel-trail { fill: none; stroke: var(--voice); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; opacity: 0.45; }
+.vowel-dot { fill: var(--voice); stroke: var(--stage); stroke-width: 2; }
+.vowel-pick { cursor: pointer; }
+.vowel-pick circle { fill: transparent; }
+.vowel-pick:hover circle { fill: color-mix(in srgb, var(--original) 40%, transparent); }
+.vowel-pick:focus-visible { outline: none; }
+.vowel-pick:focus-visible circle { stroke: var(--gold); stroke-width: 3; }
+
+.sound-page .round-head { max-width: 76rem; }
+.sound-page .round-head h1 { display: flex; align-items: baseline; gap: 0.6rem; font-size: var(--size-5); }
+.sound-page h1 .ipa { color: var(--original-text); font-weight: 700; }
+.sound-page h1 small { color: var(--muted); font-size: 1rem; font-weight: 500; }
+.sound-body { display: grid; grid-template-columns: minmax(18rem, 5fr) minmax(0, 7fr); gap: 2.5rem; max-width: 76rem; margin-top: 1rem; align-items: start; }
+.sound-work { display: grid; gap: 1.6rem; }
+.sound-work section { margin: 0; }
+.sound-tips { display: grid; gap: 0.35rem; margin-top: 0.2rem; }
+.sound-tips li { padding-left: 1.1rem; text-indent: -1.1rem; }
+.sound-tips li::before { content: ''; display: inline-block; width: 0.4rem; height: 0.4rem; margin-right: 0.7rem; border-radius: 50%; background: var(--original); vertical-align: middle; }
+.mouth-box { display: grid; gap: 0.8rem; }
+.mouth { display: block; width: 100%; border-radius: var(--round-m); background: var(--stage); }
+.mouth-flesh { fill: var(--line); }
+.mouth-velum { fill: color-mix(in srgb, var(--control) 70%, var(--line)); }
+.mouth-tongue { fill: #e27d8f; }
+:root[data-theme='light'] .mouth-tongue { fill: #e08a99; }
+.mouth-name { fill: var(--muted); font-size: 12px; }
+.mouth-name.is-tongue { fill: #3a0f1a; text-anchor: middle; }
+.mouth-ghost path { fill: none; stroke: var(--text); stroke-width: 2; stroke-dasharray: 5 5; }
+.mouth-spot { fill: none; stroke: var(--gold); stroke-width: 3.5; }
+.mouth-spot.is-narrow { stroke-dasharray: 5 5; }
+.mouth-air { fill: none; stroke: var(--original-text); stroke-width: 4; stroke-linecap: round; }
+.mouth-head { fill: none; stroke: var(--original-text); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.mouth-voice path { fill: none; stroke: var(--original-text); stroke-width: 3; stroke-linecap: round; }
+.mouth-box figcaption { display: grid; gap: 0.7rem; }
+.mouth-steps { display: grid; }
+.mouth-steps button { display: flex; align-items: baseline; gap: 0.7rem; width: 100%; padding: 0.3rem 0.7rem; border: 0; border-radius: var(--round-s); background: none; color: var(--muted); text-align: left; }
+.mouth-steps button:hover { color: var(--text); }
+.mouth-steps [aria-current] { background: var(--raised); color: var(--text); font-weight: 700; }
+.mouth-not { display: flex; align-items: baseline; gap: 0.6rem; font-size: var(--size-2); }
+.mouth-not i { flex: none; width: 1.6rem; border-top: 2px dashed var(--text); translate: 0 -0.3em; }
+.mouth-key { display: flex; flex-wrap: wrap; gap: 0.2rem 1.2rem; font-size: var(--size-1); }
+.mouth-key span { display: inline-flex; align-items: center; gap: 0.4rem; }
+.mouth-key i { width: 0.9rem; height: 0.9rem; border: 2.5px solid var(--gold); border-radius: 50%; }
+.mouth-key .is-narrow { border-style: dashed; }
+
+.sound-words { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.5rem; }
+.sound-words button { display: grid; justify-items: start; min-width: 6rem; padding: 0.45rem 0.9rem; border: 1.5px solid var(--line); border-radius: var(--round-m); background: none; line-height: 1.35; text-align: left; }
+.sound-words button:hover { border-color: var(--control); }
+.sound-words [aria-current] { border-color: var(--text); background: var(--raised); }
+.sound-words strong { font-size: 1.2rem; }
+.sound-words .is-sound { color: var(--original-text); font-weight: 700; }
+.sound-words small { color: var(--muted); }
+.sound-try { display: grid; gap: 0.5rem; margin-top: 0.9rem; }
+.sound-ipa { font-size: 1.6rem; line-height: 1.3; }
+.sound-verdict { min-height: 3.4rem; }
+p.sound-verdict { display: flex; gap: 0.5rem; }
+.sound-verdict svg { flex: none; margin-top: 0.15rem; }
+.vowel-practice { display: grid; grid-template-columns: minmax(0, 3fr) minmax(12rem, 2fr); gap: 1.5rem; align-items: center; }
+.vowel-side { display: grid; gap: 0.8rem; justify-items: start; }
+.vowel-side .main-btn { min-width: 0; width: 100%; }
+.hold-bar { width: 100%; height: 9px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.hold-bar span { display: block; height: 100%; border-radius: 99px; background: var(--gold); transition: width 80ms linear; }
+@media (max-width: 1150px) { .hard-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hard-list li:nth-last-child(-n + 4) button { border-bottom: 0; } .sound-charts { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; } .sound-body { grid-template-columns: minmax(16rem, 2fr) minmax(0, 3fr); gap: 1.75rem; } .vowel-practice { grid-template-columns: minmax(0, 1fr); } }

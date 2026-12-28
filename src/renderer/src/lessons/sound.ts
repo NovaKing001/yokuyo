@@ -41,6 +41,21 @@ export async function playTake({ samples, sampleRate, peak }: Recording): Promis
   buffer.copyToChannel(new Float32Array(samples), 0)
   await start(buffer, Math.min(8, 0.6 / Math.max(0.02, peak)))
 }
+/** Plays only a part of a clip, such as one kana. */
+export async function playPart(c: Clip, from: number, to: number): Promise<void> {
+  hush()
+  const mine = turn
+  ctx ??= new AudioContext()
+  if (ctx.state === 'suspended') await ctx.resume()
+  const whole = await sound(c)
+  if (mine !== turn) return
+  const rate = whole.sampleRate, a = Math.max(0, Math.round((from - 0.02) * rate)), b = Math.min(whole.length, Math.round((to + 0.03) * rate)), fade = Math.round(0.012 * rate)
+  const part = ctx.createBuffer(1, Math.max(1, b - a), rate), x = part.getChannelData(0)
+  x.set(whole.getChannelData(0).subarray(a, b))
+  for (let i = 0; i < fade && i < x.length; i++) { x[i] *= i / fade; x[x.length - 1 - i] *= i / fade }
+  const { volume, muted } = useApp.getState().settings
+  await start(part, c.gain * (muted ? 0 : volume))
+}
 function start(buffer: AudioBuffer, level: number): Promise<void> {
   const src = ctx!.createBufferSource()
   const gain = ctx!.createGain()

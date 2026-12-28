@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { PencilLine } from 'lucide-react'
 import type { TextToken } from '@shared/types'
 import { engine } from '@/lib/engine'
+import { lineIpa } from '@/lib/ipa'
 import { partMorae } from '@/lib/kana'
 import { PatternName } from '@/components/PatternName'
 import { IconButton } from '@/components/ui'
@@ -27,7 +28,7 @@ export function wordGroups(tokens: TextToken[]): TextToken[][] {
 /** The line in large type: furigana, dictionary accent, and a fill that follows the voice. */
 export function Lyric({ onEdit }: { onEdit: () => void }) {
   const c = useController()
-  const { showFurigana, showRomaji, showAccent, showTranslation } = useApp((s) => s.settings)
+  const { showFurigana, showRomaji, showIpa, showAccent, showTranslation } = useApp((s) => s.settings)
   const cue = useStudio((s) => s.cues[s.index])
   const index = useStudio((s) => s.index)
   const line = useWholeLine()
@@ -38,6 +39,8 @@ export function Lyric({ onEdit }: { onEdit: () => void }) {
   const box = useRef<HTMLParagraphElement>(null)
   const text = line?.text
   const romaji = useMemo(() => (showRomaji && text ? text.tokens.map((t) => (t.reading ? engine.toRomaji(t.reading) : '')).filter(Boolean).join(' ') : ''), [showRomaji, text])
+
+  const ipa = useMemo(() => (showIpa && text ? lineIpa(text) : ''), [showIpa, text])
 
   const words = useMemo(() => (showAccent && text ? wordPatterns(text) : []), [showAccent, text])
   const colours = useMemo(() => (text ? moraPatterns(text, words) : []), [text, words])
@@ -106,6 +109,7 @@ export function Lyric({ onEdit }: { onEdit: () => void }) {
       )}
       {words.length > 0 && <p className="lyric-patterns">{PATTERNS.filter((p) => words.some((w) => w.pattern === p.id)).map((p) => <PatternName key={p.id} id={p.id} />)}</p>}
       {romaji && <p className="lyric-romaji">{romaji}</p>}
+      {ipa && <p className="lyric-ipa ipa" lang="ja-fonipa">[{ipa}]</p>}
       {translation && <p className="lyric-translation">{translation}</p>}
     </div>
   )
