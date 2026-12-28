@@ -1,4 +1,4 @@
-import { Component, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Component, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { ErrorInfo, ReactNode } from 'react'
 import { CircleAlert, CircleCheck, Info, X } from 'lucide-react'
@@ -6,23 +6,37 @@ import { Button, IconButton, TooltipLayer, useTopDialog } from './components/ui'
 import { Logo } from './components/Logo'
 import { Library } from './library/Library'
 import { Studio } from './studio/Studio'
-import { ProgressPage } from './progress/ProgressPage'
+import { CheckCard } from './anki/CheckCard'
+import { useMiningSync } from './anki/mine'
+import { useKnownSync } from './known/marks'
+import { PopupLayer } from './popup/PopupLayer'
 import { SettingsPage } from './settings/SettingsPage'
-import { DictionaryPage } from './dictionary/DictionaryPage'
-import { LessonsPage } from './lessons/LessonsPage'
-import { SpeakersPage } from './speakers/SpeakersPage'
-import { SayPage } from './say/SayPage'
-import { ReviewPage } from './review/ReviewPage'
 import { useReviewCount } from './review/due'
 import { Onboarding } from './onboarding/Onboarding'
+import { pageOn, PARTS, partOn } from '@shared/parts'
 import { useApp } from './store/app'
+import { engine, useAwake } from './lib/engine'
 import { findYoutubeUrl } from './lib/youtube'
+import { later } from './lib/lazy'
 import { dialogOpen, isTyping } from './lib/hooks'
 import { message, plural } from './lib/format'
 
 const MEDIA = /\.(mp4|m4v|mkv|webm|mov|avi|ts|m2ts|mts|wmv|flv|mpg|mpeg|ogv|3gp|vob|divx|mp3|m4a|m4b|aac|ogg|oga|opus|flac|wav|wma|aif|aiff|mka|ac3|ape|wv)$/i
 const DICTIONARY = /\.zip$/i
 const SUBS = /\.(srt|vtt|ass|ssa)$/i
+
+// What can be switched off is only loaded when it is opened.
+const ReviewPage = later(() => import('./review/ReviewPage'), 'ReviewPage')
+const PlaylistPage = later(() => import('./playlist/PlaylistPage'), 'PlaylistPage')
+const DictionaryPage = later(() => import('./dictionary/DictionaryPage'), 'DictionaryPage')
+const SentencesPage = later(() => import('./sentences/SentencesPage'), 'SentencesPage')
+const LessonsPage = later(() => import('./lessons/LessonsPage'), 'LessonsPage')
+const SayPage = later(() => import('./say/SayPage'), 'SayPage')
+const SpeakersPage = later(() => import('./speakers/SpeakersPage'), 'SpeakersPage')
+const ProgressPage = later(() => import('./progress/ProgressPage'), 'ProgressPage')
+const AsbplayerPage = later(() => import('./asbplayer/AsbplayerPage'), 'AsbplayerPage')
+const JellyfinPage = later(() => import('./jellyfin/JellyfinPage'), 'JellyfinPage')
+const Watch = later(() => import('./watch/Watch'), 'Watch')
 
 class Boundary extends Component<{ children: ReactNode; reset: string }, { error: unknown }> {
   state = { error: null as unknown }
@@ -48,15 +62,16 @@ class Boundary extends Component<{ children: ReactNode; reset: string }, { error
 function TopNav() {
   const route = useApp((s) => s.route)
   const go = useApp((s) => s.go)
-  const due = useReviewCount()
+  const settings = useApp((s) => s.settings)
+  const due = useReviewCount(partOn(settings, 'review'))
   const running = useApp((s) => s.jobs.filter((j) => !['done', 'error', 'cancelled'].includes(j.stage)).length)
   return (
     <header className="top-nav">
       <button type="button" className="brand" onClick={() => go({ name: 'library' })} aria-label="Yokuyo, library"><Logo /><span>Yokuyo</span></button>
       <nav aria-label="Main">
-        {(['library', 'review', 'dictionary', 'lessons', 'say', 'speakers', 'progress', 'settings'] as const).map((name) => (
-          <button key={name} type="button" aria-current={route.name === name ? 'page' : undefined} onClick={() => go({ name })}>
-            {{ library: 'Library', review: 'Review', dictionary: 'Dictionary', lessons: 'Lessons', say: 'Say anything', speakers: 'Speakers', progress: 'Progress', settings: 'Settings' }[name]}
+        {(['library', 'review', 'playlist', 'dictionary', 'lessons', 'say', 'speakers', 'progress', 'settings'] as const).filter((name) => pageOn(settings, name)).map((name) => (
+          <button key={name} type="button" aria-current={route.name === name || ((route.name === 'asbplayer' || route.name === 'jellyfin') && name === 'library') ? 'page' : undefined} onClick={() => go({ name })}>
+            {name === 'library' ? 'Library' : name === 'settings' ? 'Settings' : PARTS[name === 'lessons' && !partOn(settings, 'lessons') ? 'sounds' : name].name}
             {name === 'review' && due > 0 && <span className="nav-count" aria-label={`${due} due today`}>{due}</span>}
             {name === 'library' && running > 0 && <span className="nav-count" aria-label={`${running} running`}>{running}</span>}
           </button>
@@ -79,7 +94,7 @@ function Toasts() {
         <div key={t.id} className={`toast toast-${t.tone}`}>
           {t.tone === 'error' ? <CircleAlert size={18} aria-hidden /> : t.tone === 'good' ? <CircleCheck size={18} aria-hidden /> : <Info size={18} aria-hidden />}
           <span>{t.text}</span>
-          {t.action && <Button variant="plain" onClick={() => { t.action!.run(); dismiss(t.id) }}>{t.action.label}</Button>}
+          {[t.action, t.also].map((a) => a && <Button key={a.label} variant="plain" onClick={() => { dismiss(t.id); a.run() }}>{a.label}</Button>)}
           <IconButton label="Dismiss" onClick={() => dismiss(t.id)}><X size={16} /></IconButton>
         </div>
       ))}
@@ -123,10 +138,10 @@ function useDropAndPaste() {
         const route = app().route
         const zips = paths.filter((p) => DICTIONARY.test(p))
         if (zips.length && !media.length && !subs.length) {
-          if (route.name !== 'studio' && route.name !== 'dictionary') app().go({ name: 'settings', section: 'dictionaries' })
+          if (route.name !== 'studio' && route.name !== 'watch' && route.name !== 'dictionary') app().go({ name: 'settings', section: 'dictionaries' })
           return void (await app().addDictionaries(zips))
         }
-        if (subs.length && !media.length && route.name === 'studio') {
+        if (subs.length && !media.length && (route.name === 'studio' || route.name === 'watch')) {
           app().putItem(await window.yokuyo.subtitles.addFiles(route.mediaId, subs))
           app().toast(`Added ${plural(subs.length, 'subtitle file')}`, 'good')
           return
@@ -160,26 +175,39 @@ function useDropAndPaste() {
 export function App() {
   const route = useApp((s) => s.route)
   const onboarding = useApp((s) => s.onboarding)
+  const popup = useApp((s) => s.settings.popupDictionary)
   const over = useDropAndPaste()
+  const freeMemory = useApp((s) => s.settings.freeMemory)
+  useEffect(() => engine.rest(freeMemory), [freeMemory])
+  useAwake(route.name === 'studio' || route.name === 'watch')
+  useKnownSync()
+  useMiningSync()
   return (
     <div className={`app route-${route.name}`}>
       {onboarding ? <Boundary reset="onboarding"><Onboarding /></Boundary> : (
         <>
-          {route.name !== 'studio' && <TopNav />}
-          <Boundary reset={route.name}>
+          {route.name !== 'studio' && route.name !== 'watch' && <TopNav />}
+          <Boundary reset={route.name}><Suspense fallback={null}>
             {route.name === 'library' && <Library />}
             {route.name === 'review' && <ReviewPage />}
-            {route.name === 'dictionary' && <DictionaryPage />}
+            {route.name === 'playlist' && <PlaylistPage />}
+            {route.name === 'dictionary' && <DictionaryPage word={route.word} />}
+            {route.name === 'sentences' && <SentencesPage word={route.word} back={route.back} />}
             {route.name === 'lessons' && <LessonsPage />}
             {route.name === 'say' && <SayPage />}
+            {route.name === 'asbplayer' && <AsbplayerPage />}
             {route.name === 'speakers' && <SpeakersPage />}
             {route.name === 'progress' && <ProgressPage />}
             {route.name === 'settings' && <SettingsPage section={route.section} />}
-            {route.name === 'studio' && <Studio key={route.mediaId} mediaId={route.mediaId} at={route.at} />}
-          </Boundary>
+            {route.name === 'studio' && <Studio key={route.mediaId} mediaId={route.mediaId} at={route.at} loop={route.loop} from={route.from} />}
+            {route.name === 'watch' && <Watch key={route.mediaId} mediaId={route.mediaId} at={route.at} />}
+            {route.name === 'jellyfin' && <JellyfinPage path={route.path} />}
+          </Suspense></Boundary>
         </>
       )}
-      {over && <div className="drop-veil" aria-hidden><p>Drop it here<small>{route.name === 'studio' ? 'Subtitles go to this video. Other files and links go to your library.' : 'A YouTube link, or video and audio files.'}</small></p></div>}
+      {over && <div className="drop-veil" aria-hidden><p>Drop it here<small>{route.name === 'studio' || route.name === 'watch' ? 'Subtitles go to this video. Other files and links go to your library.' : 'A YouTube link, or video and audio files.'}</small></p></div>}
+      {popup && !onboarding && <PopupLayer />}
+      <CheckCard />
       <Toasts />
       <TooltipLayer />
     </div>

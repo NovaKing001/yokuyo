@@ -1,0 +1,21 @@
+input[type='password'] { width: 100%; min-height: 2.6rem; padding: 0.45rem 0.9rem; border: 1.5px solid var(--control); border-radius: var(--round-s); background: var(--sunken); }
+.card-check { width: min(44rem, 94vw); }
+.card-check footer .card-reset { margin-right: auto; }
+.card-word { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.8rem; margin: 0; }
+.card-word strong { font-size: var(--size-4); }
+.card-media { display: grid; grid-template-columns: 1.2fr 1fr; gap: 1rem; align-items: center; }
+.card-media img, .card-blank { width: 100%; aspect-ratio: 16 / 9; border-radius: var(--round-s); background: var(--sunken); object-fit: contain; }
+.card-blank { display: grid; place-items: center; color: var(--muted); }
+.card-sound { display: grid; gap: 0.4rem; justify-items: start; }
+.card-nudge { display: flex; align-items: center; gap: 0.3rem; }
+.card-nudge > span { width: 4.2rem; font-weight: 700; }
+.card-nudge output { min-width: 4rem; text-align: center; font-variant-numeric: tabular-nums; }
+.anki-list { display: grid; gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
+.anki-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.75rem; padding: 0.6rem 0.9rem; border-radius: var(--round-s); background: var(--sunken); }
+.anki-list li > div:first-child { flex: 1 1 16rem; display: grid; }
+.anki-more { display: grid; gap: 1rem; }
+.anki-more summary { font-weight: 700; cursor: pointer; }
+.anki-more[open] summary { margin-bottom: 1rem; }
+.anki-more .select { grid-template-columns: 1fr 1.3fr; align-items: center; }
+.toast .btn-plain + .btn-plain { margin-left: -0.4rem; }
+.toast .btn { flex: none; }

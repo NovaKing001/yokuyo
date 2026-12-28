@@ -156,11 +156,12 @@ export class StageRenderer {
     if (s.pick && !take?.part && (s.phase === 'idle' || s.phase === 'result')) this.picked(line, s.pick, x, fit.fontPx, bounds)
     this.staff(top, bottom)
     this.needFonts(line.kana.join(''))
-    this.ribbon(line, x, y, ribbon, head)
+    const hidden = s.graph === 'hidden'
+    if (!hidden) this.ribbon(line, x, y, ribbon, head)
     // The take from before the loop, pale behind the one that followed
     if (yours.length && s.compare?.after === take) this.voice(voiceCurve(s.compare!.before, s.timing), x, y, 0.35)
     if (yours.length) this.voice(yours, x, y)
-    else {
+    else if (!hidden) {
       const now = this.c.live[this.c.live.length - 1]?.t ?? -Infinity
       const { ghost } = this.c
       if (ghost?.cueId === cue.id && (s.playing || s.phase === 'loop')) this.voice(ghost.points.filter((p) => p.t > now + 0.12), x, y, 0.3)
@@ -377,7 +378,8 @@ export class StageRenderer {
         const st = line.points[k].st
         if (st !== null) under.push(st)
       }
-      const crest = under.length ? Math.max(percentile(under, 0.88), heights[i]) : heights[i]
+      // In a row, or their heights would give the melody away.
+      const crest = hits && this.c.s.graph === 'hidden' ? (this.range.lo + this.range.hi) / 2 : under.length ? Math.max(percentile(under, 0.88), heights[i]) : heights[i]
       const base = y(crest) - ribbon / 2 - font * 0.24
       const shown = take && !take.result.problem && (calm || !hits || since > i * REVEAL_STEP)
       const mark = live?.[i]

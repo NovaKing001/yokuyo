@@ -20,18 +20,19 @@ export async function flushWrites(): Promise<void> {
   while (queues.size) await Promise.all(queues.values())
 }
 
-async function replaceFile(path: string, data: string | Uint8Array): Promise<void> {
+async function replaceFile(path: string, data: string | Uint8Array, mode?: number): Promise<void> {
   await mkdir(dirname(path), { recursive: true })
   const tmp = `${path}.${randomUUID().slice(0, 8)}.tmp`
   try {
-    await writeFile(tmp, data)
+    await writeFile(tmp, data, mode === undefined ? {} : { mode })
     await rename(tmp, path)
   } catch (e) {
     await rm(tmp, { force: true }).catch(() => undefined)
     throw e
   }
 }
-export const atomicWrite = (path: string, data: string | Uint8Array): Promise<void> => serial(path, () => replaceFile(path, data))
+/** mode: who may read the file, for the ones that hold a secret */
+export const atomicWrite = (path: string, data: string | Uint8Array, mode?: number): Promise<void> => serial(path, () => replaceFile(path, data, mode))
 
 export const writeJson = (path: string, value: unknown): Promise<void> => atomicWrite(path, JSON.stringify(value))
 

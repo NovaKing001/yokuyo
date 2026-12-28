@@ -3,7 +3,7 @@ import type { DownloadRequest, Job, TranscribeWant } from '@shared/types'
 import { UserError, errorDetail, isCancelled, plainMessage } from './errors'
 import { readJson, writeJson } from './store'
 
-export type JobSpec = { type: 'download'; request: DownloadRequest } | { type: 'import'; path: string } | { type: 'transcribe'; mediaId: string; want: TranscribeWant; trackId?: string; /** asked for along with the download */ early?: boolean }
+export type JobSpec = { type: 'download'; request: DownloadRequest } | { type: 'import'; path: string } | { type: 'transcribe'; mediaId: string; want: TranscribeWant; trackId?: string; /** asked for along with the download */ early?: boolean } | { type: 'jellyfin'; mediaId: string }
 export interface JobContext {
   signal: AbortSignal
   update(patch: Partial<Pick<Job, 'title' | 'stage' | 'progress' | 'speed' | 'eta'>>): void
@@ -14,7 +14,7 @@ interface Entry { job: Job; spec: JobSpec; abort?: AbortController; running?: Pr
 /** Whisper keeps the whole computer busy, so it takes one recording at a time, and never the place of a download. */
 const LANES = { fetch: 2, whisper: 1 }
 const laneOf = (spec: JobSpec): keyof typeof LANES => (spec.type === 'transcribe' ? 'whisper' : 'fetch')
-const about = (spec: JobSpec): Partial<Job> => (spec.type === 'transcribe' ? { mediaId: spec.mediaId, want: spec.want } : {})
+const about = (spec: JobSpec): Partial<Job> => (spec.type === 'transcribe' ? { mediaId: spec.mediaId, want: spec.want } : spec.type === 'jellyfin' ? { mediaId: spec.mediaId } : {})
 const FINISHED = new Set(['done', 'error', 'cancelled'])
 
 export class Jobs {

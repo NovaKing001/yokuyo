@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { LineText } from '@shared/types'
 import type { LiveMark, LiveVerdict } from '@/lib/karaoke'
-import { addMarks, change, fadeShare, loopLength, loopOver, loopStatus, matches, nextRate, slowStart, weakSpots, type Tally } from '@/lib/loop'
+import { addMarks, blindRound, change, fadeShare, loopLength, loopOver, loopStatus, matches, nextRate, pauseAfter, pausesIn, slowStart, weakSpots, type Tally } from '@/lib/loop'
 
 const s = { loopUntil: 'times' as const, loopTimes: 20, loopMinutes: 3 }
 
@@ -26,6 +26,27 @@ describe('loop mode', () => {
     expect(loopStatus({ ...s, loopUntil: 'minutes' }, { round: 7, sec: 30 })).toBe('Round 7, 2:30 left')
     expect(loopLength(s)).toBe('20 times')
     expect(loopLength({ ...s, loopTimes: 1 })).toBe('1 time')
+  })
+})
+
+describe('rounds without the graph', () => {
+  const on = { loopHide: true, loopPause: 0.5 }
+  it('come after every two with it, and only when asked for', () => {
+    expect([1, 2, 3, 4, 5, 6, 7].map((r) => blindRound(on, r))).toEqual([false, false, true, false, false, true, false])
+    expect([1, 2, 3, 6].some((r) => blindRound({ loopHide: false }, r))).toBe(false)
+  })
+  it('are followed by a pause that is long enough to see how it went', () => {
+    expect(pauseAfter(on, 2, false)).toEqual({ sec: 0.5, showAt: null })
+    const { sec, showAt } = pauseAfter({ ...on, loopPause: 0 }, 3, false)
+    expect(sec - showAt!).toBeGreaterThanOrEqual(2.5)
+    expect(pauseAfter({ ...on, loopPause: 5 }, 3, true).sec).toBe(5)
+  })
+  it('leave the pauses of other loops as they were', () => {
+    const off = { loopHide: false, loopPause: 0.5 }
+    expect(pauseAfter(off, 3, false)).toEqual({ sec: 0.5, showAt: null })
+    expect(pauseAfter(off, 3, true)).toEqual({ sec: 0.7, showAt: null })
+    expect(pausesIn({ ...off, loopPause: 2 }, 10)).toBe(20)
+    expect(pausesIn(on, 3)).toBeGreaterThan(4)
   })
 })
 

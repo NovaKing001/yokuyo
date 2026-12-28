@@ -14,6 +14,7 @@ export class EngineWorker {
     }
     this.worker.onerror = (e) => { e.preventDefault(); this.fail(new Error(`The pitch engine stopped. ${e.message ?? ''}`.trim())) }
   }
+  get busy() { return this.waiting.size > 0 }
   get failed() { return this.dead !== null }
   call<K extends JobName>(job: K, args: Jobs[K]['args'], transfer: Transferable[] = []): Promise<Jobs[K]['result']> {
     if (this.dead) return Promise.reject(this.dead)

@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { EyeOff, PencilLine, Scissors } from 'lucide-react'
+import { EyeOff, PencilLine, Scissors, SquareStack } from 'lucide-react'
 import type { TextToken } from '@shared/types'
 import { engine } from '@/lib/engine'
 import { lineIpa } from '@/lib/ipa'
 import { partMorae } from '@/lib/kana'
 import { PatternName } from '@/components/PatternName'
 import { IconButton } from '@/components/ui'
+import { AddToList } from '@/playlist/AddToList'
 import { useApp } from '@/store/app'
+import { useKnown } from '@/known/marks'
 import { PATTERNS, moraPatterns, wordPatterns } from '@/lib/patterns'
 import { inRange, pickMorae } from '@/lib/wordgraph'
 import { useController, useStudio } from './context'
@@ -27,9 +29,10 @@ export function wordGroups(tokens: TextToken[]): TextToken[][] {
 }
 
 /** The line in large type: furigana, dictionary accent, and a fill that follows the voice. */
-export function Lyric({ onEdit, onSplit }: { onEdit: () => void; onSplit: () => void }) {
+export function Lyric({ onEdit, onSplit }: { onEdit?: () => void; onSplit?: () => void }) {
   const c = useController()
   const { showFurigana, showRomaji, showIpa, showAccent, showTranslation, hideText } = useApp((s) => s.settings)
+  const anki = useApp((s) => s.settings.anki.enabled)
   const cue = useStudio((s) => s.cues[s.index])
   const index = useStudio((s) => s.index)
   const line = useWholeLine()
@@ -45,6 +48,7 @@ export function Lyric({ onEdit, onSplit }: { onEdit: () => void; onSplit: () => 
 
   const ipa = useMemo(() => (showIpa && text ? lineIpa(text) : ''), [showIpa, text])
 
+  const known = useKnown(text)
   const words = useMemo(() => (showAccent && text ? wordPatterns(text) : []), [showAccent, text])
   const colors = useMemo(() => (text ? moraPatterns(text, words) : []), [text, words])
 
@@ -89,11 +93,11 @@ export function Lyric({ onEdit, onSplit }: { onEdit: () => void; onSplit: () => 
   return (
     <div className={`lyric lyric-${size} ${yours ? 'is-yours' : ''} ${showAccent ? 'has-accent' : ''} ${showFurigana ? 'has-furigana' : ''}`}>
       {cue.text.trim() ? (
-        <p className="lyric-line" lang="ja" ref={box}>
+        <p className="lyric-line" lang="ja" ref={box} data-scan="shift" data-scan-cue={cue.id}>
           {text ? wordGroups(text.tokens).map((group, gi) => (
             <span key={gi} className="token">
               {group.map((tok, ti) => (tok.moraCount ? (
-                <button key={ti} {...word(text.tokens.indexOf(tok))} className={`word ${picked(tok)} ${missed?.has(text.tokens.indexOf(tok)) ? 'is-lost' : ''}`} aria-label={tok.surface}>{partMorae(tok).map(({ part, from, count }, pi) => (
+                <button key={ti} {...word(text.tokens.indexOf(tok))} data-known={known[text.tokens.indexOf(tok)]} className={`word ${picked(tok)} ${missed?.has(text.tokens.indexOf(tok)) ? 'is-lost' : ''}`} aria-label={tok.surface}>{partMorae(tok).map(({ part, from, count }, pi) => (
                 <ruby key={pi} className="part" data-from={from} data-count={count}>
                   <span className="base">{part.text}</span>
                   {showFurigana && <rt>{part.ruby ?? '\u00a0'}</rt>}
@@ -106,12 +110,14 @@ export function Lyric({ onEdit, onSplit }: { onEdit: () => void; onSplit: () => 
               ))}</button>) : <span key={ti} className={`punct ${picked(tok)}`}>{tok.surface}</span>))}
             </span>
           )) : cue.text}
-          <IconButton className="lyric-edit" label="Edit this line" keys="E" onClick={onEdit}><PencilLine size={18} /></IconButton>
-          <IconButton className="lyric-edit" label="Split this line" keys="X" onClick={onSplit}><Scissors size={18} /></IconButton>
+          {onEdit && <IconButton className="lyric-edit" label="Edit this line" shortcut="edit" onClick={onEdit}><PencilLine size={18} /></IconButton>}
+          {onSplit && <IconButton className="lyric-edit" label="Split this line" shortcut="split" onClick={onSplit}><Scissors size={18} /></IconButton>}
+          {onEdit && !pick && <AddToList className="lyric-edit" />}
+          {onEdit && anki && <IconButton className="lyric-edit" label="Anki card for this line" shortcut="ankiLine" onClick={() => void c.card().catch(useApp.getState().fail)}><SquareStack size={18} /></IconButton>}
           {hideText && isStill(phase) && <IconButton className="lyric-edit" label="Hide this line again" onClick={() => c.hideAgain(cue.id)}><EyeOff size={18} /></IconButton>}
         </p>
       ) : (
-        <p className="lyric-line lyric-untitled">Phrase {index + 1}<button type="button" className="btn btn-plain" onClick={onEdit}>Write down what you hear</button></p>
+        <p className="lyric-line lyric-untitled">Phrase {index + 1}{onEdit && <button type="button" className="btn btn-plain" onClick={onEdit}>Write down what you hear</button>}</p>
       )}
       {words.length > 0 && <p className="lyric-patterns">{PATTERNS.filter((p) => words.some((w) => w.pattern === p.id)).map((p) => <PatternName key={p.id} id={p.id} />)}</p>}
       {romaji && <p className="lyric-romaji">{romaji}</p>}

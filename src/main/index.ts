@@ -1,18 +1,26 @@
-import { BrowserWindow, app, dialog, ipcMain, net, session, shell, type OpenDialogOptions } from 'electron'
+import { BrowserWindow, app, dialog, ipcMain, net, safeStorage, session, shell, type OpenDialogOptions } from 'electron'
 import { existsSync } from 'node:fs'
 import { mkdir, stat } from 'node:fs/promises'
 import { basename, extname, isAbsolute, join, resolve } from 'node:path'
+import { partOn } from '@shared/parts'
 import type { DownloadRequest, Job } from '@shared/types'
 import { Anki } from './anki'
+import { Asbplayer } from './asbplayer'
+import { Collector } from './asbplayer/collect'
 import { Dictionaries } from './dictionaries'
 import { convertInWorker } from './dictionaries/convert'
 import { UserError, plainMessage } from './errors'
 import { AUDIO_EXTENSIONS, VIDEO_EXTENSIONS, mediaKind, scanFolder } from './files'
 import { Importer } from './importer'
+import { Jellyfin } from './jellyfin'
+import { Known } from './known'
 import { CALL, type Events, type MainApi, type Reply } from './ipc'
 import { Jobs, type JobContext, type JobOutcome, type JobSpec } from './jobs'
 import { Lessons } from './lessons'
+import { Playlist } from './playlist'
+import { Looped } from './looped'
 import { Review } from './review'
+import { WordTries } from './word-tries'
 import { Library, readSubtitleFile } from './library'
 import { Ffmpeg } from './media/ffmpeg'
 import { ANALYSIS_FILE } from './media/prepare'
@@ -83,6 +91,12 @@ async function start(): Promise<void> {
   await lessons.load()
   const review = new Review(at('review.jsonl'))
   await review.load()
+  const looped = new Looped(at('looped.jsonl'))
+  await looped.load()
+  const wordTries = new WordTries(at('word-tries.jsonl'))
+  await wordTries.load()
+  const playlist = new Playlist(at('playlist.json'))
+  await playlist.load()
   const speakers = new Speakers(at('speakers.json'), (all) => send('speakers:change', all))
   await speakers.load()
   const dictionaries = new Dictionaries(at('dictionaries'), convertInWorker, (all) => send('dictionaries:change', all), (p) => send('dictionaries:progress', p))
@@ -136,14 +150,35 @@ async function start(): Promise<void> {
     if (request.transcribe && item && !written) jobs.add({ type: 'transcribe', mediaId: item.id, want: 'subtitles', early: true }, item.title)
     return done
   }
-  const anki = new Anki(() => settings.get().anki, library, ffmpeg, app.getPath('temp'))
-  const work = (spec: JobSpec, ctx: JobContext): Promise<JobOutcome> => (spec.type === 'download' ? download(spec.request, ctx) : spec.type === 'transcribe' ? transcribe(spec, ctx) : importer.importLocal(spec.path, ctx))
+  const jellyfin = new Jellyfin({
+    file: at('jellyfin.json'), version: app.getVersion(), library, ffmpeg, enabled: () => settings.get().jellyfin, changed: (s) => send('jellyfin:change', s),
+    fetch: (url, init) => net.fetch(url, { ...init, credentials: 'omit', cache: 'no-store' }),
+    vault: {
+      // 'basic_text' is what Chromium falls back to without a password store: a fixed key that protects nothing
+      available: () => safeStorage.isEncryptionAvailable() && (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text'),
+      lock: (text) => safeStorage.encryptString(text).toString('base64'),
+      open: (locked) => safeStorage.decryptString(Buffer.from(locked, 'base64')),
+    },
+  })
+  await jellyfin.load()
+  const anki = new Anki(() => settings.get().anki, library, ffmpeg, app.getPath('temp'), {
+    dictionaries, remote: (id) => jellyfin.localUrl(id), dir: at('anki-waiting'), changed: (e) => send('anki:change', e), touched: () => known.touched(),
+  })
+  const known = new Known({
+    dir: at('known'), call: anki.call, changed: (e) => send('known:change', e),
+    settings: () => { const s = settings.get(); return { on: s.knownWords, anki: s.knownFromAnki, deck: s.knownDeck, fields: s.knownFields } },
+  })
+  await Promise.all([anki.load(), known.load()])
+  const work = (spec: JobSpec, ctx: JobContext): Promise<JobOutcome> => (spec.type === 'download' ? download(spec.request, ctx) : spec.type === 'transcribe' ? transcribe(spec, ctx) : spec.type === 'jellyfin' ? jellyfin.prepare(spec.mediaId, ctx) : importer.importLocal(spec.path, ctx))
+  const asbplayer = new Asbplayer(new Collector(library, ffmpeg), (s) => send('asbplayer:change', s))
+  const followSettings = (): Promise<void> => asbplayer.apply(settings.get().asbplayer && partOn(settings.get(), 'asbplayer'), settings.get().asbplayerPort)
   const jobsChanged = throttled(100, () => send('jobs:change', jobs.list()))
   const jobs = new Jobs(at('jobs.json'), work, () => jobsChanged())
   await jobs.load()
+  await followSettings()
   await seedSample(importer, library, at('state.json'))
 
-  serveMedia({ item: (id, name) => library.filePath(id, name), take: (id) => takes.audioPath(id), picture: (id, path) => dictionaries.image(id, path) })
+  serveMedia({ item: (id, name) => library.filePath(id, name), take: (id) => takes.audioPath(id), picture: (id, path) => dictionaries.image(id, path), jellyfin: (...a) => jellyfin.serve(...a) })
   if (DEV_URL) devPolicy(session.defaultSession, DEV_URL)
   else serveApp(join(import.meta.dirname, '../renderer'))
   lockPermissions()
@@ -179,7 +214,11 @@ async function start(): Promise<void> {
       get: async () => settings.get(),
       set: async (patch) => {
         if ('whisperGpu' in patch) whisper.retryGpu()
-        return settings.set(patch)
+        const before = settings.get()
+        const next = await settings.set(patch)
+        if (Object.keys(patch).some((k) => k.startsWith('known'))) known.settingsChanged(before)
+        if ('asbplayer' in patch || 'asbplayerPort' in patch || 'partsOff' in patch) await followSettings()
+        return next
       },
     },
     dialogs: {
@@ -246,7 +285,7 @@ async function start(): Promise<void> {
       cues: (mediaId, trackId) => library.cues(mediaId, trackId),
       addFiles: async (mediaId, paths) => {
         const item = library.playable(mediaId)
-        const stem = basename(item.path, extname(item.path))
+        const stem = item.path ? basename(item.path, extname(item.path)) : item.title
         const subs = await Promise.all(paths.map((p) => readSubtitleFile(checkPath(p), stem)))
         return library.addTracks(mediaId, subs)
       },
@@ -289,6 +328,7 @@ async function start(): Promise<void> {
       transcribe: async (mediaId, want, trackId) => {
         const item = library.get(mediaId)
         if (!item) throw new UserError('This item is no longer in the library.')
+        if (item.watchOnly) throw new UserError('Press Practice first, so that Yokuyo gets the sound from Jellyfin.')
         await whisper.modelId() // says what is missing before anything is queued
         return jobs.add({ type: 'transcribe', mediaId, want: want === 'words' ? 'words' : 'subtitles', ...(want === 'words' ? { trackId } : {}) }, item.title)
       },
@@ -309,9 +349,22 @@ async function start(): Promise<void> {
         return voice.status()
       },
       read: (text, style) => voice.read(String(text), voiceStyle(style)),
+      sentence: async (text, style, accents) => {
+        const { wav, cues } = await voice.say(String(text), voiceStyle(style), accents)
+        return { wav: wav.buffer.slice(wav.byteOffset, wav.byteOffset + wav.byteLength) as ArrayBuffer, cue: cues[0] }
+      },
       word: async (word, style) => { const { wav } = await voice.sayWord(cleanWord(word), voiceStyle(style)); return wav.buffer.slice(wav.byteOffset, wav.byteOffset + wav.byteLength) as ArrayBuffer },
       sayWord: async (word, style) => { const w = cleanWord(word); return importer.addSpeech(wordText(w), voiceStyle(style), await voice.sayWord(w, voiceStyle(style))) },
       say: async (text, style, accents) => importer.addSpeech(String(text).trim(), voiceStyle(style), await voice.say(String(text), voiceStyle(style), accents)),
+    },
+    asbplayer: {
+      status: async () => asbplayer.status(),
+      videos: () => asbplayer.videos(),
+      lines: (id) => asbplayer.lines(String(id)),
+      position: (id) => asbplayer.position(String(id)),
+      take: (id, key, again) => asbplayer.take(String(id), String(key), again === true),
+      mined: () => asbplayer.mined(),
+      takeMined: (id) => asbplayer.takeMined(String(id)),
     },
     lessons: {
       answers: async () => lessons.answers(),
@@ -335,11 +388,18 @@ async function start(): Promise<void> {
       remove: (id) => dictionaries.remove(id),
       lookup: async (words, kana) => dictionaries.lookup(words, String(kana)),
       search: async (text, limit) => dictionaries.search(text, limit),
+      known: async (words) => dictionaries.known(words),
       glosses: async (words) => dictionaries.glosses(words),
     },
+    playlist: { list: async () => playlist.list(), save: (lines) => playlist.save(lines) },
+    wordTries: { list: async () => wordTries.list(), save: (t) => wordTries.save(t) },
     review: {
       log: async () => review.log(),
       save: (entry) => review.save(entry),
+    },
+    looped: {
+      log: async () => looped.log(),
+      save: (entry) => looped.save(entry),
     },
     anki: {
       ping: () => anki.ping(),
@@ -348,6 +408,42 @@ async function start(): Promise<void> {
       fields: (n) => anki.fields(n),
       guessFieldMap: (n) => anki.guessFieldMap(n),
       send: (req) => anki.send(req),
+      preview: (req) => anki.preview(req),
+      undo: (token) => anki.undo(token),
+      setUp: () => anki.setUp(),
+      check: () => anki.check(),
+      waiting: async () => anki.waiting(),
+      sendWaiting: (id, duplicates) => anki.sendWaiting(id, duplicates),
+      dropWaiting: (id) => anki.dropWaiting(id),
+      show: (id) => anki.show(id),
+    },
+    known: {
+      words: async () => known.words(),
+      status: async () => known.status(),
+      mark: (word, level) => known.mark(word, level),
+      importAsb: async (path) => {
+        const file = path ?? (await pick({ title: 'Words from asbplayer', properties: ['openFile'], filters: [{ name: 'Words from asbplayer', extensions: ['json'] }] }))[0]
+        return file ? known.importAsb(checkPath(file)) : null
+      },
+      forgetAsb: () => known.forgetAsb(),
+      refreshAnki: () => known.refreshAnki(),
+    },
+    jellyfin: {
+      status: async () => jellyfin.status(),
+      signIn: (o) => jellyfin.signIn(o),
+      quickStart: (url) => jellyfin.quickStart(url),
+      quickWait: () => jellyfin.quickWait(),
+      quickStop: async () => jellyfin.quickStop(),
+      signOut: () => jellyfin.signOut(),
+      home: () => jellyfin.home(),
+      browse: (o) => jellyfin.browse(o ?? {}),
+      open: (id) => jellyfin.open(id),
+      prepare: async (mediaId) => {
+        const item = library.get(mediaId)
+        if (item?.source.type !== 'jellyfin') throw new UserError('This item is no longer in the library.')
+        return jobs.add({ type: 'jellyfin', mediaId }, item.title)
+      },
+      report: (mediaId, r) => jellyfin.report(mediaId, r),
     },
     app: { openExternal },
   }
@@ -385,6 +481,10 @@ async function start(): Promise<void> {
     e.preventDefault()
     quitting = true
     dictionaries.closeAll()
+    void asbplayer.close()
+    jellyfin.close()
+    anki.close()
+    known.close()
     // clean up, but never keep someone waiting for a stuck program
     const patience = new Promise((r) => setTimeout(r, 4000))
     void Promise.race([Promise.all([jobs.close(), whisper.cancelInstall(), voice.cancelInstall()]).then(flushWrites), patience]).finally(() => {

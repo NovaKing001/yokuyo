@@ -1,6 +1,7 @@
 import { net, protocol, type Session } from 'electron'
 import { open, readFile } from 'node:fs/promises'
 import { join, normalize, sep } from 'node:path'
+import { plainMessage } from './errors'
 import { mimeType } from './mime'
 import { parseRange } from './range'
 
@@ -107,6 +108,8 @@ export interface MediaFiles {
   take(id: string): string | undefined
   /** a picture inside a dictionary the learner has added */
   picture(id: string, path: string): { type: string; bytes: Uint8Array } | null
+  /** pictures and videos on the learner's Jellyfin server */
+  jellyfin(parts: string[], query: string, range: string | null, signal: AbortSignal, head: boolean): Promise<Response>
 }
 
 /** media://item/<id>/<name>, media://take/<id>.wav and media://dict/<id>/<path>, for known ids only. */
@@ -127,6 +130,14 @@ export function serveMedia(files: MediaFiles): void {
       // An SVG from a dictionary must stay a picture, even if somebody managed to open it by itself.
       const headers = { ...cors, 'Content-Type': p.type, 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" }
       return new Response(req.method === 'HEAD' ? null : new Uint8Array(p.bytes), { headers })
+    }
+    if (url.hostname === 'jellyfin') {
+      try {
+        const res = await files.jellyfin(parts, url.search, req.headers.get('range'), req.signal, req.method === 'HEAD')
+        return new Response(res.body, { status: res.status, headers: { ...Object.fromEntries(res.headers), ...cors } })
+      } catch (e) {
+        return plain(502, plainMessage(e), cors)
+      }
     }
     const path =
       url.hostname === 'item' && parts.length === 2

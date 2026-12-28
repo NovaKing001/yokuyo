@@ -26,6 +26,7 @@ function Status() {
   const hearing = useStudio((s) => s.hearing)
   const setup = useStudio((s) => s.mic.status === 'opening')
   const rounds = useStudio((s) => s.rounds)
+  const graph = useStudio((s) => s.graph)
   const check = useStudio((s) => s.check)
   const compare = useStudio((s) => s.compare)
   const settings = useApp((s) => s.settings)
@@ -33,7 +34,7 @@ function Status() {
   if (phase === 'ready' && countIn > 0) {
     return <div className="stage-status is-yours is-counting" role="status"><Mic size={20} aria-hidden />{check === 'before' ? 'Before the loop: your' : check === 'after' ? 'After the loop: your' : 'Your'} turn in <b key={countIn}>{countIn}</b></div>
   }
-  if (phase === 'loop' && rounds && !setup) return <div className="stage-status is-loop"><Repeat size={18} aria-hidden />{loopStatus(settings, rounds)}{settings.loopRamp && <span>{rounds.rate}×</span>}{settings.loopFade && rounds.share < 1 && <span>{rounds.share ? `Original at ${Math.round(rounds.share * 100)}%` : 'On your own'}</span>}</div>
+  if (phase === 'loop' && rounds && !setup) return <div className="stage-status is-loop"><Repeat size={18} aria-hidden />{loopStatus(c.loopSettings(), rounds)}{settings.loopRamp && <span>{rounds.rate}×</span>}{settings.loopFade && rounds.share < 1 && <span>{rounds.share ? `Original at ${Math.round(rounds.share * 100)}%` : 'On your own'}</span>}{graph && <span>{graph === 'hidden' ? 'Graph hidden' : 'This is how it went'}</span>}</div>
   const text = setup && (phase === 'listen' || phase === 'loop') ? 'Opening the microphone'
     : phase === 'listen' ? 'Listen'
       : phase === 'ready' ? 'Your turn'
@@ -139,7 +140,8 @@ export function PitchStage({ view, setView, fixed, onSplit }: { view: StageView;
     }
     const kick = () => { raf ||= requestAnimationFrame(frame) }
     const ro = new ResizeObserver(() => {
-      const box = wrap.current!.getBoundingClientRect()
+      if (!wrap.current) return
+      const box = wrap.current.getBoundingClientRect()
       r.resize(box.width, box.height)
       r.draw()
       kick()

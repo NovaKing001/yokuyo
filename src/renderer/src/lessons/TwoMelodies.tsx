@@ -3,7 +3,7 @@ import type { PatternId } from '@/lib/patterns'
 const W = 480
 const H = 176
 /** The original's melody and the learner's over the same kana, each around its own middle. Four heights belong to each kana. */
-export function TwoMelodies({ kana, original, yours, id }: { kana: string[]; original: number[]; yours: number[]; id: PatternId }) {
+export function TwoMelodies({ kana, original, yours, id, name = 'Original' }: { kana: string[]; original: number[]; yours: number[]; id: PatternId; /** when it isn't a recording */ name?: string }) {
   const step = W / kana.length
   const all = [...original, ...yours]
   const mid = (Math.max(...all) + Math.min(...all)) / 2
@@ -17,7 +17,7 @@ export function TwoMelodies({ kana, original, yours, id }: { kana: string[]; ori
         <path className="is-yours" d={line(yours)} />
         {kana.map((k, i) => <text key={i} x={step * (i + 0.5)} y={H - 10} textAnchor="middle" lang="ja">{k}</text>)}
       </svg>
-      <figcaption><span><i aria-hidden />Original</span><span className="is-yours"><i aria-hidden />You</span></figcaption>
+      <figcaption><span><i aria-hidden />{name}</span><span className="is-yours"><i aria-hidden />You</span></figcaption>
     </figure>
   )
 }

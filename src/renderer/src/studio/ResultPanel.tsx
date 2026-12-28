@@ -54,17 +54,18 @@ function AnkiButton() {
   const go = useApp((s) => s.go)
   const [busy, setBusy] = useState(false)
   if (!anki.enabled) return null
-  const send = async (mode: 'new' | 'update-last', close: () => void) => {
+  const send = async (how: { last?: boolean; check?: boolean }, close: () => void) => {
     close()
     setBusy(true)
-    try { await c.sendToAnki(mode) } catch (e) { fail(e) } finally { setBusy(false) }
+    try { await c.card(how) } catch (e) { fail(e) } finally { setBusy(false) }
   }
   return (
     <Popover label="Send to Anki" className="btn btn-soft" button={<><Layers size={17} aria-hidden />{busy ? 'Sending' : 'Send to Anki'}</>} align="end">
       {(close) => (
         <div className="menu">
-          <button type="button" disabled={!anki.deck || !anki.noteType} onClick={() => send('new', close)}>Make a new card<small>{anki.deck ? `In ${anki.deck}` : 'Choose a deck in Settings first'}</small></button>
-          <button type="button" onClick={() => send('update-last', close)}>Add to your last card<small>Sound and picture for a card you just mined</small></button>
+          <button type="button" disabled={!anki.deck || !anki.noteType} onClick={() => send({}, close)}>Make a new card<small>{anki.deck ? `In ${anki.deck}` : 'Choose a deck in Settings first'}</small></button>
+          <button type="button" disabled={!anki.deck || !anki.noteType} onClick={() => send({ check: true }, close)}>Check it first<small>Change the sentence, sound or picture</small></button>
+          <button type="button" onClick={() => send({ last: true }, close)}>Add to your last card<small>Sound and picture for a card you just mined</small></button>
           {(!anki.deck || !anki.noteType) && <button type="button" onClick={() => go({ name: 'settings', section: 'anki' })}>Open Anki settings</button>}
         </div>
       )}
@@ -120,7 +121,7 @@ export function ResultPanel({ take, fixed }: { take: TakeView; fixed?: boolean }
         <p>{help}</p>
         {part}
         <div className="result-listen">
-          <Button data-on={hearing === 'yours'} onClick={() => c.hear('yours')} keys="S" tip="Play your recording"><Mic size={16} aria-hidden />Hear yours</Button>
+          <Button data-on={hearing === 'yours'} onClick={() => c.hear('yours')} shortcut="yours" tip="Play your recording"><Mic size={16} aria-hidden />Hear yours</Button>
         </div>
       </aside>
     )
@@ -162,10 +163,10 @@ export function ResultPanel({ take, fixed }: { take: TakeView; fixed?: boolean }
       )}
       <div className="result-foot">
         <div className="result-listen">
-          <Button data-on={hearing === 'original'} tip="Hear original" keys="A" onClick={() => c.hear('original')}><Ear size={16} aria-hidden />Original</Button>
-          <Button data-on={hearing === 'yours'} tip="Hear yours" keys="S" onClick={() => c.hear('yours')}><Mic size={16} aria-hidden />Yours</Button>
-          <Button data-on={hearing === 'corrected'} tip={result.voice ? 'Hear your own voice with the original’s melody, at the height to aim for' : 'Hear your own voice with the original’s pitch'} keys="C" onClick={() => c.hear('corrected')}><WandSparkles size={16} aria-hidden />Corrected</Button>
-          <Button tip="Hear both, back to back" keys="D" onClick={() => c.hear('both')}><AudioLines size={16} aria-hidden />Both</Button>
+          <Button data-on={hearing === 'original'} tip="Hear original" shortcut="original" onClick={() => c.hear('original')}><Ear size={16} aria-hidden />Original</Button>
+          <Button data-on={hearing === 'yours'} tip="Hear yours" shortcut="yours" onClick={() => c.hear('yours')}><Mic size={16} aria-hidden />Yours</Button>
+          <Button data-on={hearing === 'corrected'} tip={result.voice ? 'Hear your own voice with the original’s melody, at the height to aim for' : 'Hear your own voice with the original’s pitch'} shortcut="corrected" onClick={() => c.hear('corrected')}><WandSparkles size={16} aria-hidden />Corrected</Button>
+          <Button tip="Hear both, back to back" shortcut="both" onClick={() => c.hear('both')}><AudioLines size={16} aria-hidden />Both</Button>
         </div>
         {first && (
           <p className="result-then">

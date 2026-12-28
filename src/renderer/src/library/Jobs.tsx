@@ -9,7 +9,8 @@ export function jobText(j: Job): string {
     case 'queued': return 'Waiting for its turn'
     case 'installing-tools': return j.kind === 'transcribe' ? `Downloading Whisper first${pct}. This happens once.` : `Setting up the YouTube downloader first${pct}. This happens once.`
     case 'downloading': return `Downloading${pct}${j.speed ? `, ${j.speed}` : ''}${j.eta ? `, ${j.eta} left` : ''}`
-    case 'preparing': return `Preparing the sound for practice${pct}`
+    case 'preparing': if (j.kind === 'jellyfin') return `Getting the sound from Jellyfin${pct}`
+      return `Preparing the sound for practice${pct}`
     case 'listening': return `Whisper is ${j.want === 'words' ? 'timing the words' : 'writing the subtitles'}${pct}`
     case 'done': return j.kind !== 'transcribe' ? 'Ready' : j.want === 'words' ? 'The words are timed' : 'Subtitles written'
     case 'cancelled': return 'Cancelled'
@@ -20,6 +21,8 @@ export function jobText(j: Job): string {
 export function Jobs({ jobs }: { jobs: Job[] }) {
   const go = useApp((s) => s.go)
   const fail = useApp((s) => s.fail)
+  const watch = useApp((s) => s.settings.watchMode)
+  const items = useApp((s) => s.items)
   if (!jobs.length) return null
   const api = window.yokuyo.jobs
   return (
@@ -36,6 +39,7 @@ export function Jobs({ jobs }: { jobs: Job[] }) {
               </div>
               {active && <Progress value={j.stage === 'queued' ? 0 : j.progress} label={`${j.title}: ${jobText(j)}`} />}
               <div className="job-actions">
+                {watch && j.stage === 'done' && items.some((i) => i.id === j.mediaId && i.kind === 'video') && <Button onClick={() => go({ name: 'watch', mediaId: j.mediaId! })}>Watch</Button>}
                 {j.stage === 'done' && j.mediaId && <Button variant="solid" onClick={() => go({ name: 'studio', mediaId: j.mediaId! })}>Practice</Button>}
                 {(j.stage === 'error' || j.stage === 'cancelled') && <Button onClick={() => api.retry(j.id).catch(fail)}><RotateCcw size={16} aria-hidden />Try again</Button>}
                 {active

@@ -67,7 +67,7 @@ export function Mouth({ sound }: { sound: Sound }) {
           ))}
         </ol>
         <div className="row">
-          {steps.length > 1 && <Button data-on={moving} keys="M" onClick={() => setMoving(!moving)}>{moving ? <Pause size={16} aria-hidden /> : <Play size={16} aria-hidden />}{moving ? 'Stop' : 'Show it moving'}</Button>}
+          {steps.length > 1 && <Button data-on={moving} shortcut="mouth" onClick={() => setMoving(!moving)}>{moving ? <Pause size={16} aria-hidden /> : <Play size={16} aria-hidden />}{moving ? 'Stop' : 'Show it moving'}</Button>}
           {not && <Button data-on={ghost} aria-pressed={ghost} onClick={() => setGhost(!ghost)}>Compare with {not.name}</Button>}
         </div>
         {ghost && not && <p className="mouth-not"><i aria-hidden />{not.text}</p>}

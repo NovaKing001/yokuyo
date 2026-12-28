@@ -9,7 +9,7 @@ const alias = {
 }
 export default defineConfig({
   // node_modules stays out of the package, so what the main process uses has to be bundled
-  main: { resolve: { alias }, build: { externalizeDeps: { exclude: ['yauzl'] } } },
+  main: { resolve: { alias }, build: { externalizeDeps: { exclude: ['yauzl', 'ws'] } } },
   preload: { resolve: { alias }, build: { rollupOptions: { output: { format: 'cjs', entryFileNames: 'index.cjs' } } } },
   renderer: {
     root: 'src/renderer',

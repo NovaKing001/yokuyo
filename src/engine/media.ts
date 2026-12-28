@@ -35,7 +35,7 @@ export async function analyzeMedia(url: string, opts: AnalyzeOptions, base: stri
     await Promise.race([aborted, Promise.all(Array.from({ length: helpers }, async () => {
       const w = new EngineWorker()
       pool.push(w)
-      await w.call('init', { base, text: false })
+      await w.call('init', { base, text: false, pitch: true })
       for (let c = queue.shift(); c !== undefined && !signal?.aborted; c = queue.shift()) {
         const start = c * CHUNK, end = Math.min(total, start + CHUNK)
         const r = await w.call('chunk', { url, start, end, total, fmin: FMIN, fmax: FMAX_SONG })

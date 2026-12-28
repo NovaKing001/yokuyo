@@ -4,6 +4,8 @@ import type { Clip } from '@/lib/lessons'
 export interface SoundClip extends Clip { sound: string; at: number }
 type Stored = Pick<SoundClip, 'sound' | 'file' | 'word' | 'kana' | 'at' | 'meaning' | 'gain' | 'times'>
 
+export const soundLesson = (id: string) => `sound:${id}`
+
 let clips: Promise<SoundClip[]> | undefined
 export function loadSoundClips(): Promise<SoundClip[]> {
   clips ??= fetch(new URL('sounds/sounds.json', document.baseURI)).then(async (r) => {

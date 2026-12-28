@@ -276,11 +276,6 @@
 .cut-lines .nudge output { min-width: 4.6rem; }
 .cut-lines .time { padding-right: 0.5rem; font-size: var(--size-1); color: var(--muted); }
 .edit-dialog { width: min(44rem, calc(100vw - 3rem)); }
-.dialog:has(.keys) { width: min(54rem, calc(100vw - 3rem)); }
-.keys { columns: 2; column-gap: 2.5rem; }
-.keys div { break-inside: avoid; padding-block: 0.25rem; }
-.keys div { display: grid; grid-template-columns: 6rem 1fr; align-items: center; }
-.keys kbd { margin-right: 0.3rem; font-size: 0.9rem; }
 
 @media (max-width: 1180px) {
   .main-btn { min-width: 11.5rem; padding-inline: 1.1rem; }

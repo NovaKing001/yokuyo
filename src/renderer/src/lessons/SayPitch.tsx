@@ -4,8 +4,8 @@ import type { Recording } from '@shared/types'
 import { judgePitchPair, readMelody, type PairAccent } from '@engine/core/accent'
 import { PatternName } from '@/components/PatternName'
 import { Button, IconButton } from '@/components/ui'
-import { engine } from '@/lib/engine'
-import { dialogOpen } from '@/lib/hooks'
+import { engine, useAwake } from '@/lib/engine'
+import { useShortcuts } from '@/lib/shortcuts'
 import { LESSON_TEXT, clipFall, clipPattern, patternName, type Clip, type Lesson, type PitchPair } from '@/lib/lessons'
 import { MIC_HELP, micProblem } from '@/lib/mic'
 import { useMic } from '@/sounds/useMic'
@@ -49,6 +49,7 @@ export function SayPitch({ lesson, pairs, onAnswer, onAgain, onClose }: Props) {
   const deaf = useRef(false)
   deaf.current = busy || phase === 'thinking'
 
+  useAwake()
   useEffect(() => () => { stop.current?.abort(); hush() }, [])
   const during = useCallback((p: Phase, sound: () => Promise<void>) => {
     if (deaf.current) return
@@ -103,29 +104,16 @@ export function SayPitch({ lesson, pairs, onAnswer, onAgain, onClose }: Props) {
   const hearMine = () => { if (now) during('yours', () => playTake(now.take)) }
   const next = () => { stop.current?.abort(); stop.current = null; hush(); setNote(null); setPhase('idle'); setAt(at + 1) }
 
-  const keys = useRef<(e: KeyboardEvent) => void>(() => {})
-  keys.current = (e) => {
-    if (dialogOpen() || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
-    const el = e.target as HTMLElement
-    if ((e.key === ' ' || e.key === 'Enter') && el.matches?.('button') && el.matches(':focus-visible')) return
-    const key = e.key.toLowerCase()
-    if (key === 'escape') { if (busy) stop.current?.abort(); else onClose() } else if (!clip) return
-    else if (key === ' ' || key === 'r') void record()
-    else if (key === 'a') hear(clip)
-    else if (key === 's') hearMine()
-    else if (key === 'n' || (key === 'enter' && now)) next()
-    else return
-    e.preventDefault()
-  }
-  useEffect(() => {
-    const on = (e: KeyboardEvent) => keys.current(e)
-    addEventListener('keydown', on)
-    return () => removeEventListener('keydown', on)
-  }, [])
+  useShortcuts('speak', {
+    stop: () => { if (busy) stop.current?.abort(); else onClose() },
+    play: () => { if (clip) void record() }, main: () => { if (clip) void record() },
+    original: () => { if (clip) hear(clip) }, yours: () => { if (clip) hearMine() },
+    next: () => { if (clip) next() }, goOn: () => (clip && now ? next() : false),
+  })
 
   const head = (
     <header className="round-head">
-      <IconButton label="Back to the lessons" keys="Esc" onClick={onClose}><ArrowLeft size={20} /></IconButton>
+      <IconButton label="Back to the lessons" shortcut="stop" onClick={onClose}><ArrowLeft size={20} /></IconButton>
       <h1>{LESSON_TEXT[lesson.id]?.title ?? lesson.id}</h1>
       <ol className="round-dots" aria-label={`Word ${Math.min(at + 1, tasks.length)} of ${tasks.length}`}>
         {tasks.map((_, i) => <li key={i} className={first[i] === undefined ? (i === at ? 'is-now' : '') : first[i] ? 'is-right' : 'is-wrong'} />)}
@@ -158,9 +146,9 @@ export function SayPitch({ lesson, pairs, onAnswer, onAgain, onClose }: Props) {
         <p className="say-melody"><PatternName id={clipPattern(clip)} />{patternName(clip.accent, clip.kana, clip.particle)}</p>
         <p className="quiet">{clip.meaning}. Not <span lang="ja">{spelled(other)}</span>, {other.meaning}.</p>
         <div className="row">
-          <Button variant="plain" keys="A" data-on={phase === 'original'} tip="Hear it again" onClick={() => hear(clip)}><Volume2 size={17} aria-hidden />Hear it</Button>
-          <Button variant="voice" className="main-btn" keys="R" tip={busy ? 'Stop' : 'Say the word'} disabled={phase === 'thinking'} onClick={() => void record()}>{busy ? <Square size={17} fill="currentColor" aria-hidden /> : <Mic size={19} aria-hidden />}{phase === 'waiting' ? 'Speak now' : phase === 'hearing' ? 'Recording' : phase === 'thinking' ? 'Measuring' : now ? 'Try again' : 'Say it'}</Button>
-          <Button variant={now ? 'solid' : 'plain'} keys="N" onClick={next}>{now ? (at + 1 < tasks.length ? 'Next' : 'Finish') : 'Skip'}</Button>
+          <Button variant="plain" shortcut="original" data-on={phase === 'original'} tip="Hear it again" onClick={() => hear(clip)}><Volume2 size={17} aria-hidden />Hear it</Button>
+          <Button variant="voice" className="main-btn" shortcut="main" tip={busy ? 'Stop' : 'Say the word'} disabled={phase === 'thinking'} onClick={() => void record()}>{busy ? <Square size={17} fill="currentColor" aria-hidden /> : <Mic size={19} aria-hidden />}{phase === 'waiting' ? 'Speak now' : phase === 'hearing' ? 'Recording' : phase === 'thinking' ? 'Measuring' : now ? 'Try again' : 'Say it'}</Button>
+          <Button variant={now ? 'solid' : 'plain'} shortcut="next" onClick={next}>{now ? (at + 1 < tasks.length ? 'Next' : 'Finish') : 'Skip'}</Button>
         </div>
       </section>
       <section className="say-answer" role="status">
@@ -174,7 +162,7 @@ export function SayPitch({ lesson, pairs, onAnswer, onAgain, onClose }: Props) {
             </p>
             {!right && <p>{tip(clip)}{now.heard === undefined && clipFall(clip) ? ' Make the drop bigger than feels natural.' : ''}</p>}
             {original && <TwoMelodies kana={clip.kana} original={original} yours={now.heights} id={clipPattern(clip)} />}
-            <div className="row"><Button variant="plain" keys="S" data-on={phase === 'yours'} onClick={hearMine}><Mic size={16} aria-hidden />Hear yours</Button><small className="quiet">Only the pitch is judged here, and how high your voice is doesn’t matter.</small></div>
+            <div className="row"><Button variant="plain" shortcut="yours" data-on={phase === 'yours'} onClick={hearMine}><Mic size={16} aria-hidden />Hear yours</Button><small className="quiet">Only the pitch is judged here, and how high your voice is doesn’t matter.</small></div>
           </>
         )}
       </section>

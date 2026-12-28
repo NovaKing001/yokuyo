@@ -1,0 +1,20 @@
+/* The loop playlist */
+.playlist-which { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-top: 1.5rem; }
+.playlist-none { display: grid; justify-items: start; gap: 1rem; max-width: 38rem; margin-top: 2rem; }
+.inline-icon { vertical-align: -0.2em; }
+.playlist-start { display: flex; align-items: center; gap: 1.25rem; margin-top: 1.5rem; }
+.playlist-options { display: grid; grid-template-columns: repeat(2, minmax(0, 24rem)); align-items: start; gap: 2.5rem; margin-top: 1.5rem; }
+.playlist { width: 100%; margin-top: 1.5rem; }
+.playlist li { display: flex; align-items: center; gap: 0.4rem; min-height: 4rem; padding: 0.5rem 0; border-top: 1px solid var(--line); }
+.playlist .is-gone .playlist-line { opacity: 0.6; }
+.playlist-line { flex: 1; min-width: 0; display: grid; margin-left: 0.6rem; line-height: 1.45; font-size: 1.15rem; }
+.playlist-line small { overflow: hidden; font-size: 0.9rem; text-overflow: ellipsis; white-space: nowrap; }
+.playlist-line b, .playlist-next b { color: var(--voice-text); }
+.playlist-score { min-width: 3rem; text-align: right; font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.playlist-more { margin-top: 1rem; }
+.playlist-gone { margin-top: 0.5rem; }
+
+.playlist-session { flex: 1; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; }
+.playlist-session > .round-head { max-width: none; padding: 0.9rem 1.25rem; }
+.playlist-next { display: flex; align-items: baseline; justify-content: center; gap: 0.8rem; min-height: 2.6rem; padding: 0.6rem 1.25rem 0; overflow: hidden; }
+.playlist-next [lang] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

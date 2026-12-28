@@ -101,7 +101,7 @@ export function VowelPractice({ want, onAnswer }: { want: VowelId; onAnswer: (ri
     <div className="vowel-practice">
       <VowelChart want={want} trail={trail} />
       <div className="vowel-side">
-        <Button variant="voice" className="main-btn" keys="R" onClick={() => toggle.current()}>{on ? <Square size={17} fill="currentColor" aria-hidden /> : <Mic size={19} aria-hidden />}{on ? 'Stop' : `Hold ${KANA_OF[want]}`}</Button>
+        <Button variant="voice" className="main-btn" shortcut="main" onClick={() => toggle.current()}>{on ? <Square size={17} fill="currentColor" aria-hidden /> : <Mic size={19} aria-hidden />}{on ? 'Stop' : `Hold ${KANA_OF[want]}`}</Button>
         <div className="hold-bar" role="progressbar" aria-label="Held in place" aria-valuenow={Math.round(held * 100)}><span style={{ width: `${held * 100}%` }} /></div>
         <p className="sound-verdict" role="status">
           {note ?? (!said ? (on ? `Say a long ${KANA_OF[want]} at your normal pitch. The dot shows where it is.` : 'The dot follows your voice. Keep it in the bright area until the bar is full.')

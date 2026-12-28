@@ -8,6 +8,7 @@ import { keepBold } from '../../src/main/anki'
 import { Jobs, type JobContext, type JobOutcome, type JobSpec } from '../../src/main/jobs'
 import { mergeSettings } from '../../src/main/settings'
 import { Takes } from '../../src/main/takes'
+import { Looped } from '../../src/main/looped'
 import { Review } from '../../src/main/review'
 import { DEFAULT_SETTINGS } from '@shared/defaults'
 
@@ -77,6 +78,31 @@ describe('the review log', () => {
   })
 })
 
+describe('the log of looped lines', () => {
+  it('survives a restart, damaged lines and nonsense', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'yokuyo-looped-'))
+    const file = join(dir, 'looped.jsonl')
+    const a = new Looped(file)
+    await a.load()
+    const spot = { mediaId: 'm', cueId: 'c', cueText: '雨が降る', cueStart: 1, cueEnd: 2 }
+    const how = { text: '雨が降る', start: 1, end: 2, rate: 1, strictness: 0.5, song: false }
+    await a.save({ line: 'a', looped: { ...spot, part: { range: { from: 0, to: 1 }, text: '雨が' } } })
+    await a.save({ line: 'a', graph: { ...how, score: 90 } })
+    await a.save({ line: 'a', cold: { ...how, score: 140 } })
+    await a.save({ line: 'a', drop: true })
+    await expect(a.save({ line: 'a' })).rejects.toThrow()
+    await expect(a.save({ line: 'a', cold: { ...how, score: NaN } })).rejects.toThrow()
+    await expect(a.save({ line: 'a', looped: { ...spot, cueText: ' ' } })).rejects.toThrow()
+    await expect(a.save({ line: 'a', looped: { ...spot, part: { range: { from: 2, to: 1 }, text: 'x' } } })).rejects.toThrow()
+    await writeFile(file, `${await readFile(file, 'utf8')}{broken\nnull\n{"line":"x","at":1}\n{"line":"x","looped":{},"at":1}\n`)
+    const b = new Looped(file)
+    await b.load()
+    expect(b.log()).toEqual(a.log())
+    expect(b.log().map((e) => e.cold?.score ?? e.graph?.score)).toEqual([undefined, 90, 100, undefined])
+    await rm(dir, { recursive: true })
+  })
+})
+
 describe('takes', () => {
   let dir: string
   beforeEach(async () => void (dir = await mkdtemp(join(tmpdir(), 'yokuyo-takes-'))))
@@ -96,6 +122,8 @@ describe('takes', () => {
   it('drops malformed details and still reads takes from before', async () => {
     const takes = new Takes(dir, () => undefined)
     const saved = await takes.save({ ...meta, part: { from: 3, to: 1 }, rate: 0, offset: NaN }, null)
+    expect((await takes.save({ ...meta, alone: { strictness: 0.4, song: true } }, null)).alone).toEqual({ strictness: 0.4, song: true })
+    expect(await takes.save({ ...meta, alone: { strictness: 'x' } as never }, null)).not.toHaveProperty('alone')
     for (const k of ['part', 'rate', 'offset']) expect(saved).not.toHaveProperty(k)
     const old = { ...meta, id: '00000000-0000-4000-8000-000000000000', createdAt: 5 }
     await writeFile(join(dir, 'takes.jsonl'), `${JSON.stringify(old)}\n{broken\n${JSON.stringify({ ...old, id: old.id.replace(/0$/, '1'), part: 'x', rate: '1' })}\n`)

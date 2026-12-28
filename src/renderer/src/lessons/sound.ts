@@ -32,14 +32,15 @@ export function hush() {
   try { now?.stop() } catch { /* not started */ }
   now = undefined
 }
-/** Plays what the learner just said, about as loud as the clips. */
-export async function playTake({ samples, sampleRate, peak }: Recording): Promise<void> {
+/** Plays what the learner just said, about as loud as the clips. original: it is the speaker, who has a volume in the settings. */
+export async function playTake({ samples, sampleRate, peak }: Recording, original = false): Promise<void> {
   hush()
   ctx ??= new AudioContext()
   if (ctx.state === 'suspended') await ctx.resume()
   const buffer = ctx.createBuffer(1, Math.max(1, samples.length), sampleRate)
   buffer.copyToChannel(new Float32Array(samples), 0)
-  await start(buffer, Math.min(8, 0.6 / Math.max(0.02, peak)))
+  const { volume, muted } = useApp.getState().settings
+  await start(buffer, Math.min(8, 0.6 / Math.max(0.02, peak)) * (!original ? 1 : muted ? 0 : volume))
 }
 /** Plays only a part of a clip, such as one kana. */
 export async function playPart(c: Clip, from: number, to: number): Promise<void> {

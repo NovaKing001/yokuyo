@@ -10,7 +10,7 @@ import { WhisperTools } from './WhisperTools'
 import { useController, useStudio } from './context'
 import { pickTrack } from './controller'
 
-const ORIGIN: Record<SubtitleTrack['origin'], string> = { youtube: 'from YouTube', 'youtube-auto': 'YouTube, automatic', local: 'from a file', whisper: 'written by Whisper', generated: 'made in Yokuyo', sample: 'starter lesson', voice: 'typed by you' }
+const ORIGIN: Record<SubtitleTrack['origin'], string> = { youtube: 'from YouTube', 'youtube-auto': 'YouTube, automatic', local: 'from a file', whisper: 'written by Whisper', generated: 'made in Yokuyo', sample: 'starter lesson', voice: 'typed by you', asbplayer: 'from asbplayer', jellyfin: 'from Jellyfin' }
 const name = (t: SubtitleTrack) => `${t.label || langName(t.lang)} (${ORIGIN[t.origin]})`
 
 export function SubtitlesDialog({ onClose }: { onClose: () => void }) {

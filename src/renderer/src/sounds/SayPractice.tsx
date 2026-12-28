@@ -4,7 +4,7 @@ import type { Recording } from '@shared/types'
 import type { OnsetTarget, OnsetVerdict } from '@engine/core/onset'
 import { toIpa } from '@engine/text/ipa'
 import { Button } from '@/components/ui'
-import { engine } from '@/lib/engine'
+import { engine, useAwake } from '@/lib/engine'
 import { MIC_HELP, micProblem } from '@/lib/mic'
 import { HEARD, ONSET_TIP } from '@/lib/sounds'
 import { recordWord } from '@/lessons/listen'
@@ -26,6 +26,7 @@ export function SayPractice({ clips, target, silent, onAnswer }: { clips: SoundC
   const [note, setNote] = useState<string | null>(null)
   const stop = useRef<AbortController | null>(null)
   const clip = clips[at]
+  useAwake()
   useEffect(() => () => { stop.current?.abort(); hush() }, [])
 
   const during = useCallback((p: Phase, sound: Promise<void>) => { setPhase(p); sound.catch(fail).finally(() => setPhase((x) => (x === p ? 'idle' : x))) }, [fail])
@@ -85,10 +86,10 @@ export function SayPractice({ clips, target, silent, onAnswer }: { clips: SoundC
       <div className="sound-try">
         <p className="sound-ipa ipa">[{toIpa(clip.kana)}]</p>
         <div className="row">
-          <Button variant="plain" keys="A" data-on={phase === 'original'} onClick={() => act.current.hear()}><Volume2 size={17} aria-hidden />Hear the word</Button>
-          <Button variant="plain" keys="K" data-on={phase === 'kana'} onClick={() => act.current.kana()}><Volume2 size={17} aria-hidden />Only <span lang="ja">{clip.kana[clip.at]}</span></Button>
-          {!silent && <Button variant="voice" className="main-btn" keys="R" disabled={phase === 'thinking'} onClick={() => act.current.say()}>{busy ? <Square size={17} fill="currentColor" aria-hidden /> : <Mic size={19} aria-hidden />}{phase === 'waiting' ? 'Speak now' : phase === 'hearing' ? 'Recording' : phase === 'thinking' ? 'Listening back' : take ? 'Try again' : 'Say it'}</Button>}
-          {take && <Button variant="plain" keys="S" data-on={phase === 'yours'} onClick={() => act.current.yours()}><Mic size={16} aria-hidden />Hear yours</Button>}
+          <Button variant="plain" shortcut="original" data-on={phase === 'original'} onClick={() => act.current.hear()}><Volume2 size={17} aria-hidden />Hear the word</Button>
+          <Button variant="plain" shortcut="kana" data-on={phase === 'kana'} onClick={() => act.current.kana()}><Volume2 size={17} aria-hidden />Only <span lang="ja">{clip.kana[clip.at]}</span></Button>
+          {!silent && <Button variant="voice" className="main-btn" shortcut="main" disabled={phase === 'thinking'} onClick={() => act.current.say()}>{busy ? <Square size={17} fill="currentColor" aria-hidden /> : <Mic size={19} aria-hidden />}{phase === 'waiting' ? 'Speak now' : phase === 'hearing' ? 'Recording' : phase === 'thinking' ? 'Listening back' : take ? 'Try again' : 'Say it'}</Button>}
+          {take && <Button variant="plain" shortcut="yours" data-on={phase === 'yours'} onClick={() => act.current.yours()}><Mic size={16} aria-hidden />Hear yours</Button>}
         </div>
         {!silent && (
           <div className="sound-verdict" role="status">

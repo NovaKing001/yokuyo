@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { UserRound } from 'lucide-react'
+import { partOn } from '@shared/parts'
 import type { MediaItem, VoiceMatch } from '@shared/types'
 import { Button, Popover, Select, Switch } from '@/components/ui'
 import { plural } from '@/lib/format'
@@ -72,14 +73,14 @@ export function EmulateMenu() {
   const speaker = speakerOf(speakers, item.id)
   const theirs = ((speaker && profileOf(speaker)) ?? voice)?.hz
   return (
-    <Popover align="end" keys="V" label={on ? 'Emulating this voice' : 'Emulate this voice'} className={`btn btn-plain emulate-btn ${on ? 'is-on' : ''}`}
+    <Popover align="end" shortcut="emulate" label={on ? 'Emulating this voice' : 'Emulate this voice'} className={`btn btn-plain emulate-btn ${on ? 'is-on' : ''}`}
       button={<><UserRound size={18} aria-hidden /><span lang={speaker ? 'ja' : undefined}>{speaker?.name ?? 'Voice'}</span></>}>
       {() => (
         <div className="menu-form">
           <Switch label="Emulate this voice" hint="Besides the melody, compares how high, how lively and how fast you speak with this speaker" checked={on} onChange={(v) => c.setEmulating(v).catch(fail)} />
           {on && <HeightSetting />}
           {on && theirs && <p className="quiet">{heightText(theirs, learnerHz(), s.emulateHeight)}</p>}
-          <WhoSpeaks item={item} />
+          {partOn(s, 'speakers') && <WhoSpeaks item={item} />}
         </div>
       )}
     </Popover>

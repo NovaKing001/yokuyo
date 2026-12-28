@@ -1,0 +1,80 @@
+import { describe, expect, it, vi } from 'vitest'
+import { mergeSettings } from '../../src/main/settings'
+import { liveShortcuts } from '../../src/renderer/src/lib/parts'
+import { useApp } from '../../src/renderer/src/store/app'
+import { DEFAULT_SETTINGS } from '../../src/shared/defaults'
+import { pageOn, PART_IDS, PARTS, partOn, switchPart } from '../../src/shared/parts'
+import { SHORTCUT_IDS } from '../../src/shared/shortcuts'
+import type { Settings } from '../../src/shared/types'
+
+const without = (...ids: (typeof PART_IDS)[number][]) => ids.reduce<Settings>((s, id) => ({ ...s, ...switchPart(s, id, false) }), DEFAULT_SETTINGS)
+
+describe('the parts of the app', () => {
+  it('are all there at first, but for Jellyfin, which always had to be switched on', () => {
+    expect(PART_IDS.filter((id) => !partOn(DEFAULT_SETTINGS, id))).toEqual(['jellyfin'])
+  })
+  it('switch off and on again, each alone, with nothing else changed', () => {
+    for (const id of PART_IDS) {
+      const off = without(id)
+      expect(PART_IDS.filter((p) => !partOn(off, p)).filter((p) => p !== 'jellyfin' || id === 'jellyfin'), id).toEqual([id])
+      const on = { ...off, ...switchPart(off, id, true) }
+      expect(on, id).toEqual({ ...DEFAULT_SETTINGS, ...(id === 'jellyfin' ? { jellyfin: true } : {}) })
+      expect(switchPart(off, id, false), id).toEqual(PARTS[id].setting ? { [PARTS[id].setting!]: false } : { partsOff: [id] })
+    }
+  })
+  it('keep the settings of older versions, where Watch and the loop list may be off already', () => {
+    const old = mergeSettings({ onboarded: true, watchMode: false, playlist: false, jellyfin: true })
+    expect(PART_IDS.filter((id) => !partOn(old, id))).toEqual(['playlist', 'watch'])
+    expect(old.partsOff).toEqual([])
+  })
+  it('that are new in a later version are on for somebody who has others off, and a name from a later version is kept', () => {
+    const s = mergeSettings({ partsOff: ['review', 'karaoke-night', 'review', 7, ''] })
+    expect(s.partsOff).toEqual(['review', 'karaoke-night'])
+    expect(partOn(s, 'review')).toBe(false)
+    expect(partOn(s, 'speakers')).toBe(true)
+    expect(switchPart(s, 'review', true)).toEqual({ partsOff: ['karaoke-night'] })
+  })
+  it('survive a broken file and a change of something else', () => {
+    for (const bad of [null, 'review', { review: true }, 3]) expect(mergeSettings({ partsOff: bad }).partsOff).toEqual([])
+    expect(mergeSettings(mergeSettings({ partsOff: ['say'] }), { volume: 0.5 }).partsOff).toEqual(['say'])
+    // replaced whole, or a part could never come back
+    expect(mergeSettings(mergeSettings({ partsOff: ['say'] }), { partsOff: [] }).partsOff).toEqual([])
+  })
+  it('never include the library, practice or Settings', () => {
+    const none = without(...PART_IDS)
+    for (const page of ['library', 'studio', 'settings']) expect(pageOn(none, page)).toBe(true)
+    for (const id of PART_IDS) if (id !== 'popup') expect(pageOn(none, id), id).toBe(false)
+  })
+  it('leave the page of the lessons while the sounds on it are there', () => {
+    expect(pageOn(without('lessons'), 'lessons')).toBe(true)
+    expect(pageOn(without('sounds'), 'lessons')).toBe(true)
+    expect(pageOn(without('sounds', 'lessons'), 'lessons')).toBe(false)
+  })
+  it('take their shortcuts with them, and only theirs', () => {
+    expect(liveShortcuts(DEFAULT_SETTINGS)).toEqual(SHORTCUT_IDS)
+    const gone = (...ids: Parameters<typeof without>) => { const live = liveShortcuts(without(...ids)); return SHORTCUT_IDS.filter((id) => !live.includes(id)) }
+    expect(gone('dictionary')).toEqual(['search'])
+    expect(gone('playlist')).toEqual(['addToList'])
+    expect(gone('sounds')).toEqual(['kana', 'mouth'])
+    expect(gone('review')).toEqual([])
+    expect(gone(...PART_IDS)).not.toContain('play')
+  })
+})
+
+describe('getting around with parts switched off', () => {
+  it('leads to the library where a page is gone, also from the page itself', async () => {
+    vi.stubGlobal('window', { yokuyo: { settings: { set: async (patch: Partial<Settings>) => mergeSettings(useApp.getState().settings, patch) } } })
+    const { go, set } = useApp.getState()
+    go({ name: 'review' })
+    expect(useApp.getState().route).toEqual({ name: 'review' })
+    await set(switchPart(useApp.getState().settings, 'review', false))
+    expect(useApp.getState().route).toEqual({ name: 'library' })
+    go({ name: 'settings' })
+    go({ name: 'review' })
+    expect(useApp.getState().route).toEqual({ name: 'library' })
+    await set(switchPart(useApp.getState().settings, 'review', true))
+    go({ name: 'review' })
+    expect(useApp.getState().route).toEqual({ name: 'review' })
+    vi.unstubAllGlobals()
+  })
+})

@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import type { EngineApi } from '@shared/types'
 
 /** The real engine, or the synthetic one for interface work (browser only, add ?engine=mock). */
@@ -18,3 +19,8 @@ export const engine: EngineApi = new Proxy({} as EngineApi, {
     return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(current) : v
   },
 })
+
+/** Keeps the dictionary and the pitch model at hand while something on screen may need them any moment. */
+export function useAwake(on = true): void {
+  useEffect(() => (on ? engine.hold() : undefined), [on])
+}

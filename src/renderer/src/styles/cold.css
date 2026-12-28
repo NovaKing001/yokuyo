@@ -1,0 +1,30 @@
+/* Lines that were looped, said again on another day. */
+.page > .cold { max-width: 100%; }
+.cold > p { margin-top: 0.5rem; }
+.cold-list { width: 100%; margin-top: 1.25rem; }
+.cold-list li { display: flex; align-items: center; gap: 1.25rem; min-height: 4rem; padding: 0.5rem 0; border-top: 1px solid var(--line); }
+.cold-line { flex: 1; min-width: 0; display: grid; line-height: 1.45; font-size: 1.15rem; }
+.cold-line b { color: var(--voice-text); }
+.cold-line small { display: flex; gap: 0.9rem; font-size: 0.9rem; }
+.cold-line small span:first-child:not(:last-child) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cold-line small span:last-child { white-space: nowrap; }
+.cold-score { display: grid; grid-template-columns: auto auto; justify-content: end; justify-items: end; gap: 0 1.25rem; }
+.cold-score > span { display: flex; align-items: baseline; gap: 0.5rem; }
+.cold-score > span:only-child { grid-column: 2; }
+.cold-score small { color: var(--muted); font-size: 0.9rem; }
+.cold-score b { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.cold-score .cold-gap { grid-column: 1 / -1; }
+.cold details { margin-top: 1.25rem; }
+.cold details .cold-list { margin-top: 0.75rem; }
+
+.cold-text { font-size: 2.1rem; font-weight: 700; line-height: 1.3; text-align: center; }
+.cold-text.is-medium { font-size: 1.65rem; }
+.cold-text.is-long { font-size: 1.3rem; }
+.cold-text rt { font-weight: 500; }
+.cold-text .is-around { color: var(--muted); font-weight: 500; }
+.cold-face { display: grid; place-content: center; justify-items: center; gap: 1.75rem; min-width: 0; padding: 2rem; }
+.cold-status { color: var(--muted); text-align: center; }
+.cold-face.is-yours .cold-status { color: var(--voice-text); font-weight: 700; }
+.cold-card .cold-text { min-width: 0; font-size: 1.5rem; }
+.cold-first { text-align: right; font-size: 0.9rem; }
+.cold-top { height: 0.75rem; }

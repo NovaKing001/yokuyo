@@ -49,8 +49,19 @@ export function measureMelody(samples: Float32Array, track: PitchTrack, kana: st
   if (!heights) return points.filter((p) => p.st !== null).length < 6 ? null : { heights: [], fits: false }
   return { heights, fits: fit >= FITS }
 }
+/** The same for `count` kana inside a whole sentence that was just said, `from` being the first of them. The sentence as a whole has to fit. */
+export function measureInLine(samples: Float32Array, track: PitchTrack, line: LineText, from: number, count: number): SpokenMelody | null {
+  const { timings, fit } = alignLine(line, phoneMap(track, 0, samples.length / 16000, samples))
+  const points = Array.from(semitoneFrames(track), (v, i) => ({ t: track.startSec + i * track.hopSec, st: Number.isNaN(v) ? null : v }))
+  if (points.filter((p) => p.st !== null).length < 6) return null
+  const heights = readMelody(points, timings.slice(from, from + count))
+  return { heights: heights ?? [], fits: !!heights && fit >= FITS }
+}
 /** The first `kana` kana of a melody. */
 export const beginning = (heights: number[], kana: number): number[] => centred(heights.slice(0, kana * POINTS))
+
+/** The average melody of all recorded words with this accent, for a word of which there is no recording; null when it is too long or too short. */
+export const averageMelody = (accent: number, kana: number): number[] | null => MODEL[kana]?.mean[heardFall(accent, kana)] ?? null
 
 /** The fall as it can be heard within `kana` kana: one after the last of them can't. */
 export const heardFall = (accent: number, kana: number): number => (accent >= kana ? 0 : accent)
@@ -107,4 +118,28 @@ export function judgeAccent(heights: number[], original: number[], accent: numbe
   const heard = accents.indexOf(Math.max(...accents))
   if (heard !== accent && accents[heard] >= 0.7 && accents[accent] < 0.1 && like[accent] < 0.2) return { verdict: 'wrong', heard }
   return { verdict: accents[accent] >= 0.8 && like[accent] >= 0.3 ? 'right' : 'unsure' }
+}
+
+/** Whether the speaker's own accent can be read here. In the middle of a sentence the voice often hardly falls, and then nobody can be judged by it. */
+export const showsAccent = (original: number[], accent: number): boolean => judgeAccent(original, original, accent).verdict === 'right'
+/** Under this a take doesn't move like the original. */
+const ALIKE = 0.3
+function likeness(a: number[], b: number[]): number {
+  const dot = (x: number[], y: number[]) => x.reduce((s, v, i) => s + v * y[i], 0)
+  return dot(a, b) / Math.sqrt(dot(a, a) * dot(b, b) || 1)
+}
+/**
+ * The same for a word inside a sentence, where falls are flatter and one is easily missed or imagined. An answer only
+ * stands when a plain comparison agrees: "right" for a take that moves like the original, "wrong" for one that moves more
+ * like the average word with the other accent. Between native speakers who read the same 96 sentences (FLEURS), it calls
+ * 7 in 100 falling words wrong and 1 in 100 flat ones; without the comparison, 20 falling ones.
+ * `known`: the accent of the original is certain, because the synthetic voice was told how to say it. It falls late and
+ * can seldom be read, but the same readers held against it came out no worse: 3 of 69 falling words wrong, 0 of 130 flat.
+ */
+export function judgeInSentence(heights: number[], original: number[], accent: number, known = false): AccentAnswer {
+  if (original.length !== heights.length || (!known && !showsAccent(original, accent))) return { verdict: 'unsure' }
+  const answer = judgeAccent(heights, original, accent)
+  const alike = likeness(centred(heights), centred(original))
+  const stands = answer.verdict === 'right' ? alike >= ALIKE : answer.verdict === 'wrong' && alike < likeness(centred(heights), modelFor(heights)!.mean[answer.heard])
+  return stands ? answer : { verdict: 'unsure' }
 }

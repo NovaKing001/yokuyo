@@ -1,12 +1,14 @@
 import { create } from 'zustand'
 import { DEFAULT_SETTINGS } from '@shared/defaults'
+import { pageOn } from '@shared/parts'
 import { phraseWaiting } from '@/lib/rephrase'
-import type { Dictionary, Job, MediaItem, Settings, Speaker, ToolStatus, VoiceStatus, WhisperModelId, WhisperStatus } from '@shared/types'
+import type { Dictionary, DictWord, Job, MediaItem, Settings, Speaker, ToolStatus, VoiceStatus, WhisperModelId, WhisperStatus } from '@shared/types'
 import { message } from '@/lib/format'
 import { applyTheme } from '@/lib/theme'
 
-export type Route = { name: 'library' } | { name: 'review' } | { name: 'dictionary' } | { name: 'lessons' } | { name: 'say' } | { name: 'speakers' } | { name: 'progress' } | { name: 'settings'; section?: string } | { name: 'studio'; mediaId: string; at?: number }
-export interface Toast { id: number; text: string; tone: 'info' | 'good' | 'error'; action?: { label: string; run: () => void } }
+export type Route = { name: 'library' } | { name: 'review' } | { name: 'playlist' } | { name: 'dictionary'; /** open at this word */ word?: DictWord } | { name: 'sentences'; word: DictWord; back: Route } | { name: 'lessons' } | { name: 'say' } | { name: 'speakers' } | { name: 'progress' } | { name: 'settings'; section?: string } | { name: 'asbplayer' } | { name: 'studio'; mediaId: string; at?: number; /** starts to loop the line at `at` */ loop?: boolean; from?: 'asbplayer' } | { name: 'watch'; mediaId: string; at?: number } | { name: 'jellyfin'; /** opened from here before, the last one first */ path?: { id: string; title: string }[] }
+interface ToastAction { label: string; run: () => void }
+export interface Toast { id: number; text: string; tone: 'info' | 'good' | 'error'; action?: ToastAction; /** a second thing to do */ also?: ToastAction }
 
 interface AppState {
   route: Route
@@ -35,7 +37,7 @@ interface AppState {
   go(route: Route): void
   start(): Promise<void>
   set(patch: Partial<Settings>): Promise<void>
-  toast(text: string, tone?: Toast['tone'], action?: Toast['action']): void
+  toast(text: string, tone?: Toast['tone'], action?: ToastAction, also?: ToastAction): void
   dismissToast(id: number): void
   fail(e: unknown): void
   putItem(item: MediaItem): void
@@ -67,7 +69,8 @@ export const useApp = create<AppState>((set, get) => ({
   onboarding: false,
   pendingLink: null,
 
-  go: (route) => set({ route }),
+  // An old message may still lead to a part that is off by now.
+  go: (route) => set({ route: pageOn(get().settings, route.name) ? route : { name: 'library' } }),
 
   async start() {
     const api = window.yokuyo
@@ -82,9 +85,9 @@ export const useApp = create<AppState>((set, get) => ({
       const before = new Map(get().jobs.map((j) => [j.id, j.stage]))
       set({ jobs: next })
       for (const j of next) {
-        if (j.stage === 'done' && before.has(j.id) && before.get(j.id) !== 'done' && get().route.name !== 'studio') {
+        if (j.stage === 'done' && before.has(j.id) && before.get(j.id) !== 'done' && get().route.name !== 'studio' && !(j.kind === 'jellyfin' && get().route.name === 'watch')) {
           const mediaId = j.mediaId
-          get().toast(j.kind === 'transcribe' ? `Whisper is done with “${j.title}”` : `“${j.title}” is ready`, 'good', mediaId ? { label: 'Practice', run: () => get().go({ name: 'studio', mediaId }) } : undefined)
+          get().toast(j.kind === 'transcribe' ? `Whisper is done with “${j.title}”` : `“${j.title}” is ready`, 'good', mediaId && get().route.name !== 'watch' ? { label: 'Practice', run: () => get().go({ name: 'studio', mediaId }) } : undefined)
         }
       }
     })
@@ -105,6 +108,7 @@ export const useApp = create<AppState>((set, get) => ({
     const before = get().settings
     // Show the change at once; the main process has the last word.
     set({ settings: { ...before, ...patch } })
+    if (!pageOn(get().settings, get().route.name)) set({ route: { name: 'library' } })
     if (patch.theme) applyTheme(patch.theme)
     try {
       const saved = await window.yokuyo.settings.set(patch)
@@ -124,10 +128,10 @@ export const useApp = create<AppState>((set, get) => ({
     }
   },
 
-  toast(text, tone = 'info', action) {
+  toast(text, tone = 'info', action, also) {
     const id = ++toastId
-    set({ toasts: [...get().toasts.filter((t) => t.text !== text).slice(-2), { id, text, tone, action }] })
-    setTimeout(() => get().dismissToast(id), tone === 'error' || action ? 12000 : 6000)
+    set({ toasts: [...get().toasts.filter((t) => t.text !== text).slice(-2), { id, text, tone, action, also }] })
+    setTimeout(() => get().dismissToast(id), tone === 'error' || action || also ? 12000 : 6000)
   },
   dismissToast: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
   fail: (e) => get().toast(message(e), 'error'),
@@ -138,7 +142,7 @@ export const useApp = create<AppState>((set, get) => ({
       if (!done) return
       for (const f of done.failed) get().toast(`${f.name}: ${f.error}`, 'error')
       const { added } = done
-      if (added.length) get().toast(added.length === 1 ? `“${added[0].title}” is ready` : `${added.length} dictionaries are ready`, 'good', get().route.name === 'dictionary' ? undefined : { label: 'Look up a word', run: () => get().go({ name: 'dictionary' }) })
+      if (added.length) get().toast(added.length === 1 ? `“${added[0].title}” is ready` : `${added.length} dictionaries are ready`, 'good', get().route.name === 'dictionary' || !pageOn(get().settings, 'dictionary') ? undefined : { label: 'Look up a word', run: () => get().go({ name: 'dictionary' }) })
     } catch (e) { get().fail(e) }
   },
   async refreshWhisper() {

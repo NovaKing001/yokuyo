@@ -48,6 +48,24 @@ export const slowStart = (full: number): number => Math.min(full, Math.max(0.5, 
 export function nextRate(now: number, full: number, matched: boolean | null, round: number): number {
   return (matched ?? round % 2 === 0) ? Math.min(full, Math.round((now + STEP) * 100) / 100) : Math.min(full, now)
 }
+
+// ───────── rounds without the graph ─────────
+/** Two rounds with the graph, then one without. Watching it helps while it is there, so now and then it goes. */
+export const blindRound = (s: Pick<Settings, 'loopHide'>, round: number): boolean => s.loopHide && round % 3 === 0
+/** Whoever shadows is a little behind, so the voice is followed on into the silence. */
+const BEHIND = 0.7
+/** Time to look at the melody of a round that was said without it */
+const LOOK = 3
+/** Seconds of silence after a round, and when in it the melody of a blind round is shown. */
+export function pauseAfter(s: Pick<Settings, 'loopHide' | 'loopPause'>, round: number, last: boolean): { sec: number; showAt: number | null } {
+  const pause = clamp(s.loopPause, 0, 10)
+  if (blindRound(s, round)) return { sec: Math.max(pause, BEHIND + LOOK), showAt: BEHIND }
+  return { sec: Math.max(pause, last ? BEHIND : 0), showAt: null }
+}
+/** Seconds of silence in all rounds of a line together. */
+export const pausesIn = (s: Pick<Settings, 'loopHide' | 'loopPause'>, rounds: number): number =>
+  Array.from({ length: rounds }, (_, i) => pauseAfter(s, i + 1, i + 1 === rounds).sec).reduce((a, b) => a + b, 0)
+
 type Marks = readonly (LiveMark | undefined)[]
 const judged = (marks: Marks) => marks.filter((m): m is LiveMark => !!m?.final)
 /** Most of the line was said, and most of that was on the melody. */

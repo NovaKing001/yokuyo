@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Captions, FileAudio, FileVideo, FolderOpen, Search, Trash2, X } from 'lucide-react'
+import { AppWindow, Captions, FileAudio, FileVideo, FolderOpen, Play, Search, Trash2, Tv, X } from 'lucide-react'
+import { partOn } from '@shared/parts'
 import type { MediaItem } from '@shared/types'
 import { Button, Dialog, IconButton, Select } from '@/components/ui'
 import { useApp } from '@/store/app'
@@ -35,6 +36,8 @@ function sourceText(m: MediaItem) {
   if (m.missing) return m.source.type === 'youtube' ? 'The downloaded file is gone' : 'The file has moved or was deleted'
   if (m.source.type === 'youtube') return m.source.channel ?? 'YouTube'
   if (m.source.type === 'sample') return 'Starter lesson'
+  if (m.source.type === 'asbplayer') return 'Lines from asbplayer'
+  if (m.source.type === 'jellyfin') return 'Jellyfin'
   return 'From your computer'
 }
 function subsText(m: MediaItem) {
@@ -44,7 +47,10 @@ function subsText(m: MediaItem) {
 }
 
 export function Library() {
-  const { items: all, jobs, pendingLink, go, fail, toast } = useApp()
+  const { items: all, jobs, pendingLink, go, fail, toast, settings } = useApp()
+  const watchable = (m: MediaItem) => settings.watchMode && m.kind === 'video' && !m.missing
+  // Something that was only watched so far goes on that way.
+  const open = (m: MediaItem) => go({ name: m.watchOnly && watchable(m) ? 'watch' : 'studio', mediaId: m.id })
   // typed sentences have a page of their own
   const items = useMemo(() => all.filter((m) => m.source.type !== 'voice'), [all])
   const [field, setField] = useState('')
@@ -105,6 +111,8 @@ export function Library() {
           </div>
           <Button onClick={openFiles}><FileVideo size={18} aria-hidden />Open files</Button>
           <Button onClick={browse}><FolderOpen size={18} aria-hidden />Browse a folder</Button>
+          {settings.jellyfin && <Button onClick={() => go({ name: 'jellyfin' })}><Tv size={18} aria-hidden />Jellyfin</Button>}
+          {partOn(settings, 'asbplayer') && <Button onClick={() => go({ name: 'asbplayer' })} tip="Lines from the video you are watching in your browser"><AppWindow size={18} aria-hidden />asbplayer</Button>}
         </form>
         {link && <LinkSheet key={link} url={link} onClose={() => { setLink(null); setField('') }} />}
       </section>
@@ -113,7 +121,7 @@ export function Library() {
 
       {last && (
         <section className="continue" aria-label="Continue where you left off">
-          <button type="button" className="continue-main" onClick={() => go({ name: 'studio', mediaId: last.id })}>
+          <button type="button" className="continue-main" onClick={() => open(last)}>
             <Artwork item={last} />
             <span className="continue-text">
               <small>Continue where you left off</small>
@@ -125,6 +133,7 @@ export function Library() {
               <span className="continue-bar" aria-hidden><span style={{ width: `${Math.min(100, ((last.lastPositionSec ?? 0) / Math.max(1, last.durationSec)) * 100)}%` }} /></span>
             </span>
           </button>
+          {watchable(last) && !last.watchOnly && <Button className="continue-watch" onClick={() => go({ name: 'watch', mediaId: last.id })}><Play size={17} aria-hidden />Watch</Button>}
         </section>
       )}
 
@@ -147,7 +156,7 @@ export function Library() {
           <ul className="shelf-list">
             {shown.map((m) => (
               <li key={m.id} className={`shelf-item ${m.missing ? 'is-missing' : ''}`}>
-                <button type="button" className="shelf-open" onClick={() => go({ name: 'studio', mediaId: m.id })}>
+                <button type="button" className="shelf-open" onClick={() => open(m)}>
                   <Artwork item={m} />
                   <span className="shelf-text">
                     <strong lang="ja" title={m.title}>{m.title}</strong>
@@ -161,8 +170,10 @@ export function Library() {
                   )}
                 </button>
                 <span className="shelf-actions">
+                  {watchable(m) && !m.watchOnly && <Button variant="plain" onClick={() => go({ name: 'watch', mediaId: m.id })}><Play size={16} aria-hidden />Watch</Button>}
+                  {watchable(m) && m.watchOnly && <Button variant="plain" onClick={() => go({ name: 'studio', mediaId: m.id })}>Practice</Button>}
                   {m.missing && m.source.type === 'local' && <Button onClick={() => findAgain(m)}>Find it again</Button>}
-                  {m.source.type !== 'sample' && !m.missing && <IconButton label="Show in folder" onClick={() => window.yokuyo.library.showInFolder(m.id).catch(fail)}><FolderOpen size={17} /></IconButton>}
+                  {m.source.type !== 'sample' && m.source.type !== 'jellyfin' && !m.missing && <IconButton label="Show in folder" onClick={() => window.yokuyo.library.showInFolder(m.id).catch(fail)}><FolderOpen size={17} /></IconButton>}
                   <IconButton label="Remove from library" onClick={() => setRemoving(m)}><Trash2 size={17} /></IconButton>
                 </span>
               </li>
@@ -191,7 +202,7 @@ export function Library() {
           </>
         }>
           <p><strong lang="ja">{removing.title}</strong></p>
-          <p>{removing.source.type === 'youtube' ? 'The downloaded file is deleted. You can download it again later.' : 'The original file on your computer stays where it is.'}</p>
+          <p>{removing.source.type === 'youtube' ? 'The downloaded file is deleted. You can download it again later.' : removing.source.type === 'asbplayer' ? 'The lines recorded from your browser are deleted.' : removing.source.type === 'jellyfin' ? 'It stays on your Jellyfin server.' : 'The original file on your computer stays where it is.'}</p>
         </Dialog>
       )}
     </main>

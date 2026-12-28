@@ -1,6 +1,6 @@
 /** window.yokuyo for a plain browser. Everything lives in memory; nothing is downloaded or saved. */
 import { DEFAULT_SETTINGS } from '@shared/defaults'
-import type { Cue, Dictionary, Job, LessonAnswer, ReviewEntry, MediaItem, ProbeResult, Settings, Speaker, SubtitleTrack, TakeMeta, WhisperModelId, YokuyoApi } from '@shared/types'
+import type { Cue, Dictionary, JellyfinStatus, Job, LessonAnswer, LoopedEntry, ReviewEntry, MediaItem, PlaylistLine, ProbeResult, Settings, Speaker, SubtitleTrack, TakeMeta, WhisperModelId, WordTry, YokuyoApi } from '@shared/types'
 import { splitMorae } from '@/lib/kana'
 
 const WAV = '/sample/first-lines.wav'
@@ -92,6 +92,9 @@ export function createMockApi(): YokuyoApi {
   const voiceCbs = new Set<(p: { progress?: number; done?: boolean }) => void>()
   const voiceStatus = async () => ({ ok: true, installed: voiceHere, sizeBytes: 108_515_329, partBytes: 0, downloading: false })
   const reviewLog: ReviewEntry[] = []
+  const loopedLog: LoopedEntry[] = []
+  const tries: WordTry[] = []
+  let playlist: PlaylistLine[] = q.has('fresh') ? [] : [0, 2].map((i) => ({ id: `l${i}`, mediaId: 'sample', cueId: `s${i}`, cueText: texts[i], cueStart: [0.8, 2.954, 5.457][i], cueEnd: [1.954, 4.457, 7.928][i], addedAt: now }))
   let speakers: Speaker[] = q.has('fresh') || q.has('nospeakers') ? [] : [
     { id: 'p1', name: 'まちあるきチャンネル', mediaIds: ['video', 'sample'], emulate: true, voices: { video: { hz: 214, range: 8.6, pace: 7.9, voiced: 96 }, sample: { hz: 221, range: 9.4, pace: 7.1, voiced: 18 } }, createdAt: now - 6 * DAY },
   ]
@@ -112,6 +115,8 @@ export function createMockApi(): YokuyoApi {
   const dictCbs = new Set<(d: Dictionary[]) => void>()
   const putDicts = (d: Dictionary[]) => { dictionaries = d; dictCbs.forEach((f) => f(d)); return d }
   const lessonAnswers: LessonAnswer[] = q.has('fresh') ? [] : Array.from({ length: 17 }, (_, i) => ({ lesson: i % 3 ? 'pairs' : 'two', clip: 'w000', right: i % 4 > 0, at: now - i * 1000 }))
+
+  let jelly: JellyfinStatus = { signedIn: q.has('jellyfin') }
 
   return {
     platform: 'browser',
@@ -247,6 +252,7 @@ export function createMockApi(): YokuyoApi {
       onProgress: (cb) => { voiceCbs.add(cb); return () => void voiceCbs.delete(cb) },
       read: async (text) => [{ text, phrases: [{ morae: ['キョ', 'オ', 'ワ'], accent: 1 }, { morae: ['イ', 'イ'], accent: 1 }, { morae: ['テ', 'ン', 'キ', 'デ', 'ス', 'ネ'], accent: 1 }] }],
       word: async () => (await fetch(WAV)).arrayBuffer(),
+      sentence: async (text) => ({ wav: await (await fetch(WAV)).arrayBuffer(), cue: { id: 'v0', start: 0, end: 2, text } }),
       sayWord: async (w, style) => window.yokuyo.voice.say(w.word, style),
       say: async (text, style, accents) => {
         const item: MediaItem = { ...base, id: `say${Date.now()}`, title: text, kind: 'audio', source: { type: 'voice', text, style, accents: accents ?? [[1, 1, 1]] }, subtitles: [track('ja', 'ja', 'Japanese', 'voice')], activeSubtitleId: 'ja', addedAt: Date.now() }
@@ -254,6 +260,16 @@ export function createMockApi(): YokuyoApi {
         tell()
         return item
       },
+    },
+    asbplayer: {
+      status: async () => ({ on: settings.asbplayer || q.has('asb'), connected: q.has('asb'), address: `ws://127.0.0.1:${settings.asbplayerPort}/ws`, follows: true, ...(q.has('taken') ? { error: 'Another program is already using port 8766.' } : {}) }),
+      videos: async () => [{ id: 'a', title: '深夜の町歩き 第3話', active: true, subtitles: true }],
+      lines: async () => (cues.get('ja') ?? []).map((c, i) => ({ key: c.id, text: c.text, start: c.start, end: c.end, translation: cues.get('en')?.[i]?.text, taken: i < 2 })),
+      position: async () => ({ sec: (Date.now() / 1000) % 27, paused: false, revision: 1 }),
+      take: async () => { await sleep(1500); return { mediaId: 'sample', at: 0 } },
+      mined: async () => (cues.get('ja') ?? []).slice(0, 5).map((c) => ({ id: c.id, text: c.text, site: 'example.com' })),
+      takeMined: async () => { await sleep(600); return { mediaId: 'sample', at: 0 } },
+      onChange: () => () => {},
     },
     lessons: {
       answers: async () => lessonAnswers,
@@ -275,19 +291,42 @@ export function createMockApi(): YokuyoApi {
       remove: async (id) => putDicts(dictionaries.filter((d) => d.id !== id)),
       lookup: async (words, kana) => dictionaries.filter((d) => !d.builtIn && d.enabled).map((d) => (d.pitches ? { id: d.id, title: d.title, entries: [], accents: [0] } : { id: d.id, title: d.title, accents: [], entries: [{ term: words[0], reading: kana, tags: [], defs: [['ことばの意味を日本語で説明する、見本の文です。\n「この語の使い方を示す例文」']] }] })),
       search: async () => [],
+      known: async () => [],
       glosses: async (list) => list.map((w) => (dictionaries.find((d) => d.enabled)?.builtIn ? w.meaning ?? '' : 'ことばの意味を日本語で説明する、見本の文です。')),
       onChange: (cb) => { dictCbs.add(cb); return () => void dictCbs.delete(cb) },
       onProgress: () => () => {},
     },
+    playlist: { list: async () => playlist, save: async (lines) => (playlist = lines) },
+    wordTries: { list: async () => tries, save: async (t) => { const made = { ...t, at: Date.now() }; tries.push(made); return made } },
     review: {
       log: async () => reviewLog,
       save: async (e) => { const made = { ...e, at: Date.now() }; reviewLog.push(made); return made },
+    },
+    looped: {
+      log: async () => loopedLog,
+      save: async (e) => { const made = { ...e, at: Date.now() }; loopedLog.push(made); return made },
     },
     anki: {
       ping: async () => ({ ok: true }), decks: async () => ['日本語', 'Default'], noteTypes: async () => ['Kiku', 'Basic'],
       fields: async () => ['Expression', 'Sentence', 'SentenceFurigana', 'SentenceAudio', 'Picture', 'MiscInfo'],
       guessFieldMap: async () => ({ Sentence: 'sentence', SentenceFurigana: 'sentenceFurigana', SentenceAudio: 'sentenceAudio', Picture: 'picture', MiscInfo: 'source' }),
-      send: async () => { await sleep(300); return { noteId: 1 } },
+      send: async (r) => { await sleep(300); return { noteId: 1, status: 'added', title: r.word?.word ?? r.sentence, undo: '1' } },
+      preview: async () => { await sleep(300); return { audio: WAV } }, undo: async () => {}, check: async () => [], onChange: () => () => {},
+      setUp: async () => ({ deck: 'Yokuyo', noteType: 'Yokuyo', fieldMap: {} }),
+      waiting: async () => (q.has('waiting') ? [{ id: '1', title: '雨', sentence: '雨が降る', at: now - 9e5 }, { id: '2', title: '飴', sentence: '飴をなめる', at: now - 9e6, problem: 'This card is in Anki already.', duplicate: true }] : []), sendWaiting: async () => {}, dropWaiting: async () => {},
+      show: async () => {},
+    },
+    known: {
+      words: async () => ({ own: {}, asb: { 雨: 5 }, asbBase: { 降る: 2 }, anki: { 今日: 4 } }), status: async () => ({ own: 0, asb: { words: 10412, at: now - DAY }, anki: { words: 3120, at: now - 6e4, fields: [['Kiku', 'Expression']] }, busy: false }),
+      mark: async () => {}, importAsb: async () => ({ words: 10412, fresh: 10412 }), forgetAsb: async () => {}, refreshAnki: async () => {}, onChange: () => () => {},
+    },
+    jellyfin: {
+      status: async () => jelly, signIn: async () => (jelly = { signedIn: true, server: 'Home', url: 'http://home:8096', user: 'me', locked: true }),
+      quickStart: async () => ({ code: '123456' }), quickWait: async () => { await sleep(3000); return (jelly = { signedIn: true, server: 'Home', url: 'http://home:8096', user: 'me', locked: false }) }, quickStop: async () => {},
+      signOut: async () => (jelly = { signedIn: false }),
+      home: async () => ({ libraries: [{ id: 'a', title: 'Anime', about: '', kind: 'folder', wide: true }], resume: [{ id: 'b', title: 'しろくまカフェ', about: 'S01E02, 24 min', kind: 'media', wide: true, progress: 0.4 }], next: [] }),
+      browse: async ({ start = 0 }) => ({ title: 'Anime', total: 80, start, entries: Array.from({ length: 40 }, (_, i) => ({ id: `s${start + i}`, title: `作品 ${start + i + 1}`, about: '2019', kind: 'media' as const, wide: false, watched: i % 7 === 0 })) }),
+      open: async () => items[0], prepare: async () => jobs[0], report: async () => {}, onChange: () => () => {},
     },
     openExternal: async (u) => void open(u, '_blank', 'noopener'),
   }

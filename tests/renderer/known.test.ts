@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest'
+import type { KnownWords } from '../../src/shared/types'
+import { analyzeLine } from '../../src/engine/text/analyze'
+import { findLevel, lineLevels, markOf } from '../../src/renderer/src/lib/known'
+import { findAgain, joinLines } from '../../src/renderer/src/lib/mining'
+import { textTools } from '../engine/helpers'
+
+const words = (w: Partial<KnownWords>): KnownWords => ({ own: {}, asb: {}, asbBase: {}, anki: {}, ...w })
+const levels = async (line: string, w: Partial<KnownWords>) => {
+  const text = analyzeLine(line, await textTools())
+  return Object.fromEntries(lineLevels(text, words(w)).map((l, i) => [text.tokens[i].surface, l]))
+}
+
+describe('known words', () => {
+  it('takes your own mark first, then asbplayer, then Anki', () => {
+    const w = words({ own: { 雨: 1 }, asb: { 雨: 5, 降っ: 3 }, asbBase: { 降る: 2 }, anki: { 雨: 4, 飴: 4 } })
+    expect(findLevel(w, ['雨'])).toEqual({ level: 1, source: 'own' })
+    expect(findLevel(w, ['降っ', '降る'])).toEqual({ level: 3, source: 'asb' })
+    expect(findLevel(w, ['降り', '降る'])).toEqual({ level: 2, source: 'asb' })
+    expect(findLevel(w, ['飴'])).toEqual({ level: 4, source: 'anki' })
+    expect(findLevel(w, ['constructor'])).toBeNull()
+  })
+  it('gives endings the level of their word, and particles and marks none', async () => {
+    expect(await levels('今日は雨が降っていた。', { asbBase: { 降る: 2 }, anki: { 雨: 5 } })).toEqual({ 今日: 0, は: null, 雨: 5, が: null, 降っ: 2, て: 2, い: 2, た: 2, '。': null })
+    expect(await levels('勉強しました', { anki: { 勉強: 4 } })).toEqual({ 勉強: 4, し: 4, まし: 4, た: 4 })
+    // here いる is the word itself
+    expect((await levels('猫がいる', { anki: { 猫: 5 } })).いる).toBe(0)
+  })
+  it('draws nothing under words that are known well, unless asked to', () => {
+    expect([0, 1, 2, 3, 4, 5, -1, null].map((l) => markOf(l as never, false))).toEqual(['new', 'new', 'learning', 'young', 'young', undefined, undefined, undefined])
+    expect(markOf(5, true)).toBe('known')
+  })
+  it('stays quick with many words', async () => {
+    const many = Object.fromEntries(Array.from({ length: 30_000 }, (_, i) => [`語${i}`, 5 as const]))
+    const text = analyzeLine('今日は雨が降っていたから、図書館で勉強しました。', await textTools())
+    const t = performance.now()
+    for (let i = 0; i < 1000; i++) lineLevels(text, words({ asb: many, asbBase: many, anki: many }))
+    expect(performance.now() - t).toBeLessThan(1000)
+  })
+})
+
+describe('changing a card', () => {
+  it('joins lines', () => {
+    expect(joinLines('雨だ。', '帰ろう')).toBe('雨だ。帰ろう')
+    expect(joinLines('雨だ', '帰ろう')).toBe('雨だ　帰ろう')
+    expect(joinLines('', '帰ろう')).toBe('帰ろう')
+  })
+  it('finds the word again, nearest to where it was', () => {
+    expect(findAgain('雨と雨', '雨', 2)).toEqual([2, 3])
+    expect(findAgain('雨と雨', '雨', 0)).toEqual([0, 1])
+    expect(findAgain('晴れ', '雨', 0)).toBeUndefined()
+  })
+})

@@ -8,13 +8,16 @@ import { LESSON_TEXT, isReal, lessonClips, makePitchRound, makeRound, makeSayRou
 import { useApp } from '@/store/app'
 import { loadBook } from './sound'
 import { PatternKey } from './Pattern'
-import { Round } from './Round'
-import { SayPitch } from './SayPitch'
-import { SayRound } from './SayRound'
-import { SoundPage } from '@/sounds/SoundPage'
-import { SoundsTab, soundLesson } from '@/sounds/SoundsTab'
-import { loadSoundClips, type SoundClip } from '@/sounds/clips'
+import { loadSoundClips, soundLesson, type SoundClip } from '@/sounds/clips'
+import { later } from '@/lib/lazy'
+import { usePart } from '@/lib/parts'
 import { soundById } from '@/lib/sounds'
+
+const Round = later(() => import('./Round'), 'Round')
+const SayPitch = later(() => import('./SayPitch'), 'SayPitch')
+const SayRound = later(() => import('./SayRound'), 'SayRound')
+const SoundPage = later(() => import('@/sounds/SoundPage'), 'SoundPage')
+const SoundsTab = later(() => import('@/sounds/SoundsTab'), 'SoundsTab')
 
 type Tab = 'melody' | 'sounds'
 /** Which tab was open last, for as long as the app runs. */
@@ -28,11 +31,15 @@ export function LessonsPage() {
   const [round, setRound] = useState<{ lesson: Lesson; questions: Question[]; n: number } | null>(null)
   const [saying, setSaying] = useState<{ lesson: Lesson; pairs: SayPair[]; n: number } | null>(null)
   const [pitching, setPitching] = useState<{ lesson: Lesson; pairs: PitchPair[]; n: number } | null>(null)
-  const [tab, setTab] = useState<Tab>(lastTab)
+  const [picked, setTab] = useState<Tab>(lastTab)
+  const melody = usePart('lessons')
+  const sounds = usePart('sounds')
+  const canType = usePart('say')
+  const tab = !sounds ? 'melody' : !melody ? 'sounds' : picked
   const [sound, setSound] = useState<string | null>(null)
   const [words, setWords] = useState<SoundClip[]>([])
-  useEffect(() => { lastTab = tab }, [tab])
-  useEffect(() => { loadSoundClips().then(setWords, fail) }, [fail])
+  useEffect(() => { lastTab = picked }, [picked])
+  useEffect(() => { if (sounds) loadSoundClips().then(setWords, fail) }, [sounds, fail])
   useEffect(() => {
     Promise.all([loadBook(), window.yokuyo.lessons.answers()]).then(([b, a]) => { setAnswers([...a]); setBook(b) }, fail)
   }, [fail])
@@ -48,13 +55,13 @@ export function LessonsPage() {
   if (sound) {
     const drill = (id: string) => book?.lessons.find((l) => l.id === id)
     return <SoundPage key={sound} sound={soundById(sound)} clips={words.filter((c) => c.sound === sound)} onOpen={setSound} onClose={() => setSound(null)}
-      onAnswer={(clip, right) => answered(clip, right, soundLesson(sound))} onLesson={(id) => { const l = drill(id); if (l) say(l) }} />
+      onAnswer={(clip, right) => answered(clip, right, soundLesson(sound))} onLesson={!melody ? undefined : (id) => { const l = drill(id); if (l) say(l) }} />
   }
   const part = (title: string, name: string, id: string, icon: ReactNode, open: () => void) => {
     const done = standing(id, answers)
     return <Button onClick={open} aria-label={`${title}: ${name}`}>{icon}{name}{done && <small>{Math.round(done.share * 100)}%</small>}</Button>
   }
-  const tabs = <Segmented label="What to practice" value={tab} onChange={setTab} options={[{ value: 'melody', label: 'Melody' }, { value: 'sounds', label: 'Sounds' }]} />
+  const tabs = melody && sounds && <Segmented label="What to practice" value={tab} onChange={setTab} options={[{ value: 'melody', label: 'Melody' }, { value: 'sounds', label: 'Sounds' }]} />
   if (tab === 'sounds') return <main className="page lessons-page sounds-tab"><header className="lessons-head"><h1>Make the sounds</h1>{tabs}</header><SoundsTab answers={answers} onOpen={setSound} /></main>
   return (
     <main className="page lessons-page">
@@ -109,10 +116,10 @@ export function LessonsPage() {
         <p className="quiet">The colors are the same everywhere in Yokuyo.</p>
         <PatternKey />
       </section>
-      <section className="say-link">
+      {canType && <section className="say-link">
         <div><h2>Practice a sentence of your own</h2><p className="quiet">Type anything. A synthetic voice says it, and you match its pitch.</p></div>
         <Button onClick={() => go({ name: 'say' })}>Write a sentence</Button>
-      </section>
+      </section>}
       <p className="credits quiet">
         Real recordings: Kanji alive (CC BY 4.0) and WaniKani (CC BY-SA 4.0). Synthetic voice: VOICEVOX Nemo. Accents: Kanjium (CC BY-SA 4.0).
         {book && ` ${plural([...book.clips.values()].filter(isReal).length, 'real recording')} and ${[...book.clips.values()].filter((c) => !isReal(c)).length} synthetic ones.`}

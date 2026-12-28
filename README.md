@@ -11,7 +11,7 @@ For 64-bit Linux on Intel or AMD:
 
 1. Get the newest `.AppImage` file from [Releases](https://github.com/NovaKing001/yokuyo/releases/latest). No account is needed.
 2. Make it executable: in your file manager's Properties, or with `chmod +x Yokuyo-*.AppImage`.
-3. Double-click it, or run it in a terminal: `./Yokuyo-1.9.0-linux-x86_64.AppImage`
+3. Double-click it, or run it in a terminal: `./Yokuyo-1.10.0-linux-x86_64.AppImage`
 
 If it stops with an error about FUSE, add `--appimage-extract-and-run` to the end of that command.
 There is no ready-made Windows or Mac version yet.
@@ -41,6 +41,12 @@ Needs Node 22 or newer. ffmpeg comes with the app; yt-dlp is downloaded on the f
   rounds until you are on your own, or start slow and get faster as you match it. Afterwards the words you kept
   missing are offered as the next loop. **Before and after** records the line once before the loop and once after it, and
   puts the two side by side. These two takes are graded, but not saved and not counted anywhere.
+  **Hide the graph in some rounds** leaves only the text in every third round, and shows its melody when it is over.
+
+**Loops**, a page of its own, does this with many lines: each one comes round 10 times (or as often as you like), then the
+next one starts by itself. Put a line, or the words you picked, into the list with **P** or the button next to it, from
+any recording. Or let Yokuyo take the ten lines you score lowest on. To hide the page and the buttons, turn off **Loop
+playlist** in Settings, under Practice.
 
 To see your pitch in the same way whenever the original plays, turn on **Show my pitch while the original plays** under
 the eye button. **Play the original while I'm recorded**, in the same place, keeps it going softly under your voice in
@@ -60,6 +66,22 @@ the pace of the line. The beat is also shown under the melody, so it works with 
 After a take, **Corrected** (C) plays your own voice with the original's pitch: same words, same timing, only the
 melody changed. To hear it after your real take every time, turn on **Correct my pitch too** in Settings or under
 the eye button. **Then and now** plays your first take of a line and then this one.
+
+## Lines from your browser, with asbplayer
+
+If you watch with [asbplayer](https://github.com/asbplayer/asbplayer) (1.24 or newer), press **asbplayer** in the library. The page
+shows the subtitles of the video in your browser and follows along. Choose a line: asbplayer plays it once to
+record it, and it opens in Yokuyo, translation included. Lines of one video are kept together as one recording. No Anki card is made.
+Under **Lines I mined** are the last lines you mined in asbplayer, with the sound they were recorded with.
+
+To connect the two, turn the connection on in Yokuyo, then turn on **Enable WebSocket client** under Misc in asbplayer's
+settings, with the address `ws://127.0.0.1:8766/ws`. In Chrome, also click the asbplayer button at the top right of the browser once for
+each tab, or it isn't allowed to record sound. Good to know:
+
+- The asbplayer add-on for Anki uses the same address, so only one of the two can be connected at a time.
+- Sites that protect their sound against recording can't be used.
+- asbplayer's mining history has to be on (it is unless you set its size to 0). Yokuyo takes up one place in it.
+- Yokuyo only accepts connections from browser extensions on your own computer, and only while this is turned on.
 
 ## Emulate a voice
 
@@ -89,6 +111,12 @@ It has only been tested on clean recordings, not on videos with music or several
 The words you scored lowest on come back as cards, at most five new ones a day. You hear the word in its own line and say
 it. A word that goes well (80 or more) comes back after 1, 3, 7, 16 and 35 days and then counts as learned; under 65
 it starts over. Only the first try of a day counts. Words you save from the dictionary come on top of the five.
+
+**Lines you looped**, further down on the same page, come up the day after you looped them three times or more, and then
+after 3, 7, 16 and 35 days while they go well. You see the text and say it from memory, with no sound and no graph, because
+following the graph shows how well you follow it and not what you have learned. The first take counts. The score stands
+next to your last one with the graph, if that was graded in the same way. These lines are not in the number at the top of
+the window. To turn this off, use **Check me the next day** in Settings, under Practice.
 
 ## Dictionary
 
@@ -194,9 +222,42 @@ the Small model is the best choice there.
 Strictness is in Settings. Song mode compares actual notes, for singing.
 Loud music or people talking over each other make the original's pitch curve less reliable.
 
+## Watch
+
+Press **Watch** beside a video for a big picture with the subtitles over it. Go line by line, hear a line again, stop after
+each line, or skip the parts where nobody speaks. Subtitles that come too early or late are moved with , and . or, in one
+go, with B at the moment a line begins. P takes the line you just heard to Practice, and L loops it there. No pitch is
+measured while you watch, so this needs less memory than Practice.
+
+**Pop-up dictionary.** Point at a word, and its meaning and pitch open beside it while the video waits. It works inside
+definitions too, and in Practice while you hold Shift. Every dictionary you added is used, also for longer phrases that
+only it has. In Settings you can make it open only with a key or a click.
+
+**Jellyfin.** Turned on in Settings, Yokuyo signs in to your own Jellyfin server with your password or Quick Connect,
+shows its libraries, and plays from it with its subtitles, in Japanese where a video has several languages. What you
+watched counts on the server too. Nothing is stored on your computer until you practice a video: then its sound is
+fetched once. The password isn't kept, and the sign-in is encrypted if your desktop has a password store.
+
+Watch mode, the pop-up dictionary and Jellyfin each have a switch in Settings.
+
+## Anki cards
+
+With Anki open and the [AnkiConnect](https://ankiweb.net/shared/info/2055492159) add-on, any line, or any word in it, becomes a card with its
+sentence, sound, picture, reading, meaning and pitch. Settings can make a deck and a note type for you, or fill the fields of your own.
+You can check a card before it is added, take it back, and go on making cards while Anki is closed: they wait and are added later.
+
+## Known words
+
+Switch it on in Settings to see a line under the words of a subtitle that you don't know well yet. The levels come from what you mark
+yourself, from the words you marked in asbplayer (its settings, **Annotation**, **Export Words**), and from your Anki cards, which are only read.
+
 ## Shortcuts
 
-Space play, R record, ←/→ previous/next line, A original, S yours, C yours corrected, D both, L loop, [ ] speed, F focus, G by word, W look up, M mute, T metronome, V emulate, ↑/↓ volume, ? all of them.
+Space play, R record, P into the loop playlist, ←/→ previous/next line, A original, S yours, C yours corrected, D both, L loop, [ ] speed, F focus, G by word, W look up, M mute, T metronome, V emulate, ↑/↓ volume, E edit, X split, Shift+C Anki card, Alt+C look at the card first, K known word, ? all of them.
+
+Watching: Space, ←/→, A, [ ], ↑/↓, M and ? as above, C Anki card, P practice, L loop, S subtitles, T translation, O how to play, V list of lines, F full screen. Hold Shift to look up the word under the pointer.
+
+Every one of them can be changed in Settings, Shortcuts, or in the list that ? opens: click a key and press the new one. A shortcut can have several keys, or none.
 
 ## Themes
 
@@ -204,18 +265,34 @@ Settings, Look has 21 themes: Yokuyo's own dark and light, Sumi (black) and Saku
 Rosé Pine, Gruvbox, Everforest, Nord, Dracula, One Dark and Solarized. Some colors are moved a little from the original palettes, so that the graph
 and the pitch patterns stay easy to read. Custom CSS goes on top of any of them.
 
+## Parts of Yokuyo
+
+Under **Parts of Yokuyo** in Settings you can switch off what you don't use: Review, Loops, Dictionary, Lessons, Sounds, Say anything, Speakers,
+Progress, Watch, the pop-up dictionary, Jellyfin and asbplayer. A part that is off leaves the menu and nothing of it is loaded. What you saved
+there stays, and is back when you switch the part on again.
+
+## Memory
+
+The dictionary and the pitch model take a few hundred MB. Yokuyo loads them when something needs them and gives the memory back about two
+minutes after they were last used. The next look-up or practice then takes about two seconds longer to start. **Free memory when resting** in
+Settings, Memory turns this off.
+
 ## Where things are
 
 | Folder | What it does |
 |---|---|
 | `src/main`, `src/preload` | Files, library, yt-dlp, ffmpeg, subtitles, Anki |
 | `src/main/dictionaries` | Adding Yomitan dictionaries, making them safe, and searching them |
+| `src/main/asbplayer` | The connection to asbplayer, and the recordings that come over it |
+| `src/main/jellyfin` | Signing in to a Jellyfin server, browsing it, and playing from it without showing its key to the page |
 | `src/main/whisper` | Model downloads, running whisper.cpp, lines and word times |
 | `src/main/voice`, `native/voice.c` | Download of the synthetic voice, and talking to VOICEVOX |
 | `public/lessons` | Sounds and data of the listening lessons, with their licenses |
 | `public/sounds` | Words for the Sounds tab, with their license |
 | `src/engine` | Pitch tracking, Japanese text, scoring |
 | `public/dict` | Word lists for reading, accents and meanings, with their licenses. `scripts/build-meanings.mjs` renews the meanings |
+| `src/main/anki.ts`, `known.ts` | Making cards, those that wait for Anki, and how well words are known |
+| `src/renderer/src/watch`, `popup`, `jellyfin` | The Watch page, the pop-up dictionary and the Jellyfin pages |
 | `src/renderer` | Interface. Colors are in `styles/tokens.css` |
 | `src/shared/types.ts` | The contract between the three |
 
@@ -225,7 +302,7 @@ Your library is in `~/.config/Yokuyo`. Local files are played from where they ar
 
 SwiftF0 pitch model (MIT), kuromoji and IPADIC, pitch accents from Kanjium (CC BY-SA 4.0),
 meanings from [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project) by the Electronic Dictionary Research and Development Group (CC BY-SA 4.0),
-Zen Maru Gothic (OFL), yt-dlp, ffmpeg (GPL), yauzl (MIT),
+Zen Maru Gothic (OFL), yt-dlp, ffmpeg (GPL), yauzl (MIT), ws (MIT), hls.js (Apache-2.0),
 whisper.cpp and Silero VAD (MIT).
 The melodies of the accent check follow textbook rules and hold no speech data. Its limits were tested with the JSUT and JMD corpora (Saruwatari Lab, University of Tokyo), FLEURS (Google, CC BY 4.0) and a set of dialect readings; none of them is included.
 Lessons: recordings from Kanji alive (CC BY 4.0) and WaniKani by Tofugu (CC BY-SA 4.0), and VOICEVOX Nemo.

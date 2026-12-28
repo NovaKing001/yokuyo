@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Captions } from 'lucide-react'
-import { Button, Dialog, IconButton } from '@/components/ui'
-import { dialogOpen, isTyping, useLocal } from '@/lib/hooks'
+import { ArrowLeft, Captions, Clapperboard } from 'lucide-react'
+import { Button, IconButton, Progress } from '@/components/ui'
+import { useLocal } from '@/lib/hooks'
+import { useShortcuts } from '@/lib/shortcuts'
+import { partOn } from '@shared/parts'
+import { ShortcutsDialog } from '@/settings/Shortcuts'
+import { toggleInList } from '@/playlist/AddToList'
+import { markOpenWord, sendOpenWord } from '@/popup/PopupLayer'
+import { setHost } from '@/popup/store'
+import { jobText } from '@/library/Jobs'
 import { useApp } from '@/store/app'
 import { WordDialog } from '@/dictionary/WordDialog'
 import { StudioController } from './controller'
@@ -17,13 +24,6 @@ import { SubtitlesDialog } from './Subtitles'
 import { Transcript } from './Transcript'
 import { isStill, letGo } from './WordPick'
 import { toggleByEar } from './ByEar'
-
-const KEYS: [string, string][] = [
-  ['Space', 'Play or pause'], ['R', 'Practice or loop, stop, or try again'], ['←  →', 'Previous or next line'], ['N', 'Practice the next line'],
-  ['A', 'Hear the original'], ['S', 'Hear yours'], ['C', 'Hear yours with the pitch corrected'], ['D', 'Hear both, back to back'],
-  ['L', 'Loop this line or the picked words'], ['[  ]', 'Slower or faster'], ['↑  ↓', 'Original louder or quieter'], ['M', 'Mute the original'], ['T', 'Metronome on or off'], ['V', 'Emulate this voice, or the melody only'],
-  ['H', 'Practice by ear: hide or show the text'], ['W', 'Look up the picked words in the dictionary'], ['G', 'Curve, or word by word'], ['E', 'Edit this line'], ['X', 'Split this line, or split off the picked words'], ['F', 'Only the stage'], ['Esc', 'Stop, or let go of the picked words'], ['?', 'This list'],
-]
 
 function MediaError() {
   const c = useController()
@@ -54,7 +54,7 @@ function VideoPane() {
   )
 }
 
-function StudioView() {
+function StudioView({ from }: { from?: 'asbplayer' }) {
   const c = useController()
   const go = useApp((s) => s.go)
   const item = useStudio((s) => s.item)
@@ -64,6 +64,7 @@ function StudioView() {
   const phase = useStudio((s) => s.phase)
   const looking = useStudio((s) => s.looking)
   const hideText = useApp((s) => s.settings.hideText)
+  const settings = useApp((s) => s.settings)
   const [focus, setFocus] = useLocal('yokuyo.focus', false)
   const [split, setSplit] = useLocal('yokuyo.split', 0.36)
   const [view, setView] = useLocal<StageView>('yokuyo.stageView', 'curve')
@@ -77,34 +78,21 @@ function StudioView() {
     setSheet(how)
   }, [c])
 
-  useEffect(() => {
-    const down = (e: KeyboardEvent) => {
-      if (isTyping(e.target) || dialogOpen() || e.ctrlKey || e.metaKey || e.altKey) return
-      if (e.key === 'Escape') return void (c.s.phase === 'loop' ? c.stopLoop() : c.s.pick && isStill(c.s.phase) ? letGo(c) : c.cancel())
-      // Let a focused button or option do its own thing with Space and arrows.
-      const el = e.target as HTMLElement
-      if (e.key === ' ' && el.matches?.('button, summary, input') && el.matches(':focus-visible')) return
-      if (e.key.startsWith('Arrow') && el.matches?.('input[type=radio], input[type=range]:not(.timeline input), [role=separator]')) return
-      const toggleVoice = () => {
-        const on = !c.emulating()
-        c.setEmulating(on).then(() => useApp.getState().toast(on ? 'Emulating this voice: height, range and pace count too' : 'Only the melody counts now, whatever the height of your voice'), useApp.getState().fail)
-      }
-      const act: Record<string, () => void> = {
-        ' ': () => c.togglePlay(), r: () => c.main(), n: () => void c.nextAndPractise(),
-        ArrowLeft: () => c.step(-1), ArrowRight: () => c.step(1), ArrowUp: () => stepVolume(1), ArrowDown: () => stepVolume(-1),
-        m: toggleMute, t: () => { const { settings: s, set } = useApp.getState(); void set({ metronome: !s.metronome }) }, v: toggleVoice, g: () => setView(view === 'words' ? 'curve' : 'words'),
-        a: () => void c.hear('original'), s: () => void c.hear('yours'), c: () => void c.hear('corrected'), d: () => void c.hear('both'),
-        h: toggleByEar, w: () => c.lookUp(), l: () => c.toggleLoop(), '[': () => stepRate(-1), ']': () => stepRate(1),
-        e: () => openLine('edit'), x: () => openLine('split'), f: () => setFocus(!focus), '?': () => setSheet('keys'),
-      }
-      const f = act[e.key.length === 1 ? e.key.toLowerCase() : e.key]
-      if (!f || (e.repeat && !e.key.startsWith('Arrow'))) return
-      e.preventDefault()
-      f()
-    }
-    addEventListener('keydown', down)
-    return () => removeEventListener('keydown', down)
-  }, [c, focus, setFocus, view, setView, openLine])
+  useEffect(() => setHost({ mediaId: c.mediaId, cue: (id) => c.s.cues.find((x) => x.id === id), card: (o) => c.card(o).catch(useApp.getState().fail) }), [c])
+  useShortcuts('studio', {
+    stop: () => (c.s.phase === 'loop' ? c.stopLoop() : c.s.pick && isStill(c.s.phase) ? letGo(c) : c.cancel()),
+    play: () => c.togglePlay(), main: () => c.main(), next: () => void c.nextAndPractise(), loop: () => c.toggleLoop(),
+    back: () => c.step(-1), forward: () => c.step(1), louder: () => stepVolume(1), quieter: () => stepVolume(-1), slower: () => stepRate(-1), faster: () => stepRate(1),
+    original: () => void c.hear('original'), yours: () => void c.hear('yours'), corrected: () => void c.hear('corrected'), both: () => void c.hear('both'),
+    mute: toggleMute, metronome: () => { const { settings: s, set } = useApp.getState(); void set({ metronome: !s.metronome }) },
+    emulate: () => {
+      const on = !c.emulating()
+      c.setEmulating(on).then(() => useApp.getState().toast(on ? 'Emulating this voice: height, range and pace count too' : 'Only the melody counts now, whatever the height of your voice'), useApp.getState().fail)
+    },
+    byEar: toggleByEar, lookUp: () => c.lookUp(), addToList: () => toggleInList(c), graph: () => setView(view === 'words' ? 'curve' : 'words'),
+    edit: () => openLine('edit'), split: () => openLine('split'), focus: () => setFocus(!focus), list: () => setSheet('keys'),
+    ankiLine: () => { if (!sendOpenWord()) void c.card().catch(useApp.getState().fail) }, ankiCheck: () => { if (!sendOpenWord(true)) void c.card({ check: true }).catch(useApp.getState().fail) }, known: markOpenWord,
+  })
 
   if (loadError) {
     return <main className="crash"><h1>This can’t be opened</h1><p>{loadError}</p><Button variant="solid" onClick={() => go({ name: 'library' })}>Go to the library</Button></main>
@@ -112,6 +100,9 @@ function StudioView() {
   if (!item) return <main className="studio studio-loading" aria-busy="true" />
   const video = item.kind === 'video'
   const typed = item.source.type === 'voice'
+  // The page this was opened from may be switched off.
+  const page = from ?? (typed ? 'say' : 'library')
+  const back = page !== 'library' && partOn(settings, page) ? page : 'library'
   const panel = phase === 'result' && take ? <ResultPanel take={take} /> : phase === 'summary' ? <KaraokeSummary /> : null
   const drag = (e: React.PointerEvent) => {
     e.currentTarget.setPointerCapture(e.pointerId)
@@ -124,8 +115,9 @@ function StudioView() {
   return (
     <main className={`studio ${focus ? 'is-focus' : ''} studio-${item.kind}`}>
       <header className="studio-bar">
-        <IconButton label={typed ? 'Back to your sentences' : 'Back to the library'} onClick={() => go({ name: typed ? 'say' : 'library' })}><ArrowLeft size={20} /></IconButton>
+        <IconButton label={back === 'asbplayer' ? 'Back to asbplayer' : back === 'say' ? 'Back to your sentences' : 'Back to the library'} onClick={() => go({ name: back })}><ArrowLeft size={20} /></IconButton>
         {typed && hideText ? <h1>Your sentence</h1> : <h1 lang="ja" title={item.title}>{item.title}</h1>}
+        {video && settings.watchMode && <Button variant="plain" onClick={() => go({ name: 'watch', mediaId: item.id, at: c.media.currentTime })}><Clapperboard size={18} aria-hidden />Watch</Button>}
         <EmulateMenu />
         <Button variant="plain" onClick={() => setSheet('subs')}><Captions size={18} aria-hidden />Subtitles</Button>
         <ViewMenu />
@@ -160,22 +152,47 @@ function StudioView() {
       {sheet === 'subs' && <SubtitlesDialog onClose={() => setSheet(null)} />}
       {(sheet === 'edit' || sheet === 'split') && <LineEditor split={sheet === 'split'} onClose={() => setSheet(null)} />}
       {sheet === 'keys' && (
-        <Dialog title="Keyboard shortcuts" onClose={() => setSheet(null)} className="dialog-small">
-          <dl className="keys">{KEYS.map(([k, what]) => <div key={k}><dt>{k.split('  ').map((x) => <kbd key={x}>{x}</kbd>)}</dt><dd>{what}</dd></div>)}</dl>
-        </Dialog>
+        <ShortcutsDialog screen="studio" onClose={() => setSheet(null)} />
       )}
     </main>
   )
 }
 
-export function Studio({ mediaId, at }: { mediaId: string; at?: number }) {
+/** Something on a server has to be here first, at least its sound. */
+function SoundWait({ mediaId }: { mediaId: string }) {
+  const { go, jobs } = useApp()
+  const item = useApp((s) => s.items.find((i) => i.id === mediaId))
+  const job = jobs.filter((j) => j.kind === 'jellyfin' && j.mediaId === mediaId).at(-1)
+  const [error, setError] = useState<string | null>(null)
+  const start = () => { setError(null); window.yokuyo.jellyfin.prepare(mediaId).catch((e: Error) => setError(e.message)) }
+  useEffect(start, [mediaId]) // eslint-disable-line react-hooks/exhaustive-deps
+  const wrong = error ?? (job?.stage === 'error' ? job.error : job?.stage === 'cancelled' ? 'This was stopped.' : null)
+  return (
+    <main className="sound-wait">
+      <h1 lang="ja">{item?.title}</h1>
+      {wrong ? <p role="alert">{wrong}</p> : <><p role="status">{job ? jobText(job) : 'Getting the sound from Jellyfin'}. Yokuyo needs it once, to hear the melody.</p><Progress value={job?.progress} label="Getting the sound" /></>}
+      <div className="row">
+        {wrong && <Button variant="solid" onClick={start}>Try again</Button>}
+        <Button onClick={() => go({ name: 'library' })}>Back to the library</Button>
+      </div>
+    </main>
+  )
+}
+
+export function Studio(props: { mediaId: string; at?: number; loop?: boolean; from?: 'asbplayer' }) {
+  const far = useApp((s) => s.items.find((i) => i.id === props.mediaId)?.watchOnly)
+  return far ? <SoundWait mediaId={props.mediaId} /> : <OpenStudio {...props} />
+}
+
+function OpenStudio({ mediaId, at, loop, from }: { mediaId: string; at?: number; loop?: boolean; from?: 'asbplayer' }) {
   const [c, setC] = useState<StudioController | null>(null)
   useEffect(() => {
     const next = new StudioController(mediaId, at)
     setC(next)
     void next.open()
-    return () => next.dispose()
-  }, [mediaId, at])
+    const stop = loop ? next.loopWhenReady() : undefined
+    return () => { stop?.(); next.dispose() }
+  }, [mediaId, at, loop])
   if (!c) return null
-  return <StudioContext value={c}><StudioView /></StudioContext>
+  return <StudioContext value={c}><StudioView from={from} /></StudioContext>
 }

@@ -1,0 +1,51 @@
+import { gunzipSync } from 'node:zlib'
+import { describe, expect, it } from 'vitest'
+import { analyzeLine } from '../../src/engine/text/analyze'
+import { targetMap, trim } from '../../src/engine/text/dict'
+import { WordIndex } from '../../src/engine/text/lookup'
+import { scanLine } from '../../src/engine/text/scan'
+import { readBuf, textTools } from './helpers'
+
+const file = (n: string) => gunzipSync(Buffer.from(readBuf(`public/dict/${n}.txt.gz`))).toString('utf8')
+const index = new WordIndex(file('accents'), file('meanings'))
+/** the words offered when the pointer is on this character */
+const known = async (line: string, on: string) => (await at(line, on)).filter((w) => w.entry)
+const at = async (line: string, on: string) => scanLine(analyzeLine(line, await textTools()), line.indexOf(on), index)
+
+describe('the words under the pointer', () => {
+  it('finds a word under its dictionary form, with its endings marked', async () => {
+    const line = '昨日の夜は食べました。'
+    const [first] = await known(line, '食')
+    expect(first.word).toBe('食べる')
+    expect(line.slice(first.from, first.to)).toBe('食べました')
+    expect((await known(line, 'し'))[0].word).toBe('食べる')
+  })
+  it('offers the word inside a longer one, and its kanji', async () => {
+    const words = await at('日本語能力試験の勉強', '能')
+    expect(words.find((w) => w.entry)?.word).toBe('能力')
+    expect(words.map((w) => w.word)).toEqual(expect.arrayContaining(['日本語能力試験', '能力', '能']))
+  })
+  it('takes が for the particle and not for a moth', async () => {
+    expect((await at('雨が降る', 'が')).map((w) => w.entry?.word.word)).not.toContain('蛾')
+  })
+  it('still has the word itself in the middle of a long line', async () => {
+    const line = '私達は今日中学校前駅南口広場新設記念行事案内図作成委員会議事録確認作業中食べ始める人達全員集合時間変更連絡済'
+    for (const c of ['口', '図', '食', '全']) expect((await at(line, c)).some((w) => w.from <= line.indexOf(c) && w.to > line.indexOf(c) && w.entry), c).toBe(true)
+  })
+  it('has nothing for a full stop', async () => { expect(await at('雨が降る。', '。')).toEqual([]) })
+})
+
+describe('the word files in memory', () => {
+  it('lose the padding but keep the end of the last text', () => {
+    const b = new Uint8Array(100)
+    b.set([1, 2, 3, 0, 5])
+    expect([...trim(b.buffer)]).toEqual([1, 2, 3, 0, 5, ...Array<number>(19).fill(0)])
+    expect(trim(new Uint8Array([7, 7]).buffer)).toHaveLength(2)
+  })
+  it('say which words start at a place', () => {
+    const map = targetMap(Int32Array.from([2, 5, 2, 50, 60, 9, 1, 70, 0, 0]))
+    expect([...map[5]!]).toEqual([50, 60])
+    expect([...map[9]!]).toEqual([70])
+    expect([map[0], map[6], map[1000]]).toEqual([undefined, undefined, undefined])
+  })
+})

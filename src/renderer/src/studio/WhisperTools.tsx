@@ -4,6 +4,7 @@ import { Button, Progress } from '@/components/ui'
 import { PhraseSwitch } from '@/settings/Whisper'
 import { jobText } from '@/library/Jobs'
 import { slowNote } from '@/lib/whisper'
+import { useShortcutName } from '@/lib/shortcuts'
 import { useApp } from '@/store/app'
 import { useStudio } from './context'
 import { pickTrack } from './controller'
@@ -57,6 +58,7 @@ export function WhisperWrite() {
 
 /** In the subtitles dialog: more subtitles, and times for the words of the ones there are. */
 export function WhisperTools({ onLeave }: { onLeave: () => void }) {
+  const editKey = useShortcutName('edit')
   const item = useStudio((s) => s.item)!
   const cues = useStudio((s) => s.cues)
   const { whisper, fail } = useApp()
@@ -79,7 +81,7 @@ export function WhisperTools({ onLeave }: { onLeave: () => void }) {
             {untimed && <Button onClick={() => window.yokuyo.whisper.transcribe(item.id, 'words', track.id).catch(fail)}><AudioWaveform size={17} aria-hidden />Time each word</Button>}
           </div>
           <PhraseSwitch />
-          <p className="quiet">{untimed ? 'Timing the words helps Yokuyo find each word when you click or practice one, mostly over music. The text stays as it is.' : 'Whisper makes mistakes, mostly with names and over music. Press E on a line to correct it.'}</p>
+          <p className="quiet">{untimed ? 'Timing the words helps Yokuyo find each word when you click or practice one, mostly over music. The text stays as it is.' : `Whisper makes mistakes, mostly with names and over music. ${editKey ? `Press ${editKey} on a line` : 'Edit a line'} to correct it.`}</p>
           {slowNote(whisper) && <p className="quiet">{slowNote(whisper)}</p>}
           {failed && <Failed job={failed} />}
         </>

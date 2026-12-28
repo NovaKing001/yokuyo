@@ -5,6 +5,9 @@ import { plural } from '@/lib/format'
 import { inDays, nextDue, standings, WEAK, type Due } from '@/lib/review'
 import { useApp } from '@/store/app'
 import { refreshReview, useReview } from './due'
+import { LoopedLines } from './LoopedLines'
+import { ColdSession } from './ColdSession'
+import type { LoopedLine } from '@/lib/looped'
 import { Session } from './Session'
 
 /** The line around a word, with the word itself standing out. */
@@ -22,6 +25,7 @@ export function ReviewPage() {
   const { go, fail, items } = useApp()
   const { ready, words, log, takes, list } = useReview()
   const [session, setSession] = useState<{ list: Due[]; n: number } | null>(null)
+  const [checks, setChecks] = useState<LoopedLine[] | null>(null)
   useEffect(() => { refreshReview().catch(fail) }, [fail])
   const close = useCallback(() => { setSession(null); refreshReview().catch(fail) }, [fail])
   const next = useMemo(() => nextDue(words, log), [words, log])
@@ -31,6 +35,7 @@ export function ReviewPage() {
   }, [log, words])
 
   if (session) return <Session key={session.n} list={session.list} onClose={close} />
+  if (checks) return <ColdSession list={checks} onClose={() => { setChecks(null); close() }} />
   const lead = <p className="page-lead">The words you scored lowest on come back here over the next days, a little later each time you say them well. So do words you save from the dictionary.</p>
   if (!ready) return <main className="page review-page" aria-busy="true"><h1>Review</h1>{lead}<p className="quiet review-counts" role="status">Looking through your takes</p></main>
   const sample = items.find((i) => i.source.type === 'sample') ?? items[0]
@@ -65,6 +70,7 @@ export function ReviewPage() {
         </div>
       )}
       {(counts.learned > 0 || counts.learning > 0) && <p className="quiet review-counts">{plural(counts.learning, 'word')} on the way, {counts.learned} learned.</p>}
+      <LoopedLines onStart={setChecks} />
     </main>
   )
 }

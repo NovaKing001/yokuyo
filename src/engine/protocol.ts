@@ -1,5 +1,5 @@
 import type { CueWord, LineText, MoraTiming, PitchTrack, Recording, ScoreInput, TakeResult } from '@shared/types'
-import type { DictWord, WordEntry, WordQuery } from '@shared/types'
+import type { DictWord, ScanWord, WordEntry, WordQuery } from '@shared/types'
 import type { Melody } from './core/correct'
 import type { PairKind, PairMeasure, SpokenMelody } from '@shared/types'
 import type { OnsetTarget, OnsetVerdict } from './core/onset'
@@ -7,15 +7,16 @@ import type { RawPitch } from './core/swiftf0'
 
 /** What the page can ask a worker to do. */
 export interface Jobs {
-  /** text tools and model for the main worker, the model alone for helpers */
-  init: { args: { base: string; text: boolean }; result: void }
+  /** text tools, the pitch model, or both */
+  init: { args: { base: string; text: boolean; pitch: boolean }; result: void }
+  scan: { args: { text: string; at: number }; result: ScanWord[] }
   chunk: { args: { url: string; start: number; end: number; total: number; fmin: number; fmax: number }; result: RawPitch }
   samples: { args: { samples: Float32Array; sampleRate: number }; result: PitchTrack }
   text: { args: { text: string }; result: LineText }
   search: { args: WordQuery; result: DictWord[] }
   entry: { args: { surface: string; lemma?: string; reading?: string; pos?: string }; result: WordEntry | null }
   pair: { args: { take: Recording; short: string[]; long: string[]; kind: PairKind }; result: PairMeasure | null }
-  melody: { args: { take: Recording; kana: string[] }; result: SpokenMelody | null }
+  melody: { args: { take: Recording; kana: string[]; inside?: { line: LineText; from: number } }; result: SpokenMelody | null }
   onset: { args: { take: Recording; kana: string[]; at: number; target: OnsetTarget }; result: OnsetVerdict | null }
   correct: { args: { take: Recording; melody: Melody; rate: number }; result: Recording | null }
   align: { args: { line: LineText; track: PitchTrack; start: number; end: number; words?: CueWord[]; samples?: Float32Array }; result: MoraTiming[] }

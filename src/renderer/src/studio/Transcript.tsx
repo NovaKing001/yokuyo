@@ -23,7 +23,7 @@ const Row = memo(function Row({ cue, index, top, current, hidden, best, onPick, 
     <li ref={ref} className="cue" style={{ transform: `translateY(${top}px)` }}>
       <button type="button" aria-current={current || undefined} onClick={() => onPick(index)}>
         <span className="time">{clock(cue.start)}</span>
-        {hidden ? <span className="cue-text is-secret">Line {index + 1}</span> : <span className="cue-text" lang="ja">{cue.text.replace(/\n/g, ' ') || `Phrase ${index + 1}`}</span>}
+        {hidden ? <span className="cue-text is-secret">Line {index + 1}</span> : <span className="cue-text" lang="ja" data-scan="shift" data-scan-cue={cue.id}>{cue.text.replace(/\n/g, ' ') || `Phrase ${index + 1}`}</span>}
         {best !== undefined && <span className={`cue-best ${isGreat(best) ? 'is-great' : ''}`} aria-label={`Best ${Math.round(best)}`}>{gradeFor(best)}<small>{Math.round(best)}</small></span>}
       </button>
     </li>

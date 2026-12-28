@@ -5,7 +5,8 @@ import { PatternName } from '@/components/PatternName'
 import { Button, IconButton } from '@/components/ui'
 import { toHira } from '@engine/text/kana'
 import { engine } from '@/lib/engine'
-import { dialogOpen, isTyping, useLocal } from '@/lib/hooks'
+import { useLocal } from '@/lib/hooks'
+import { useShortcuts } from '@/lib/shortcuts'
 import { message } from '@/lib/format'
 import { PATTERNS, type PatternId } from '@/lib/patterns'
 import { savedPlaces } from '@/lib/review'
@@ -26,7 +27,7 @@ function onlyOwn(words: DictWord[], more: OwnWord[], exact: string): DictWord[] 
   return more.filter((w) => !there.has(w.word) && !(w.word === w.kana && sounds.has(toHira(w.kana))) && (!exact || w.word === exact)).map((w) => ownWord(w))
 }
 
-export function DictionaryPage() {
+export function DictionaryPage({ word }: { word?: DictWord }) {
   const { fail, go, dictionaries } = useApp()
   const [text, setText] = useLocal('yokuyo.lookup', '')
   const [pattern, setPattern] = useState<PatternId | null>(null)
@@ -44,13 +45,15 @@ export function DictionaryPage() {
   const listed = useMemo(() => (found ? [...found.words, ...found.own] : []), [found])
   const gloss = useGlosses(listed)
   /** a word the learner clicked stays open while the list below changes */
-  const chosen = useRef(false)
+  const chosen = useRef(!!word)
 
   useEffect(() => { refreshReview().catch(fail) }, [fail])
   const show = (w: DictWord) => engine.wordEntry({ surface: w.word, reading: w.kana }).then((e) => {
     setEntry(e ?? { word: w, others: [], sure: true })
     detail.current?.scrollTo({ top: 0 })
   }, fail)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (word) void show(word) }, [])
   const showOwn = (w: DictWord) => openOwn(w).then((word) => { setEntry({ word, others: [], sure: true }); detail.current?.scrollTo({ top: 0 }) }, fail)
   useEffect(() => {
     let live = true
@@ -71,15 +74,7 @@ export function DictionaryPage() {
     return () => { live = false; clearTimeout(t) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, pattern, limit, dictionaries])
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (e.key !== '/' || isTyping(e.target) || dialogOpen() || e.ctrlKey || e.metaKey || e.altKey) return
-      e.preventDefault()
-      box.current?.select()
-    }
-    addEventListener('keydown', key)
-    return () => removeEventListener('keydown', key)
-  }, [])
+  useShortcuts('dictionary', { search: () => box.current?.select() })
 
   const search = (v: string) => { chosen.current = false; setLimit(STEP); setText(v) }
   const open = (w: DictWord) => { chosen.current = true; void show(w) }

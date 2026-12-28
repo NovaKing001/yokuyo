@@ -1,4 +1,6 @@
 import { DEFAULT_SETTINGS } from '@shared/defaults'
+import { cleanParts } from '@shared/parts'
+import { cleanShortcuts } from '@shared/shortcuts'
 import { isThemeChoice } from '@shared/themes'
 import type { Settings } from '@shared/types'
 import { readJson, writeJson } from './store'
@@ -22,6 +24,11 @@ export function mergeSettings(...layers: unknown[]): Settings {
         else delete out[k]
       } else if (k === 'theme') {
         if (isThemeChoice(v)) out[k] = v
+      } else if (k === 'shortcuts') {
+        // replaced whole, or a shortcut that went back to its default would keep the old key
+        out[k] = cleanShortcuts(v)
+      } else if (k === 'partsOff') {
+        out[k] = cleanParts(v)
       } else if (k === 'anki') {
         if (!isDict(v)) continue
         const anki = out.anki as Dict
@@ -30,6 +37,8 @@ export function mergeSettings(...layers: unknown[]): Settings {
           // fieldMap and tags are replaced whole, or removed entries would come back
           if (ak in base && typeof av === typeof base[ak] && Array.isArray(av) === Array.isArray(base[ak]) && av !== null) anki[ak] = av
         }
+      } else if (k === 'asbplayerPort') {
+        if (Number.isInteger(v) && (v as number) >= 1024 && (v as number) <= 65535) out[k] = v
       } else if (k in defaults && typeof v === typeof defaults[k] && !(typeof v === 'number' && !Number.isFinite(v))) out[k] = UNIT.includes(k) ? Math.min(1, Math.max(0, v as number)) : v
     }
   }

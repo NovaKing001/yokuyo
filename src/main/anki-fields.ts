@@ -1,4 +1,4 @@
-import type { AnkiFieldSource } from '@shared/types'
+import type { AnkiFieldSource, AnkiWordSource } from '@shared/types'
 
 const squash = (name: string): string => name.toLowerCase().replace(/[\s_\-./()（）]+/g, '')
 
@@ -40,6 +40,34 @@ export function guessFieldMap(fields: string[]): Record<string, AnkiFieldSource>
     }
     const back = fields.find((f) => free.has(f) && /^(back|裏|裏面|答え)$/.test(squash(f)))
     if (back && !Object.values(map).includes('sentenceAudio')) map[back] = 'sentenceAudio'
+  }
+  return map
+}
+
+/** Fields of a card for a word. The word's own sound has no source here, so that field stays empty. */
+const WORD_RULES: [AnkiWordSource, RegExp[]][] = [
+  ['wordFurigana', [/^(expression|word|vocab(ulary)?|target(word)?|kanji|単語|言葉|表現)(furigana|ふりがな)$/, /^(furigana|ふりがな)$/]],
+  ['wordReading', [/^(expression|word|vocab(ulary)?|target(word)?|kanji|単語|言葉|表現)(reading|kana|読み(方)?)$/, /^(reading|kana|hiragana|読み(方|がな)?)$/]],
+  ['word', [/^(expression|word|vocab(ulary)?|target(word)?|term|headword|単語|言葉|表現|見出し語?)(plain)?$/, /^(kanji|japanese|漢字)$/]],
+  ['wordMeaning', [/^maindefinition$/, /^((expression|word|vocab(ulary)?|term|単語)(meaning|definition|の?意味)|meaning|definition|意味|定義)$/, /^(english|glossary)$/]],
+  ['allMeanings', [/^(glossary|glossaries|definitions|辞書)$/]],
+  ['accent', [/^pitch(accent)?(position|number)s?$/, /^(アクセント|accent)$/, /^pitch(accent)?$/]],
+  ['accentPattern', [/^pitch(accent)?(categor(y|ies)|pattern)$/]],
+]
+export const WORD_SOURCES: ReadonlySet<string> = new Set(WORD_RULES.map(([source]) => source))
+
+/** What goes where on a card for a word, in the fields that hold nothing of the sentence. */
+export function guessWordFields(fields: string[], taken: Record<string, AnkiFieldSource> = {}): Record<string, AnkiWordSource> {
+  const map: Record<string, AnkiWordSource> = {}
+  const free = new Set(fields.filter((f) => (taken[f] ?? 'none') === 'none'))
+  for (const [source, patterns] of WORD_RULES) {
+    for (const re of patterns) {
+      const hit = fields.find((f) => free.has(f) && re.test(squash(f)))
+      if (!hit) continue
+      map[hit] = source
+      free.delete(hit)
+      break
+    }
   }
   return map
 }

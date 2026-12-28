@@ -4,7 +4,7 @@ import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url'
 import { alignMorae } from './core/align'
 import { judgeOnset, onsetFeatures } from './core/onset'
 import { phoneMap } from './core/phones'
-import { measureMelody } from './core/accent'
+import { measureInLine, measureMelody } from './core/accent'
 import { measurePair } from './core/pairs'
 import { shiftPitch, wantedPitch } from './core/correct'
 import { resample, SR } from './core/dsp'
@@ -17,6 +17,7 @@ import type { PitchTrack } from '@shared/types'
 import type { JobName, Jobs, Reply, Request } from './protocol'
 import { analyzeLine } from './text/analyze'
 import { WordIndex } from './text/lookup'
+import { scanLine } from './text/scan'
 import { gunzip, loadTextTools, type TextTools } from './text/dict'
 
 const scope = self as unknown as DedicatedWorkerGlobalScope
@@ -57,7 +58,7 @@ const words = once(async () => {
 let refined: { key: string; track: PitchTrack } | undefined
 let reader: { url: string; wav: WavReader } | undefined
 const jobs: { [K in JobName]: (a: Jobs[K]['args']) => Promise<Jobs[K]['result']> } = {
-  async init(a) { base = a.base; await Promise.all([session(), a.text ? text() : undefined]) },
+  async init(a) { base = a.base; await Promise.all([a.pitch ? session() : undefined, a.text ? text() : undefined]) },
   async chunk(a) {
     if (reader?.url !== a.url) reader = { url: a.url, wav: new WavReader(a.url) }
     const { wav } = reader
@@ -72,14 +73,18 @@ const jobs: { [K in JobName]: (a: Jobs[K]['args']) => Promise<Jobs[K]['result']>
     const token = analyzeLine(a.text.trim(), await text()).tokens.find((t) => t.dictionaryForm && t.moraCount)
     return token ? index.search({ ...a, text: token.dictionaryForm! }) : found
   },
+  async scan(a) {
+    const [index, tools] = await Promise.all([words(), text()])
+    return scanLine(analyzeLine(a.text, tools), a.at, index)
+  },
   async entry(a) { return (await words()).entry(a) },
   async pair({ take, short, long, kind }) {
     const x = resample(take.samples, take.sampleRate, SR), track = makeTrack(await detect(run, x, FMIN, FMAX_SPEECH), 0, FMAX_SPEECH)
     return track.hz.filter((v) => v > 0).length < 5 ? null : measurePair(x, track, short, long, kind)
   },
-  async melody({ take, kana }) {
+  async melody({ take, kana, inside }) {
     const x = resample(take.samples, take.sampleRate, SR), track = makeTrack(await detect(run, x, FMIN, FMAX_SPEECH), 0, FMAX_SPEECH)
-    return measureMelody(x, track, kana)
+    return inside ? measureInLine(x, track, inside.line, inside.from, kana.length) : measureMelody(x, track, kana)
   },
   async onset({ take, kana, at, target }) {
     const x = resample(take.samples, take.sampleRate, SR), track = makeTrack(await detect(run, x, FMIN, FMAX_SPEECH), 0, FMAX_SPEECH)

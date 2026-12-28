@@ -1,0 +1,94 @@
+/** Finds the text under the pointer, and where it is on the screen. */
+
+const SKIP = 'rt, rp, .sr-only, [aria-hidden="true"], [data-no-scan]'
+/** how much text around the pointer is read, to either side */
+const REACH = 120
+
+export interface Piece { node: Text; at: number }
+export interface Pointed {
+  root: HTMLElement
+  /** the sentence around the pointer */
+  text: string
+  /** the character under the pointer, in `text` */
+  at: number
+  /** where `text` begins in all the text of the root */
+  from: number
+  pieces: Piece[]
+}
+
+const inline = (el: Element): boolean => /^(inline|ruby|contents)/.test(getComputedStyle(el).display)
+
+/** All text of an element as one string. A new row or paragraph is a line break, and readings above kanji are left out. */
+export function readText(root: HTMLElement): { text: string; pieces: Piece[] } {
+  const pieces: Piece[] = []
+  let text = ''
+  const cut = () => { if (text && !text.endsWith('\n')) text += '\n' }
+  const walk = (n: Node) => {
+    if (n instanceof Text) {
+      if (!n.data) return
+      pieces.push({ node: n, at: text.length })
+      text += n.data
+    } else if (n instanceof HTMLBRElement) cut()
+    else if (n instanceof Element && !n.matches(SKIP)) {
+      const block = n !== root && !inline(n)
+      if (block) cut()
+      n.childNodes.forEach(walk)
+      if (block) cut()
+    }
+  }
+  walk(root)
+  return { text, pieces }
+}
+
+/** The rows that a stretch of the text takes up on the screen. */
+export function rangesOf(pieces: Piece[], from: number, to: number): Range[] {
+  const out: Range[] = []
+  for (const { node, at } of pieces) {
+    const a = Math.max(from, at)
+    const b = Math.min(to, at + node.data.length)
+    if (a >= b || !node.isConnected) continue
+    const r = document.createRange()
+    r.setStart(node, a - at)
+    r.setEnd(node, b - at)
+    out.push(r)
+  }
+  return out
+}
+export const rowsOf = (ranges: Range[]): DOMRect[] => ranges.flatMap((r) => [...r.getClientRects()]).filter((r) => r.width > 0)
+
+/** Slices out the sentence: a phrase never goes across its end. */
+export function sentenceAt(text: string, at: number): { from: number; to: number } {
+  const end = /[。！？!?\n]/
+  let from = at
+  while (from > 0 && at - from < REACH && !end.test(text[from - 1])) from--
+  let to = at
+  while (to < text.length && to - at < REACH && !end.test(text[to])) to++
+  return { from, to }
+}
+
+export function pointAt(x: number, y: number, target: Element | null): Pointed | null {
+  const root = target?.closest<HTMLElement>('[data-scan]')
+  if (!root || !target || target.closest('[data-no-scan]')) return null
+  const caret = document.caretPositionFromPoint(x, y)
+  let node = caret?.offsetNode ?? null
+  let offset = caret?.offset ?? 0
+  // The reading above a kanji stands for the kanji.
+  const reading = (node instanceof Element ? node : node?.parentElement)?.closest('rt')
+  if (reading) {
+    const base = document.createTreeWalker(reading.parentElement!, NodeFilter.SHOW_TEXT, (n) => (n.parentElement?.closest('rt') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT)).nextNode()
+    if (!base) return null
+    node = base
+    offset = 0
+  }
+  if (!(node instanceof Text) || !root.contains(node)) return null
+  const { text, pieces } = readText(root)
+  const piece = pieces.find((p) => p.node === node)
+  if (!piece) return null
+  // The caret goes between two characters; the pointer is on one of them, or beside the text.
+  const hit = [offset, offset - 1].find((o) => o >= 0 && o < piece.node.data.length && (reading || rowsOf(rangesOf(pieces, piece.at + o, piece.at + o + 1)).some((r) => x >= r.left - 1 && x <= r.right + 1 && y >= r.top - 4 && y <= r.bottom + 4)))
+  if (hit === undefined) return null
+  const all = piece.at + hit
+  if (!/[\p{L}\p{N}々〆ー]/u.test(text[all])) return null
+  const s = sentenceAt(text, all)
+  return { root, text: text.slice(s.from, s.to), at: all - s.from, from: s.from, pieces }
+}

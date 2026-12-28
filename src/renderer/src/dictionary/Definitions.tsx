@@ -89,7 +89,7 @@ export function Definitions({ word, found, look }: { word: DictWord; found: OwnF
         {f.accents.length > 0 && word.morae.length > 0 && (
           <p className="def-accents">{f.accents.filter((a) => a <= word.morae.length).map((a) => <span key={a}><KanaMarks word={word} accent={a} /><PatternName id={wordPattern(word, a)} /></span>)}</p>
         )}
-        {f.entries.length > 0 && <Folded><div lang="ja" className="def-entries">{f.entries.map((e, i) => <Entry key={i} entry={e} id={d.id} look={look} word={word} alone={f.entries.length === 1} />)}</div></Folded>}
+        {f.entries.length > 0 && <Folded><div lang="ja" className="def-entries" data-scan="hover">{f.entries.map((e, i) => <Entry key={i} entry={e} id={d.id} look={look} word={word} alone={f.entries.length === 1} />)}</div></Folded>}
       </section>,
     ]
   })

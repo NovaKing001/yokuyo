@@ -1,0 +1,58 @@
+import { useEffect, useMemo } from 'react'
+import { create } from 'zustand'
+import type { KnownLevel, KnownStatus, KnownWords, LineText } from '@shared/types'
+import { findLevel, lineLevels, markOf, type Found, type KnownMark } from '@/lib/known'
+import { useApp } from '@/store/app'
+
+export const useKnownWords = create<{ words: KnownWords | null; status: KnownStatus | null }>(() => ({ words: null, status: null }))
+
+/** Keeps the levels up to date, for as long as the app is open. The words themselves are only here while they are shown. */
+export function useKnownSync(): void {
+  const on = useApp((s) => s.settings.knownWords)
+  useEffect(() => window.yokuyo.known.onChange(({ status, words, mark }) => {
+    const now = useKnownWords.getState().words
+    const wanted = useApp.getState().settings.knownWords
+    if (!now && !wanted) return useKnownWords.setState({ status })
+    if (words) return useKnownWords.setState({ status, words: wanted ? words : null })
+    if (!mark || !now) return useKnownWords.setState({ status })
+    const own = { ...now.own }
+    if (mark.level === null) delete own[mark.word]; else own[mark.word] = mark.level
+    useKnownWords.setState({ status, words: { ...now, own } })
+  }), [])
+  useEffect(() => {
+    if (!on) return useKnownWords.setState({ words: null })
+    window.yokuyo.known.words().then((words) => useKnownWords.setState({ words }), useApp.getState().fail)
+  }, [on])
+}
+
+const NONE: (KnownMark | undefined)[] = []
+/** What to draw under each token of a line, for `data-known`. Empty while the setting is off. */
+export function useKnown(text: LineText | null | undefined): (KnownMark | undefined)[] {
+  const words = useKnownWords((s) => s.words)
+  const all = useApp((s) => s.settings.knownAll)
+  const on = useApp((s) => s.settings.knownWords)
+  return useMemo(() => (on && words && text ? lineLevels(text, words).map((l) => markOf(l, all)) : NONE), [on, words, text, all])
+}
+/** The level of one word, by any of its spellings. */
+export function useLevel(forms: string[]): Found | null {
+  const words = useKnownWords((s) => s.words)
+  const key = forms.join('\t')
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => (words ? findLevel(words, forms) : null), [words, key])
+}
+
+/** Marks every spelling, so that the word is recognized however it is written. null takes the mark away. */
+export async function markWord(forms: string[], level: KnownLevel | null): Promise<void> {
+  try { for (const f of new Set(forms)) await window.yokuyo.known.mark(f, level) } catch (e) { useApp.getState().fail(e) }
+}
+/** For one key: known, or not any more. */
+export async function toggleKnown(name: string, forms: string[]): Promise<void> {
+  const { words } = useKnownWords.getState()
+  if (!words) return useApp.getState().toast('Switch on Known words in Settings to mark words.', 'info', { label: 'Settings', run: () => useApp.getState().go({ name: 'settings', section: 'known' }) })
+  const now = findLevel(words, forms)
+  const known = now?.level === 5
+  if (known && now.source === 'own') await markWord(forms, null)
+  else await markWord(forms, known ? 1 : 5)
+  const after = findLevel(useKnownWords.getState().words ?? words, forms)
+  useApp.getState().toast(after?.level === 5 ? `${name} counts as known` : `${name} no longer counts as known`)
+}

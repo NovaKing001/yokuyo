@@ -116,6 +116,10 @@ export const mockEngine: EngineApi = {
   measureMelody: async (_t, kana) => ({ heights: kana.flatMap((_, i) => Array(4).fill(i ? -3 : 3)), fits: true }),
   judgeOnset: async (_r, _k, _at, target) => ({ fits: true, heard: target, sure: true, p: 0.9 }),
   init: async () => {},
+  lighten: () => {},
+  rest: () => {},
+  hold: () => () => {},
+  scanText: async (text, at) => MOCK_WORDS.filter((w) => text[at] === w.word).map((w) => ({ from: at, to: at + 1, word: w.word, reading: w.kana, entry: { word: w, others: [], sure: true } })),
   async analyzeMedia(url, { onProgress, signal }) {
     const full = track(await read(url), 16000)
     for (let i = 1; i <= 8; i++) {

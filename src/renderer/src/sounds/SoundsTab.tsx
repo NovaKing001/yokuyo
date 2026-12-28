@@ -3,9 +3,8 @@ import { Fragment } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { standing } from '@/lib/lessons'
 import { CONSONANTS, HARD, MANNERS, PLACES, SMALL_TSU, VOWELS, soundById, type Sound } from '@/lib/sounds'
+import { soundLesson } from './clips'
 import { VowelChart } from './VowelPractice'
-
-export const soundLesson = (id: string) => `sound:${id}`
 
 /** Every sound of Japanese on two charts, with the ones that English doesn't have in front. */
 export function SoundsTab({ answers, onOpen }: { answers: LessonAnswer[]; onOpen: (id: string) => void }) {

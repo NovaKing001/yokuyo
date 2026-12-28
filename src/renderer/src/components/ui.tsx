@@ -1,15 +1,17 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import { ChevronDown, X } from 'lucide-react'
+import type { ShortcutId } from '@shared/shortcuts'
+import { shortcutName } from '@/lib/shortcuts'
 
-type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'solid' | 'voice' | 'soft' | 'plain'; tip?: string; keys?: string }
-export function Button({ variant = 'soft', tip, keys, className = '', ...rest }: BtnProps) {
-  return <button type="button" className={`btn btn-${variant} ${className}`} data-tip={tip} data-keys={keys} {...rest} />
+type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'solid' | 'voice' | 'soft' | 'plain'; tip?: string; shortcut?: ShortcutId }
+export function Button({ variant = 'soft', tip, shortcut, className = '', ...rest }: BtnProps) {
+  return <button type="button" className={`btn btn-${variant} ${className}`} data-tip={tip} data-shortcut={shortcut} {...rest} />
 }
 
 /** Icon-only button: the label is read aloud and shown as a tooltip together with its key. */
-export function IconButton({ label, keys, className = '', pressed, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string; keys?: string; pressed?: boolean }) {
-  return <button type="button" className={`icon-btn ${className}`} aria-label={label} data-tip={label} data-keys={keys} aria-pressed={pressed} {...rest} />
+export function IconButton({ label, keys, shortcut, className = '', pressed, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string; /** a key that can't be changed */ keys?: string; shortcut?: ShortcutId; pressed?: boolean }) {
+  return <button type="button" className={`icon-btn ${className}`} aria-label={label} data-tip={label} data-keys={keys} data-shortcut={shortcut} aria-pressed={pressed} {...rest} />
 }
 
 export function Segmented<T extends string>({ value, options, onChange, label, disabled }: {
@@ -108,8 +110,8 @@ export function Dialog({ title, onClose, children, className = '', footer }: { t
 }
 
 /** A button that opens a small panel next to it. */
-export function Popover({ button, label, children, align = 'start', className = '', keys }: {
-  button: ReactNode; label: string; children: (close: () => void) => ReactNode; align?: 'start' | 'end'; className?: string; keys?: string
+export function Popover({ button, label, children, align = 'start', className = '', shortcut }: {
+  button: ReactNode; label: string; children: (close: () => void) => ReactNode; align?: 'start' | 'end'; className?: string; shortcut?: ShortcutId
 }) {
   const [open, setOpen] = useState(false)
   const anchor = useRef<HTMLButtonElement>(null)
@@ -151,7 +153,7 @@ export function Popover({ button, label, children, align = 'start', className = 
   const close = () => { setOpen(false); anchor.current?.focus() }
   return (
     <>
-      <button ref={anchor} type="button" className={`popover-btn ${className}`} aria-expanded={open} aria-label={label} data-tip={open ? undefined : label} data-keys={keys} onClick={() => { setPos(null); setOpen(!open) }}>{button}</button>
+      <button ref={anchor} type="button" className={`popover-btn ${className}`} aria-expanded={open} aria-label={label} data-tip={open ? undefined : label} data-shortcut={shortcut} onClick={() => { setPos(null); setOpen(!open) }}>{button}</button>
       {open && (
         <div ref={panel} className="popover" role="dialog" aria-label={label} tabIndex={-1} style={pos ? { ...pos } : { visibility: 'hidden' }}>
           {children(close)}
@@ -161,7 +163,7 @@ export function Popover({ button, label, children, align = 'start', className = 
   )
 }
 
-/** One tooltip for the whole window, driven by data-tip / data-keys. */
+/** One tooltip for the whole window, driven by data-tip and data-shortcut (or data-keys). */
 export function TooltipLayer() {
   const [tip, setTip] = useState<{ text: string; keys?: string; x: number; y: number; below: boolean } | null>(null)
   const ref = useRef<HTMLDivElement>(null)
@@ -181,7 +183,8 @@ export function TooltipLayer() {
         if (!text || !el.isConnected) return
         const r = el.getBoundingClientRect()
         const below = r.top < 56
-        setTip({ text, keys: el.getAttribute('data-keys') ?? undefined, x: r.left + r.width / 2, y: below ? r.bottom + 8 : r.top - 8, below })
+        const shortcut = el.getAttribute('data-shortcut') as ShortcutId | null
+        setTip({ text, keys: (shortcut ? shortcutName(shortcut) : el.getAttribute('data-keys')) || undefined, x: r.left + r.width / 2, y: below ? r.bottom + 8 : r.top - 8, below })
       }, e.type === 'focusin' ? 0 : 350)
     }
     const hide = () => { clearTimeout(timer); target = null; setTip(null) }

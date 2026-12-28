@@ -1,0 +1,30 @@
+/* How well words are known: a line under the word. The pitch accent keeps the space above it. */
+:root {
+  --known-new: light-dark(#c62f2f, #ff8f8f);
+  --known-learning: light-dark(#9a5b00, #ffc45e);
+  --known-young: light-dark(#237a55, #7fd6a6);
+  --known-known: light-dark(#6d7f79, #8ea39b);
+}
+[data-known='new'] { --known: var(--known-new); --known-style: dotted; }
+[data-known='learning'] { --known: var(--known-learning); --known-style: dashed; }
+[data-known='young'] { --known: var(--known-young); --known-style: solid; }
+[data-known='known'] { --known: var(--known-known); --known-style: solid; }
+.word[data-known], .watch-line [data-known] { position: relative; }
+.word[data-known]::after, .watch-line [data-known]::after { content: ''; position: absolute; inset: auto 1px 0; border-bottom: 3px var(--known-style) var(--known); pointer-events: none; }
+.word[data-known='known']::after, .watch-line [data-known='known']::after { border-bottom-width: 1px; }
+.word[data-known].is-picked::after { bottom: 4px; }
+/* On top of a picture the colors can't follow the theme. */
+.watch-line [data-known]::after { bottom: 0.08em; border-bottom-width: 0.09em; }
+.watch-line [data-known='new'] { --known: #ff8f8f; }
+.watch-line [data-known='learning'] { --known: #ffc45e; }
+.watch-line [data-known='young'] { --known: #7fd6a6; }
+.watch-line [data-known='known'] { --known: #8ea39b; }
+
+.known-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.8rem; font-size: var(--size-2); }
+.known-picker > div { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.known-picker button { padding: 0.1rem 0.7rem; border: 1.5px solid var(--line); border-radius: 99px; background: none; font-weight: 700; }
+.known-picker button:hover { border-color: var(--control); }
+.known-picker button[aria-pressed='true'] { border-color: var(--known, var(--text)); background: var(--ground); }
+.known-key { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; margin: 0; padding: 0; list-style: none; }
+.known-key span { position: relative; padding-bottom: 0.25rem; border-bottom: 3px var(--known-style) var(--known); font-weight: 700; }
+.known-key [data-known='known'] { border-bottom-width: 1px; }

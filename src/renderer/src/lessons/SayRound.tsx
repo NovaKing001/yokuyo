@@ -3,8 +3,8 @@ import { ArrowLeft, Check, CircleHelp, Mic, Square, Volume2, X } from 'lucide-re
 import type { MicSession, PairMeasure, PairVerdict, Recording } from '@shared/types'
 import { judgePair, paceOf } from '@engine/core/pairs'
 import { Button, IconButton } from '@/components/ui'
-import { engine } from '@/lib/engine'
-import { dialogOpen } from '@/lib/hooks'
+import { engine, useAwake } from '@/lib/engine'
+import { useShortcuts } from '@/lib/shortcuts'
 import { LESSON_TEXT, SOUND_NAME, extraKana, type Clip, type Lesson, type SayPair } from '@/lib/lessons'
 import { MIC_HELP, micProblem, openMic } from '@/lib/mic'
 import { useApp } from '@/store/app'
@@ -40,6 +40,7 @@ export function SayRound({ lesson, pairs, onAnswer, onAgain, onClose }: Props) {
   const now = said[at]
   const clip = task && task.pair[task.side]
 
+  useAwake()
   useEffect(() => () => { stop.current?.abort(); hush(); void mic.current?.close() }, [])
   // Nothing plays into a recording.
   const deaf = useRef(false)
@@ -116,28 +117,16 @@ export function SayRound({ lesson, pairs, onAnswer, onAgain, onClose }: Props) {
   }
   const next = () => { stop.current?.abort(); hush(); setNote(null); setPhase('idle'); setAt(at + 1) }
 
-  const keys = useRef<(e: KeyboardEvent) => void>(() => {})
-  keys.current = (e) => {
-    if (dialogOpen() || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
-    const el = e.target as HTMLElement
-    if ((e.key === ' ' || e.key === 'Enter') && el.matches?.('button') && el.matches(':focus-visible')) return
-    if (e.key === 'Escape') { if (phase === 'waiting' || phase === 'hearing') stop.current?.abort(); else onClose() } else if (!task) return
-    else if (e.key === ' ' || e.key.toLowerCase() === 'r') void record()
-    else if (e.key.toLowerCase() === 'a') void hear(clip!)
-    else if (e.key.toLowerCase() === 's') hearMine()
-    else if (e.key.toLowerCase() === 'n' || (e.key === 'Enter' && now)) next()
-    else return
-    e.preventDefault()
-  }
-  useEffect(() => {
-    const on = (e: KeyboardEvent) => keys.current(e)
-    addEventListener('keydown', on)
-    return () => removeEventListener('keydown', on)
-  }, [])
+  useShortcuts('speak', {
+    stop: () => { if (phase === 'waiting' || phase === 'hearing') stop.current?.abort(); else onClose() },
+    play: () => { if (task) void record() }, main: () => { if (task) void record() },
+    original: () => { if (task) void hear(clip!) }, yours: () => { if (task) hearMine() },
+    next: () => { if (task) next() }, goOn: () => (task && now ? next() : false),
+  })
 
   const head = (
     <header className="round-head">
-      <IconButton label="Back to the lessons" keys="Esc" onClick={onClose}><ArrowLeft size={20} /></IconButton>
+      <IconButton label="Back to the lessons" shortcut="stop" onClick={onClose}><ArrowLeft size={20} /></IconButton>
       <h1>{LESSON_TEXT[lesson.id]?.title ?? lesson.id}</h1>
       <ol className="round-dots" aria-label={`Word ${Math.min(at + 1, tasks.length)} of ${tasks.length}`}>
         {tasks.map((_, i) => <li key={i} className={first[i] === undefined ? (i === at ? 'is-now' : '') : first[i] ? 'is-right' : 'is-wrong'} />)}
@@ -171,9 +160,9 @@ export function SayRound({ lesson, pairs, onAnswer, onAgain, onClose }: Props) {
         <p className="review-big" lang="ja"><strong>{clip.word}</strong>{clip.word !== clip.kana.join('') && <span>{clip.kana.map((k, i) => <span key={i} className={task.side === 'long' && i === extra ? 'is-extra' : ''}>{k}</span>)}</span>}</p>
         <p className="quiet">{clip.meaning}. Not <span lang="ja">{other.word}{other.word !== other.kana.join('') && `（${other.kana.join('')}）`}</span>, {other.meaning}.</p>
         <div className="row">
-          <Button variant="plain" keys="A" data-on={phase === 'original'} tip="Hear it again" onClick={() => hear(clip)}><Volume2 size={17} aria-hidden />Hear it</Button>
-          <Button variant="voice" className="main-btn" keys="R" tip={busy ? 'Stop' : 'Say the word'} disabled={phase === 'thinking'} onClick={() => void record()}>{busy ? <Square size={17} fill="currentColor" aria-hidden /> : <Mic size={19} aria-hidden />}{phase === 'waiting' ? 'Speak now' : phase === 'hearing' ? 'Recording' : phase === 'thinking' ? 'Measuring' : now ? 'Try again' : 'Say it'}</Button>
-          <Button variant={now ? 'solid' : 'plain'} keys="N" onClick={next}>{now ? (at + 1 < tasks.length ? 'Next' : 'Finish') : 'Skip'}</Button>
+          <Button variant="plain" shortcut="original" data-on={phase === 'original'} tip="Hear it again" onClick={() => hear(clip)}><Volume2 size={17} aria-hidden />Hear it</Button>
+          <Button variant="voice" className="main-btn" shortcut="main" tip={busy ? 'Stop' : 'Say the word'} disabled={phase === 'thinking'} onClick={() => void record()}>{busy ? <Square size={17} fill="currentColor" aria-hidden /> : <Mic size={19} aria-hidden />}{phase === 'waiting' ? 'Speak now' : phase === 'hearing' ? 'Recording' : phase === 'thinking' ? 'Measuring' : now ? 'Try again' : 'Say it'}</Button>
+          <Button variant={now ? 'solid' : 'plain'} shortcut="next" onClick={next}>{now ? (at + 1 < tasks.length ? 'Next' : 'Finish') : 'Skip'}</Button>
         </div>
       </section>
       <section className="say-answer" role="status">
@@ -190,7 +179,7 @@ export function SayRound({ lesson, pairs, onAnswer, onAgain, onClose }: Props) {
               { name: 'Original', kana: clip.kana, sec: clip.times.map(([a, b]) => b - a), long: task.side === 'long' },
               { name: 'You', kana: task.pair[shape].kana, sec: now.measure[shape], long: shape === 'long', yours: true },
             ]} />
-            <div className="row"><Button variant="plain" keys="S" data-on={phase === 'yours'} onClick={hearMine}><Mic size={16} aria-hidden />Hear yours</Button><small className="quiet">Only the lengths are judged here, not the pitch.</small></div>
+            <div className="row"><Button variant="plain" shortcut="yours" data-on={phase === 'yours'} onClick={hearMine}><Mic size={16} aria-hidden />Hear yours</Button><small className="quiet">Only the lengths are judged here, not the pitch.</small></div>
           </>
         )}
       </section>

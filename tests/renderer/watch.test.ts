@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest'
+import type { Cue, WatchPlay } from '../../src/shared/types'
+import { nextMove, stopAfter, textDuring } from '../../src/renderer/src/lib/lineTimes'
+import { furiganaOf } from '../../src/renderer/src/popup/PopupLayer'
+
+const cue = (id: string, start: number, end: number, text = id): Cue => ({ id, start, end, text })
+const cues = [cue('a', 1, 2), cue('b', 2.05, 4), cue('c', 10, 12)]
+/** Plays from one moment to another in steps, as the player does, and says when it stopped or jumped. */
+function run(play: WatchPlay, from: number, to: number, stopped: string | null = null) {
+  for (let before = from, t = from + 0.04; t <= to; before = t, t += 0.04) { const m = nextMove(play, cues, t, before, stopped); if (m) return { ...m, t: +t.toFixed(2) } }
+  return null
+}
+
+describe('stopping after each line', () => {
+  it('leaves a breath, but nothing of the next line', () => {
+    expect(stopAfter(cues, 0)).toBe(2)
+    expect(stopAfter(cues, 1)).toBeCloseTo(4.15)
+  })
+  it('stops once at every line and goes on when asked', () => {
+    expect(run('pause', 0, 9)).toMatchObject({ pause: 0 })
+    expect(run('pause', 2, 9, 'a')).toMatchObject({ pause: 1 })
+    expect(run('pause', 4.14, 9, 'b')).toBeNull()
+  })
+  it('does not stop when somebody jumped over the end', () => { expect(nextMove('pause', cues, 9, 3, null)).toBeNull() })
+})
+describe('skipping the gaps', () => {
+  it('jumps to just before the next line, and only over long silence', () => {
+    const jump = run('skip', 2.1, 9)
+    expect(jump).toMatchObject({ seek: 9.5 })
+    expect(jump!.t).toBeGreaterThan(4.4)
+    expect(run('skip', 0, 4)).toBeNull()
+    expect(run('skip', 9.5, 14)).toBeNull()
+  })
+  it('leaves other ways of playing alone', () => { expect(run('through', 0, 14)).toBeNull() })
+})
+describe('the translation of a line', () => {
+  it('is what is said at the same time', () => {
+    const en = [cue('1', 0.9, 2.1, 'Good\nmorning.'), cue('2', 2.1, 4, 'Nice day.'), cue('3', 9, 12, 'Bye.')]
+    expect(cues.map((c) => textDuring(en, c))).toEqual(['Good morning.', 'Nice day.', 'Bye.'])
+  })
+})
+describe('furigana in Anki’s way', () => {
+  it('stands only at the kanji', () => {
+    const f = (word: string, kana: string) => furiganaOf({ word, kana })
+    expect([f('食べる', 'たべる'), f('お茶', 'おちゃ'), f('天気', 'てんき'), f('これ', 'これ'), f('コーヒー', 'こーひー')]).toEqual(['食[た]べる', 'お 茶[ちゃ]', '天気[てんき]', 'これ', 'コーヒー'])
+  })
+})

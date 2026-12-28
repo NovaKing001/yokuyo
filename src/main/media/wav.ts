@@ -57,6 +57,21 @@ export async function readWavInfo(path: string): Promise<WavInfo | null> {
   }
 }
 
+/** Puts samples at a time in a plain mono 16-bit WAV, with silence up to there. Whatever an earlier try left behind that place goes. */
+export async function appendWav(path: string, atSec: number, pcm: Buffer, sampleRate: number): Promise<void> {
+  const info = await readWavInfo(path)
+  if (!info || info.dataOffset !== WAV_HEADER || info.channels !== 1 || info.sampleRate !== sampleRate || info.bits !== 16) throw new Error(`Unexpected audio to add to: ${JSON.stringify(info)}`)
+  const at = Math.round(atSec * sampleRate) * 2
+  const f = await open(path, 'r+')
+  try {
+    await f.truncate(WAV_HEADER + at) // a file that grows this way is filled with zeros
+    await f.write(pcm, 0, pcm.length, WAV_HEADER + at)
+    await f.write(wavHeader(at + pcm.length, sampleRate), 0, WAV_HEADER, 0)
+  } finally {
+    await f.close()
+  }
+}
+
 /** Makes sure the file is 16 kHz mono 16-bit with a plain 44-byte header. Returns its length in seconds. */
 export async function ensureCanonicalWav(path: string): Promise<number> {
   const info = await readWavInfo(path)

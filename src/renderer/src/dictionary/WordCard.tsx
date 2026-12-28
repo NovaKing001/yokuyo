@@ -1,16 +1,20 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { AudioLines, BookmarkCheck, BookmarkPlus, Volume2 } from 'lucide-react'
+import { AudioLines, BookmarkCheck, BookmarkPlus, MessagesSquare, Volume2 } from 'lucide-react'
 import type { DictWord } from '@shared/types'
 import { PatternName } from '@/components/PatternName'
 import { Button } from '@/components/ui'
 import { engine } from '@/lib/engine'
 import { SOURCE_TEXT, type Clip } from '@/lib/lessons'
+import { usePart } from '@/lib/parts'
 import { Pattern } from '@/lessons/Pattern'
 import { play } from '@/lessons/sound'
 import { saveWord, unsaveWord, useSaved } from '@/review/due'
 import { VoiceSetup } from '@/say/VoiceSetup'
+import { LastTry } from '@/sentences/LastTry'
+import { tryWord } from '@/sentences/tries'
 import { useApp } from '@/store/app'
+import { KnownPicker } from '@/known/KnownPicker'
 import { voiceStyle } from '@shared/voices'
 import { Definitions } from './Definitions'
 import { KanaMarks } from './KanaMarks'
@@ -26,11 +30,13 @@ interface Props {
   onLook: (word: string) => void
   /** how the word stands in the subtitle it was opened from */
   children?: ReactNode
+  /** how it stands in the subtitle, in its dictionary form */
+  form?: string
   /** saves the word where it was found, in place of the synthetic voice */
   save?: { card: string; run: () => Promise<void> }
 }
 /** Everything about one word: the same on the dictionary page and over a subtitle. */
-export function WordCard({ word, others, sure = true, onOpen, onLook, children, save }: Props) {
+export function WordCard({ word, others, sure = true, onOpen, onLook, children, save, form }: Props) {
   const { voice, refreshVoice, fail, toast, settings, dictionaries } = useApp()
   const [clip, setClip] = useState<Clip | null>(null)
   const [playing, setPlaying] = useState<'real' | 'voice' | null>(null)
@@ -45,6 +51,7 @@ export function WordCard({ word, others, sure = true, onOpen, onLook, children, 
   const ready = !!voice?.ok && voice.installed
   const card = save?.card ?? cardOfWord(word)
   const saved = useSaved(card)
+  const review = usePart('review')
 
   useEffect(() => { if (!voice) void refreshVoice() }, [voice, refreshVoice])
   useEffect(() => {
@@ -91,6 +98,7 @@ export function WordCard({ word, others, sure = true, onOpen, onLook, children, 
         {word.meaning && englishPlace(dictionaries) === 'head' && <p className="word-meaning">{word.meaning}</p>}
         {word.also && <p className="quiet">Also written <span lang="ja">{word.also.slice(0, 5).join('、')}</span></p>}
       </div>
+      <KnownPicker forms={[...new Set([word.word, ...(form ? [form] : []), ...(word.also ?? [])])]} />
       {children}
       {!sure && <p className="word-unsure">Several words sound like this, and their pitch differs. This is the most common one. Compare the others below.</p>}
       {sayable && pattern ? <div className="word-accent">
@@ -105,12 +113,14 @@ export function WordCard({ word, others, sure = true, onOpen, onLook, children, 
       {(sayable || save) && <div className="row">
         {clip && <Button data-on={playing === 'real'} tip={SOURCE_TEXT[clip.source]} onClick={() => hear('real')}><Volume2 size={17} aria-hidden />Real recording</Button>}
         {!missing && sayable && <Button data-on={playing === 'voice'} tip="Synthetic voice, VOICEVOX Nemo" onClick={() => hear('voice')}><AudioLines size={17} aria-hidden />{ga ? <>Synthetic, with が</> : 'Synthetic voice'}</Button>}
-        {(save || !missing) && (
+        {review && (save || !missing) && (
           <Button variant={saved ? 'soft' : 'solid'} aria-pressed={saved} disabled={saving} tip={saved ? 'Take it out of the review' : undefined} onClick={keep}>
             {saved ? <BookmarkCheck size={17} aria-hidden /> : <BookmarkPlus size={17} aria-hidden />}{saved ? 'In your review' : 'Save to review'}
           </Button>
         )}
+        {sayable && settings.wordSentences && <Button tip="Say it alone, with a particle and in sentences, and see whether its accent holds" onClick={() => tryWord(word)}><MessagesSquare size={17} aria-hidden />Try it in sentences</Button>}
       </div>}
+      {sayable && settings.wordSentences && <LastTry word={word} />}
       {setup && !ready && <div className="word-setup"><p>The synthetic voice says the word with exactly this accent. It is downloaded once.</p><VoiceSetup /></div>}
       <Definitions key={key} word={word} found={own} look={onLook} />
       {others.length > 0 && (

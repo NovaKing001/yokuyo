@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { mkdir, readFile, readdir, rename, rm, stat } from 'node:fs/promises'
-import { basename, dirname, extname, join, resolve } from 'node:path'
+import { copyFile, mkdir, readFile, readdir, rename, rm, stat } from 'node:fs/promises'
+import { basename, dirname, extname, join, resolve, sep } from 'node:path'
 import type { Cue, MediaItem, MediaKind, MediaPatch, MediaSource, SubtitleOrigin, SubtitleTrack } from '@shared/types'
 import { UserError } from './errors'
 import { ANALYSIS_FILE } from './media/prepare'
@@ -24,6 +24,8 @@ interface StoredItem {
   subtitles: SubtitleTrack[]
   activeSubtitleId?: string
   translationSubtitleId?: string
+  /** the sound isn't here yet, so it can be watched but not practiced */
+  watchOnly?: boolean
 }
 interface Entry { dir: string; item: StoredItem; missing: boolean; /** how often its file came back; the player remembers that an address failed, so it needs a new one */ back?: number }
 export interface NewSubtitle { label: string; lang: string; origin: SubtitleOrigin; cues: Cue[] }
@@ -93,6 +95,8 @@ export class Library {
   private async checkOriginals(): Promise<void> {
     await Promise.all(
       [...this.entries.values()].map(async (e) => {
+        // Whether a server answers shows when something is played.
+        if (e.item.source.type === 'jellyfin') return
         const path = this.playablePath(e)
         this.setMissing(e, !path || !(await stat(path).then((s) => s.isFile(), () => false)))
       }),
@@ -121,7 +125,7 @@ export class Library {
     return {
       ...structuredClone(rest),
       source: plainSource as MediaSource,
-      mediaUrl: `media://item/${rest.id}/media${path ? extname(path).toLowerCase() : ''}${e.back ? `?${e.back}` : ''}`,
+      mediaUrl: source.type === 'jellyfin' ? `media://jellyfin/${source.streaming === 'hls' ? `hls/${rest.id}/master.m3u8` : `file/${rest.id}`}` : `media://item/${rest.id}/media${path ? extname(path).toLowerCase() : ''}${e.back ? `?${e.back}` : ''}`,
       analysisUrl: `media://item/${rest.id}/${ANALYSIS_FILE}`,
       ...(thumbFile ? { thumbUrl: `media://item/${rest.id}/thumb.jpg` } : {}),
       ...this.stats(rest.id),
@@ -149,10 +153,20 @@ export class Library {
     const e = this.entries.get(id)
     return e ? this.view(e) : null
   }
-  /** For ffmpeg and the file manager. */
-  playable(id: string): { path: string; thumb?: string; kind: MediaKind; title: string } {
+  /** For ffmpeg and the file manager. audio: which of its sound tracks is the one that is heard */
+  playable(id: string): { path: string; thumb?: string; kind: MediaKind; title: string; audio?: number } {
     const e = this.entry(id)
-    return { path: this.playablePath(e)!, thumb: e.item.thumbFile && join(e.dir, e.item.thumbFile), kind: e.item.kind, title: e.item.title }
+    return { path: this.playablePath(e)!, thumb: e.item.thumbFile && join(e.dir, e.item.thumbFile), kind: e.item.kind, title: e.item.title, ...(e.item.source.type === 'jellyfin' && e.item.source.audio ? { audio: e.item.source.audio.nth } : {}) }
+  }
+  /** Lines that were recorded one by one have a picture and a time of their own, listed in shots.json. null: this item isn't like that */
+  async shotOf(id: string, start: number, end: number): Promise<{ file?: string; at?: number } | null> {
+    const { dir } = this.entry(id)
+    const shots = await readJson<{ start: number; end: number; file?: string; at?: number }[]>(join(dir, 'shots.json'))
+    if (!Array.isArray(shots)) return null
+    const middle = (start + end) / 2
+    const shot = shots.find((s) => middle >= s.start && middle <= s.end)
+    const file = typeof shot?.file === 'string' ? resolve(dir, shot.file) : undefined
+    return { ...(file?.startsWith(resolve(dir) + sep) ? { file } : {}), ...(Number.isFinite(shot?.at) ? { at: shot!.at! + Math.max(0, start - shot!.start) } : {}) }
   }
   findLocal(path: string): MediaItem | undefined {
     const wanted = resolve(path)
@@ -162,6 +176,20 @@ export class Library {
   findYoutube(videoId: string, kind: MediaKind): MediaItem | undefined {
     for (const e of this.entries.values()) if (e.item.source.type === 'youtube' && e.item.source.videoId === videoId && e.item.kind === kind) return this.view(e)
     return undefined
+  }
+
+  findJellyfin(serverId: string, itemId: string): MediaItem | undefined {
+    for (const e of this.entries.values()) if (e.item.source.type === 'jellyfin' && e.item.source.serverId === serverId && e.item.source.itemId === itemId) return this.view(e)
+    return undefined
+  }
+  /** The sound of something that could only be watched until now. */
+  async putAnalysis(id: string, wav: string): Promise<void> {
+    const e = this.entry(id)
+    // the library may have moved to another disk since this item was made
+    await rename(wav, join(e.dir, ANALYSIS_FILE)).catch(() => copyFile(wav, join(e.dir, ANALYSIS_FILE)))
+    delete e.item.watchOnly
+    await this.saveItem(e)
+    this.changed()
   }
 
   /** A sentence that the same voice has already said in the same way. */
@@ -225,7 +253,7 @@ export class Library {
     const id = randomUUID().replace(/-/g, '').slice(0, 12)
     const item: StoredItem = {
       version: 1, id, title: fresh.title, kind: fresh.kind, source: fresh.source, durationSec: fresh.durationSec,
-      mediaFile: fresh.mediaFile, thumbFile: fresh.thumbFile, addedAt: Date.now(), subtitles: [],
+      mediaFile: fresh.mediaFile, thumbFile: fresh.thumbFile, addedAt: Date.now(), subtitles: [], ...(fresh.source.type === 'jellyfin' ? { watchOnly: true } : {}),
     }
     const entry: Entry = { dir: join(dirname(work), id), item, missing: false }
     await this.putTracks(work, item, fresh.subtitles)
@@ -246,7 +274,7 @@ export class Library {
       sizes.set(track.id, s.cues.length)
     }
     // fill empty choices only; what the user picked stays
-    const rank: Record<SubtitleOrigin, number> = { sample: 0, voice: 0, youtube: 1, local: 1, 'youtube-auto': 2, whisper: 3, generated: 4 }
+    const rank: Record<SubtitleOrigin, number> = { sample: 0, voice: 0, asbplayer: 0, youtube: 1, local: 1, jellyfin: 1, 'youtube-auto': 2, whisper: 3, generated: 4 }
     const best = (lang: string): string | undefined =>
       item.subtitles
         .filter((t) => base(t.lang) === lang)
@@ -284,6 +312,38 @@ export class Library {
     // the folder holds only files the app made; a local original lives elsewhere
     await rm(e.dir, { recursive: true, force: true, maxRetries: 3 })
     this.changed()
+  }
+
+  /** A recording that grows: more sound at its end, and lines for it. `drop` says which lines the new ones replace. */
+  async extend(id: string, more: { durationSec: number; subtitles: NewSubtitle[]; drop: (cueId: string) => boolean; sound: (dir: string) => Promise<void> }): Promise<MediaItem> {
+    const e = this.entry(id)
+    await more.sound(e.dir)
+    await rm(join(e.dir, 'pitch.json'), { force: true }) // it was measured without the new part
+    e.item.durationSec = more.durationSec
+    e.back = (e.back ?? 0) + 1 // the player may still know the shorter file
+    const fresh: NewSubtitle[] = []
+    for (const s of more.subtitles) {
+      const own = e.item.subtitles.find((t) => t.origin === s.origin && t.lang === s.lang)
+      const was = own ? await this.cues(id, own.id).catch(() => null) : null
+      if (!own || !was) fresh.push(s)
+      const old = (was ?? []).filter((c) => more.drop(c.id))
+      // lines that were split or edited by hand are a copy, which needs the new ones too
+      for (const track of e.item.subtitles) {
+        const copy = s.origin === 'asbplayer' && track.origin === 'generated' && track.lang === s.lang
+        if (!(copy || (was && track === own))) continue
+        const file = join(e.dir, 'subtitles', `${track.id}.json`)
+        const cues = await readJson<Cue[]>(file)
+        if (!Array.isArray(cues)) continue
+        const by = track.offsetMs / 1000
+        const replaced = (c: Cue): boolean => more.drop(c.id) || (copy && old.some((o) => { const mid = (c.start + c.end) / 2 + by; return mid > o.start && mid < o.end }))
+        await writeJson(file, [...cues.filter((c) => !replaced(c)), ...s.cues.map((c) => ({ ...c, start: c.start - by, end: c.end - by }))])
+        if (track.timed) track.timed = undefined
+      }
+    }
+    if (fresh.length) await this.putTracks(e.dir, e.item, fresh)
+    await this.saveItem(e)
+    this.changed()
+    return this.view(e)
   }
 
   // ───────── subtitles ─────────

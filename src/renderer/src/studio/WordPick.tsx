@@ -1,9 +1,12 @@
 import { useEffect, useRef } from 'react'
 import type { PointerEvent as ReactPointer, MouseEvent as ReactMouse } from 'react'
-import { BookOpen, Ear, Mic, Scissors, X } from 'lucide-react'
+import { BookOpen, Ear, MessagesSquare, Mic, Scissors, X } from 'lucide-react'
 import type { WordRange } from '@shared/types'
 import { Button, IconButton } from '@/components/ui'
 import { extendPick, inRange, pickCount, pickText, spanOf } from '@/lib/wordgraph'
+import { AddToList } from '@/playlist/AddToList'
+import { lookable } from '@/dictionary/words'
+import { tryPicked } from '@/sentences/tries'
 import { useApp } from '@/store/app'
 import { covers, sameRange, takesWith } from '@/lib/words'
 import { useController, useStudio } from './context'
@@ -93,17 +96,21 @@ export function PickBar({ line, pick, onSplit }: { line: LineData; pick: WordRan
   const hearing = useStudio((s) => s.hearing)
   const looping = useApp((s) => s.settings.mode === 'loop')
   const yours = useStudio((s) => hasRecording(s, line, pick))
+  const tries = useApp((s) => s.settings.wordSentences)
   if (!line.text) return null
+  const { text } = line
   const many = pickCount(line.text, pick) > 1
   return (
     <div className="pick-bar" role="group" aria-label="Picked words">
       <b lang="ja">{pickText(line.text, pick)}</b>
-      <Button variant="plain" keys="A" tip="Hear the original" data-on={hearing === 'original'} onClick={() => c.hearWords('original')}><Ear size={16} aria-hidden />Original</Button>
-      <Button variant="plain" data-on={hearing === 'yours'} disabled={!yours} keys="S" tip="Hear yours" onClick={() => c.hearWords('yours')}><Mic size={16} aria-hidden />Yours</Button>
-      <Button variant="plain" keys="W" tip="Look it up in the dictionary" onClick={() => c.lookUp()}><BookOpen size={16} aria-hidden />Look up</Button>
+      <Button variant="plain" shortcut="original" tip="Hear the original" data-on={hearing === 'original'} onClick={() => c.hearWords('original')}><Ear size={16} aria-hidden />Original</Button>
+      <Button variant="plain" data-on={hearing === 'yours'} disabled={!yours} shortcut="yours" tip="Hear yours" onClick={() => c.hearWords('yours')}><Mic size={16} aria-hidden />Yours</Button>
+      <Button variant="plain" shortcut="lookUp" tip="Look it up in the dictionary" onClick={() => c.lookUp()}><BookOpen size={16} aria-hidden />Look up</Button>
       <Button variant="soft" onClick={() => c.main()}>{looping ? 'Loop' : 'Practice'}<span className="pick-more">{many ? 'these words' : 'this word'}</span></Button>
-      {onSplit && <IconButton label="Make this a line of its own" keys="X" onClick={onSplit}><Scissors size={16} /></IconButton>}
-      <IconButton label="Back to the whole line" keys="Esc" onClick={() => letGo(c)}><X size={17} /></IconButton>
+      {tries && lookable(text, pick).length === 1 && <IconButton label="Try it in sentences" onClick={() => void tryPicked(text, pick)}><MessagesSquare size={16} /></IconButton>}
+      <AddToList />
+      {onSplit && <IconButton label="Make this a line of its own" shortcut="split" onClick={onSplit}><Scissors size={16} /></IconButton>}
+      <IconButton label="Back to the whole line" shortcut="stop" onClick={() => letGo(c)}><X size={17} /></IconButton>
     </div>
   )
 }

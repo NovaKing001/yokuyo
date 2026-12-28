@@ -27,7 +27,7 @@ export function toggleByEar() {
 export function ByEarToggle() {
   const on = useApp((s) => s.settings.hideText)
   return (
-    <button type="button" className="by-ear" aria-pressed={on} data-tip={on ? 'Show the text again' : 'Hide the text until you have said the line'} data-keys="H" onClick={toggleByEar}>
+    <button type="button" className="by-ear" aria-pressed={on} data-tip={on ? 'Show the text again' : 'Hide the text until you have said the line'} data-shortcut="byEar" onClick={toggleByEar}>
       <Ear size={15} aria-hidden />By ear
     </button>
   )

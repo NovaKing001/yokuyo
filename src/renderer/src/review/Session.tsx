@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Mic, Square } from 'lucide-react'
 import type { ReviewEntry, WordRange } from '@shared/types'
 import { Button, IconButton } from '@/components/ui'
-import { dialogOpen, isTyping } from '@/lib/hooks'
+import { useAwake } from '@/lib/engine'
+import { useShortcuts } from '@/lib/shortcuts'
 import { inDays, LAPSE, lineOf, PASS, standings, type Due } from '@/lib/review'
 import { sameRange } from '@/lib/words'
 import { pickText } from '@/lib/wordgraph'
@@ -17,6 +18,7 @@ import { InLine } from './ReviewPage'
 interface Answer { due: Due; score: number }
 
 export function Session({ list, onClose }: { list: Due[]; onClose: () => void }) {
+  useAwake()
   const fail = useApp((s) => s.fail)
   const [queue, setQueue] = useState(list)
   const [at, setAt] = useState(0)
@@ -116,34 +118,19 @@ function CardView({ due, at, of, again, onAnswer, onNext, onDrop, onClose }: Car
   const done = phase === 'result' && mine && !mine.result.problem ? mine : null
   useEffect(() => { if (done) onAnswer(due, done.result.total) }, [done, due, onAnswer])
 
-  const keys = useRef<(e: KeyboardEvent) => void>(() => {})
-  keys.current = (e) => {
-    if (isTyping(e.target) || dialogOpen() || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
-    const el = e.target as HTMLElement
-    if ((e.key === ' ' || e.key === 'Enter') && el.matches?.('button, summary') && el.matches(':focus-visible')) return
-    const act: Record<string, () => void> = {
-      Escape: () => (['idle', 'result'].includes(c.s.phase) && !c.s.hearing ? onClose() : c.cancel()),
-      r: () => range && c.main(), ' ': () => range && c.main(),
-      a: () => void c.hear('original'), s: () => void c.hear('yours'), c: () => void c.hear('corrected'), d: () => void c.hear('both'),
-      n: onNext, Enter: () => done && onNext(),
-    }
-    const f = act[e.key.length === 1 ? e.key.toLowerCase() : e.key]
-    if (!f) return
-    e.preventDefault()
-    f()
-  }
-  useEffect(() => {
-    const on = (e: KeyboardEvent) => keys.current(e)
-    addEventListener('keydown', on)
-    return () => removeEventListener('keydown', on)
-  }, [])
+  const say = () => { if (range) c.main() }
+  useShortcuts('review', {
+    stop: () => (['idle', 'result'].includes(c.s.phase) && !c.s.hearing ? onClose() : c.cancel()),
+    main: say, play: say, next: onNext, goOn: () => (done ? onNext() : false),
+    original: () => void c.hear('original'), yours: () => void c.hear('yours'), corrected: () => void c.hear('corrected'), both: () => void c.hear('both'),
+  })
 
   const busy = phase === 'scoring' || (phase === 'ready' && !countIn)
   const label = phase === 'recording' ? 'Stop' : phase === 'listen' ? 'Skip to my turn' : phase === 'ready' ? (countIn ? 'Start now' : 'Get ready') : phase === 'scoring' ? 'Grading' : mine ? 'Try again' : 'Say it'
   return (
     <main className="review-session">
       <header className="round-head">
-        <IconButton label="Back to the review" keys="Esc" onClick={onClose}><ArrowLeft size={20} /></IconButton>
+        <IconButton label="Back to the review" shortcut="stop" onClick={onClose}><ArrowLeft size={20} /></IconButton>
         <h1>Word {at + 1} of {of}</h1>
         <Button variant="plain" onClick={() => go({ name: 'studio', mediaId: word.take.mediaId, at: word.take.cueStart })}>Open the line</Button>
         <Button variant="plain" tip="This word will not come back" onClick={() => onDrop(due)}>Leave this word out</Button>
@@ -162,11 +149,11 @@ function CardView({ due, at, of, again, onAnswer, onNext, onDrop, onClose }: Car
         {phase === 'result' && mine && <ResultPanel take={mine} fixed />}
       </section>
       <div className="transport">
-        <div className="transport-side"><Button variant="plain" keys="A" tip="Hear the original" disabled={!range} onClick={() => c.hearWords('original')}>Hear it</Button></div>
+        <div className="transport-side"><Button variant="plain" shortcut="original" tip="Hear the original" disabled={!range} onClick={() => c.hearWords('original')}>Hear it</Button></div>
         <div className="transport-main">
-          <Button variant="voice" className="main-btn" keys="R" tip={label} disabled={busy || !range} onClick={() => c.main()}>{phase === 'recording' ? <Square size={17} fill="currentColor" aria-hidden /> : <Mic size={19} aria-hidden />}{label}</Button>
-          {done ? <Button variant="solid" className="next-btn" keys="N" tip="Next word" onClick={onNext}>{at + 1 < of ? 'Next word' : 'Finish'}</Button>
-            : phase === 'idle' && <Button variant="plain" keys="N" tip="It stays for another time" onClick={onNext}>Skip</Button>}
+          <Button variant="voice" className="main-btn" shortcut="main" tip={label} disabled={busy || !range} onClick={() => c.main()}>{phase === 'recording' ? <Square size={17} fill="currentColor" aria-hidden /> : <Mic size={19} aria-hidden />}{label}</Button>
+          {done ? <Button variant="solid" className="next-btn" shortcut="next" tip="Next word" onClick={onNext}>{at + 1 < of ? 'Next word' : 'Finish'}</Button>
+            : phase === 'idle' && <Button variant="plain" shortcut="next" tip="It stays for another time" onClick={onNext}>Skip</Button>}
         </div>
         <div className="transport-side transport-right"><Volume /><MicControl /></div>
       </div>
@@ -175,6 +162,7 @@ function CardView({ due, at, of, again, onAnswer, onNext, onDrop, onClose }: Car
 }
 
 function End({ answers, log, onClose }: { answers: Answer[]; log: ReviewEntry[]; onClose: () => void }) {
+  useShortcuts('review', { stop: onClose })
   const [before, setBefore] = useState<ReviewEntry[]>([])
   useEffect(() => { window.yokuyo.review.log().then((l) => setBefore([...l]), () => {}) }, [log])
   const known = standings(before)

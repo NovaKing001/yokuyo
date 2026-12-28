@@ -8,21 +8,24 @@ import { isKana, romajiToKana, splitMorae, toHira } from './kana'
 const RARE = 20
 const COMMON = 10
 
-interface Row extends DictWord { /** hiragana, for comparing */ hira: string; order: number }
+/** There are 124,000 of these, so nothing is kept that can be worked out: `plain` adds the morae. */
+interface Row extends Omit<DictWord, 'morae'> { /** hiragana, for comparing */ hira: string; order: number; /** how many morae */ long: number }
+/** Nearly always one, and then without an array around it. */
+type Rows = Row | Row[]
 
 const isLatin = (s: string) => /^[\p{Script=Latin}\p{M}\s'’.,()-]+$/u.test(s)
 /** The four patterns, as src/renderer/src/lib/patterns.ts names them. */
-const fits = (w: DictWord, pattern: WordQuery['pattern']) => {
+const fits = (w: Row, pattern: WordQuery['pattern']) => {
   const [a] = w.accents
-  return !pattern || (pattern === 'heiban' ? a === 0 : pattern === 'atamadaka' ? a === 1 : pattern === 'odaka' ? a > 1 && a === w.morae.length : a > 1 && a < w.morae.length)
+  return !pattern || (pattern === 'heiban' ? a === 0 : pattern === 'atamadaka' ? a === 1 : pattern === 'odaka' ? a > 1 && a === w.long : a > 1 && a < w.long)
 }
 /** Always the same order, but not the one of the file, so that browsing doesn't show 愛, 愛する, 愛情. */
 const mixed = (s: string) => { let h = 7; for (const c of s) h = (h * 31 + c.codePointAt(0)!) % 1_000_003; return (h * 7919) % 1_000_003 }
 
 export class WordIndex {
   private readonly rows: Row[] = []
-  private readonly byKana = new Map<string, Row[]>()
-  private readonly byWord = new Map<string, Row[]>()
+  private readonly byKana = new Map<string, Rows>()
+  private readonly byWord = new Map<string, Rows>()
 
   /** accents: the lines of accents.txt; meanings: those of meanings.txt. See scripts/build-*.mjs */
   constructor(accents: string, meanings: string) {
@@ -37,7 +40,7 @@ export class WordIndex {
       const [word, k, pos] = line.split('\t')
       if (!pos) continue
       const kana = k || word, hira = toHira(kana), known = about.get(`${word}\t${hira}`)
-      if (this.byWord.get(word)?.some((r) => r.hira === hira)) continue
+      if (this.get(this.byWord, word)?.some((r) => r.hira === hira)) continue
       let list = pos.split(',').map(Number)
       // The marks above the lines use a few accents that were set by hand, and both must say the same.
       const hand = accentByHand(word)
@@ -50,14 +53,15 @@ export class WordIndex {
         this.put(this.byWord, word, twin)
         continue
       }
-      const row: Row = { word, kana, morae: splitMorae(kana), accents: list, hira, order: known?.rank ?? RARE + 1, ...(known ? { meaning: known.meaning, kind: known.kind, ...(known.rank < RARE ? { common: true } : {}) } : {}) }
+      const row: Row = { word, kana, long: splitMorae(kana).length, accents: list, hira, order: known?.rank ?? RARE + 1, ...(known ? { meaning: known.meaning, kind: known.kind, ...(known.rank < RARE ? { common: true } : {}) } : {}) }
       same.set(key, row)
       this.rows.push(row)
       this.put(this.byWord, word, row)
       this.put(this.byKana, hira, row)
     }
   }
-  private put(map: Map<string, Row[]>, key: string, row: Row) { const l = map.get(key); if (l) l.push(row); else map.set(key, [row]) }
+  private put(map: Map<string, Rows>, key: string, row: Row) { const l = map.get(key); if (Array.isArray(l)) l.push(row); else map.set(key, l ? [l, row] : row) }
+  private get(map: Map<string, Rows>, key: string): Row[] | undefined { const l = map.get(key); return !l || Array.isArray(l) ? l : [l] }
 
   search({ text, pattern, limit = 60 }: WordQuery): DictWord[] {
     const q = text.normalize('NFKC').trim().toLowerCase()
@@ -86,10 +90,17 @@ export class WordIndex {
         return Math.min(...how) === 99 ? -1 : Math.min(...how)
       })
     }
-    return found.sort((a, b) => a.how - b.how || a.r.order - b.r.order || a.r.morae.length - b.r.morae.length || (a.r.hira < b.r.hira ? -1 : a.r.hira > b.r.hira ? 1 : 0)).slice(0, limit).map(({ r }) => plain(r))
+    return found.sort((a, b) => a.how - b.how || a.r.order - b.r.order || a.r.long - b.r.long || (a.r.hira < b.r.hira ? -1 : a.r.hira > b.r.hira ? 1 : 0)).slice(0, limit).map(({ r }) => plain(r))
   }
   private kanaMatch(r: Row, kana: string): number { return r.hira === kana ? 0 : r.hira.startsWith(kana) ? 4 : -1 }
 
+  /** Only a word that is written just like this; the reading decides between several. */
+  exact(word: string, reading: string): WordEntry | null {
+    const written = this.get(this.byWord, word)
+    if (!written) return null
+    const kana = toHira(reading)
+    return this.entry({ surface: word, ...(written.some((r) => r.hira === kana) ? { reading } : {}) })
+  }
   /** The entry of a word in a sentence; `lemma` is its dictionary form when it is inflected. */
   entry({ surface, lemma, reading, pos }: { surface: string; lemma?: string; reading?: string; pos?: string }): WordEntry | null {
     const word = lemma ?? surface
@@ -97,21 +108,21 @@ export class WordIndex {
     const inflects = inflecting(pos)
     const shared = (r: Row) => { let n = 0; while (n < kana.length && r.hira[n] === kana[n]) n++; return n }
     const best = (list: Row[]) => [...list].sort((a, b) => (kana ? shared(b) - shared(a) || a.hira.length - b.hira.length : 0) || a.order - b.order)[0]
-    const written = this.byWord.get(word)
+    const written = this.get(this.byWord, word)
     // 行く is both いく and ゆく: the reading decides. Without one it is the commonest.
     let row = written && best(kana && !inflects ? written.filter((r) => r.hira === kana) : written)
     let sure = true
     if (!row) {
       // Written in kana here, but with kanji in the dictionary: きれい is 綺麗.
-      const all = (this.byKana.get(isKana(word) ? toHira(word) : inflects ? '' : kana) ?? []).filter((r) => !pos || !r.kind || (inflects ? r.kind === (pos === '動詞' ? 'v' : 'a') : r.kind !== 'v' && r.kind !== 'a'))
+      const all = (this.get(this.byKana, isKana(word) ? toHira(word) : inflects ? '' : kana) ?? []).filter((r) => !pos || !r.kind || (inflects ? r.kind === (pos === '動詞' ? 'v' : 'a') : r.kind !== 'v' && r.kind !== 'a'))
       const hand = accentByHand(word)
       const right = hand === undefined ? all : all.filter((r) => r.accents[0] === hand)
       row = [...(right.length ? right : all)].sort((a, b) => a.order - b.order)[0]
       sure = (hand !== undefined && right.length > 0) || new Set(all.filter((r) => r.common).map((r) => r.accents[0])).size <= 1
     }
     if (!row) return null
-    const others = (this.byKana.get(row.hira) ?? []).filter((r) => r !== row).sort((a, b) => a.order - b.order)
+    const others = (this.get(this.byKana, row.hira) ?? []).filter((r) => r !== row).sort((a, b) => a.order - b.order)
     return { word: plain(row), others: others.slice(0, 12).map(plain), sure }
   }
 }
-const plain = ({ hira: _, order: __, ...w }: Row): DictWord => w
+const plain = ({ hira: _, order: __, long: ___, ...w }: Row): DictWord => ({ ...w, morae: splitMorae(w.kana) })

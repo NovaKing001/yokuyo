@@ -1,0 +1,70 @@
+import { useMemo, useState } from 'react'
+import type { Cue, LineText, TextToken, WordRange } from '@shared/types'
+import { WordDialog } from '@/dictionary/WordDialog'
+import { partMorae } from '@/lib/kana'
+import { moraPatterns, wordPatterns } from '@/lib/patterns'
+import { useApp } from '@/store/app'
+import { useKnown } from '@/known/marks'
+import { wordGroups } from '@/studio/Lyric'
+import { useWatch, useWatcher } from './context'
+
+/** The line breaks of the subtitles, which the analysis turns into spaces of the same length. */
+function rowBreaks(cue: Cue, text: LineText): Set<number> {
+  const out = new Set<number>()
+  if (cue.text.replace(/\s*\n\s*/g, ' ').length !== text.text.length || !cue.text.includes('\n')) return out
+  const breaks = [...cue.text.replace(/\s*\n\s*/g, '\n')].flatMap((c, i) => (c === '\n' ? [i] : []))
+  let at = 0
+  text.tokens.forEach((t, i) => { if (breaks.includes(at)) out.add(i); at += t.surface.length })
+  return out
+}
+
+function Words({ cue, text, onWord }: { cue: Cue; text: LineText; onWord?: (i: number) => void }) {
+  const { showFurigana, showAccent } = useApp((s) => s.settings)
+  const colors = useMemo(() => (showAccent ? moraPatterns(text, wordPatterns(text)) : []), [showAccent, text])
+  const known = useKnown(text)
+  const breaks = useMemo(() => rowBreaks(cue, text), [cue, text])
+  const piece = (t: TextToken) => (
+    <>
+      {partMorae(t).map(({ part, from, count }, i) => {
+        const base = showAccent && colors.slice(from, from + count).some(Boolean)
+          ? <span className="watch-part">{part.text}<span className="accent" aria-hidden="true">{text.morae.slice(from, from + count).map((m, k) => <i key={k} className={`${m.high ? 'hi' : ''} ${m.dropAfter ? 'drop' : ''} ${colors[from + k] ? `pat-${colors[from + k]}` : ''}`} />)}</span></span>
+          : part.text
+        return showFurigana && part.ruby ? <ruby key={i}>{base}<rt>{part.ruby}</rt></ruby> : <span key={i}>{base}</span>
+      })}
+    </>
+  )
+  return wordGroups(text.tokens).map((group, g) => {
+    const first = text.tokens.indexOf(group[0])
+    if (breaks.has(first)) return <br key={g} />
+    return (
+      <span key={g} className="watch-group">
+        {group.map((t, k) => (!t.moraCount ? <span key={k}>{t.surface}</span>
+          : onWord ? <button key={k} type="button" data-known={known[first + k]} onClick={(e) => { e.stopPropagation(); onWord(first + k) }}>{piece(t)}</button> : <span key={k} data-known={known[first + k]}>{piece(t)}</span>))}
+      </span>
+    )
+  })
+}
+
+/** The line that is said now, over the video. */
+export function Subtitle({ off, both }: { off: boolean; both: boolean }) {
+  const c = useWatcher()
+  const cue = useWatch((s) => (s.shown ? s.cues[s.index] : undefined))
+  const text = useWatch((s) => s.text)
+  useWatch((s) => s.translations)
+  const { popupDictionary, watchBlur, watchSize } = useApp((s) => s.settings)
+  const [looking, setLooking] = useState<{ cue: Cue; text: LineText; pick: WordRange } | null>(null)
+  const translation = cue && both ? c.translationFor(cue) : ''
+  // Without the pop-up, a word opens the whole entry.
+  const onWord = popupDictionary || !cue || !text ? undefined : (i: number) => { c.hold(); setLooking({ cue, text, pick: { from: i, to: i } }) }
+  return (
+    <div className="watch-subs" style={{ '--subs': Math.min(2, Math.max(0.6, watchSize)) } as React.CSSProperties}>
+      {cue?.text.trim() && !off && (
+        <p className="watch-line" lang="ja" data-scan="hover" data-scan-cue={cue.id}>
+          {text ? <Words cue={cue} text={text} onWord={onWord} /> : cue.text.split('\n').flatMap((row, i) => (i ? [<br key={`b${i}`} />, row] : [row]))}
+        </p>
+      )}
+      {translation && <p key={cue!.id} className={`watch-translation ${watchBlur ? 'is-blurred' : ''}`} tabIndex={watchBlur ? 0 : undefined}>{translation}</p>}
+      {looking && <WordDialog mediaId={c.mediaId} {...looking} onClose={() => { setLooking(null); c.release() }} />}
+    </div>
+  )
+}

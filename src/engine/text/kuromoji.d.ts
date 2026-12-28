@@ -8,6 +8,7 @@ declare module 'kuromoji/src/Tokenizer.js' {
 }
 declare module 'kuromoji/src/dict/DynamicDictionaries.js' {
   export default class DynamicDictionaries {
+    token_info_dictionary: { target_map: Record<number, ArrayLike<number> | undefined> }
     loadTrie(base: Int32Array, check: Int32Array): this
     loadTokenInfoDictionaries(info: Uint8Array, pos: Uint8Array, map: Uint8Array): this
     loadConnectionCosts(cc: Int16Array): this

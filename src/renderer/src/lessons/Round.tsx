@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Check, Volume2, X } from 'lucide-react'
 import { PatternName } from '@/components/PatternName'
 import { Button, IconButton } from '@/components/ui'
-import { dialogOpen } from '@/lib/hooks'
+import type { ShortcutId } from '@shared/shortcuts'
+import { keyName, useShortcutKeys, useShortcuts } from '@/lib/shortcuts'
 import { LESSON_TEXT, SOURCE_TEXT, accentPattern, clipPattern, extraKana, patternName, type Choice, type Clip, type Lesson, type LessonBook, type Question } from '@/lib/lessons'
 import { useApp } from '@/store/app'
 import { Measured, Pattern } from './Pattern'
@@ -59,28 +60,25 @@ export function Round({ lesson, questions, book, onAnswer, onAgain, onClose }: P
   }
   const go = () => { hush(); setAt(at + 1) }
 
-  const keys = useRef<(e: KeyboardEvent) => void>(() => {})
-  keys.current = (e) => {
-    if (dialogOpen() || e.ctrlKey || e.metaKey || e.altKey) return
-    if (e.key === 'Escape') onClose()
-    else if (q && /^[1-9]$/.test(e.key)) {
-      if (!answered) choose(+e.key - 1)
-      else { const c = q.choices[+e.key - 1]; const clip = c && (+e.key - 1 === q.answer ? q.clip : other(c)); if (clip) hear(clip) }
-    } else if (q && (e.key === ' ' || e.key.toLowerCase() === 'r')) hear(q.clip)
-    else if (q && answered && e.key === 'Enter') go()
-    else return
-    e.preventDefault()
+  const answer = (i: number) => () => {
+    const c = q?.choices[i]
+    if (!c) return
+    if (!answered) return choose(i)
+    const clip = i === q.answer ? q.clip : other(c)
+    if (clip) hear(clip)
   }
-  useEffect(() => {
-    const on = (e: KeyboardEvent) => keys.current(e)
-    addEventListener('keydown', on)
-    return () => removeEventListener('keydown', on)
-  }, [])
+  const again = () => (q ? hear(q.clip) : false)
+  useShortcuts('listen', {
+    stop: onClose, play: again, main: again, goOn: () => (q && answered ? go() : false),
+    answer1: answer(0), answer2: answer(1), answer3: answer(2), answer4: answer(3),
+  }, { overButtons: true })
+  const keysNow = useShortcutKeys()
+  const answerKey = (i: number) => keysNow[`answer${i + 1}` as ShortcutId]?.[0]
 
   const title = LESSON_TEXT[lesson.id]?.title ?? lesson.id
   const head = (
     <header className="round-head">
-      <IconButton label="Back to the lessons" keys="Esc" onClick={onClose}><ArrowLeft size={20} /></IconButton>
+      <IconButton label="Back to the lessons" shortcut="stop" onClick={onClose}><ArrowLeft size={20} /></IconButton>
       <h1>{title}</h1>
       <ol className="round-dots" aria-label={`Question ${Math.min(at + 1, questions.length)} of ${questions.length}`}>
         {questions.map((x, i) => <li key={i} className={picks[i] === undefined ? (i === at ? 'is-now' : '') : picks[i] === x.answer ? 'is-right' : 'is-wrong'} />)}
@@ -127,7 +125,7 @@ export function Round({ lesson, questions, book, onAnswer, onAgain, onClose }: P
     <main className="page round">
       {head}
       <section className="round-ask">
-        <button type="button" className={`big-play ${playing === q.clip.id ? 'is-on' : ''}`} aria-label="Play it again" data-tip="Play it again" data-keys="Space" onClick={() => hear(q.clip)}><Volume2 size={40} /></button>
+        <button type="button" className={`big-play ${playing === q.clip.id ? 'is-on' : ''}`} aria-label="Play it again" data-tip="Play it again" data-shortcut="play" onClick={() => hear(q.clip)}><Volume2 size={40} /></button>
         <p className="round-prompt" role="status">
           {!answered ? (words ? 'Which word did you hear?' : 'Which melody did you hear?')
             : sound ? <>{right ? <Check size={22} aria-hidden /> : <X size={22} aria-hidden />}{right ? 'Yes: ' : 'It was “'}{sound.name!.toLowerCase()}{!right && '”'}</>
@@ -141,7 +139,7 @@ export function Round({ lesson, questions, book, onAnswer, onAgain, onClose }: P
             return (
               <button key={i} type="button" className={`choice ${state}`} disabled={answered && !compare} onClick={() => (answered ? hear(compare!) : choose(i))}
                 aria-label={`${c.word ? `${c.word}, ${c.meaning}. ` : ''}${c.name ?? patternName(c.accent, q.clip.kana, q.clip.particle)}`}>
-                <kbd>{i + 1}</kbd>
+                {answerKey(i) && <kbd>{keyName(answerKey(i)!)}</kbd>}
                 {c.word && <span className="choice-word"><strong lang="ja">{c.word}{q.clip.particle && 'が'}</strong><span>{c.meaning}</span></span>}
                 {c.kana ? <span className="choice-kana" lang="ja">{c.kana.map((k, j) => <span key={j} className={c === q.choices[1] && j === extraKana(q.choices[0].kana!, c.kana!) ? 'is-extra' : ''}>{k}</span>)}</span>
                   : <Pattern kana={q.clip.kana} accent={c.accent} id={accentPattern(c.accent, q.clip.kana, q.clip.particle)} />}
@@ -161,7 +159,7 @@ export function Round({ lesson, questions, book, onAnswer, onAgain, onClose }: P
               <span>{q.clip.meaning}</span>
               {!sound && <PatternName id={clipPattern(q.clip)} />}
               <small className="quiet">{SOURCE_TEXT[q.clip.source]}</small>
-              <button ref={next} type="button" className="btn btn-solid" onClick={go}>{at + 1 < questions.length ? 'Next' : 'See how it went'}<kbd aria-hidden>Enter</kbd></button>
+              <button ref={next} type="button" className="btn btn-solid" onClick={go}>{at + 1 < questions.length ? 'Next' : 'See how it went'}{keysNow.goOn[0] && <kbd aria-hidden>{keyName(keysNow.goOn[0])}</kbd>}</button>
             </div>
           </>
         )}

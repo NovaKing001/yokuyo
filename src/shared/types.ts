@@ -8,6 +8,7 @@
 
 import type { OnsetTarget, OnsetVerdict } from '../engine/core/onset'
 import type { ThemeChoice } from './themes'
+import type { CustomShortcuts } from './shortcuts'
 
 // ───────────── Library ─────────────
 export type MediaKind = 'video' | 'audio'
@@ -17,8 +18,13 @@ export type MediaSource =
   | { type: 'sample' }
   /** said by the synthetic voice; accents: where the pitch falls in each accent phrase of each sentence */
   | { type: 'voice'; text: string; style: number; accents: number[][] }
+  /** lines recorded by asbplayer in the browser, one after the other; key: which video they are from */
+  | { type: 'asbplayer'; key: string }
+  /** on the learner's own server. hls: the server has to convert it while it plays. audio: the Japanese sound, as a stream of
+   *  the file and as the how-manieth sound of it */
+  | { type: 'jellyfin'; serverId: string; itemId: string; sourceId: string; streaming: 'direct' | 'hls'; audio?: { index: number; nth: number } }
 
-export type SubtitleOrigin = 'youtube' | 'youtube-auto' | 'local' | 'whisper' | 'generated' | 'sample' | 'voice'
+export type SubtitleOrigin = 'youtube' | 'youtube-auto' | 'local' | 'whisper' | 'generated' | 'sample' | 'voice' | 'asbplayer' | 'jellyfin'
 export interface SubtitleTrack {
   id: string
   label: string
@@ -70,6 +76,8 @@ export interface MediaItem {
   takeCount: number
   /** the local original can't be found (moved, deleted or its drive isn't mounted) */
   missing?: boolean
+  /** can be watched, but its sound has to be fetched before it can be practiced */
+  watchOnly?: boolean
 }
 export type MediaPatch = Partial<Pick<MediaItem,
   'title' | 'lastOpenedAt' | 'lastPositionSec' | 'activeSubtitleId' | 'translationSubtitleId'>>
@@ -113,7 +121,8 @@ export interface DownloadRequest {
 export type JobStage = 'queued' | 'installing-tools' | 'downloading' | 'preparing' | 'listening' | 'done' | 'error' | 'cancelled'
 export interface Job {
   id: string
-  kind: 'download' | 'import' | 'transcribe'
+  /** jellyfin: fetches the sound of something on the server, for practicing */
+  kind: 'download' | 'import' | 'transcribe' | 'jellyfin'
   title: string
   stage: JobStage
   /** 0..1 within the stage, undefined = indeterminate */
@@ -173,6 +182,29 @@ export interface VoicePhrase { morae: string[]; accent: number; pause?: boolean 
 export interface VoiceWord { word: string; kana: string; accent: number; particle: boolean }
 export interface VoiceSentence { text: string; phrases: VoicePhrase[] }
 
+// ───────────── asbplayer ─────────────
+export interface AsbStatus {
+  on: boolean
+  /** a browser with asbplayer in it is connected */
+  connected: boolean
+  /** what asbplayer has to be given as its WebSocket server */
+  address: string
+  /** why nothing can connect */
+  error?: string
+  /** this asbplayer lacks something that is needed */
+  old?: boolean
+  /** it can say where the video is */
+  follows?: boolean
+}
+export interface AsbVideo { id: string; title: string; /** in the tab that is in front */ active: boolean; subtitles: boolean }
+/** Seconds on the clock of the video in the browser. taken: it is in the library already */
+export interface AsbLine { key: string; text: string; start: number; end: number; translation?: string; taken?: boolean }
+export interface AsbPosition { sec: number; paused: boolean; /** changes when the subtitles do */ revision: number }
+/** A line that was mined in asbplayer, sound included. */
+export interface AsbMined { id: string; text: string; site?: string; taken?: boolean }
+/** Where a line is in the library. */
+export interface AsbTaken { mediaId: string; at: number }
+
 // ───────────── Lessons ─────────────
 /** One answer in a listening lesson. */
 export interface LessonAnswer { lesson: string; clip: string; right: boolean; at: number }
@@ -214,8 +246,101 @@ export interface AnkiSettings {
   /** note field name -> what to put in it */
   fieldMap: Record<string, AnkiFieldSource>
   tags: string[]
+  /** also make cards for single words, from the pop-up dictionary and while watching */
+  wordCards: boolean
+  /** AnkiConnect's own password; empty when it has none */
+  apiKey: string
+  /** what to do when the first field is on another card already */
+  duplicates: AnkiDuplicates
+  /** cards made while Anki is closed wait for it */
+  waitForAnki: boolean
+  /** shows each new card before it goes to Anki */
+  checkFirst: boolean
+  /** sound kept before and after the line, in ms */
+  padBefore: number
+  padAfter: number
 }
-export type AnkiFieldSource = 'none' | 'sentence' | 'sentenceFurigana' | 'sentenceAudio' | 'picture' | 'translation' | 'source'
+/** stop: say so and add nothing; update: put the line on the card that is there; allow: add a second card */
+export type AnkiDuplicates = 'stop' | 'update' | 'allow'
+/** What a card for a word can hold besides what a card for a line does. */
+export type AnkiWordSource = 'word' | 'wordReading' | 'wordFurigana' | 'wordMeaning' | 'allMeanings' | 'accent' | 'accentPattern'
+export type AnkiFieldSource = 'none' | 'sentence' | 'sentenceFurigana' | 'sentenceAudio' | 'picture' | 'translation' | 'source' | AnkiWordSource
+export interface AnkiWord {
+  word: string
+  kana: string
+  /** in Anki's way of writing it: 天気[てんき] */
+  furigana?: string
+  accents: number[]
+  /** names of the patterns, heiban and so on */
+  patterns?: string[]
+  /** the English one that comes with the app */
+  meaning?: string
+  /** every spelling, for the added dictionaries */
+  spellings: string[]
+  /** where it stands in the sentence, in characters */
+  at?: [from: number, to: number]
+}
+export interface AnkiRequest {
+  /** update: fills the note in `noteId` */
+  mode: 'new' | 'update-last' | 'update'
+  noteId?: number
+  mediaId: string
+  start: number
+  end: number
+  sentence: string
+  sentenceFurigana?: string
+  translation?: string
+  /** makes it a card for this word */
+  word?: AnkiWord
+  /** the moment for the picture; without it the middle of the line */
+  shotAt?: number
+  /** in place of the setting */
+  duplicates?: AnkiDuplicates
+}
+export interface AnkiResult {
+  /** 0 while the card is waiting for Anki */
+  noteId: number
+  status: 'added' | 'updated' | 'duplicate' | 'waiting'
+  /** the first field of the note, as plain text */
+  title?: string
+  /** for anki.undo, until Yokuyo is closed */
+  undo?: string
+  /** why it is waiting */
+  reason?: string
+}
+/** A card that was made while Anki was closed. */
+export interface AnkiWaiting {
+  id: string
+  title: string
+  sentence: string
+  at: number
+  /** why Anki refused it; it is not tried again by itself then */
+  problem?: string
+  duplicate?: boolean
+}
+
+// ───────────── Known words ─────────────
+/** As asbplayer counts: 1 unknown, 2 learning, 3 graduated, 4 young, 5 mature; -1 ignored. A word without a level is new. */
+export type KnownLevel = -1 | 1 | 2 | 3 | 4 | 5
+/** Words with their level, by where the level comes from. What was marked in Yokuyo counts first, then asbplayer, then Anki. */
+export interface KnownWords {
+  own: Record<string, KnownLevel>
+  /** as they stood in a text */
+  asb: Record<string, KnownLevel>
+  /** in their dictionary form */
+  asbBase: Record<string, KnownLevel>
+  anki: Record<string, KnownLevel>
+}
+export interface KnownStatus {
+  own: number
+  asb: { words: number; at: number } | null
+  anki: { words: number; at: number; error?: string; /** the fields that words are read from: note type, then field */ fields: [string, string][] } | null
+  busy: boolean
+}
+/** While watching: straight through, stopping after each line, or jumping over the parts where nobody speaks */
+export type WatchPlay = 'through' | 'pause' | 'skip'
+/** hover: over subtitles and definitions by pointing, elsewhere with Shift; shift: only with Shift; click: only by clicking */
+export type PopupTrigger = 'hover' | 'shift' | 'click'
 export interface Settings {
   theme: ThemeChoice
   micDeviceId?: string
@@ -257,6 +382,14 @@ export interface Settings {
   loopWeak: boolean
   /** loop mode: record the line before the first and after the last round, and compare the two */
   loopCheck: boolean
+  /** loop mode: after every two rounds, one without the curves and the marks on the kana */
+  loopHide: boolean
+  /** lines that were looped come up on the Review page over the next days, to be said without sound or graph */
+  loopNextDay: boolean
+  /** the loop playlist: whether it is shown at all, how often each line comes round, and whether it starts over */
+  playlist: boolean
+  playlistRounds: number
+  playlistRepeat: boolean
   repeatOriginal: number
   /** shadow mode: count down between the original and the recording */
   countdown: boolean
@@ -286,11 +419,15 @@ export interface Settings {
   ffmpegPath?: string
   /** e.g. 'firefox', lets yt-dlp use that browser's YouTube cookies; user opt-in */
   cookiesFromBrowser?: string
+  /** a button at words that tries their accent alone, with が and in sentences */
+  wordSentences: boolean
   whisperModel: WhisperModelId
   /** cut the lines Whisper writes into natural phrases */
   whisperPhrases: boolean
   /** let Whisper use the graphics card when there is one */
   whisperGpu: boolean
+  /** the keys of the shortcuts that were changed; all others have their defaults */
+  shortcuts: CustomShortcuts
   /** a whisper-cli of the user's own */
   whisperPath?: string
   /** let Whisper say what it heard in each take; never changes the grade */
@@ -298,8 +435,39 @@ export interface Settings {
   /** which synthetic voice says typed sentences */
   voiceStyle: number
   dailyGoalLines: number
+  /** let asbplayer in the browser connect, on this port */
+  asbplayer: boolean
+  asbplayerPort: number
   onboarded: boolean
+  /** lets go of the dictionary and the pitch model when nothing has needed them for a while */
+  freeMemory: boolean
+  /** the parts of the app that are switched off, see shared/parts.ts. Some have a setting of their own instead */
+  partsOff: string[]
+  /** the Watch page and its buttons */
+  watchMode: boolean
+  watchPlay: WatchPlay
+  /** the translation is out of focus until the pointer is on it */
+  watchBlur: boolean
+  /** size of the subtitles, 1 = normal */
+  watchSize: number
+  /** the list of lines beside the video */
+  watchList: boolean
+  popupDictionary: boolean
+  popupTrigger: PopupTrigger
+  /** the video waits while a word is open */
+  popupPause: boolean
+  jellyfin: boolean
   anki: AnkiSettings
+  /** lines under the words of a subtitle that aren't well known yet */
+  knownWords: boolean
+  /** words that are known well get a line too */
+  knownAll: boolean
+  /** reads from Anki how well words are known */
+  knownFromAnki: boolean
+  /** only cards of this deck; empty means all */
+  knownDeck: string
+  /** note type: the field with the word, '' to leave the note type out; the others are guessed */
+  knownFields: Record<string, string>
 }
 
 // ───────────── Pitch ─────────────
@@ -378,6 +546,19 @@ export interface WordEntry {
   others: DictWord[]
   /** false when the word was only heard as kana, and words with other accents sound the same */
   sure: boolean
+}
+
+/** A word found at a place in a text; the longest that fits comes first. */
+export interface ScanWord {
+  /** the characters it covers, with its endings */
+  from: number
+  to: number
+  /** dictionary form */
+  word: string
+  /** hiragana, '' when it isn't known for the dictionary form */
+  reading: string
+  /** null: the accent dictionary doesn't have it, but an added one might */
+  entry: WordEntry | null
 }
 
 /** A dictionary the learner has added, or (builtIn) the English meanings that come with the app. In the order they are shown. */
@@ -516,6 +697,19 @@ export interface SavedPlace {
   /** the word in it, counted in tokens */
   range: WordRange
 }
+/** A line in the loop playlist, or only some words of it. */
+export interface PlaylistLine {
+  id: string
+  mediaId: string
+  cueId: string
+  /** the whole line */
+  cueText: string
+  cueStart: number
+  cueEnd: number
+  /** the words to loop, counted in tokens of the line */
+  part?: { range: WordRange; text: string }
+  addedAt: number
+}
 /** One answer of the daily review, or a word that was put into it or taken out of it. */
 export interface ReviewEntry {
   /** surface and reading of the word */
@@ -524,6 +718,52 @@ export interface ReviewEntry {
   score?: number
   drop?: true
   add?: SavedPlace
+  at: number
+}
+/** How strictly a take was graded. */
+export interface Grading { strictness: number; song: boolean }
+/** A graded take, with everything that has to be alike before its score can be held against another one. */
+export interface Measure extends Grading {
+  score: number
+  /** what was said, and which stretch of the original it was compared with */
+  text: string
+  start: number
+  end: number
+  rate: number
+}
+/** Something that happened to a line that is looped: rounds of it, a take of it, or that it was taken out. */
+export interface LoopedEntry {
+  /** the line, under a name of its own: cues get new ids when the subtitles are edited */
+  line: string
+  looped?: Pick<PlaylistLine, 'mediaId' | 'cueId' | 'cueText' | 'cueStart' | 'cueEnd' | 'part'>
+  /** said without sound or graph, the first try of the day */
+  cold?: Measure
+  /** said right after the loop, with the graph */
+  graph?: Measure
+  drop?: true
+  at: number
+}
+/** Where a word was said when its accent was tried in several places. */
+export type WordSetting = 'alone' | 'particle' | 'sentence'
+/** unsure: it could not be judged; none: this can't be judged at all, so it was only compared */
+export type WordAnswer = 'right' | 'wrong' | 'unsure' | 'none'
+export interface WordTryResult {
+  where: WordSetting
+  answer: WordAnswer
+  /** wrong: where it fell instead, 0 = it didn't */
+  heard?: number
+  /** wrong at first and right later */
+  later?: true
+  /** the sentence */
+  text?: string
+}
+/** One round through the settings of a word. */
+export interface WordTry {
+  word: string
+  kana: string
+  /** where the word should fall, 0 = never */
+  accent: number
+  results: WordTryResult[]
   at: number
 }
 export interface TakeMeta {
@@ -543,6 +783,8 @@ export interface TakeMeta {
   span?: { yours: number; original: number }
   /** set when the speaker's voice was being emulated; `total` then counts it too */
   voice?: VoiceMatch
+  /** set when the line was said alone, by the usual grading: neither along with the original nor in a speaker's voice; absent in takes from before 1.10 */
+  alone?: Grading
   createdAt: number
   /** set when only some words of the line were practised: the first and last token, counted in the whole line.
    *  cueId stays the line's id; cueText, cueStart, cueEnd and morae describe just those words */
@@ -554,6 +796,32 @@ export interface TakeMeta {
   /** media:// URL when the recording was kept */
   audioUrl?: string
 }
+
+// ───────────── Jellyfin ─────────────
+export interface JellyfinStatus {
+  signedIn: boolean
+  /** its name and address */
+  server?: string
+  url?: string
+  user?: string
+  /** the sign-in is locked away by the desktop's password store; false: only the permissions of the file protect it */
+  locked?: boolean
+}
+export interface JellyfinEntry {
+  id: string
+  title: string
+  about: string
+  kind: 'folder' | 'media'
+  imageUrl?: string
+  /** its picture is wider than high */
+  wide: boolean
+  /** how far it was watched, 0..1 */
+  progress?: number
+  watched?: boolean
+}
+export interface JellyfinHome { libraries: JellyfinEntry[]; resume: JellyfinEntry[]; next: JellyfinEntry[] }
+export interface JellyfinPage { title: string; entries: JellyfinEntry[]; total: number; start: number }
+export interface JellyfinReport { event: 'start' | 'progress' | 'stop'; at: number; paused: boolean }
 
 // ───────────── window.yokuyo ─────────────
 export interface YokuyoApi {
@@ -648,8 +916,23 @@ export interface YokuyoApi {
     say(text: string, style: number, accents?: number[][]): Promise<MediaItem>
     /** just the sound of a word, as WAV file bytes */
     word(word: VoiceWord, style: number): Promise<ArrayBuffer>
+    /** one sentence, without putting it in the library: the sound as WAV file bytes, and where and how it is said in there */
+    sentence(text: string, style: number, accents?: number[][]): Promise<{ wav: ArrayBuffer; cue: Cue }>
     /** a word for the library, so that it can be practised */
     sayWord(word: VoiceWord, style: number): Promise<MediaItem>
+  }
+  asbplayer: {
+    status(): Promise<AsbStatus>
+    videos(): Promise<AsbVideo[]>
+    lines(videoId: string): Promise<AsbLine[]>
+    /** null when this asbplayer can't tell */
+    position(videoId: string): Promise<AsbPosition | null>
+    /** plays the line in the browser, records it and adds it to the library; `again` replaces an earlier recording */
+    take(videoId: string, key: string, again?: boolean): Promise<AsbTaken>
+    /** newest first */
+    mined(): Promise<AsbMined[]>
+    takeMined(id: string): Promise<AsbTaken>
+    onChange(cb: (s: AsbStatus) => void): () => void
   }
   lessons: {
     answers(): Promise<LessonAnswer[]>
@@ -676,15 +959,26 @@ export interface YokuyoApi {
     lookup(words: string[], kana: string): Promise<OwnFound[]>
     /** words that begin with this */
     search(text: string, limit?: number): Promise<OwnWord[]>
+    /** which of these words any added dictionary has */
+    known(words: string[]): Promise<string[]>
     /** the start of each meaning, from the first dictionary that has the word */
     glosses(words: GlossQuery[]): Promise<string[]>
     onChange(cb: (all: Dictionary[]) => void): () => void
     /** without a name when nothing is being added any more */
     onProgress(cb: (p: { name?: string; progress?: number }) => void): () => void
   }
+  /** `save` replaces the whole list */
+  playlist: { list(): Promise<PlaylistLine[]>; save(lines: PlaylistLine[]): Promise<PlaylistLine[]> }
+  /** how words went alone, with が and in sentences; oldest first */
+  wordTries: { list(): Promise<WordTry[]>; save(t: Omit<WordTry, 'at'>): Promise<WordTry> }
   review: {
     log(): Promise<ReviewEntry[]>
     save(entry: Omit<ReviewEntry, 'at'>): Promise<ReviewEntry>
+  }
+  /** the lines that were looped, for saying them again on another day */
+  looped: {
+    log(): Promise<LoopedEntry[]>
+    save(entry: Omit<LoopedEntry, 'at'>): Promise<LoopedEntry>
   }
   anki: {
     ping(): Promise<{ ok: boolean; error?: string }>
@@ -695,7 +989,54 @@ export interface YokuyoApi {
     guessFieldMap(noteType: string): Promise<Record<string, AnkiFieldSource>>
     /** clips the line's audio and a video frame with ffmpeg.
      *  'update-last' fills the most recently added card, for cards just mined with Yomitan */
-    send(req: { mode: 'new' | 'update-last'; mediaId: string; start: number; end: number; sentence: string; sentenceFurigana?: string; translation?: string }): Promise<{ noteId: number }>
+    send(req: AnkiRequest): Promise<AnkiResult>
+    /** the sound and the picture that a card would get, as data: URLs */
+    preview(req: AnkiRequest): Promise<{ audio?: string; picture?: string }>
+    /** takes back what send() did, by the token it gave */
+    undo(token: string): Promise<void>
+    /** makes a deck and a note type for Yokuyo, or finds the ones it made before */
+    setUp(): Promise<{ deck: string; noteType: string; fieldMap: Record<string, AnkiFieldSource> }>
+    /** what in the settings doesn't fit Anki (any more) */
+    check(): Promise<string[]>
+    waiting(): Promise<AnkiWaiting[]>
+    /** tries all of them, or one; `duplicates` in place of the setting */
+    sendWaiting(id?: string, duplicates?: AnkiDuplicates): Promise<void>
+    dropWaiting(id: string): Promise<void>
+    /** `sent`: how many of them have just reached Anki */
+    onChange(cb: (e: { waiting: AnkiWaiting[]; sent: number }) => void): () => void
+    /** shows the card in Anki's own window */
+    show(noteId: number): Promise<void>
+  }
+  /** the learner's own server; the page never learns the token */
+  jellyfin: {
+    status(): Promise<JellyfinStatus>
+    signIn(o: { url: string; user: string; password: string }): Promise<JellyfinStatus>
+    /** a code to confirm where the learner is signed in already */
+    quickStart(url: string): Promise<{ code: string }>
+    /** resolves once it was confirmed; null when stopped */
+    quickWait(): Promise<JellyfinStatus | null>
+    quickStop(): Promise<void>
+    signOut(): Promise<JellyfinStatus>
+    home(): Promise<JellyfinHome>
+    browse(o: { parentId?: string; search?: string; start?: number }): Promise<JellyfinPage>
+    /** puts it into the library, to be watched */
+    open(id: string): Promise<MediaItem>
+    /** fetches its sound, so that it can be practiced */
+    prepare(mediaId: string): Promise<Job>
+    report(mediaId: string, r: JellyfinReport): Promise<void>
+    onChange(cb: (s: JellyfinStatus) => void): () => void
+  }
+  known: {
+    words(): Promise<KnownWords>
+    status(): Promise<KnownStatus>
+    /** null takes the mark away again */
+    mark(word: string, level: KnownLevel | null): Promise<void>
+    /** a file from asbplayer's Export Words; asks for one without a path. null when nothing was chosen */
+    importAsb(path?: string): Promise<{ words: number; fresh: number } | null>
+    forgetAsb(): Promise<void>
+    refreshAnki(): Promise<void>
+    /** `words` only when more than a mark has changed */
+    onChange(cb: (e: { status: KnownStatus; words?: KnownWords; mark?: { word: string; level: KnownLevel | null } }) => void): () => void
   }
   openExternal(url: string): Promise<void>
 }
@@ -764,6 +1105,13 @@ export interface ScoreInput {
 export interface EngineApi {
   /** loads model, dictionary and accents; idempotent */
   init(): Promise<void>
+  /** gives back the memory of the pitch model; it is loaded again when something needs it */
+  lighten(): void
+  /** whether to give back the memory of the dictionary too, when nothing has needed it for about two minutes.
+   *  The next call then takes about two seconds longer */
+  rest(on: boolean): void
+  /** keeps everything loaded until the returned function is called */
+  hold(): () => void
   analyzeMedia(analysisUrl: string, opts: AnalyzeOptions): Promise<PitchTrack>
   analyzeSamples(samples: Float32Array, sampleRate: number): Promise<PitchTrack>
   serializeTrack(t: PitchTrack): unknown
@@ -777,11 +1125,14 @@ export interface EngineApi {
   openMic(deviceId?: string): Promise<MicSession>
   /** plays clicks and listens for them; null when it can't hear them */
   calibrateLatency(deviceId?: string): Promise<number | null>
-  analyzeText(text: string): Promise<LineText>
+  /** aside: something on the side, after which the dictionary needn't stay long */
+  analyzeText(text: string, aside?: boolean): Promise<LineText>
   /** the pitch accent dictionary */
   searchWords(q: WordQuery): Promise<DictWord[]>
   /** the entry of a word as it stands in a text; null when the dictionary doesn't have it */
   wordEntry(w: { surface: string; /** dictionary form */ lemma?: string; reading?: string; pos?: string }): Promise<WordEntry | null>
+  /** the words at one character of a text */
+  scanText(text: string, at: number): Promise<ScanWord[]>
   /** when each mora is spoken, from acoustics plus word timings if present.
    *  Pass `samples` (what loadSamples(url, start, end) returned) when at hand: clearly more exact, above all over music */
   alignMorae(line: LineText, track: PitchTrack, start: number, end: number, words?: CueWord[], samples?: Float32Array): MoraTiming[]
@@ -794,8 +1145,9 @@ export interface EngineApi {
    *  places: moments of the recording and the moments of the line (seconds from its start) that belong to them.
    *  middleHz: put the voice at this height instead of its own */
   correctPitch(take: Recording, original: CurvePoint[], places: [take: number, line: number][], rate: number, middleHz?: number): Promise<Recording | null>
-  /** how the pitch moved in a word that was just said; null when there is no voice in it */
-  measureMelody(take: Recording, kana: string[]): Promise<SpokenMelody | null>
+  /** how the pitch moved in a word that was just said; null when there is no voice in it.
+   *  inside: a whole sentence was said, and the word's first kana is this one of it */
+  measureMelody(take: Recording, kana: string[], inside?: { line: LineText; from: number }): Promise<SpokenMelody | null>
   /** how long the beats of a word are, laid out as each word of a sound pair; null when there is no voice in it */
   measurePair(take: Recording, short: string[], long: string[], kind: PairKind): Promise<PairMeasure | null>
   /** which sound mora `at` of a word began with; `target` is the one it should be. null when there is no voice in it */

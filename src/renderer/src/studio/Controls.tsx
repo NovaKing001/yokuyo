@@ -21,6 +21,17 @@ export function stepRate(d: 1 | -1) {
   void set({ playbackRate: RATES[Math.min(RATES.length - 1, Math.max(0, at + d))] })
 }
 
+export function Speed() {
+  const rate = useApp((s) => s.settings.playbackRate)
+  return (
+    <div className="rate" role="group" aria-label="Speed">
+      <IconButton label="Slower" shortcut="slower" disabled={rate <= RATES[0]} onClick={() => stepRate(-1)}><Minus size={16} /></IconButton>
+      <button type="button" className="rate-now" data-tip="Back to normal speed" onClick={() => useApp.getState().set({ playbackRate: 1 })}>{rate}×</button>
+      <IconButton label="Faster" shortcut="faster" disabled={rate >= RATES[RATES.length - 1]} onClick={() => stepRate(1)}><Plus size={16} /></IconButton>
+    </div>
+  )
+}
+
 export function stepVolume(d: 1 | -1) {
   const { settings: s, set } = useApp.getState()
   // Louder brings a muted original back as it was.
@@ -38,7 +49,7 @@ export function Volume() {
   const Icon = now === 0 ? VolumeX : now < 0.5 ? Volume1 : Volume2
   return (
     <div className="volume" role="group" aria-label="Volume of the original">
-      <IconButton label={now === 0 ? 'Sound of the original is off' : 'Mute the original'} keys="M" onClick={toggleMute}><Icon size={20} /></IconButton>
+      <IconButton label={now === 0 ? 'Sound of the original is off' : 'Mute the original'} shortcut="mute" onClick={toggleMute}><Icon size={20} /></IconButton>
       <div data-tip={`Volume of the original, ${Math.round(now * 100)}%`}><Slider hideLabel label="Volume of the original" min={0} max={1} step={0.05} value={now} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set({ volume: v, muted: false })} /></div>
     </div>
   )
@@ -107,6 +118,8 @@ export function LoopSetting() {
       <Switch label="Start slow" hint="Begins at 70% of your speed and gets a little faster each time you match the line" checked={s.loopRamp} onChange={(v) => set({ loopRamp: v })} />
       <Switch label="Find my weak spots" hint="Afterwards, offers to loop the words you kept missing" checked={s.loopWeak} onChange={(v) => set({ loopWeak: v })} />
       <Switch label="Before and after" hint="Records you once before the loop and once after it, and shows how much it helped. The two takes are graded, but don’t count anywhere else" checked={s.loopCheck} onChange={(v) => set({ loopCheck: v })} />
+      <Switch label="Hide the graph in some rounds" hint="After every two rounds comes one with only the text. You see its melody as soon as it is over" checked={s.loopHide} onChange={(v) => set({ loopHide: v })} />
+      <Switch label="Check me the next day" hint="Lines you looped three times or more wait on the Review page. You say them again there, without the sound or the graph" checked={s.loopNextDay} onChange={(v) => set({ loopNextDay: v })} />
     </>
   )
 }
@@ -117,6 +130,11 @@ function LoopLength() {
       {() => <div className="menu-form"><LoopSetting /></div>}
     </Popover>
   )
+}
+/** Shared by the playlist and the Settings page. */
+export function PlaylistRounds() {
+  const { settings: s, set } = useApp()
+  return <Slider label="Rounds for each line" min={1} max={50} step={1} value={s.playlistRounds} format={(v) => plural(v, 'round')} onChange={(v) => set({ playlistRounds: v })} />
 }
 /** Shared by the Studio menu and the Settings page. */
 export function BackingSetting() {
@@ -153,6 +171,7 @@ export function ViewMenu() {
           <h3>With the line</h3>
           <Switch label="Furigana" checked={s.showFurigana} onChange={(v) => set({ showFurigana: v })} />
           <Switch label="Dictionary accent" hint="A line over the high kana, with a hook where the pitch drops, in the color of its pattern" checked={s.showAccent} onChange={(v) => set({ showAccent: v })} />
+          <Switch label="Known words" hint="A line under the words you don’t know well yet" checked={s.knownWords} onChange={(v) => set({ knownWords: v })} />
           <Switch label="Romaji" checked={s.showRomaji} onChange={(v) => set({ showRomaji: v })} />
           <Switch label="IPA" hint="Phonetic script: how each sound is really said" checked={s.showIpa} onChange={(v) => set({ showIpa: v })} />
           <Switch label="Translation" checked={s.showTranslation} onChange={(v) => set({ showTranslation: v })} />
@@ -249,7 +268,6 @@ export function Transport() {
   const { playing, phase, loop, index, advancing } = { playing: useStudio((s) => s.playing), phase: useStudio((s) => s.phase), loop: useStudio((s) => s.loop), index: useStudio((s) => s.index), advancing: useStudio((s) => s.advancing) }
   const count = useStudio((s) => s.cues.length)
   const mode = useApp((s) => s.settings.mode)
-  const rate = useApp((s) => s.settings.playbackRate)
   const none = useStudio((s) => s.cuesState === 'none')
   const finding = useStudio((s) => s.finding)
   const counting = useStudio((s) => s.phase === 'ready' && s.countIn > 0)
@@ -277,23 +295,19 @@ export function Transport() {
   return (
     <div className="transport">
       <div className="transport-side">
-        <IconButton label="Previous line" keys="←" disabled={index <= 0} onClick={() => c.step(-1)}><ChevronLeft size={22} /></IconButton>
-        <IconButton label={going ? 'Pause' : 'Play'} keys="Space" className="play-btn" onClick={() => c.togglePlay()}>{going ? <Pause size={21} fill="currentColor" strokeWidth={0} /> : <Play size={21} fill="currentColor" strokeWidth={0} />}</IconButton>
-        <IconButton label="Next line" keys="→" disabled={index >= count - 1} onClick={() => c.step(1)}><ChevronRight size={22} /></IconButton>
-        <IconButton label={pick ? 'Loop the picked words' : 'Loop this line'} keys="L" pressed={loop} disabled={!count} onClick={() => c.toggleLoop()}><Repeat size={18} /></IconButton>
-        <div className="rate" role="group" aria-label="Speed">
-          <IconButton label="Slower" keys="[" disabled={rate <= RATES[0]} onClick={() => stepRate(-1)}><Minus size={16} /></IconButton>
-          <button type="button" className="rate-now" data-tip="Back to normal speed" onClick={() => useApp.getState().set({ playbackRate: 1 })}>{rate}×</button>
-          <IconButton label="Faster" keys="]" disabled={rate >= RATES[RATES.length - 1]} onClick={() => stepRate(1)}><Plus size={16} /></IconButton>
-        </div>
+        <IconButton label="Previous line" shortcut="back" disabled={index <= 0} onClick={() => c.step(-1)}><ChevronLeft size={22} /></IconButton>
+        <IconButton label={going ? 'Pause' : 'Play'} shortcut="play" className="play-btn" onClick={() => c.togglePlay()}>{going ? <Pause size={21} fill="currentColor" strokeWidth={0} /> : <Play size={21} fill="currentColor" strokeWidth={0} />}</IconButton>
+        <IconButton label="Next line" shortcut="forward" disabled={index >= count - 1} onClick={() => c.step(1)}><ChevronRight size={22} /></IconButton>
+        <IconButton label={pick ? 'Loop the picked words' : 'Loop this line'} shortcut="loop" pressed={loop} disabled={!count} onClick={() => c.toggleLoop()}><Repeat size={18} /></IconButton>
+        <Speed />
       </div>
       <div className="transport-main">
         {none
           ? <Button variant="solid" className="main-btn" disabled={finding} onClick={() => c.findPhrases()}>{finding ? 'Finding phrases' : 'Find phrases'}</Button>
-          : <Button variant="voice" className="main-btn" keys="R" tip={label} disabled={busy || !count} onClick={() => c.main()}>{icon}{label}</Button>}
+          : <Button variant="voice" className="main-btn" shortcut="main" tip={label} disabled={busy || !count} onClick={() => c.main()}>{icon}{label}</Button>}
         {mode === 'loop' && !none && <LoopLength />}
         {phase === 'result' && mode === 'shadow' && index < count - 1 && (
-          <Button variant="solid" className={`next-btn ${advancing ? 'is-advancing' : ''}`} keys="N" tip={advancing ? 'Starts by itself in a moment' : 'Next line'} onClick={() => c.nextAndPractise()}>Next line</Button>
+          <Button variant="solid" className={`next-btn ${advancing ? 'is-advancing' : ''}`} shortcut="next" tip={advancing ? 'Starts by itself in a moment' : 'Next line'} onClick={() => c.nextAndPractise()}>Next line</Button>
         )}
       </div>
       <div className="transport-side transport-right"><Volume /><MicControl /></div>
@@ -302,8 +316,8 @@ export function Transport() {
 }
 
 export function FocusButton({ on, toggle }: { on: boolean; toggle: () => void }) {
-  return <IconButton label={on ? 'Show video and lines' : 'Only the stage'} keys="F" pressed={on} onClick={toggle}>{on ? <Minimize2 size={18} /> : <Maximize2 size={18} />}</IconButton>
+  return <IconButton label={on ? 'Show video and lines' : 'Only the stage'} shortcut="focus" pressed={on} onClick={toggle}>{on ? <Minimize2 size={18} /> : <Maximize2 size={18} />}</IconButton>
 }
 export function KeysButton({ open }: { open: () => void }) {
-  return <IconButton label="Keyboard shortcuts" keys="?" onClick={open}><Keyboard size={19} /></IconButton>
+  return <IconButton label="Keyboard shortcuts" shortcut="list" onClick={open}><Keyboard size={19} /></IconButton>
 }

@@ -227,6 +227,14 @@ export class Dictionaries {
     return [...out.values()].sort((a, b) => length(a) - length(b)).slice(0, n)
   }
 
+  /** Which of these words any of them explains. */
+  known(words: string[]): string[] {
+    const wanted = spellings((Array.isArray(words) ? words : []).slice(0, 40), 40)
+    if (!wanted.length) return []
+    const rows = this.ask((db) => db.prepare(`SELECT DISTINCT term FROM term WHERE term IN (${wanted.map(() => '?').join(', ')})`).all(...wanted) as { term: string }[])
+    return [...new Set(rows.flatMap(({ found }) => found.map((r) => r.term)))]
+  }
+
   /** The start of the meaning, from the first dictionary in the order that has the word. */
   glosses(list: GlossQuery[]): string[] {
     return (Array.isArray(list) ? list.slice(0, 500) : []).map(({ words, kana, meaning }) => {
@@ -261,4 +269,4 @@ export class Dictionaries {
 
 /** Some dictionaries carry the date of their edition in the title: Jitendex.org [2026-11-23] */
 const nameOf = (title: string): string => title.replace(/\s*[[(（][\d.\-/ ]+[\])）]\s*$/, '')
-const spellings = (words: unknown): string[] => [...new Set((Array.isArray(words) ? words : []).filter((w): w is string => typeof w === 'string' && !!w).slice(0, 20))]
+const spellings = (words: unknown, most = 20): string[] => [...new Set((Array.isArray(words) ? words : []).filter((w): w is string => typeof w === 'string' && !!w).slice(0, most))]

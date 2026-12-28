@@ -1,0 +1,20 @@
+/* A word alone, with が and in sentences */
+.tries-line { max-width: 46rem; text-wrap: balance; font-size: 1.9rem; font-weight: 700; line-height: 1.5; }
+.tries-line mark, .tries-text mark { background: none; color: inherit; text-decoration: underline; text-decoration-color: var(--original); text-decoration-thickness: 3px; text-underline-offset: 0.3em; }
+.tries-from { font-size: var(--size-2); }
+.tries-why { max-width: 40rem; text-align: center; }
+.answer-mark { display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 700; white-space: nowrap; }
+.answer-mark.is-right { color: var(--gold-text); }
+.answer-mark.is-wrong { color: var(--voice-text); }
+.answer-mark:is(.is-unsure, .is-none) { color: var(--muted); }
+.page > .round-head:has(+ .tries-end) { max-width: none; }
+.page > .tries-end { width: 100%; margin-top: 1.5rem; }
+.tries-end h2[role] { margin-top: 0; font-size: var(--size-4); }
+.tries { width: 100%; border-bottom: 1px solid var(--line); }
+.tries li { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) 7.5rem minmax(0, 20rem); align-items: center; gap: 1.25rem; padding: 0.7rem 0.25rem; border-top: 1px solid var(--line); }
+.tries-text { font-size: var(--size-3); font-weight: 700; line-height: 1.6; }
+.tries-about { line-height: 1.45; }
+.page > .tries-missing { display: grid; gap: 0.6rem; margin-top: 2rem; padding: 1.25rem 1.5rem; border-radius: var(--round-m); background: var(--raised); }
+.last-try { display: grid; gap: 0.35rem; }
+.last-try ul { display: flex; flex-wrap: wrap; gap: 0.2rem 1.25rem; }
+.last-try li { display: inline-flex; align-items: center; gap: 0.4rem; font-size: var(--size-2); }

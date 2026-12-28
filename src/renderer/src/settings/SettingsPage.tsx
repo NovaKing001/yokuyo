@@ -1,23 +1,27 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { AnkiFieldSource, Settings } from '@shared/types'
 import { Button, Progress, Segmented, Select, Slider, Switch } from '@/components/ui'
 import { Calibrate } from '@/components/Calibrate'
 import { MicTest } from '@/components/MicTest'
 import { engine } from '@/lib/engine'
-import { message, plural } from '@/lib/format'
+import { plural } from '@/lib/format'
+import { usePart } from '@/lib/parts'
 import { loadCustomCss, saveCustomCss } from '@/lib/theme'
 import { useApp } from '@/store/app'
+import { AnkiSettings, KnownSettings } from './Anki'
 import { DictionarySettings } from './Dictionaries'
+import { PartsSettings } from './Parts'
+import { ShortcutSettings } from './Shortcuts'
 import { ThemePicker } from './Themes'
 import { WhisperSettings } from './Whisper'
+import { JellyfinSettings, PopupSettings, WatchSettings } from './Watching'
 import { VoiceSetup } from '@/say/VoiceSetup'
 import { VOICES, voiceStyle } from '@shared/voices'
 import { HeightSetting } from '@/studio/Emulate'
 import { ByEarSwitch } from '@/studio/ByEar'
-import { BackingSetting, CountdownSetting, GuideVolume, LiveFeedbackSetting, LivePitchSetting, LoopSetting, MetronomeSetting } from '@/studio/Controls'
+import { BackingSetting, CountdownSetting, GuideVolume, LiveFeedbackSetting, LivePitchSetting, LoopSetting, MetronomeSetting, PlaylistRounds } from '@/studio/Controls'
 
-const SECTIONS = [['microphone', 'Microphone'], ['grading', 'Grading'], ['practice', 'Practice'], ['look', 'Look'], ['dictionaries', 'Dictionaries'], ['whisper', 'Whisper'], ['voice', 'Voice'], ['downloads', 'Downloads'], ['anki', 'Anki'], ['css', 'Custom CSS']] as const
+const SECTIONS = [['microphone', 'Microphone'], ['grading', 'Grading'], ['practice', 'Practice'], ['look', 'Look'], ['parts', 'Parts of Yokuyo'], ['shortcuts', 'Shortcuts'], ['watching', 'Watching'], ['popup', 'Pop-up dictionary'], ['known', 'Known words'], ['dictionaries', 'Dictionaries'], ['jellyfin', 'Jellyfin'], ['whisper', 'Whisper'], ['voice', 'Voice'], ['downloads', 'Downloads'], ['anki', 'Anki'], ['memory', 'Memory'], ['css', 'Custom CSS']] as const
 
 export function strictnessText(v: number): string {
   if (v < 0.2) return 'Relaxed. Getting the general melody right is enough. Good for fast speech and brand new lines.'
@@ -51,6 +55,7 @@ function Microphone() {
 
 function Grading() {
   const { settings, set } = useApp()
+  const speakers = usePart('speakers')
   const [v, setV] = useState(settings.strictness)
   useEffect(() => setV(settings.strictness), [settings.strictness])
   return (
@@ -58,13 +63,14 @@ function Grading() {
       <Slider label="How strict" min={0} max={1} step={0.05} value={v} format={(x) => strictnessText(x).split('.')[0]} onChange={setV} onCommit={(x) => set({ strictness: x })} />
       <p className="strictness-text" role="status">{strictnessText(v).split('. ').slice(1).join('. ')} The ribbon on the stage gets wider or narrower to match.</p>
       <Switch label="Song mode" hint="Compares the actual notes, in any octave. Leave it off for speech: then only the melody counts, whatever the height of your voice. Not used while you emulate a voice." checked={settings.songMode} onChange={(x) => set({ songMode: x })} />
-      <Switch label="Emulate the voice" hint="Also compares the height, range and pace of your voice with the speaker’s. People you follow on the Speakers page have a switch of their own." checked={settings.emulate} onChange={(x) => set({ emulate: x })} />
+      <Switch label="Emulate the voice" hint={`Also compares the height, range and pace of your voice with the speaker’s.${speakers ? ' People you follow on the Speakers page have a switch of their own.' : ''}`} checked={settings.emulate} onChange={(x) => set({ emulate: x })} />
       <HeightSetting />
     </Section>
   )
 }
 
 function Practice() {
+  const progress = usePart('progress')
   const { settings: s, set } = useApp()
   return (
     <Section id="practice" title="Practice">
@@ -76,11 +82,14 @@ function Practice() {
       {!s.backing && <GuideVolume />}
       <LivePitchSetting />
       <LoopSetting />
+      <Switch label="Loop playlist" hint="Collects lines and loops them one after the other. Has a page of its own, “Loops”" checked={s.playlist} onChange={(v) => set({ playlist: v })} />
+      {s.playlist && <PlaylistRounds />}
+      <Switch label="Try a word in sentences" hint="Adds a button in the dictionary and at picked words. You say the word alone, with が and in up to three sentences, and see whether its accent holds" checked={s.wordSentences} onChange={(v) => set({ wordSentences: v })} />
       <LiveFeedbackSetting />
       <MetronomeSetting />
       <Switch label="Move on to the next line by itself" hint="After a B or better in “Listen, then repeat”" checked={s.autoAdvance} onChange={(v) => set({ autoAdvance: v })} />
       <Switch label="Correct my pitch too" hint="After your own voice you hear it again with the original’s pitch, so you can tell what was off" checked={s.correctPitch} onChange={(v) => set({ correctPitch: v })} />
-      <Switch label="Keep my recordings" hint="So you can listen to old takes on the Progress page. Grades are kept either way." checked={s.saveTakes} onChange={(v) => set({ saveTakes: v })} />
+      <Switch label="Keep my recordings" hint={`${progress ? 'So you can listen to old takes on the Progress page. ' : ''}Grades are kept either way.`} checked={s.saveTakes} onChange={(v) => set({ saveTakes: v })} />
     </Section>
   )
 }
@@ -101,9 +110,10 @@ function Look() {
 
 function Voice() {
   const { settings: s, set, voice } = useApp()
+  const say = usePart('say')
   return (
     <Section id="voice" title="Voice">
-      <p>A synthetic voice says the sentences you type under “Say anything”.</p>
+      <p>{say ? 'A synthetic voice says the sentences you type under “Say anything”.' : 'A synthetic voice says words that have no real recording.'}</p>
       <VoiceSetup />
       {voice?.installed && <Select label="Who speaks" value={String(voiceStyle(s.voiceStyle))} onChange={(v) => set({ voiceStyle: +v })} options={VOICES.map((v) => ({ value: String(v.style), label: v.name }))} />}
     </Section>
@@ -151,65 +161,11 @@ function Downloads() {
   )
 }
 
-const FIELD_SOURCES: Record<AnkiFieldSource, string> = {
-  none: 'Leave alone', sentence: 'Sentence', sentenceFurigana: 'Sentence with furigana', sentenceAudio: 'Sound of the line', picture: 'Picture from the video', translation: 'Translation', source: 'Title and time',
-}
-function Anki() {
-  const { settings, set, fail } = useApp()
-  const a = settings.anki
-  const [state, setState] = useState<'idle' | 'busy' | 'ok' | { error: string }>('idle')
-  const [decks, setDecks] = useState<string[]>([])
-  const [types, setTypes] = useState<string[]>([])
-  const [fields, setFields] = useState<string[]>([])
-  const patch = (p: Partial<Settings['anki']>) => set({ anki: { ...useApp.getState().settings.anki, ...p } })
-  const connect = async () => {
-    setState('busy')
-    try {
-      const r = await window.yokuyo.anki.ping()
-      if (!r.ok) return setState({ error: r.error ?? 'Anki did not answer. Open Anki and check that the AnkiConnect add-on is installed.' })
-      const [d, t] = await Promise.all([window.yokuyo.anki.decks(), window.yokuyo.anki.noteTypes()])
-      setDecks(d)
-      setTypes(t)
-      const nt = useApp.getState().settings.anki.noteType
-      if (nt && t.includes(nt)) setFields(await window.yokuyo.anki.fields(nt))
-      setState('ok')
-    } catch (e) { setState({ error: message(e) }) }
-  }
-  useEffect(() => { if (a.enabled) void connect() }, [a.enabled]) // eslint-disable-line react-hooks/exhaustive-deps
-  const chooseType = async (noteType: string) => {
-    await patch({ noteType, fieldMap: {} })
-    if (!noteType) return setFields([])
-    try {
-      const [f, guess] = await Promise.all([window.yokuyo.anki.fields(noteType), window.yokuyo.anki.guessFieldMap(noteType)])
-      if (useApp.getState().settings.anki.noteType !== noteType) return
-      setFields(f)
-      await patch({ fieldMap: guess })
-    } catch (e) { fail(e) }
-  }
-  const withOwn = (list: string[], own: string) => (own && !list.includes(own) ? [own, ...list] : list)
+function Memory() {
+  const { settings: s, set } = useApp()
   return (
-    <Section id="anki" title="Anki">
-      <Switch label="Send lines to Anki" hint="Needs Anki open with the AnkiConnect add-on" checked={a.enabled} onChange={(v) => patch({ enabled: v })} />
-      {a.enabled && (
-        <>
-          <div className="anki-connect">
-            <label className="field"><span className="field-label">AnkiConnect address</span>
-              <input type="url" defaultValue={a.url} onBlur={(e) => { if (e.target.value !== a.url) void patch({ url: e.target.value.trim() }) }} /></label>
-            <Button disabled={state === 'busy'} onClick={connect}>{state === 'busy' ? 'Connecting' : 'Test the connection'}</Button>
-          </div>
-          <p role="status" className={typeof state === 'object' ? 'is-error' : 'quiet'}>{typeof state === 'object' ? state.error : state === 'ok' ? 'Connected to Anki.' : ''}</p>
-          <Select label="Deck for new cards" value={a.deck} disabled={state !== 'ok'} onChange={(deck) => patch({ deck })} options={[{ value: '', label: 'Choose a deck' }, ...withOwn(decks, a.deck).map((d) => ({ value: d, label: d }))]} />
-          <Select label="Note type" value={a.noteType} disabled={state !== 'ok'} onChange={chooseType} options={[{ value: '', label: 'Choose a note type' }, ...withOwn(types, a.noteType).map((d) => ({ value: d, label: d }))]} />
-          {fields.length > 0 && (
-            <fieldset className="field-map">
-              <legend className="field-label">What goes in each field</legend>
-              {fields.map((f) => <Select key={f} label={f} value={a.fieldMap[f] ?? 'none'} onChange={(v) => patch({ fieldMap: { ...a.fieldMap, [f]: v as AnkiFieldSource } })} options={Object.entries(FIELD_SOURCES).map(([value, label]) => ({ value, label }))} />)}
-            </fieldset>
-          )}
-          <label className="field"><span className="field-label">Tags</span>
-            <input type="text" defaultValue={a.tags.join(' ')} onBlur={(e) => patch({ tags: e.target.value.split(/\s+/).filter(Boolean) })} /></label>
-        </>
-      )}
+    <Section id="memory" title="Memory">
+      <Switch label="Free memory when resting" hint="When nothing has needed the dictionary or your pitch for about two minutes, Yokuyo gives their memory back to your computer. The next look-up or practice then takes about two seconds longer to start." checked={s.freeMemory} onChange={(v) => set({ freeMemory: v })} />
     </Section>
   )
 }
@@ -258,7 +214,7 @@ export function SettingsPage({ section }: { section?: string }) {
         {SECTIONS.map(([id, name]) => <button key={id} type="button" aria-current={current === id || undefined} onClick={() => { document.getElementById(`set-${id}`)?.scrollIntoView(); setCurrent(id) }}>{name}</button>)}
       </nav>
       <div className="settings-main">
-        <Microphone /><Grading /><Practice /><Look /><DictionarySettings Section={Section} /><WhisperSettings Section={Section} /><Voice /><Downloads /><Anki /><CustomCss />
+        <Microphone /><Grading /><Practice /><Look /><PartsSettings Section={Section} /><ShortcutSettings Section={Section} /><WatchSettings Section={Section} /><PopupSettings Section={Section} /><KnownSettings Section={Section} /><DictionarySettings Section={Section} /><JellyfinSettings Section={Section} /><WhisperSettings Section={Section} /><Voice /><Downloads /><AnkiSettings Section={Section} /><Memory /><CustomCss />
       </div>
     </main>
   )
