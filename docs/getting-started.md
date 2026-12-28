@@ -1,0 +1,53 @@
+# Getting started
+
+## Install
+
+Yokuyo runs on 64-bit Linux with an Intel or AMD processor.
+
+1. Get the newest `.AppImage` file from [Releases](https://github.com/NovaKing001/yokuyo/releases/latest). No account is needed.
+2. Make it executable and start it:
+
+```sh
+cd ~/Downloads
+chmod +x Yokuyo-*.AppImage
+./Yokuyo-*-linux-x86_64.AppImage
+```
+
+After the first time you can also double-click it. If nothing happens, see [Yokuyo doesn't start](troubleshooting.md#yokuyo-doesnt-start).
+
+There is no ready-made Windows or Mac version yet.
+
+## Update
+
+Download the newer `.AppImage` and use it in place of the old one. Your library, recordings and settings are kept in a folder of their own, so they are still there. Yokuyo doesn't look for updates by itself.
+
+## Your first line
+
+1. **Say something.** The first screen draws your voice as a line. If the line doesn't move, choose another microphone.
+2. **Put on headphones.** When you speak along, the microphone should hear only you.
+3. **Start with "First lines"**, eight short sentences that come with Yokuyo.
+4. Press **Space** to hear the line and **R** to practice it. Your pitch is drawn over the original, and you get a grade.
+
+Press **?** while you practice for a list of all shortcuts.
+
+## Measure the delay once
+
+If you use Bluetooth, or Speak along always says that you are late, press **Measure the delay** in **Settings, Microphone**. Yokuyo plays a few clicks and times when the microphone hears them. Hold one side of your headphones to the microphone while it does that, or use speakers.
+
+## Add something to practice
+
+- **YouTube**: paste a link in the library, choose the quality and subtitles, and press Download. The first download also fetches yt-dlp, the program that does the downloading.
+- **Your own files**: press **Open files** or **Browse a folder**, or drop files on the window. They are played from where they are and never changed.
+- **Jellyfin** and **asbplayer**: see [Watching](watching.md).
+- **A sentence you type**: see [Say anything](lessons.md#say-anything).
+
+Only download videos you have the right to use.
+
+## Get subtitles
+
+Yokuyo needs lines to practice, and the text makes grading better. In order of how well they usually work:
+
+1. **Japanese subtitles written by a person**, from YouTube or from a `.srt`, `.vtt`, `.ass` or `.ssa` file. A file with the same name as the video, in the same folder, is found by itself. Otherwise open the video and drop the file on the window.
+2. **Whisper**, which listens and writes them on your own computer. Download a model in **Settings, Whisper** first. It makes mistakes, mostly with names and over music.
+3. **Automatic subtitles from YouTube.** Their lines often break in odd places; **Cut into natural phrases** under Subtitles helps.
+4. **Find phrases by pauses**, under Subtitles. This gives you lines without any text.
