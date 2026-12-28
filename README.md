@@ -79,10 +79,6 @@ For 64-bit Linux on Intel or AMD. There is no ready-made Windows or Mac version 
 With several versions in that folder, type the whole name of the one you want. If it stops with an error about FUSE, add `--appimage-extract-and-run` to the end of the second line. For anything else, see
 [Yokuyo doesn't start](docs/troubleshooting.md#yokuyo-doesnt-start).
 
-> [!NOTE]
-> This page describes version 1.10.1. If the newest file in Releases is older, some of it isn't in there yet: Loop, the
-> themes and line splitting came with 1.9, and Watch, Jellyfin, asbplayer, known words and changeable shortcuts with 1.10.
-
 ## Run it from source
 
 Needs Node 22 or newer.
