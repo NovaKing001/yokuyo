@@ -1,0 +1,58 @@
+# Words
+
+## Dictionary
+
+Look up a word in kanji, kana, romaji or English, and see its Tokyo pitch pattern, how it is said and what it means. About 124,000 words are in it, and it works offline. You hear a real recording where there is one, or the [synthetic voice](lessons.md#say-anything).
+
+In a video, pick a word in the subtitles and press W. Its entry opens, together with how the pitch moves in that very line.
+
+**Try it in sentences** lets you say a word alone, with が, and in up to three sentences, to see whether its accent holds. In sentences the answer is often "not clear".
+
+## Your own dictionaries
+
+You can add any dictionary made for Yomitan or Yomichan, such as Japanese ones that explain words in Japanese. Press **Add a dictionary** in **Settings, Dictionaries** and choose the `.zip` file as it is, or drop it on the window.
+
+- Use several at once, and put them in the order you like. The English meanings can be turned off.
+- Pitch accents in a dictionary are shown next to its name. The marks above the subtitles, the synthetic voice and the grading keep to the built-in ones.
+- Dictionaries that hold only frequencies or single kanji can't be used.
+- Yokuyo comes with no such dictionaries.
+
+## Review
+
+The words you scored lowest on come back as cards, at most five new ones a day. You hear the word in its own line and say it. If it goes well (80 or more), it comes back after 1, 3, 7, 16 and 35 days, and then counts as learned. Under 65 it starts over. Only the first try of a day counts.
+
+**Save to review** in the dictionary adds a word yourself. These come on top of the five.
+
+**Lines you looped** three times or more come up on the same page the next day, then after 3, 7, 16 and 35 days. You say them from memory, with no sound and no graph. To turn this off, use **Check me the next day** in **Settings, Practice**.
+
+## Known words
+
+Turn this on in **Settings, Known words** to mark the words of a subtitle by how well you know them: with a line under the word, a colored word, or both.
+
+| Level | When a word gets there by itself |
+|---|---|
+| Not seen | It is not marked anywhere and on none of your cards |
+| New | A new card in Anki |
+| Learning | Still in the learning steps in Anki |
+| Familiar | Comes back within 10 days in Anki |
+| Comfortable | Comes back after 11 to 20 days in Anki |
+| Known | Comes back after 21 days or more in Anki |
+| Ignored | Never by itself. For names and the like |
+
+You can rename every level. If a word is in several places, what you marked in Yokuyo counts first, then asbplayer, then Anki. Open a word and press K to mark it as known.
+
+**From asbplayer**: in its settings, go to Annotation and press **Export Words**, then choose that file in **Settings, Known words**. Do the same again later to bring it up to date.
+
+**From Anki**: your cards are only read, never changed.
+
+A word that the subtitles write in kana isn't matched to a card in kanji.
+
+## Anki cards
+
+Any line, or any word in it, can become a card with its sentence, sound, picture, reading, meaning and pitch.
+
+1. Install [AnkiConnect](https://ankiweb.net/shared/info/2055492159) in Anki, with the code `2055492159`, and restart Anki.
+2. Turn on **Send lines to Anki** in **Settings, Anki**.
+3. Press **Set it up for me** for a ready-made deck and note type, or choose your own and say what goes in each field.
+
+Then press Shift+C in Practice, or C in Watch. Alt+C shows the card first, so you can change it. If a card with the same word exists, Yokuyo asks what to do. Cards made while Anki is closed wait and are added once it is open.
