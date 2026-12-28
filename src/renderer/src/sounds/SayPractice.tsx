@@ -18,7 +18,7 @@ type Phase = 'idle' | 'original' | 'kana' | 'waiting' | 'hearing' | 'thinking' |
 /** Hear a word with the sound in it, say it, and compare; with a `target` the app also says what it heard. */
 export function SayPractice({ clips, target, silent, onAnswer }: { clips: SoundClip[]; target?: OnsetTarget; /** nothing to record here */ silent?: boolean; onAnswer: (clip: string, right: boolean) => void }) {
   const fail = useApp((s) => s.fail)
-  const { open, noise } = useMic()
+  const { open, close, noise } = useMic()
   const [at, setAt] = useState(0)
   const [phase, setPhase] = useState<Phase>('idle')
   const [take, setTake] = useState<Recording | null>(null)
@@ -55,14 +55,15 @@ export function SayPractice({ clips, target, silent, onAnswer }: { clips: SoundC
       if (heard?.sure) onAnswer(clip.file.replace('../', ''), heard.fits)
       setPhase('idle')
       if (!target) during('yours', playTake(got))
-    } catch (e) { setPhase('idle'); setNote(MIC_HELP[micProblem(e)]) }
+    } catch (e) { close(); setPhase('idle'); setNote(MIC_HELP[micProblem(e)]) }
   }
   const act = useRef<Record<string, () => void>>({})
   act.current = {
     say: () => { if (!silent) void record() },
-    hear: () => during('original', play(clip)),
-    kana: () => during('kana', playPart(clip, from, to)),
-    yours: () => { if (take) during('yours', playTake(take)) },
+    // Nothing plays into a recording.
+    hear: () => { if (!busy) during('original', play(clip)) },
+    kana: () => { if (!busy) during('kana', playPart(clip, from, to)) },
+    yours: () => { if (take && !busy) during('yours', playTake(take)) },
     next: () => pick((at + 1) % clips.length),
   }
   useEffect(() => {

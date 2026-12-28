@@ -186,6 +186,16 @@ async function start(): Promise<void> {
         if (!existsSync(path)) throw new UserError("The original file can't be found. It may have been moved or deleted.")
         shell.showItemInFolder(path)
       },
+      findAgain: async (id) => {
+        const item = library.get(id)
+        if (!item) throw new UserError('This item is no longer in the library.')
+        const [path] = await pick({
+          title: `Find “${item.title}” again`,
+          properties: ['openFile'],
+          filters: [{ name: 'Video and audio', extensions: [...VIDEO_EXTENSIONS, ...AUDIO_EXTENSIONS] }, { name: 'All files', extensions: ['*'] }],
+        })
+        return path ? importer.findAgain(item, checkPath(path)) : null
+      },
     },
     youtube: {
       probe: (url) => youtube.probe(url),
@@ -219,6 +229,7 @@ async function start(): Promise<void> {
       saveCues: (mediaId, label, lang, cues, replace) => library.saveCues(mediaId, label, lang, cues, replace),
       setOffset: (mediaId, trackId, ms) => library.setOffset(mediaId, trackId, ms),
       remove: (mediaId, trackId) => library.removeTrack(mediaId, trackId),
+      restore: (mediaId, trackId) => library.restoreTrack(mediaId, trackId),
     },
     analysis: {
       load: (id) => library.loadAnalysis(id),

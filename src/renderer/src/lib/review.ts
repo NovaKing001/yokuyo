@@ -12,6 +12,8 @@ export interface Word {
   reading: string
   /** the newest take it was said in, or the line it was saved from: where it is practised */
   take: Place
+  /** the whole line, when only a part of it was said in that take and the line is known */
+  line?: string
   /** the word in that line, counted in tokens of the whole line */
   range: WordRange
   /** 0..100 over the last few times, the newest counting most; of no meaning while `unsaid` */
@@ -60,6 +62,8 @@ function slipOf(own: TakeMeta['morae']): string | undefined {
 
 /** Every word ever said, by card. `texts`: the analysed text of each take's own line or words. */
 export function allWords(takes: TakeMeta[], texts: Map<string, LineText | null>): Map<string, Word> {
+  // A take of a word, as from the review itself, has only that word as its text. Other takes know the line it is from.
+  const whole = new Map(takes.flatMap((t) => (t.part ? [] : [[`${t.mediaId}/${t.cueId}`, t.cueText] as const])))
   const seen = new Map<string, ReturnType<typeof wordsInTake>>()
   for (const take of [...takes].sort((a, b) => b.createdAt - a.createdAt)) {
     const text = texts.get(take.cueText)
@@ -74,7 +78,9 @@ export function allWords(takes: TakeMeta[], texts: Map<string, LineText | null>)
     const last = list.slice(0, 4)
     const weight = last.map((_, i) => 0.6 ** i)
     const score = last.reduce((a, w, i) => a + w.score * weight[i], 0) / weight.reduce((a, b) => a + b, 0)
-    return [card, { ...list[0], score }]
+    const { take, surface } = list[0]
+    const line = take.part && whole.get(`${take.mediaId}/${take.cueId}`)
+    return [card, { ...list[0], score, ...(line && line.includes(surface) ? { line } : {}) }]
   }))
 }
 

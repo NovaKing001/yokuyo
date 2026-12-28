@@ -25,6 +25,20 @@ const KEYS: [string, string][] = [
   ['H', 'Practise by ear: hide or show the text'], ['W', 'Look up the picked words in the dictionary'], ['G', 'Curve, or word by word'], ['E', 'Edit this line'], ['F', 'Only the stage'], ['Esc', 'Stop, or let go of the picked words'], ['?', 'This list'],
 ]
 
+function MediaError() {
+  const c = useController()
+  const fail = useApp((s) => s.fail)
+  const error = useStudio((s) => s.mediaError)
+  const item = useStudio((s) => s.item)
+  if (!item?.missing) return <p className="video-error" role="alert">{error}</p>
+  return (
+    <div className="video-error" role="alert">
+      <p>{item.source.type === 'local' ? 'The file of this recording has moved or was deleted. Your lines and takes are still here.' : 'The downloaded file of this recording is gone. Paste its link in the library to download it again.'}</p>
+      {item.source.type === 'local' && <Button onClick={() => void c.findAgain().catch(fail)}>Find it again</Button>}
+    </div>
+  )
+}
+
 function VideoPane() {
   const c = useController()
   const box = useRef<HTMLDivElement>(null)
@@ -35,7 +49,7 @@ function VideoPane() {
   }, [c])
   return (
     <div className="video-pane" ref={box} onClick={() => !error && c.togglePlay()}>
-      {error && <p className="video-error" role="alert">{error}</p>}
+      {error && <MediaError />}
     </div>
   )
 }
@@ -115,7 +129,7 @@ function StudioView() {
         {!focus && (
           <div className="studio-top">
             {video && <VideoPane />}
-            {!video && mediaError && <p className="video-error" role="alert">{mediaError}</p>}
+            {!video && mediaError && <MediaError />}
             <Transcript lyrics={!video} />
           </div>
         )}

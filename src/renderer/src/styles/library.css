@@ -59,6 +59,7 @@ summary { cursor: pointer; width: fit-content; color: var(--original-text); font
 .shelf-text strong { font-size: var(--size-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .shelf-meta { display: flex; gap: 1.25rem; color: var(--muted); font-size: var(--size-2); white-space: nowrap; }
 .shelf-meta > :first-child { overflow: hidden; text-overflow: ellipsis; }
+.is-missing .shelf-meta > :first-child { color: var(--error-text); }
 .shelf-subs { display: flex; align-items: center; gap: 0.4rem; color: var(--muted); font-size: var(--size-2); }
 .best { display: grid; justify-items: end; line-height: 1.2; }
 .best b { font-size: 1.6rem; font-weight: 700; color: var(--gold-text); font-variant-numeric: tabular-nums; }

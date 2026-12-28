@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { alignMorae } from '../../src/engine/core/align'
 import { shiftPitch, wantedPitch } from '../../src/engine/core/correct'
 import { hzToSt, median, SR } from '../../src/engine/core/dsp'
-import { judgePair, measurePair } from '../../src/engine/core/pairs'
+import { judgePair, measurePair, paceOf } from '../../src/engine/core/pairs'
 import { analyzeLine } from '../../src/engine/text/analyze'
 import { parseBook } from '../../src/renderer/src/lib/lessons'
 import { AME, grade, textTools, trackOf, wav } from './helpers'
@@ -59,5 +59,25 @@ describe('sound pairs', () => {
     }
     expect(sure / all).toBeGreaterThan(0.6)
     expect(wrong / sure).toBeLessThan(0.05)
+  })
+  it('takes a short word that is said slowly for a short one', async () => {
+    const slowly = (file: string, tempo: number) => { const b = execFileSync(ffmpeg as unknown as string, ['-v', 'error', '-i', `public/lessons/${file}`, '-af', `atempo=${tempo}`, '-ac', '1', '-ar', '16000', '-f', 'f32le', '-']); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)) }
+    const wrong = { before: 0, now: 0, long: 0 }
+    let all = 0
+    for (const l of book.lessons.filter((x) => x.drills)) for (const [i, pair] of l.pairs!.entries()) {
+      if (i % 3) continue
+      const { kind, mid } = l.drills![i], [short, long] = pair.map((ids) => book.clips.get(ids[0])!)
+      const lengths = [short, long].map((c) => c.times.map(([a, b]) => b - a))
+      const x = slowly(short.file, 0.7), m = measurePair(x, await trackOf(x), short.kana, long.kana, kind), pace = paceOf(m, lengths[0], lengths[1])
+      const y = sound(long.file), n = measurePair(y, await trackOf(y), short.kana, long.kana, kind), own = paceOf(n, lengths[0], lengths[1])
+      all++
+      if (judgePair(m, mid, kind).verdict === 'long') wrong.before++
+      if (judgePair(m, mid, kind, pace === undefined ? [] : [pace]).verdict === 'long') wrong.now++
+      if (judgePair(n, mid, kind, own === undefined ? [] : [own]).verdict === 'short') wrong.long++
+    }
+    expect(all).toBeGreaterThan(15)
+    expect(wrong.now / all).toBeLessThan(0.08)
+    expect(wrong.now).toBeLessThan(wrong.before)
+    expect(wrong.long / all).toBeLessThan(0.05)
   })
 })

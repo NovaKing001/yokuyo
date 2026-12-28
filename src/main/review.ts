@@ -1,8 +1,6 @@
-import { appendFile, mkdir, readFile } from 'node:fs/promises'
-import { dirname } from 'node:path'
 import type { ReviewEntry } from '@shared/types'
 import { UserError } from './errors'
-import { serial } from './store'
+import { JsonLines } from './store'
 
 /** Exactly what an entry may hold, or null when it makes no sense. */
 function clean(e: Partial<ReviewEntry> | null, at: unknown): ReviewEntry | null {
@@ -21,19 +19,13 @@ function clean(e: Partial<ReviewEntry> | null, at: unknown): ReviewEntry | null 
 /** Every answer of the daily review, one line of JSON each. When a word comes back follows from this alone. */
 export class Review {
   private all: ReviewEntry[] = []
-  constructor(private readonly file: string) {}
+  private readonly file: JsonLines<ReviewEntry>
+  constructor(path: string) {
+    this.file = new JsonLines(path, (raw) => clean(raw as ReviewEntry, (raw as ReviewEntry | null)?.at))
+  }
 
   async load(): Promise<void> {
-    const text = await readFile(this.file, 'utf8').catch(() => '')
-    this.all = text.split('\n').flatMap((line) => {
-      try {
-        const raw = JSON.parse(line) as ReviewEntry
-        const e = clean(raw, raw?.at)
-        return e ? [e] : []
-      } catch {
-        return []
-      }
-    })
+    this.all = await this.file.load()
   }
   log = (): ReviewEntry[] => this.all
 
@@ -41,10 +33,7 @@ export class Review {
     const e = clean(entry, Date.now())
     if (!e) throw new UserError("This could not be saved for the review.")
     this.all.push(e)
-    await serial(this.file, async () => {
-      await mkdir(dirname(this.file), { recursive: true })
-      await appendFile(this.file, `${JSON.stringify(e)}\n`)
-    })
+    await this.file.append(e)
     return e
   }
 }

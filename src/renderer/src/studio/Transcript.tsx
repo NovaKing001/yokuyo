@@ -7,6 +7,7 @@ import { reducedMotion } from '@/lib/theme'
 import { WhisperWrite } from './WhisperTools'
 import { useApp } from '@/store/app'
 import { useController, useStudio } from './context'
+import { pickTrack } from './controller'
 
 const Row = memo(function Row({ cue, index, top, current, hidden, best, onPick, onHeight }: {
   cue: Cue; index: number; top: number; current: boolean; hidden: boolean; best?: number; onPick: (i: number) => void; onHeight: (cue: Cue, h: number) => void
@@ -39,6 +40,7 @@ export function Transcript({ lyrics }: { lyrics: boolean }) {
   useApp((s) => s.settings.hideText)
   const state = useStudio((s) => s.cuesState)
   const analysis = useStudio((s) => s.analysis)
+  const item = useStudio((s) => s.item)
   const [query, setQuery] = useState('')
   const finding = useStudio((s) => s.finding)
   const [scroll, setScroll] = useState(0)
@@ -90,9 +92,10 @@ export function Transcript({ lyrics }: { lyrics: boolean }) {
 
   if (state === 'loading') return <div className="transcript transcript-empty"><p className="quiet" role="status">Loading the lines</p></div>
   if (state !== 'ready') {
+    const foreign = item && !pickTrack(item) && item.subtitles.length > 0
     return (
       <div className="transcript transcript-empty">
-        <h2>No subtitles yet</h2>
+        <h2>{foreign ? 'No Japanese subtitles yet' : 'No subtitles yet'}</h2>
         <p>Whisper can write down the Japanese it hears. Or let Yokuyo cut the sound into phrases at the pauses, and write down what you hear yourself: open Subtitles at the top.</p>
         <WhisperWrite />
         {finding ? <p className="quiet" role="status">{analysis.status === 'running' ? `Still listening, ${Math.round(analysis.fraction * 100)}%` : 'Looking for the pauses'}</p>

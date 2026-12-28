@@ -161,6 +161,35 @@ function wmedian(v: number[], w: number[]): number {
   return 0
 }
 
+/**
+ * Speaking along over loudspeakers, the microphone hears the original too. Is it all there is in the take? No learner
+ * hits the very same pitch at the very same moments all through a line, so that gives it away, and at normal speed the waves themselves agree as well.
+ * `refAt` and `takeAt`: pitch in semitones; `due`: where the line starts in the take without any delay.
+ */
+function onlyOriginal(input: ScoreInput, take16: Float32Array, refAt: (t: number) => number, takeAt: (t: number) => number, due: number, rate: number): boolean {
+  const { start, end, referenceSamples: ref } = input, at: number[] = [], st: number[] = []
+  for (let t = start; t < end; t += 0.01) { const v = refAt(t); if (!Number.isNaN(v)) { at.push(due + (t - start) / rate); st.push(v) } }
+  if (at.length < 25) return false
+  let best = 0, delay = 0
+  for (let d = -0.1; d <= 0.6; d += 0.01) {
+    let same = 0
+    for (let i = 0; i < at.length; i++) if (Math.abs(takeAt(at[i] + d) - st[i]) < 0.35) same++
+    if (same > best) { best = same; delay = d }
+  }
+  const share = best / at.length
+  if (rate !== 1 || !ref) return share > 0.8 && !input.settings.songMode
+  if (share < 0.55) return false
+  const n = Math.min(ref.length, 64000), from = (ref.length - n) >> 1, x = ref.subarray(from, from + n)
+  let ex = 0, most = 0
+  for (const v of x) ex += v * v
+  for (let k = Math.round((due + delay - 0.03) * 16000), last = k + 960; k <= last; k += 2) {
+    let xy = 0, ey = 0
+    for (let i = 0; i < n; i++) { const v = take16[from + k + i] ?? 0; xy += x[i] * v; ey += v * v }
+    most = Math.max(most, Math.abs(xy) / Math.sqrt(ex * ey + 1e-12))
+  }
+  return most > 0.25
+}
+
 function nothing(problem: NonNullable<TakeResult['problem']>, text: string, original: CurvePoint[], count: number, yours: CurvePoint[] = []): TakeResult {
   return {
     total: 0, grade: 'D', parts: { melody: 0, rhythm: 0, sound: 0 }, original, yours, yoursAligned: [],
@@ -187,7 +216,7 @@ function grade({ input, take16, takeTrack }: PreparedTake, behind: number): Take
   const refCentre = robustCentre(inLine)
   const original = curve(inLine, reference, Number.isNaN(refCentre) ? 0 : refCentre, (t) => t - start, 0, end - start)
   // One word can be a single short kana, so what counts as enough voice shrinks with the length.
-  const refVoiced = inLine.filter((v) => !Number.isNaN(v)).length * reference.hopSec, enough = Math.min(0.15, (end - start) * 0.25)
+  const refVoiced = inLine.filter((v) => !Number.isNaN(v)).length * reference.hopSec, enough = Math.min(0.15, (end - start) * 0.15)
   if (refVoiced < enough) return nothing('no-reference', 'There is no clear voice in this part of the original, so there is nothing to compare with. Try another line.', original, moraCount)
 
   /** The same take from `sec` on. */
@@ -217,6 +246,7 @@ function grade({ input, take16, takeTrack }: PreparedTake, behind: number): Take
   if (behind && (level < -52 || voicedSec < enough)) return tooLate()
   if (level < -52 || take16.length < 1600) return nothing('too-quiet', 'The recording is almost silent. Move closer to the microphone or choose another one in Settings.', original, moraCount)
   if (voicedSec < enough) return nothing('no-voice', `No voice was found in the recording. Say the ${it} out loud, in your normal speaking voice.`, original, moraCount)
+  if (input.takeOffset !== undefined && !behind && onlyOriginal(input, take16, refAt, takeAt, input.takeOffset, rate)) return nothing('only-original', 'The microphone heard the original, but not you. Use headphones or turn the original down, then speak along.', original, moraCount)
   if (clipShare > 0.2) return nothing('clipped', 'The recording is too loud and distorted to grade. Turn the microphone level down or move back a little.', original, moraCount)
 
   // ───────── Sounds of the original ─────────
@@ -286,10 +316,13 @@ function grade({ input, take16, takeTrack }: PreparedTake, behind: number): Take
   /** Voiced frames of the original in a unit, the ones a melody can be compared on. */
   const sung = (i: number) => { const o: number[] = []; for (let f = units[i].from; f < units[i].to; f++) if ((!owner[f] || VOICED.has(owner[f]!.cls)) && !Number.isNaN(refAt(start + f * STEP))) o.push(f); return o }
   const paired = (f: number) => !Number.isNaN(W.at[f] ?? NaN) && !Number.isNaN(takeAt(W.at[f] * STEP))
+  /** How well the text fits the recording of a word on its own, whatever the original sounds like: about 1.6 for its own kana, -0.6 for others */
+  let textFit: number | undefined
   // In a word on its own the fit can leave out just the kana that is said wrong, and what is left looks fine.
   // When the text placed in the recording directly shows a voice there, that placing decides instead.
   if (line && segments.length && M <= 6 && input.takeOffset === undefined) {
     const direct = alignLine(line, { ...T, frames: tExt[1] - tExt[0], startSec: tExt[0] * STEP, p: T.p.subarray(tExt[0] * NCLASS, tExt[1] * NCLASS), db: T.db.subarray(...tExt), voiced: T.voiced.subarray(...tExt) })
+    textFit = direct.fit
     /** Moments of the take the fit makes any use of */
     const used = new Set<number>()
     for (const at of W.at) if (!Number.isNaN(at)) for (let k = -2; k <= 2; k++) used.add(Math.round(at) + k)
@@ -593,13 +626,20 @@ function grade({ input, take16, takeTrack }: PreparedTake, behind: number): Take
   if (!tune && M <= 3) melody = Math.min(P0 < 6 ? 100 : 70, 0.55 * rhythm + 0.45 * sound)
   // A word can't have a good melody when a third of it was never compared.
   if (tune && M <= 6 && voices.reduce((n, v, i) => n + (v >= 5 && Number.isNaN(delta[i]) ? v : 0), 0) >= P0 / 3) melody = Math.min(melody, 55)
-  const wrongWords = heard && sound < 52
+  // In a word every sound counts, so other kana show earlier than in a line. Noise lowers how alike everything sounds and gets an allowance.
+  // One kana is too little to go by, and in an original that is itself hard to make out, not much can be asked for.
+  const alone = textFit !== undefined && M > 1, clear = clamp((level - quantile(T.db, 0.05) - 14) / 16, 0, 1), limit = alone ? 52 + 20 * clear * Math.min(1, (M - 1) / 2) : 52
+  const misfit = alone ? clamp(1 + (textFit! - Math.min(0.2, aligned!.fit - 1)) * 0.3, 0.55, 1) : 1
+  const wrongWords = heard && (sound < 52 || misfit < 0.8)
+  const doubt = heard && sound < limit ? 0.5 + (0.5 * sound) / limit : 1
   melody = clamp(melody * keep, 0, 100); rhythm = clamp(rhythm * keep, 0, 100); sound = clamp(sound * keep, 0, 100)
   let total = 0.55 * melody + 0.25 * rhythm + 0.2 * sound
   const voice = input.emulate && tune && !song ? voiceMatch() : undefined
   // It can only cost points: a voice of the right height doesn't make up for the wrong melody or other words.
   if (voice) total *= 1 - 0.4 * (1 - voice.score / 100)
-  if (wrongWords) total *= 0.5 + (0.5 * sound) / 52
+  total *= doubt * misfit
+  // The melody is what is practised here: saying the right words in time can't make up for a flat or upside-down one.
+  if (tune && !song) total = Math.min(total, 26 + 0.8 * melody)
   if (clipShare > 0.04) total -= 3
   total = Math.round(clamp(total, 0, 100))
 
@@ -621,7 +661,7 @@ function grade({ input, take16, takeTrack }: PreparedTake, behind: number): Take
       // No height to compare, as in a whispered こ. The sound itself was heard, so that is what counts; for っ its length.
       const noPitch = voices[i] < 5 ? 'original' as const : 'yours' as const, like = g?.cls === cls('cl') ? time : clamp(((alike[i] - 0.25) / 0.45) * 100, 0, 100)
       const own = noPitch === 'original' ? ownHeight(i) : undefined
-      return { index: i, ...(like >= 45 ? { score: Math.round(0.8 * like + 0.2 * time) } : {}), ...(own === undefined ? {} : { ownSt: own }), noPitch, deltaSec: late, ...at(i), verdict: like >= 75 ? 'great' as const : like >= 45 ? 'ok' as const : 'unscored' as const }
+      return { index: i, ...(like >= 45 ? { score: Math.round(0.8 * like + 0.2 * time) } : {}), ...(own === undefined ? {} : { ownSt: own }), noPitch, deltaSec: late, ...at(i), verdict: like >= 75 && noPitch === 'original' ? 'great' as const : like >= 45 ? 'ok' as const : 'unscored' as const }
     }
     const d = delta[i], pitch = fall(Math.abs(d), 3 * tol)
     const a = Math.abs(d) / tol

@@ -1,7 +1,8 @@
-import { Component, useEffect, useState } from 'react'
+import { Component, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { ErrorInfo, ReactNode } from 'react'
 import { CircleAlert, CircleCheck, Info, X } from 'lucide-react'
-import { Button, IconButton, TooltipLayer } from './components/ui'
+import { Button, IconButton, TooltipLayer, useTopDialog } from './components/ui'
 import { Logo } from './components/Logo'
 import { Library } from './library/Library'
 import { Studio } from './studio/Studio'
@@ -19,7 +20,7 @@ import { findYoutubeUrl } from './lib/youtube'
 import { dialogOpen, isTyping } from './lib/hooks'
 import { message, plural } from './lib/format'
 
-const MEDIA = /\.(mp4|mkv|webm|mov|avi|m4v|ts|flv|wmv|mp3|m4a|aac|ogg|opus|flac|wav|wma|mka)$/i
+const MEDIA = /\.(mp4|m4v|mkv|webm|mov|avi|ts|m2ts|mts|wmv|flv|mpg|mpeg|ogv|3gp|vob|divx|mp3|m4a|m4b|aac|ogg|oga|opus|flac|wav|wma|aif|aiff|mka|ac3|ape|wv)$/i
 const SUBS = /\.(srt|vtt|ass|ssa)$/i
 
 class Boundary extends Component<{ children: ReactNode; reset: string }, { error: unknown }> {
@@ -67,8 +68,12 @@ function TopNav() {
 function Toasts() {
   const toasts = useApp((s) => s.toasts)
   const dismiss = useApp((s) => s.dismissToast)
-  return (
-    <div className="toasts" role="status">
+  const dialog = useTopDialog()
+  const box = useRef<HTMLDivElement>(null)
+  // The top layer keeps them in front of a dialog, whose edges would cut them off otherwise.
+  useLayoutEffect(() => { if (dialog) box.current?.showPopover() }, [dialog])
+  const list = (
+    <div ref={box} className="toasts" role="status" popover={dialog ? 'manual' : undefined}>
       {toasts.map((t) => (
         <div key={t.id} className={`toast toast-${t.tone}`}>
           {t.tone === 'error' ? <CircleAlert size={18} aria-hidden /> : t.tone === 'good' ? <CircleCheck size={18} aria-hidden /> : <Info size={18} aria-hidden />}
@@ -79,6 +84,7 @@ function Toasts() {
       ))}
     </div>
   )
+  return dialog ? createPortal(list, dialog) : list
 }
 
 /** Links and files are welcome anywhere on the window. */

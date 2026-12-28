@@ -402,7 +402,7 @@ export interface TakeResult {
   voice?: VoiceMatch & { targetHz: number }
   notes: FeedbackNote[]
   /** set when there was nothing to grade */
-  problem?: 'too-quiet' | 'no-voice' | 'no-reference' | 'clipped'
+  problem?: 'too-quiet' | 'no-voice' | 'no-reference' | 'clipped' | 'only-original'
 }
 
 export interface SavedMora {
@@ -424,6 +424,8 @@ export interface PairMeasure {
   /** seconds of each kana, laid out as either word */
   short: number[]
   long: number[]
+  /** which kana of the long word the short one doesn't have */
+  at: number
 }
 export type PairVerdict = 'short' | 'long' | 'between'
 /** Where a word that was put into the review by hand is said. */
@@ -498,6 +500,8 @@ export interface YokuyoApi {
     /** queues one import job per path; sidecar subtitles are picked up automatically */
     importLocal(paths: string[]): Promise<Job[]>
     showInFolder(id: string): Promise<void>
+    /** asks where the file of an item is now; null when nothing was chosen */
+    findAgain(id: string): Promise<MediaItem | null>
     onChange(cb: (items: MediaItem[]) => void): () => void
   }
   youtube: {
@@ -521,6 +525,8 @@ export interface YokuyoApi {
     saveCues(mediaId: string, label: string, lang: string, cues: Cue[], replaceTrackId?: string): Promise<{ item: MediaItem; trackId: string }>
     setOffset(mediaId: string, trackId: string, offsetMs: number): Promise<MediaItem>
     remove(mediaId: string, trackId: string): Promise<MediaItem>
+    /** takes back a remove; possible until the app is closed */
+    restore(mediaId: string, trackId: string): Promise<MediaItem>
   }
   analysis: {
     load(mediaId: string): Promise<unknown | null>
@@ -599,6 +605,14 @@ export interface YokuyoApi {
   openExternal(url: string): Promise<void>
 }
 
+/** The melody of one word, see engine/core/accent.ts. */
+export interface SpokenMelody {
+  /** semitones around the middle of the word, four for each kana */
+  heights: number[]
+  /** false when the sounds are those of another word */
+  fits: boolean
+}
+
 // ───────────── '@engine' ─────────────
 export interface AnalyzeOptions {
   durationSec: number
@@ -625,6 +639,8 @@ export interface MicSession {
   recordingTime?(): number
   /** the newest quarter of a second or less of sound, 16 kHz */
   latest?(): Float32Array
+  /** true once it was closed or unplugged: no more sound will come */
+  ended?(): boolean
   /** live frames flow the whole time the session is open, also between recordings (t is then -1) */
   onFrame(cb: (f: LivePitchFrame) => void): () => void
   close(): Promise<void>
@@ -678,6 +694,8 @@ export interface EngineApi {
    *  places: moments of the recording and the moments of the line (seconds from its start) that belong to them.
    *  middleHz: put the voice at this height instead of its own */
   correctPitch(take: Recording, original: CurvePoint[], places: [take: number, line: number][], rate: number, middleHz?: number): Promise<Recording | null>
+  /** how the pitch moved in a word that was just said; null when there is no voice in it */
+  measureMelody(take: Recording, kana: string[]): Promise<SpokenMelody | null>
   /** how long the beats of a word are, laid out as each word of a sound pair; null when there is no voice in it */
   measurePair(take: Recording, short: string[], long: string[], kind: PairKind): Promise<PairMeasure | null>
   /** which sound mora `at` of a word began with; `target` is the one it should be. null when there is no voice in it */

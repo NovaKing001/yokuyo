@@ -18,7 +18,7 @@ export function useLocal<T>(key: string, initial: T): [T, (v: T) => void] {
 export const isTyping = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || t.matches('textarea, select, input:not([type=checkbox]):not([type=radio]):not([type=range])'))
 
-export const dialogOpen = () => !!document.querySelector('dialog[open]')
+export const dialogOpen = () => !!document.querySelector('dialog[open], .popover')
 
 /** Element size without layout thrash. */
 export function useSize<T extends HTMLElement>() {

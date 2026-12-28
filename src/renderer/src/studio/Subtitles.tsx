@@ -35,9 +35,10 @@ export function SubtitlesDialog({ onClose }: { onClose: () => void }) {
       {item.subtitles.length > 0 ? (
         <>
           <div className="sub-pick">
-            <Select label="Practise with" value={track?.id ?? ''} disabled={!!busy} options={item.subtitles.map((t) => ({ value: t.id, label: name(t) }))} onChange={(v) => run('use', () => c.useTrack(v))} />
+            <Select label="Practise with" value={track?.id ?? ''} disabled={!!busy} options={[...(track ? [] : [{ value: '', label: 'Choose subtitles' }]), ...item.subtitles.map((t) => ({ value: t.id, label: name(t) }))]} onChange={(v) => { if (v) void run('use', () => c.useTrack(v)) }} />
             {track && <IconButton label="Remove these subtitles" disabled={!!busy} onClick={() => run('remove', () => c.removeTrack(track.id))}><Trash2 size={17} /></IconButton>}
           </div>
+          {!track && <p className="quiet">None of these are in Japanese. Whisper can write down the Japanese it hears, below.</p>}
           <Select label="Show as translation" value={translation?.id ?? ''} disabled={!!busy} options={[{ value: '', label: 'None' }, ...item.subtitles.filter((t) => t.id !== track?.id).map((t) => ({ value: t.id, label: name(t) }))]} onChange={(v) => run('use', () => c.useTranslation(v))} />
           {track && (
             <div className="nudge">

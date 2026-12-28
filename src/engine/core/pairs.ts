@@ -27,16 +27,31 @@ export function measurePair(samples: Float32Array, track: PitchTrack, short: str
   const sec = samples.length / 16000, map = phoneMap(track, 0, sec, samples)
   const A = alignLine(asLine(short), map), B = alignLine(asLine(long), map), c = extraKana(short, long)
   const len = (t: { start: number; end: number }) => Math.max(0.008, t.end - t.start)
-  const a = A.timings.map(len), b = B.timings.map(len), sum = (v: number[]) => v.reduce((x, y) => x + y, 0)
+  const a = A.timings.map(len), b = B.timings.map(len)
   // How much the extra kana sounds like what it should be: a silence for っ, a hum for ん.
   const frame = sec / map.frames, from = Math.round(B.timings[c].start / frame), to = Math.max(from + 1, Math.round(B.timings[c].end / frame)), want = cls(kind === 'n' ? 'N' : kind === 'stop' ? 'cl' : 'sil')
   let like = 0
   for (let i = from; i < to; i++) like += map.p[Math.min(i, map.frames - 1) * NCLASS + want] / (to - from)
-  const both = b[c - 1] + b[c], restB = sum(b) - both, restA = sum(a) - a[c - 1]
-  return {
-    x: [Math.log(both), Math.log(sum(b)), Math.log(b[c] + 0.03), Math.log(a[c - 1]), 4 * clamp(B.fit - A.fit, -0.5, 0.7), 4 * like, Math.log(both / (restB + 0.08)), Math.log(a[c - 1] / (restA + 0.08))],
-    long: b, short: a,
+  return { x: lengths(a, b, c, 1, 4 * clamp(B.fit - A.fit, -0.5, 0.7), 4 * like), long: b, short: a, at: c }
+}
+const sum = (v: number[]): number => v.reduce((x, y) => x + y, 0)
+/** The numbers of a measure; `slow` is how much longer than usual this voice takes for everything. */
+function lengths(short: number[], long: number[], c: number, slow: number, fit: number, like: number): number[] {
+  const a = short.map((v) => v / slow), b = long.map((v) => v / slow), both = b[c - 1] + b[c], restB = sum(b) - both, restA = sum(a) - a[c - 1]
+  return [Math.log(both), Math.log(sum(b)), Math.log(b[c] + 0.03), Math.log(a[c - 1]), fit, like, Math.log(both / (restB + 0.08)), Math.log(a[c - 1] / (restA + 0.08))]
+}
+
+/**
+ * How slowly a word was said, as the logarithm of a ratio, going by the kana that both words of the pair share;
+ * `short` and `long` are the lengths of the kana in the original recordings. Undefined when hardly anything is left to compare.
+ */
+export function paceOf(m: PairMeasure, short: number[], long: number[]): number | undefined {
+  const { at: c } = m, all: number[] = []
+  for (const [own, ref, skip] of [[m.short, short, [c - 1]], [m.long, long, [c - 1, c]]] as const) {
+    const rest = (v: number[]) => v.reduce((s, x, i) => (skip.includes(i as never) ? s : s + Math.max(0.008, x)), 0)
+    if (rest(ref) > 0.08) all.push(Math.log(Math.max(0.05, rest(own)) / rest(ref)))
   }
+  return all.length ? sum(all) / all.length : undefined
 }
 
 /** Per kind: weight of each number of a measure, after taking away the middle of the pair. */
@@ -47,7 +62,10 @@ export const TRAINED: Record<PairKind, { w: number[]; bias: number }> = {
 }
 /** How sure it must be before it says anything: between these it could be either. */
 export const SURE = 0.75
-export function judgePair(m: PairMeasure, mid: number[], kind: PairKind): { long: number; verdict: PairVerdict } {
-  const { w, bias } = TRAINED[kind], z = m.x.reduce((s, v, i) => s + (v - mid[i]) * w[i], bias), long = 1 / (1 + Math.exp(-z))
+export function judgePair(m: PairMeasure, mid: number[], kind: PairKind, paces: number[] = []): { long: number; verdict: PairVerdict } {
+  // One word says little about the pace, so a single one is only partly believed.
+  const slow = Math.exp(clamp(paces.reduce((s, p) => s + p, 0) / (paces.length + 0.4), -0.5, 0.7))
+  const x = slow === 1 ? m.x : lengths(m.short, m.long, m.at, slow, m.x[4], m.x[5])
+  const { w, bias } = TRAINED[kind], z = x.reduce((s, v, i) => s + (v - mid[i]) * w[i], bias), long = 1 / (1 + Math.exp(-z))
   return { long, verdict: long >= SURE ? 'long' : long <= 1 - SURE ? 'short' : 'between' }
 }

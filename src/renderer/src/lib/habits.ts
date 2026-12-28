@@ -74,17 +74,20 @@ export function chances(t: Pick<TakeMeta, 'morae' | 'part' | 'span'>): Chance[] 
     const before = i ? ref[i - 1] : undefined
     // A peak: nothing higher next to it, and the voice falls right after it.
     if (r0 - r1 >= STEP && (!has(before) || before <= r0 + 0.3)) {
-      const late = o1 - o0 >= 0.6
+      const goesOn = o1 - o0 >= 0.6
       const ownBefore = i ? own[i - 1] : undefined
       const rises = has(before) && has(ownBefore) && r0 - before >= 0.8
-      const early = !late && rises && ownBefore - o0 >= 0.8
+      // Going on up is only a late peak when the voice was on its way up to it and comes down after it. Otherwise it is another melody altogether.
+      const o2 = own[i + 2]
+      const late = goesOn && !(rises && ownBefore - o0 >= 0.8) && (!has(o2) || o1 - o2 >= 1)
+      const early = !goesOn && rises && ownBefore - o0 >= 0.8
       add('late', late, i)
       if (rises) add('early', early, i)
       // The original often needs two kana to come all the way down.
       const next = i + 2 < m.length && has(ref[i + 2]) && has(own[i + 2]) && ref[i + 2]! < r1
       const fall = next ? r0 - ref[i + 2]! : r0 - r1
       const mine = next ? o0 - own[i + 2]! : o0 - o1
-      if (!late && !early && fall >= 3) add('small-fall', mine < 0.45 * fall, i)
+      if (!goesOn && !early && fall >= 3) add('small-fall', mine < 0.45 * fall, i)
     }
   }
   if (m.length > 2 && has(ref[0]) && has(ref[1]) && has(own[0]) && has(own[1]) && ref[1] - ref[0] >= STEP) add('high-start', own[1] - own[0] < 0.3 * (ref[1] - ref[0]) && own[0] - ref[0] > 0.8, 0)

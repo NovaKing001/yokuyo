@@ -120,6 +120,7 @@ export function createMockApi(): YokuyoApi {
         { path: '/a/3.mp3', name: 'NHK ラジオ 朝のニュース 2026-11-30 とても長いファイル名の例として書いておく.mp3', kind: 'audio', sizeBytes: 9e6, sidecarSubtitles: [] },
         { path: '/a/4.m4a', name: 'Voice memo from Osaka.m4a', kind: 'audio', sizeBytes: 2e6, sidecarSubtitles: [], mediaId: 'bare' },
       ] },
+      findAgain: async (id) => change(id, { missing: undefined }),
       importLocal: async (paths) => {
         const add = paths.map((p, i): Job => ({ id: `i${Date.now()}${i}`, kind: 'import', title: p.split('/').pop()!, stage: 'preparing', progress: 0.1, createdAt: Date.now() }))
         jobs = [...add, ...jobs]
@@ -167,6 +168,7 @@ export function createMockApi(): YokuyoApi {
       },
       setOffset: async (id, t, offsetMs) => change(id, { subtitles: items.find((i) => i.id === id)!.subtitles.map((s) => (s.id === t ? { ...s, offsetMs } : s)) }),
       remove: async (id, t) => change(id, { subtitles: items.find((i) => i.id === id)!.subtitles.filter((s) => s.id !== t) }),
+      restore: async (id) => items.find((i) => i.id === id)!,
     },
     analysis: { load: async () => null, save: async () => {} },
     takes: {

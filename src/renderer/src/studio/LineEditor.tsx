@@ -4,6 +4,7 @@ import type { Cue, LineText, MoraTiming } from '@shared/types'
 import { Button, Dialog, IconButton } from '@/components/ui'
 import { useApp } from '@/store/app'
 import { useController, useStudio } from './context'
+import { pickTrack } from './controller'
 
 const uid = () => `e${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`
 
@@ -50,6 +51,7 @@ export function LineEditor({ onClose }: { onClose: () => void }) {
   // The line stays the one it was opened for, even if something else moves on behind it.
   const [index] = useState(() => c.s.index)
   const [cues] = useState(() => c.s.cues)
+  const [trackId] = useState(() => c.s.item && pickTrack(c.s.item)?.id)
   const cue = cues[index]
   const line = useStudio((s) => s.line)
   const [text, setText] = useState(cue.text)
@@ -63,7 +65,7 @@ export function LineEditor({ onClose }: { onClose: () => void }) {
   }, [cue, text, start, end])
   const save = async (next: Cue[], at = start) => {
     setBusy(true)
-    try { await c.saveCues([...next].sort((a, b) => a.start - b.start), at + 0.01); onClose() } catch (e) { fail(e); setBusy(false) }
+    try { await c.saveCues([...next].sort((a, b) => a.start - b.start), at + 0.01, trackId ?? undefined); onClose() } catch (e) { fail(e); setBusy(false) }
   }
   const withEdit = () => cues.map((q, i) => (i === index ? edited.cue : q))
   const nudge = (label: string, value: number, set: (v: number) => void, lo: number, hi: number) => (

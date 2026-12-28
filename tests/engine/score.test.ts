@@ -17,6 +17,7 @@ describe('scoreTake', () => {
   })
   it('hears a monotone and an upside-down melody', async () => {
     const flat = await grade('ame_ref', 'ame_flat'), inverted = await grade('ame_ref', 'ame_inverted')
+    for (const r of [flat, inverted]) expect(r.grade).toBe('D')
     expect(flat.parts.melody).toBeGreaterThan(28); expect(flat.parts.melody).toBeLessThan(55)
     expect(inverted.parts.melody).toBeLessThan(30)
     expect(text(flat)).toContain('almost level')
@@ -106,7 +107,7 @@ describe('speaking along', () => {
     }
   })
   it('grades the line itself after such an end, with and without a pause between them', async () => {
-    for (const f of ['ame_ref', 'ame_higher_voice', 'take_ame_wobble3']) {
+    for (const f of ['ame_lower_voice', 'ame_higher_voice', 'take_ame_wobble3']) {
       const clean = await along(samples(f))
       for (const sec of [0.3, 1.2]) for (const gap of [0, 0.3]) {
         const r = await along(join(tail('other_sentence', sec), silence(gap), cut(samples(f), 0.25)))
@@ -123,6 +124,17 @@ describe('speaking along', () => {
       const half = await along(join(cut(samples(f), 0.28, 1.6), silence(1.5)))
       expect(half.problem).toBeUndefined(); expect(half.morae.slice(0, 8).filter((m) => m.verdict === 'missed')).toHaveLength(0)
     }
+  })
+  it('knows the original from loudspeakers from the voice of a learner', async () => {
+    const original = join(silence(0.4), samples('ame_ref'), silence(0.4)), learner = join(silence(0.4), samples('ame_lower_voice'), silence(0.4))
+    const quiet = original.map((v) => v * 0.05)
+    // Heard at once, or later through a slow sound system
+    for (const late of [0, 0.25]) { const r = await along(join(silence(late), quiet)); expect(r.problem, String(late)).toBe('only-original'); expect(r.total).toBe(0) }
+    expect((await along(learner)).problem).toBeUndefined()
+    const both = await along(learner.map((v, i) => v + (quiet[i] ?? 0)))
+    expect(both.problem).toBeUndefined(); expect(both.total).toBeGreaterThanOrEqual(85)
+    // Listen and repeat: nothing plays while the learner speaks, so there is nothing to suspect
+    expect((await grade('ame_ref', original)).problem).toBeUndefined()
   })
   it('is not misled when the next line follows in the same recording', async () => {
     const r = await along(join(samples('ame_ref'), cut(samples('other_sentence'), 0.2, 2.2)))

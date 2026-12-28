@@ -48,6 +48,7 @@ export const engine: EngineApi = {
   },
   async correctPitch(take, original, places, rate, middleHz) { return (await brain()).call('correct', { take, melody: { original, places, middleHz }, rate }) },
   async measurePair(take, short, long, kind) { return (await brain()).call('pair', { take, short, long, kind }) },
+  async measureMelody(take, kana) { return (await brain()).call('melody', { take, kana }) },
   async judgeOnset(take, kana, at, target) { return (await brain()).call('onset', { take, kana, at, target }) },
   encodeWav,
   toRomaji,

@@ -98,10 +98,20 @@ answer is measured from the recording itself.
 The four pitch patterns have the same colours everywhere: 平板 heiban is blue, 頭高 atamadaka orange,
 中高 nakadaka purple and 尾高 odaka green. The colours can be changed with Custom CSS.
 
+**Say the pairs too.** Where two words differ only in pitch, such as 雨 and 飴, you can also say both. Yokuyo tells you which
+word came across, draws your melody over the original's, and says "this could be either word" when it isn't sure. On 5,300
+single words recorded by native speakers it named the wrong one of two words in 1 to 6 of 100 cases, most often in
+longer words. A narrow or a deep voice is fine. It has not been measured on learners.
+
 **Long or short?** has pairs such as おばさん and おばあさん, 取る and 通る, 音 and 夫. Pick the word you hear, or say both and see
 how long your beats are. The app judges length only, by comparing you with recordings of both words, and says "in
 between" when it isn't sure. On real recordings of other speakers it was sure about two times in three, and then right
 about 19 times in 20. It has not been measured on learners.
+
+**The accent of a single word.** When you practise one word of a line, the result also says whether its accent was right:
+"You dropped after し. The word stays up." This works for words of two to four kana and never changes the score. In a test
+it called a right accent wrong in at most 3 of 100 cases, noticed about half to three quarters of the wrong ones, and said
+"not clear enough to judge" for most of the rest.
 
 ## Sounds
 
@@ -181,6 +191,7 @@ Zen Maru Gothic (OFL), yt-dlp, ffmpeg (GPL),
 whisper.cpp and Silero VAD (MIT).
 The melodies of the accent check follow textbook rules and hold no speech data. Its limits were tested with the JSUT and JMD corpora (Saruwatari Lab, University of Tokyo), FLEURS (Google, CC BY 4.0) and a set of dialect readings; none of them is included.
 Lessons: recordings from Kanji alive (CC BY 4.0) and WaniKani by Tofugu (CC BY-SA 4.0), and VOICEVOX Nemo.
+The averages behind the accent of a single word were made from 5,300 recordings by Kanji alive (CC BY 4.0).
 Sounds: recordings from Kanji alive (CC BY 4.0). The checks of vowels and consonants were fitted on recordings from
 Mozilla Common Voice (CC0), FLEURS by Google (CC BY 4.0) and Kanji alive (CC BY 4.0). IPA letters: Andika by SIL (OFL), cut down and renamed.
 Synthetic voice: VOICEVOX Nemo with VOICEVOX CORE (MIT), VOICEVOX ONNX Runtime (its own terms, stored with the

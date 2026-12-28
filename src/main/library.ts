@@ -25,7 +25,7 @@ interface StoredItem {
   activeSubtitleId?: string
   translationSubtitleId?: string
 }
-interface Entry { dir: string; item: StoredItem; missing: boolean }
+interface Entry { dir: string; item: StoredItem; missing: boolean; /** how often its file came back; the player remembers that an address failed, so it needs a new one */ back?: number }
 export interface NewSubtitle { label: string; lang: string; origin: SubtitleOrigin; cues: Cue[] }
 export interface NewItem {
   title: string
@@ -47,6 +47,10 @@ const clampOffset = (n: number): number => (Number.isFinite(n) ? Math.round(Math
 
 export class Library {
   private entries = new Map<string, Entry>()
+  /** folders from the index that can't be read now, such as those on a drive that isn't plugged in */
+  private away = new Set<string>()
+  /** subtitles that were removed since the start, for whoever wants them back */
+  private removed = new Map<string, { media: string; at: number; track: SubtitleTrack; cues: unknown; active: boolean; translation: boolean }>()
   constructor(
     private readonly indexFile: string,
     private readonly defaultRoot: string,
@@ -74,23 +78,30 @@ export class Library {
     await Promise.all(
       [...dirs].map(async (dir) => {
         const item = await readJson<StoredItem>(join(dir, 'item.json'))
-        if (isItem(item) && item.id === basename(dir) && !this.entries.has(item.id)) this.entries.set(item.id, { dir, item, missing: false })
+        if (isItem(item) && item.id === basename(dir)) {
+          if (!this.entries.has(item.id)) this.entries.set(item.id, { dir, item, missing: false })
+        } else if (!(await stat(dir).catch(() => null))) this.away.add(dir)
       }),
     )
     await this.checkOriginals()
     await this.saveIndex()
   }
 
-  private saveIndex = (): Promise<void> => writeJson(this.indexFile, { version: 1, dirs: [...this.entries.values()].map((e) => e.dir) })
+  private saveIndex = (): Promise<void> => writeJson(this.indexFile, { version: 1, dirs: [...[...this.entries.values()].map((e) => e.dir), ...this.away] })
   private saveItem = (e: Entry): Promise<void> => writeJson(join(e.dir, 'item.json'), e.item)
 
   private async checkOriginals(): Promise<void> {
     await Promise.all(
       [...this.entries.values()].map(async (e) => {
         const path = this.playablePath(e)
-        e.missing = !path || !(await stat(path).then((s) => s.isFile(), () => false))
+        this.setMissing(e, !path || !(await stat(path).then((s) => s.isFile(), () => false)))
       }),
     )
+  }
+
+  private setMissing(e: Entry, missing: boolean): void {
+    if (e.missing && !missing) e.back = (e.back ?? 0) + 1
+    e.missing = missing
   }
 
   private playablePath(e: Entry): string | undefined {
@@ -110,7 +121,7 @@ export class Library {
     return {
       ...structuredClone(rest),
       source: plainSource as MediaSource,
-      mediaUrl: `media://item/${rest.id}/media${path ? extname(path).toLowerCase() : ''}`,
+      mediaUrl: `media://item/${rest.id}/media${path ? extname(path).toLowerCase() : ''}${e.back ? `?${e.back}` : ''}`,
       analysisUrl: `media://item/${rest.id}/${ANALYSIS_FILE}`,
       ...(thumbFile ? { thumbUrl: `media://item/${rest.id}/thumb.jpg` } : {}),
       ...this.stats(rest.id),
@@ -168,12 +179,33 @@ export class Library {
       if (s.type !== 'local' || s.sizeBytes !== sizeBytes || basename(s.path) !== basename(path)) continue
       if (await stat(s.path).catch(() => null)) continue
       s.path = path
-      e.missing = false
+      this.setMissing(e, false)
       await this.saveItem(e)
       this.changed()
       return this.view(e)
     }
     return undefined
+  }
+
+  /** The learner showed where a file is now. Others that went to the same folder are found with it. */
+  async found(id: string, path: string, sizeBytes: number): Promise<MediaItem> {
+    const e = this.entry(id)
+    if (e.item.source.type !== 'local') throw new UserError('This item did not come from a file on your computer.')
+    const other = this.findLocal(path)
+    if (other && other.id !== id) throw new UserError('This file is already in your library.', path)
+    e.item.source.path = path
+    e.item.source.sizeBytes = sizeBytes
+    this.setMissing(e, false)
+    await this.saveItem(e)
+    for (const x of [...this.entries.values()]) {
+      const s = x.item.source
+      if (!x.missing || s.type !== 'local') continue
+      const near = join(dirname(path), basename(s.path))
+      const size = await stat(near).then((f) => (f.isFile() ? f.size : -1), () => -1)
+      if (size === s.sizeBytes) await this.relink(near, size)
+    }
+    this.changed()
+    return this.view(e)
   }
 
   /** A scratch folder on the same disk as the library, so that finishing is a rename. */
@@ -281,6 +313,7 @@ export class Library {
       const old = e.item.subtitles.find((t) => t.origin === s.origin && t.lang === s.lang)
       if (!old) continue
       await writeJson(join(e.dir, 'subtitles', `${old.id}.json`), s.cues)
+      old.timed = undefined // the new lines have no word times of Whisper's
       subs = subs.filter((x) => x !== s)
     }
     await this.putTracks(e.dir, e.item, subs)
@@ -348,12 +381,29 @@ export class Library {
   async removeTrack(id: string, trackId: string): Promise<MediaItem> {
     const e = this.entry(id)
     const track = this.track(e, trackId)
+    const file = join(e.dir, 'subtitles', `${track.id}.json`)
+    this.removed.set(track.id, { media: id, at: e.item.subtitles.indexOf(track), track, cues: await readJson(file), active: e.item.activeSubtitleId === track.id, translation: e.item.translationSubtitleId === track.id })
     e.item.subtitles = e.item.subtitles.filter((t) => t !== track)
     if (e.item.activeSubtitleId === track.id) e.item.activeSubtitleId = undefined
     if (e.item.translationSubtitleId === track.id) e.item.translationSubtitleId = undefined
     await this.putTracks(e.dir, e.item, []) // next best track takes over
     await this.saveItem(e)
-    await rm(join(e.dir, 'subtitles', `${track.id}.json`), { force: true })
+    await rm(file, { force: true })
+    this.changed()
+    return this.view(e)
+  }
+
+  /** Puts subtitles that were just removed back where they were. */
+  async restoreTrack(id: string, trackId: string): Promise<MediaItem> {
+    const e = this.entry(id)
+    const old = this.removed.get(trackId)
+    if (!old || old.media !== id) throw new UserError('These subtitles can’t be brought back any more.')
+    if (old.cues) await writeJson(join(e.dir, 'subtitles', `${trackId}.json`), old.cues)
+    this.removed.delete(trackId)
+    e.item.subtitles.splice(old.at, 0, old.track)
+    if (old.active) e.item.activeSubtitleId = trackId
+    if (old.translation) e.item.translationSubtitleId = trackId
+    await this.saveItem(e)
     this.changed()
     return this.view(e)
   }

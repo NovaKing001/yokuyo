@@ -8,8 +8,8 @@ import { refreshReview, useReview } from './due'
 import { Session } from './Session'
 
 /** The line around a word, with the word itself standing out. */
-export function InLine({ due: { word } }: { due: Due }) {
-  const text = word.take.cueText.replace(/\s*\n\s*/g, ' ')
+export function InLine({ due: { word }, line }: { due: Due; line?: string }) {
+  const text = (line ?? word.line ?? word.take.cueText).replace(/\s*\n\s*/g, ' ')
   const at = text.indexOf(word.surface)
   if (at < 0 || text === word.surface) return <>{text}</>
   // Long lines are cut around the word.

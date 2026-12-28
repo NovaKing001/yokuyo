@@ -90,7 +90,7 @@ export function describeMora(kana: string, m: MoraResult | undefined): string {
   const ms = m.deltaSec === undefined ? null : Math.round(Math.abs(m.deltaSec) * 1000)
   // Without a pitch on both sides there is nothing to say about its height, only about the sound.
   if (m.noPitch && m.verdict !== 'missed') {
-    const why = m.noPitch === 'original' ? 'the original has no pitch here, so only the sound counts' : 'too short or soft for a pitch, so only the sound counts'
+    const why = m.noPitch === 'original' ? 'the original has no pitch here, so only the sound counts' : 'your voice has no clear pitch here, so the melody was not compared'
     return `${m.verdict === 'great' ? 'Sounds right' : m.verdict === 'ok' ? 'Sounds close' : 'Heard, but not clearly enough to grade'}: ${why}`
   }
   switch (m.verdict) {

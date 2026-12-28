@@ -3,6 +3,7 @@ import * as ort from 'onnxruntime-web/wasm'
 import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url'
 import { judgeOnset, onsetFeatures } from './core/onset'
 import { phoneMap } from './core/phones'
+import { measureMelody } from './core/accent'
 import { measurePair } from './core/pairs'
 import { shiftPitch, wantedPitch } from './core/correct'
 import { resample, SR } from './core/dsp'
@@ -74,6 +75,10 @@ const jobs: { [K in JobName]: (a: Jobs[K]['args']) => Promise<Jobs[K]['result']>
   async pair({ take, short, long, kind }) {
     const x = resample(take.samples, take.sampleRate, SR), track = makeTrack(await detect(run, x, FMIN, FMAX_SPEECH), 0, FMAX_SPEECH)
     return track.hz.filter((v) => v > 0).length < 5 ? null : measurePair(x, track, short, long, kind)
+  },
+  async melody({ take, kana }) {
+    const x = resample(take.samples, take.sampleRate, SR), track = makeTrack(await detect(run, x, FMIN, FMAX_SPEECH), 0, FMAX_SPEECH)
+    return measureMelody(x, track, kana)
   },
   async onset({ take, kana, at, target }) {
     const x = resample(take.samples, take.sampleRate, SR), track = makeTrack(await detect(run, x, FMIN, FMAX_SPEECH), 0, FMAX_SPEECH)

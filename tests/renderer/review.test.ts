@@ -36,6 +36,13 @@ describe('weak words', () => {
     // the newest take counts most
     expect(allWords([take(), part], texts).get('どこ|どこ')!.score).toBeGreaterThan(72)
   })
+  it('keep the sentence they are from', () => {
+    const part = take({ cueText: 'どこ', part: { from: 2, to: 2 }, morae: [{ kana: 'ど', score: 20 }, { kana: 'こ', score: 20 }], createdAt: NOW })
+    expect(allWords([part, take()], texts).get('どこ|どこ')!.line).toBe(EKI.text)
+    // a whole line is its own sentence, and without one there is nothing to show
+    expect(allWords([take()], texts).get('どこ|どこ')!.line).toBeUndefined()
+    expect(allWords([part], texts).get('どこ|どこ')!.line).toBeUndefined()
+  })
   it('are left alone when the line was read differently', () => {
     expect(wordsInTake(take({ morae: [{ kana: 'あ', score: 1 }] }), EKI)).toEqual([])
   })
@@ -90,6 +97,9 @@ const hits = (t: TakeMeta) => chances(t).filter((c) => c.hit).map((c) => c.habit
 describe('habits', () => {
   it('hears a peak that comes one kana late or early', () => {
     expect(hits(said('えきはどこ', [4, 0, -1, 3, -1], [1, 4, 0, 1, 3]))).toEqual(['late', 'late', 'high-end'].slice(0, 3))
+    // Upside down is not late, and the tip for a late peak would make it no better.
+    expect(hits(said('えきはどこ', [4, 0, -1, 3, -1], [-4, 0, 1, -3, 1]))).not.toContain('late')
+    expect(hits(said('たまごです', [-2, 3, 0, -2, -3], [2, -3, 0, 2, 3]))).not.toContain('late')
     expect(hits(said('たまごです', [-2, 3, 0, -2, -3], [3, 1, 0, -2, -3]))).toContain('early')
     expect(hits(said('えきはどこ', [4, 0, -1, 3, -1], [4, 0, -1, 3, -1]))).toEqual([])
   })

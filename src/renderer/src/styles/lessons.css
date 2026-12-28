@@ -2,7 +2,7 @@
 .credits { max-width: 60rem; margin-top: 2.5rem; font-size: var(--size-1); }
 
 .lesson-list { margin-top: 1.75rem; border-bottom: 1px solid var(--line); }
-.lesson-open { display: grid; grid-template-columns: minmax(0, 1fr) 11rem 10rem auto; align-items: center; gap: 1.75rem; width: 100%; min-height: 5.2rem; padding: 0.75rem 0.5rem; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; }
+.lesson-open { display: grid; grid-template-columns: minmax(0, 1fr) 11rem 11.5rem 1.5rem; align-items: center; gap: 1.5rem; width: 100%; min-height: 5.2rem; padding: 0.75rem 0.5rem; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; }
 .lesson-open:hover strong { text-decoration: underline; text-decoration-color: var(--original); text-decoration-thickness: 2px; text-underline-offset: 0.3em; }
 .lesson-open > svg { color: var(--muted); }
 .lesson-text { display: grid; line-height: 1.5; }
@@ -84,6 +84,11 @@
 .say-reading { display: grid; gap: 0.75rem; }
 .reading { display: grid; gap: 0.5rem; font-size: var(--size-4); font-weight: 500; }
 .reading p { display: flex; flex-wrap: wrap; row-gap: 0.4rem; }
+.reading-doubts { display: grid; gap: 0.5rem; margin-top: 0.75rem; font-size: 1rem; font-weight: 400; }
+.reading-doubts li { display: flex; align-items: center; gap: 0.6rem; }
+.reading-doubts svg { flex: none; }
+.reading-doubts .btn { padding: 0.35rem 0.9rem; border: 1px solid var(--line); margin-left: auto; line-height: 1.4; }
+.reading-doubts .btn:hover { border-color: currentColor; }
 .reading-phrase { display: inline-flex; margin-right: 0.45rem; }
 .reading-phrase.has-pause { margin-right: 1.6rem; }
 .reading button { padding: 0.2rem 0.05rem; border: 0 solid; border-width: 3px 3px 0 0; border-color: transparent; background: none; line-height: 1.3; }
@@ -113,3 +118,14 @@
   .say-page:has(.say-form) > section:has(.said-list) { margin-top: 1.5rem; }
 }
 @media (max-width: 1000px) { .lesson-open { grid-template-columns: minmax(0, 1fr) 10rem 8rem auto; gap: 1rem; } }
+
+/* Saying the pitch pairs */
+.say-melody { display: flex; align-items: center; justify-content: center; gap: 0.75rem; font-weight: 500; }
+.two-melodies { width: 100%; max-width: 32rem; margin: 0; }
+.two-melodies .measured { display: block; width: 100%; height: auto; }
+.two-melodies .measured path { opacity: 0.55; stroke-width: 9; }
+.two-melodies .measured .is-yours { stroke: var(--voice); stroke-width: 4; opacity: 1; }
+.two-melodies figcaption { display: flex; justify-content: center; gap: 1.5rem; margin-top: 0.5rem; color: var(--muted); font-size: var(--size-2); }
+.two-melodies figcaption span { display: inline-flex; align-items: center; gap: 0.45rem; }
+.two-melodies figcaption i { width: 1.4rem; height: 5px; border-radius: 3px; background: var(--pat); }
+.two-melodies figcaption .is-yours i { background: var(--voice); }

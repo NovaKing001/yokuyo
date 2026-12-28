@@ -45,6 +45,8 @@ function cleanLine(raw: string): string {
   s = s.replace(new RegExp(`^[${JA}A-Za-z・ ]{1,10}：\\s*(?=\\S)`), '')
   s = s.replace(new RegExp(`^[${JA}・]{1,8}:\\s*(?=\\S)`), '')
   s = s.replace(/^[A-Z][A-Z .'-]{1,20}:\s+(?=\S)/, '')
+  // 雨《あめ》: a reading in the style of Aozora Bunko, not part of the line
+  s = s.replace(/([\u3400-\u9fff々〆ヶ])《[ぁ-ゖァ-ヺー]+》/gu, '$1')
   s = s.replace(MUSIC, ' ').replace(/[➡→⇒]\s*$/u, '').replace(/[《》〈〉｟｠⟪⟫≪≫]/g, '')
   return s.replace(/ {2,}/g, ' ').trim()
 }

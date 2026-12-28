@@ -109,9 +109,18 @@ export class Whisper {
 
   /** A whole recording, for subtitles and word times. One at a time, and politely: practice goes first. */
   transcribe(wav: string, opts: { signal?: AbortSignal; onProgress?: (f: number) => void } = {}): Promise<Transcript> {
-    const job = this.queue.then(() => this.listen(wav, { ...opts, words: true, nice: 10 }))
+    let mine = false
+    const job = this.queue.then(() => { mine = true; return this.listen(wav, { ...opts, words: true, nice: 10 }) })
     this.queue = job.catch(() => undefined)
-    return job
+    const { signal } = opts
+    if (!signal) return job
+    // Whoever is still waiting for their turn can leave at once.
+    return new Promise((resolve, reject) => {
+      const stop = (): void => { if (!mine) reject(new CancelledError()) }
+      if (signal.aborted) stop()
+      signal.addEventListener('abort', stop, { once: true })
+      job.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop))
+    })
   }
 
   /** One take. Empty when there is no speech in it. */

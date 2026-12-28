@@ -4,6 +4,7 @@ import { sep } from 'node:path'
 import { join } from 'node:path'
 import bundledFfmpeg from 'ffmpeg-static'
 import type { Settings, ToolStatus } from '@shared/types'
+import { watchdog } from './download'
 import { CancelledError, UserError } from './errors'
 import { isExecutable, run, which } from './proc'
 import { atLeast } from './youtube/args'
@@ -147,19 +148,22 @@ export class Tools {
     const asset = ytdlpAsset()
     if (!asset) throw new UserError('There is no ready-made yt-dlp for this computer. Install it with your package manager and choose it in Settings.')
     this.onProgress({ tool: 'yt-dlp' })
+    const watch = watchdog()
+    const { signal } = watch
     try {
       // "latest" redirects to the tag, which saves a call to GitHub's rate-limited API
-      const latest = await this.get(`${RELEASES}/latest`, { method: 'HEAD' })
+      const latest = await this.get(`${RELEASES}/latest`, { method: 'HEAD', signal })
       const tag = /\/releases\/tag\/([\w.-]+)$/.exec(latest.url)?.[1]
       const from = tag ? `${RELEASES}/download/${tag}` : `${RELEASES}/latest/download`
       if (tag && (await isExecutable(this.managedPath))) {
         const have = await this.ytdlpVersion(this.managedPath)
         if (have && atLeast(have, tag)) return
       }
-      const expected = checksumFor(await (await this.get(`${from}/SHA2-256SUMS`)).text(), asset)
+      watch.feed()
+      const expected = checksumFor(await (await this.get(`${from}/SHA2-256SUMS`, { signal })).text(), asset)
       if (!expected) throw new UserError("yt-dlp's checksum list is incomplete, so the download can't be verified. Try again later.")
 
-      const res = await this.get(`${from}/${asset}`)
+      const res = await this.get(`${from}/${asset}`, { signal })
       const total = Number(res.headers.get('content-length')) || 0
       await mkdir(this.binDir, { recursive: true })
       const tmp = `${this.managedPath}.part`
@@ -169,6 +173,7 @@ export class Tools {
         let done = 0
         let told = 0
         for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
+          watch.feed()
           await file.writeFile(chunk)
           hash.update(chunk)
           done += chunk.length
@@ -190,6 +195,7 @@ export class Tools {
         throw new UserError('The download of yt-dlp was interrupted. Check your internet connection and try again.', String(e))
       }
     } finally {
+      watch.stop()
       this.onProgress({ tool: 'yt-dlp', progress: 1 })
     }
   }

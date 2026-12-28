@@ -99,7 +99,11 @@ export const useApp = create<AppState>((set, get) => ({
       for (const k of Object.keys(patch) as (keyof Settings)[]) if (Object.is(now[k], patch[k])) Object.assign(merged, { [k]: saved[k] })
       set({ settings: merged })
     } catch (e) {
-      set({ settings: before })
+      // Take back only what this change was about.
+      const now = get().settings
+      const undone: Settings = { ...now }
+      for (const k of Object.keys(patch) as (keyof Settings)[]) if (Object.is(now[k], patch[k])) Object.assign(undone, { [k]: before[k] })
+      set({ settings: undone })
       if (patch.theme) applyTheme(before.theme)
       get().fail(e)
     }
@@ -108,7 +112,7 @@ export const useApp = create<AppState>((set, get) => ({
   toast(text, tone = 'info', action) {
     const id = ++toastId
     set({ toasts: [...get().toasts.filter((t) => t.text !== text).slice(-2), { id, text, tone, action }] })
-    setTimeout(() => get().dismissToast(id), tone === 'error' ? 12000 : 6000)
+    setTimeout(() => get().dismissToast(id), tone === 'error' || action ? 12000 : 6000)
   },
   dismissToast: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
   fail: (e) => get().toast(message(e), 'error'),

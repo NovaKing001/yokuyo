@@ -43,7 +43,7 @@ export interface JudgeOptions {
 }
 
 /** seconds the learner may be ahead of or behind the original */
-const LAGS = Array.from({ length: 11 }, (_, i) => i * 0.05 - 0.1)
+const LAGS = Array.from({ length: 15 }, (_, i) => i * 0.05 - 0.3)
 /** The live pitch of a moment is only certain a few frames later. */
 const SETTLE = 0.06
 /** seconds of the line that decide how high the voice is */

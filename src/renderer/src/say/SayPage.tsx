@@ -1,22 +1,36 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Trash2 } from 'lucide-react'
-import type { LineText, MediaItem, VoiceSentence } from '@shared/types'
+import { BookOpen, Trash2 } from 'lucide-react'
+import type { LineText, MediaItem, TextToken, VoiceSentence } from '@shared/types'
 import { MAX_TEXT, VOICES, saidPhrase, voiceName, voiceStyle } from '@shared/voices'
 import { asSaid } from '@engine/text/said'
 import { PatternName } from '@/components/PatternName'
 import { Button, IconButton, Select } from '@/components/ui'
 import { ago, message, plural } from '@/lib/format'
 import { useLocal } from '@/lib/hooks'
+import { disputes, writeInKana, type Dispute } from '@/lib/disagree'
 import { isHigh } from '@/lib/lessons'
 import { engine } from '@/lib/engine'
 import { moraPatterns, wordPatterns } from '@/lib/patterns'
 import { useApp } from '@/store/app'
 import { VoiceSetup } from './VoiceSetup'
 
+/** Accents that were moved by hand stay with their words when something else in the text changes. */
+export function keepAccents(before: VoiceSentence[], accents: number[][], now: VoiceSentence[]): number[][] {
+  const moved = new Map<string, number[]>()
+  before.forEach((s, i) => s.phrases.forEach((p, k) => {
+    const key = p.morae.join('')
+    moved.set(key, [...(moved.get(key) ?? []), accents[i]?.[k] === p.accent ? -1 : accents[i]?.[k] ?? -1])
+  }))
+  return now.map((s) => s.phrases.map((p) => {
+    const mine = moved.get(p.morae.join(''))?.shift() ?? -1
+    return mine < 0 ? p.accent : mine
+  }))
+}
+
 const IDEAS = ['今日はいい天気ですね。', 'すみません、トイレはどこですか？', '週末に友達と映画を見に行きました。']
 
 /** The reading of the voice. A click on a kana puts the fall right after it; another click on the same one takes it away. */
-function Reading({ sentences, accents, onChange }: { sentences: VoiceSentence[]; accents: number[][]; onChange: (a: number[][]) => void }) {
+function Reading({ sentences, accents, onChange, onWrite }: { sentences: VoiceSentence[]; accents: number[][]; onChange: (a: number[][]) => void; /** another way to write a word */ onWrite: (sentence: number, line: LineText, token: number, kana: string) => void }) {
   // the words come from the dictionary, their accents from the voice
   const [texts, setTexts] = useState<Map<string, LineText>>(new Map())
   useEffect(() => {
@@ -29,8 +43,15 @@ function Reading({ sentences, accents, onChange }: { sentences: VoiceSentence[];
     if (!text) return null
     const line = asSaid(text, s.phrases.flatMap((p, pi) => saidPhrase(p.morae, accents[si][pi])))
     const words = wordPatterns(line)
-    return { line, words, colours: moraPatterns(line, words) }
+    return { text, line, words, colours: moraPatterns(line, words) }
   }), [sentences, accents, texts])
+  const [doubts, setDoubts] = useState<{ of: typeof lines; found: Dispute[][] } | null>(null)
+  useEffect(() => {
+    let live = true
+    const look = (t: TextToken, reading: string) => engine.wordEntry({ surface: t.surface, lemma: t.dictionaryForm, reading, pos: t.pos })
+    Promise.all(lines.map((l, si) => (l ? disputes(l.text, l.line, sentences[si].phrases, accents[si], look) : []))).then((found) => { if (live) setDoubts({ of: lines, found }) }, () => {})
+    return () => { live = false }
+  }, [lines, sentences, accents])
   const move = (s: number, p: number, i: number) => {
     const n = sentences[s].phrases[p].morae.length
     const to = accents[s][p] === i + 1 ? n : i + 1
@@ -60,6 +81,22 @@ function Reading({ sentences, accents, onChange }: { sentences: VoiceSentence[];
             {lines[si].words.map((w) => <li key={w.from}>{lines[si]!.line.tokens.slice(w.from, w.to + 1).map((t) => t.surface).join('')}<PatternName id={w.pattern} /></li>)}
           </ul>
         )}
+        {doubts?.of === lines && doubts.found[si].length > 0 && (
+          <ul className="reading-doubts" aria-label="Where the dictionary disagrees">
+            {doubts.found[si].map((d) => (
+              <li key={d.token}>
+                <BookOpen size={17} aria-hidden />
+                {d.kind === 'reading' ? <>
+                  <span>The voice reads <b>{d.word}</b> as <b>{d.voice}</b>. {d.both ? <>That reading exists, but the dictionary takes <b>{d.book}</b> here.</> : <>The dictionary has <b>{d.book}</b>.</>}</span>
+                  <Button onClick={() => onWrite(si, lines[si]!.text, d.token, d.book)}>Use {d.book}</Button>
+                </> : <>
+                  <span>The dictionary has another accent for <b>{d.word}</b>: <b>{d.marks}</b></span>
+                  <Button onClick={() => onChange(accents.map((x, a) => (a === si ? x.map((y, b) => (b === d.phrase ? d.accent : y)) : x)))}>Use this accent</Button>
+                </>}
+              </li>
+            ))}
+          </ul>
+        )}
         </div>
       ))}
     </div>
@@ -73,6 +110,8 @@ export function SayPage() {
   const [accents, setAccents] = useState<number[][]>([])
   const [problem, setProblem] = useState('')
   const [busy, setBusy] = useState(false)
+  const latest = useRef({ heard, accents })
+  latest.current = { heard, accents }
   const area = useRef<HTMLTextAreaElement>(null)
   const style = voiceStyle(settings.voiceStyle)
   const ready = !!voice?.ok && voice.installed
@@ -86,11 +125,9 @@ export function SayPage() {
     const t = setTimeout(() => {
       window.yokuyo.voice.read(clean, style).then((sentences) => {
         if (!live) return
-        setHeard((before) => {
-          // another voice reads the same words: the accents that were set by hand stay
-          if (before?.text !== clean) setAccents(own(sentences))
-          return { text: clean, style, sentences }
-        })
+        const { heard: before, accents: set } = latest.current
+        setAccents(before ? keepAccents(before.sentences, set, sentences) : own(sentences))
+        setHeard({ text: clean, style, sentences })
       }, (e) => { if (live) { setHeard(null); setProblem(message(e)) } })
     }, 400)
     return () => { live = false; clearTimeout(t) }
@@ -124,7 +161,7 @@ export function SayPage() {
           {problem && <p className="is-error" role="status">{problem}</p>}
           {current && (
             <div className="say-reading">
-              <Reading sentences={current.sentences} accents={accents} onChange={setAccents} />
+              <Reading sentences={current.sentences} accents={accents} onChange={setAccents} onWrite={(...where) => { const next = writeInKana(clean, current.sentences.map((s) => s.text), ...where); if (next) setText(next) }} />
               <p className="quiet">This is how the voice reads it. It can guess an accent wrong, above all in names. Click a kana to let the pitch fall after it, or click where it falls now to keep it up. If a word is misread, write it in kana.</p>
               {changed && <div className="row"><Button variant="plain" onClick={() => setAccents(own(current.sentences))}>Back to the voice’s own accents</Button></div>}
             </div>

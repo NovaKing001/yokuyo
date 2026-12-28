@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto'
-import { appendFile, mkdir, readFile, rm } from 'node:fs/promises'
+import { rm } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import type { TakeMeta, VoiceMatch } from '@shared/types'
 import { UserError } from './errors'
 import { parseWav } from './media/wav'
-import { atomicWrite, serial } from './store'
+import { JsonLines, atomicWrite } from './store'
 
 type Stored = Omit<TakeMeta, 'audioUrl'> & { audio?: boolean }
 const ID = /^[0-9a-f-]{36}$/
@@ -27,24 +27,21 @@ function details({ part, rate, offset, span, voice }: Partial<Stored>): Pick<Sto
   }
 }
 
-/** One line of JSON per take: adding is cheap, and a damaged line costs only itself. */
+function stored(raw: unknown): Stored | null {
+  const { part, rate, offset, span, voice, ...t } = raw as Stored
+  if (!ID.test(t.id) || typeof t.mediaId !== 'string' || typeof t.cueText !== 'string' || !Number.isFinite(t.total) || !Number.isFinite(t.createdAt) || !Array.isArray(t.morae) || !t.parts) return null
+  return { ...t, ...details({ part, rate, offset, span, voice }) }
+}
+
 export class Takes {
   private all: Stored[] = []
-  private readonly log: string
+  private readonly log: JsonLines<Stored>
   constructor(private readonly dir: string, private readonly changed: () => void) {
-    this.log = join(dir, 'takes.jsonl')
+    this.log = new JsonLines(join(dir, 'takes.jsonl'), stored)
   }
 
   async load(): Promise<void> {
-    const text = await readFile(this.log, 'utf8').catch(() => '')
-    this.all = text.split('\n').flatMap((line) => {
-      try {
-        const { part, rate, offset, span, voice, ...t } = JSON.parse(line) as Stored
-        return ID.test(t.id) && typeof t.mediaId === 'string' && Number.isFinite(t.total) ? [{ ...t, ...details({ part, rate, offset, span, voice }) }] : []
-      } catch {
-        return []
-      }
-    })
+    this.all = await this.log.load()
   }
 
   private view = ({ audio, ...t }: Stored): TakeMeta => ({ ...t, ...(audio ? { audioUrl: `media://take/${t.id}.wav` } : {}) })
@@ -58,15 +55,21 @@ export class Takes {
     const { mediaId, cueId, cueText, cueStart, cueEnd, mode, total, grade, parts, morae } = meta
     if (!Number.isFinite(total)) throw new UserError("This take has no grade, so it wasn't saved.")
     const take: Stored = { id: randomUUID(), mediaId, cueId, cueText, cueStart, cueEnd, mode, total, grade, parts, morae, ...details(meta), createdAt: Date.now() }
-    await mkdir(this.dir, { recursive: true })
     if (wav?.byteLength) {
       const bytes = new Uint8Array(wav)
       if (!parseWav(Buffer.from(bytes.buffer, bytes.byteOffset, Math.min(bytes.length, 4096)), bytes.length)) throw new UserError('The recording is damaged and could not be saved.')
       await atomicWrite(join(this.dir, `${take.id}.wav`), bytes)
       take.audio = true
     }
-    await serial(this.log, () => appendFile(this.log, `${JSON.stringify(take)}\n`))
+    // Known before it is written, so that removing another take at this moment doesn't leave it out.
     this.all.push(take)
+    try {
+      await this.log.append(take)
+    } catch (e) {
+      this.all = this.all.filter((t) => t !== take)
+      await rm(join(this.dir, `${take.id}.wav`), { force: true }).catch(() => undefined)
+      throw e
+    }
     this.changed()
     return this.view(take)
   }
@@ -90,12 +93,18 @@ export class Takes {
     return { takeCount, bestScore }
   }
 
-  private rewrite = (): Promise<void> => atomicWrite(this.log, this.all.map((t) => `${JSON.stringify(t)}\n`).join(''))
+  private rewrite = (): Promise<void> => this.log.rewrite(() => this.all)
 
   async remove(id: string): Promise<void> {
-    if (!this.all.some((t) => t.id === id)) return
-    this.all = this.all.filter((t) => t.id !== id)
-    await this.rewrite()
+    const take = this.all.find((t) => t.id === id)
+    if (!take) return
+    this.all = this.all.filter((t) => t !== take)
+    try {
+      await this.rewrite()
+    } catch (e) {
+      this.all.push(take)
+      throw e
+    }
     await rm(join(this.dir, `${id}.wav`), { force: true })
     this.changed()
   }

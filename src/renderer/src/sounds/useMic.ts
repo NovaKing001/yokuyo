@@ -12,6 +12,7 @@ export function useMic() {
   const close = useCallback(() => { void mic.current?.then((m) => m.close(), () => {}); mic.current = null }, [])
   useEffect(() => { gone.current = false; return () => { gone.current = true; close() } }, [close])
   const open = useCallback(async (): Promise<MicSession | null> => {
+    if (mic.current && (await mic.current.catch(() => null))?.ended?.()) close()
     if (!mic.current) {
       const p = openMic(micId).then((m) => {
         // Follows quiet moments quickly and loud ones very slowly.
@@ -23,6 +24,6 @@ export function useMic() {
     }
     const m = await mic.current
     return gone.current ? null : m
-  }, [micId])
+  }, [micId, close])
   return { open, close, noise }
 }

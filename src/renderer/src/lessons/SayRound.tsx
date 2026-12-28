@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, Check, CircleHelp, Mic, Square, Volume2, X } from 'lucide-react'
 import type { MicSession, PairMeasure, PairVerdict, Recording } from '@shared/types'
-import { judgePair } from '@engine/core/pairs'
+import { judgePair, paceOf } from '@engine/core/pairs'
 import { Button, IconButton } from '@/components/ui'
 import { engine } from '@/lib/engine'
 import { dialogOpen } from '@/lib/hooks'
@@ -14,7 +14,7 @@ import { hush, play, playTake } from './sound'
 
 interface Props { lesson: Lesson; pairs: SayPair[]; onAnswer: (clip: string, right: boolean) => void; onAgain: () => void; onClose: () => void }
 type Side = 'short' | 'long'
-interface Said { take: Recording; measure: PairMeasure; verdict: PairVerdict }
+interface Said { take: Recording; measure: PairMeasure; pace?: number; verdict: PairVerdict }
 interface Task { pair: SayPair; side: Side }
 
 const TIP: Record<SayPair['drill']['kind'], Record<Side, string>> = {
@@ -41,7 +41,11 @@ export function SayRound({ lesson, pairs, onAnswer, onAgain, onClose }: Props) {
   const clip = task && task.pair[task.side]
 
   useEffect(() => () => { stop.current?.abort(); hush(); void mic.current?.close() }, [])
-  const hear = useCallback((c: Clip) => {
+  // Nothing plays into a recording.
+  const deaf = useRef(false)
+  deaf.current = phase === 'waiting' || phase === 'hearing' || phase === 'thinking'
+  const hear = useCallback(async (c: Clip) => {
+    if (deaf.current) return
     setPhase('original')
     return play(c).catch(fail).finally(() => setPhase((p) => (p === 'original' ? 'idle' : p)))
   }, [fail])
@@ -60,9 +64,15 @@ export function SayRound({ lesson, pairs, onAnswer, onAgain, onClose }: Props) {
     const cancel = (stop.current = new AbortController())
     try {
       setPhase('waiting')
+      if (mic.current?.ended?.()) { void mic.current.close(); mic.current = null }
       if (!mic.current) {
         const session = await openMic(micId)
-        if (cancel.signal.aborted) return void session.close()
+        if (cancel.signal.aborted) {
+          void session.close()
+          // unless the next recording has begun already
+          if (stop.current === cancel) setPhase('idle')
+          return
+        }
         mic.current = session
         // Follows quiet moments quickly and loud ones very slowly.
         session.onFrame((f) => { noise.current += (f.rmsDb - noise.current) * (f.rmsDb < noise.current ? 0.2 : 0.002) })
@@ -76,8 +86,12 @@ export function SayRound({ lesson, pairs, onAnswer, onAgain, onClose }: Props) {
         setNote('No voice was heard. Say the word after “Speak now” appears.')
         return setPhase('idle')
       }
-      const { verdict } = judgePair(measure, drill.mid, drill.kind)
-      setSaid((all) => ({ ...all, [at]: { take, measure, verdict } }))
+      const beats = (c: Clip) => c.times.map(([a, b]) => b - a)
+      const pace = paceOf(measure, beats(short), beats(long))
+      // Against the learner's own pace, so that a short word said slowly is still a short one. Earlier words of this round help to know it.
+      const paces = [...Object.entries(said).flatMap(([i, s]) => (+i === at || s.pace === undefined ? [] : [s.pace])).slice(-5), ...(pace === undefined ? [] : [pace])]
+      const { verdict } = judgePair(measure, drill.mid, drill.kind, paces)
+      setSaid((all) => ({ ...all, [at]: { take, measure, pace, verdict } }))
       // The first clear answer counts; an unclear one is neither right nor wrong.
       if (verdict !== 'between' && first[at] === undefined) {
         const right = verdict === task.side
@@ -87,12 +101,16 @@ export function SayRound({ lesson, pairs, onAnswer, onAgain, onClose }: Props) {
       setPhase('idle')
     } catch (e) {
       setPhase('idle')
-      if (mic.current) fail(e)
+      const had = mic.current
+      // Whatever went wrong, the next try opens the microphone anew.
+      void had?.close()
+      mic.current = null
+      if (had) fail(e)
       else setNote(MIC_HELP[micProblem(e)])
     }
   }
   const hearMine = () => {
-    if (!now) return
+    if (!now || deaf.current) return
     setPhase('yours')
     playTake(now.take).catch(fail).finally(() => setPhase((p) => (p === 'yours' ? 'idle' : p)))
   }

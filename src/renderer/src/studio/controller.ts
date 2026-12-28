@@ -98,6 +98,7 @@ export interface StudioState {
 }
 
 const PAD = 0.06
+const MIC_GONE = 'The microphone stopped sending sound. Check that it is still plugged in.'
 /** Hz of the beeps before the learner speaks */
 const BEEP = { go: 740, count: 520 }
 const FLOW: Phase[] = ['listen', 'ready', 'recording', 'scoring', 'countin', 'karaoke', 'finishing']
@@ -106,8 +107,9 @@ const settings = () => useApp.getState().settings
 const app = () => useApp.getState()
 const loudest = (samples: Float32Array) => samples.reduce((a, v) => Math.max(a, Math.abs(v)), 0)
 
+/** The lines to practise. Subtitles known to be in another language are only a translation, unless they were picked on purpose. */
 export function pickTrack(item: MediaItem): SubtitleTrack | undefined {
-  return item.subtitles.find((s) => s.id === item.activeSubtitleId) ?? item.subtitles.find((s) => s.lang.startsWith('ja')) ?? item.subtitles[0]
+  return item.subtitles.find((s) => s.id === item.activeSubtitleId) ?? item.subtitles.find((s) => s.lang.startsWith('ja')) ?? item.subtitles.find((s) => s.lang === 'und')
 }
 
 /** Last cue that has started by t; -1 before the first. */
@@ -209,7 +211,8 @@ export class StudioController {
         if (now.settings !== before.settings || now.speakers !== before.speakers) this.redraw()
         if (now.speakers !== before.speakers) this.shareVoice()
       }))
-      window.yokuyo.library.update(this.mediaId, { lastOpenedAt: Date.now() }).then((i) => this.useItem(i), () => {})
+      // The review plays a word here and there; what was being watched stays where it was.
+      if (!this.options.plain) window.yokuyo.library.update(this.mediaId, { lastOpenedAt: Date.now() }).then((i) => this.useItem(i), () => {})
       void this.loadCues(at)
       void this.analyse(at)
       void this.loadTakes()
@@ -251,6 +254,8 @@ export class StudioController {
     on('error', () => {
       if (!this.media.getAttribute('src')) return
       this.set({ mediaError: this.media.error?.code === 4 ? 'This file could not be played. It may have been moved, or it uses a format Yokuyo can’t read.' : 'Playback stopped because the file could not be read.' })
+      // Is the file still there at all?
+      window.yokuyo.library.list().then((items) => { if (!this.disposed) useApp.setState({ items }) }, () => {})
     })
     const timer = setInterval(() => this.follow(), 40)
     this.cleanup.push(() => clearInterval(timer))
@@ -261,23 +266,40 @@ export class StudioController {
     this.cleanup.push(window.yokuyo.takes.onChange(() => void this.loadTakes()))
   }
 
-  private useItem(item: MediaItem) {
+  private reload(item: MediaItem) {
+    const at = this.media.currentTime || this.startAt || item.lastPositionSec || 0
+    this.set({ mediaError: null })
+    this.media.src = item.mediaUrl
+    this.media.currentTime = at
+    this.media.playbackRate = settings().playbackRate
+  }
+  async findAgain() {
+    const item = await window.yokuyo.library.findAgain(this.mediaId)
+    if (!item) return
+    app().putItem(item)
+    app().toast(`Found “${item.title}”`, 'good')
+  }
+
+  /** `mine`: the learner changed something here, which counts at once. */
+  private useItem(item: MediaItem, mine = false) {
     const old = this.s.item
     this.set({ item })
+    // A file that was found again plays from where the old one was.
+    if (old && (old.mediaUrl !== item.mediaUrl || (old.missing && !item.missing))) this.reload(item)
     const key = (i: MediaItem | null) => {
       const t = i && pickTrack(i)
       return `${t?.id}/${t?.offsetMs}/${!!t?.timed}/${i?.translationSubtitleId}/${i?.subtitles.find((s) => s.id === i.translationSubtitleId)?.offsetMs}`
     }
     if (key(old) === key(item) && key(item) === this.cueKey) return
     clearTimeout(this.later)
-    // Whisper can finish at any moment: a take that is being recorded or graded comes first.
-    if (FLOW.includes(this.s.phase)) this.later = window.setTimeout(() => { if (!this.disposed && this.s.item) this.useItem(this.s.item) }, 500)
+    // Whisper can finish at any moment: a take that is being recorded or graded comes first, and the grades of a round stay until they were read.
+    if (FLOW.includes(this.s.phase) || (!mine && (this.s.phase === 'summary' || (this.s.phase === 'result' && this.s.take?.mode === 'karaoke')))) this.later = window.setTimeout(() => { if (!this.disposed && this.s.item) this.useItem(this.s.item) }, 500)
     else void this.loadCues(this.media.currentTime)
   }
 
   private savePosition() {
     const t = this.media.currentTime
-    if (!this.s.item || !Number.isFinite(t) || Math.abs(t - this.savedPos) < 0.5) return
+    if (this.options.plain || !this.s.item || !Number.isFinite(t) || Math.abs(t - this.savedPos) < 0.5) return
     this.savedPos = t
     window.yokuyo.library.update(this.mediaId, { lastPositionSec: t }).catch(() => {})
   }
@@ -933,6 +955,7 @@ export class StudioController {
 
   // ───────── microphone ─────────
   async openMic(): Promise<MicSession | null> {
+    if (this.s.mic.session?.ended?.()) this.dropMic()
     const { mic } = this.s
     if (mic.session) return mic.session
     if (mic.status === 'opening') {
@@ -954,6 +977,14 @@ export class StudioController {
       if (FLOW.includes(this.s.phase)) app().toast(MIC_HELP[micProblem(e)], 'error')
       return null
     }
+  }
+  /** A microphone that was unplugged or went silent for good is opened anew the next time. */
+  private dropMic() {
+    const { session } = this.s.mic
+    const { second } = this
+    this.second = null
+    this.set({ mic: { status: 'closed', session: null } })
+    for (const m of [session, second]) if (m) { this.recordingOn.delete(m); m.close().catch(() => {}) }
   }
   async reopenMic() {
     if (FLOW.includes(this.s.phase)) this.cancel()
@@ -1095,7 +1126,7 @@ export class StudioController {
     })
     this.recordingOn.add(session)
     try {
-      const early = await session.startRecording({ early: true, beeps: [BEEP.go, BEEP.count] })
+      const early = await session.startRecording({ early: true, beeps: [BEEP.go, BEEP.count] }).catch((e: unknown) => { this.dropMic(); throw e })
       if (run !== this.run) return
       if (countdown) {
         // The line starts now, also when the voice was a little ahead of it.
@@ -1106,7 +1137,7 @@ export class StudioController {
       const watchdog = (async () => {
         while (run === this.run && this.s.phase === 'recording') {
           await wait(250)
-          if (performance.now() - shadow.lastAt > 2500) throw new Error('The microphone stopped sending sound. Check that it is still plugged in.')
+          if (run === this.run && this.s.phase === 'recording' && performance.now() - shadow.lastAt > 2500) { this.dropMic(); throw new Error(MIC_GONE) }
         }
       })()
       await Promise.race([finished, watchdog])
@@ -1123,7 +1154,7 @@ export class StudioController {
       this.maybeAdvance(view, run)
     } finally {
       off()
-      this.stopShadow = null
+      if (this.stopShadow === finish) this.stopShadow = null
     }
   }
 
@@ -1141,7 +1172,12 @@ export class StudioController {
   private async score(ref: { line: LineData; track: PitchTrack }, recording: Recording, o: { frames: LivePitchFrame[]; rate: number; mode: 'shadow' | 'karaoke'; takeOffset?: number; part?: WordRange }): Promise<TakeView> {
     const { cue } = ref.line
     const s = settings()
+    // The octave to aim for follows from the learner's usual height, so the very first take has to be measured before it is graded:
+    // otherwise the same take would be told off in the other direction the next time.
+    const first = !this.voiceHz && this.emulating() && this.heard.length >= 30
+    if (first) this.voiceHz = this.voiceCentre()
     const result = await this.grade(ref, recording, o.rate, o.takeOffset)
+    if (first) this.voiceHz = 0
     const offset = o.takeOffset !== undefined ? o.takeOffset + s.latencyMs / 1000 : findTakeOffset(o.frames, result.yours, o.rate, recording.durationSec)
     const view: TakeView = { cue, line: ref.line, result, recording, offset, rate: o.rate, mode: o.mode, createdAt: Date.now(), part: o.part, byEar: !o.part && this.hidden(cue) }
     if (!result.problem) {
@@ -1204,8 +1240,11 @@ export class StudioController {
   async nextAndPractise() {
     const { index, cues } = this.s
     if (index >= cues.length - 1) return
-    await this.select(index + 1)
-    this.main()
+    const going = this.select(index + 1)
+    const { run } = this
+    await going
+    // Pressed again, or something else was started meanwhile
+    if (run === this.run) this.main()
   }
 
   // ───────── speak along ─────────
@@ -1244,7 +1283,9 @@ export class StudioController {
     interface Slot { session: MicSession; index: number; state: 'free' | 'starting' | 'on' | 'stopping'; mediaAt: number; frames: LivePitchFrame[] }
     const slots: Slot[] = [first, this.second].filter((x): x is MicSession => !!x).map((session) => ({ session, index: -1, state: 'free', mediaAt: 0, frames: [] }))
     const lag = settings().latencyMs / 1000
+    let soundAt = performance.now()
     const offs = slots.map((slot) => slot.session.onFrame((f) => {
+      soundAt = performance.now()
       if (slot.state !== 'on' || f.t < 0 || run !== this.run) return
       slot.frames.push(f)
       const at = (g: LivePitchFrame) => slot.mediaAt + (g.t - lag) * rate
@@ -1267,7 +1308,7 @@ export class StudioController {
       slot.index = i
       slot.frames = []
       this.recordingOn.add(slot.session)
-      await slot.session.startRecording()
+      await slot.session.startRecording().catch((e: unknown) => { this.dropMic(); throw e })
       // Ask the recording how old it is: the promise can resolve a little after the first sound.
       slot.mediaAt = this.media.currentTime - Math.max(0, slot.session.recordingTime?.() ?? 0) * rate
       slot.state = 'on'
@@ -1299,6 +1340,7 @@ export class StudioController {
       for (;;) {
         if (run !== this.run) return
         if (failure) throw failure
+        if (performance.now() - soundAt > 2500) { this.dropMic(); throw new Error(MIC_GONE) }
         // The clock runs on past the end of the media, for a learner who is still saying the last line.
         if (this.media.ended) endedAt ??= performance.now()
         const t = this.media.currentTime + (endedAt === null ? 0 : ((performance.now() - endedAt) / 1000) * rate)
@@ -1310,7 +1352,8 @@ export class StudioController {
             t, end: cue.end, next: cues[slot.index + 1]?.start, afterNext: cues[slot.index + 2]?.start, sessions: slots.length, rate,
             frames: slot.frames, mediaAt: slot.mediaAt, latencySec: lag, noiseDb: this.noiseDb,
           })
-          if (!goesOn || (over && t > cue.start + 0.5)) guard(end(slot))
+          // Stopped on the way: only a line that was (nearly) over can be graded.
+          if (!goesOn || (over && t > (this.cachedLine(slot.index)?.timings.at(-1)?.end ?? cue.end) - 0.3)) guard(end(slot))
           else if (over) { this.recordingOn.delete(slot.session); slot.state = 'stopping'; guard(slot.session.stopRecording().then(() => { slot.state = 'free' })) }
         }
         if (!over && endedAt === null && next < cues.length && t >= cues[next].start - LEAD * rate) {
@@ -1464,7 +1507,7 @@ export class StudioController {
         const from = take.result.problem ? 0 : Math.min(take.offset, ...take.result.morae.map((m) => m.takeStart ?? Infinity)) - 0.15
         await this.playMine(take, from, to, run, what === 'corrected')
       }
-    } catch (e) { app().fail(e) } finally {
+    } catch (e) { if (run === this.run) app().fail(e) } finally {
       if (run === this.run) this.set({ hearing: null })
     }
   }
@@ -1564,7 +1607,7 @@ export class StudioController {
         const at = moraInTake(take, i)
         if (at) await this.playSamples(take.recording.samples, take.recording.sampleRate, at.from - pad, at.to + pad, take.recording.peak, run)
       }
-    } catch (e) { app().fail(e) } finally {
+    } catch (e) { if (run === this.run) app().fail(e) } finally {
       if (run === this.run) this.set({ hearing: null })
     }
   }
@@ -1572,7 +1615,7 @@ export class StudioController {
   setTiming(timing: 'aligned' | 'raw') { this.set({ timing }); this.redraw() }
 
   // ───────── subtitles ─────────
-  private keep(item: MediaItem) { app().putItem(item); this.useItem(item) }
+  private keep(item: MediaItem) { app().putItem(item); this.useItem(item, true) }
   async useTrack(id: string) { this.keep(await window.yokuyo.library.update(this.mediaId, { activeSubtitleId: id })) }
   async useTranslation(id: string) { this.keep(await window.yokuyo.library.update(this.mediaId, { translationSubtitleId: id || undefined })) }
   async nudge(deltaMs: number) {
@@ -1583,7 +1626,13 @@ export class StudioController {
     const paths = await window.yokuyo.dialogs.pickSubtitles()
     if (paths.length) this.keep(await window.yokuyo.subtitles.addFiles(this.mediaId, paths))
   }
-  async removeTrack(id: string) { this.keep(await window.yokuyo.subtitles.remove(this.mediaId, id)) }
+  async removeTrack(id: string) {
+    const label = this.s.item?.subtitles.find((t) => t.id === id)?.label ?? 'the subtitles'
+    this.keep(await window.yokuyo.subtitles.remove(this.mediaId, id))
+    app().toast(`Removed “${label}”`, 'info', { label: 'Undo', run: () => {
+      window.yokuyo.subtitles.restore(this.mediaId, id).then((item) => (this.disposed ? app().putItem(item) : this.keep(item))).catch((e: unknown) => app().fail(e))
+    } })
+  }
 
   async findPhrases() {
     if (this.s.finding) return
@@ -1608,10 +1657,11 @@ export class StudioController {
   }
 
   /** Changes go to a track of their own; the subtitles you brought stay as they were. */
-  async saveCues(cues: Cue[], at: number) {
+  async saveCues(cues: Cue[], at: number, trackId?: string) {
     const item = this.s.item
     if (!item) return
-    const track = pickTrack(item)
+    // The lines may be from before other subtitles arrived; those must not be overwritten.
+    const track = trackId ? item.subtitles.find((s) => s.id === trackId) : pickTrack(item)
     const own = !!track && (track.label.startsWith('Edited') || track.origin === 'generated' || track.origin === 'whisper')
     const taken = item.subtitles.filter((s) => s.label.startsWith('Edited')).length
     const label = own ? track.label : taken ? `Edited ${taken + 1}` : 'Edited'

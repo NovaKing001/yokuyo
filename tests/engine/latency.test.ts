@@ -20,4 +20,8 @@ it('keeps what was said just before the recording, but not a beep', () => {
   expect(leadIn(join(still(0.38), beep, still(0.02)), rate, [740])).toBe(0)
   const both = leadIn(join(still(0.2), beep, still(0.06), hum(0.15)), rate, [740]) / rate
   expect(both).toBeGreaterThan(0.14); expect(both).toBeLessThan(0.2)
+  // The closure of a っ or a stop does not end what was said early, a longer silence does.
+  const kippu = leadIn(join(still(0.2), hum(0.08), still(0.09), hum(0.12)), rate, [740]) / rate
+  expect(kippu).toBeGreaterThan(0.28); expect(kippu).toBeLessThan(0.34)
+  expect(leadIn(join(hum(0.1), still(0.2), hum(0.1)), rate, [740]) / rate).toBeLessThan(0.15)
 })

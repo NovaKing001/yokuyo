@@ -32,6 +32,7 @@ export function filterItems(items: MediaItem[], query: string, filter: Filter, s
 }
 
 function sourceText(m: MediaItem) {
+  if (m.missing) return m.source.type === 'youtube' ? 'The downloaded file is gone' : 'The file has moved or was deleted'
   if (m.source.type === 'youtube') return m.source.channel ?? 'YouTube'
   if (m.source.type === 'sample') return 'Starter lesson'
   return 'From your computer'
@@ -73,6 +74,7 @@ export function Library() {
       if (paths.length) await window.yokuyo.library.importLocal(paths)
     } catch (e) { fail(e) }
   }
+  const findAgain = (m: MediaItem) => window.yokuyo.library.findAgain(m.id).then((found) => { if (found) toast(`Found “${m.title}”`, 'good') }, fail)
   const browse = async () => {
     try {
       const dir = await window.yokuyo.dialogs.pickFolder()
@@ -144,7 +146,7 @@ export function Library() {
         {shown.length > 0 ? (
           <ul className="shelf-list">
             {shown.map((m) => (
-              <li key={m.id} className="shelf-item">
+              <li key={m.id} className={`shelf-item ${m.missing ? 'is-missing' : ''}`}>
                 <button type="button" className="shelf-open" onClick={() => go({ name: 'studio', mediaId: m.id })}>
                   <Artwork item={m} />
                   <span className="shelf-text">
@@ -159,7 +161,8 @@ export function Library() {
                   )}
                 </button>
                 <span className="shelf-actions">
-                  {m.source.type !== 'sample' && <IconButton label="Show in folder" onClick={() => window.yokuyo.library.showInFolder(m.id).catch(fail)}><FolderOpen size={17} /></IconButton>}
+                  {m.missing && m.source.type === 'local' && <Button onClick={() => findAgain(m)}>Find it again</Button>}
+                  {m.source.type !== 'sample' && !m.missing && <IconButton label="Show in folder" onClick={() => window.yokuyo.library.showInFolder(m.id).catch(fail)}><FolderOpen size={17} /></IconButton>}
                   <IconButton label="Remove from library" onClick={() => setRemoving(m)}><Trash2 size={17} /></IconButton>
                 </span>
               </li>

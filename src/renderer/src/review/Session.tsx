@@ -81,6 +81,8 @@ function CardView({ due, at, of, again, onAnswer, onNext, onDrop, onClose }: Car
   const loadError = useStudio((s) => s.loadError ?? s.mediaError)
   const [range, setRange] = useState<WordRange | null>(null)
   const [gone, setGone] = useState(false)
+  /** the line as the subtitles have it now */
+  const [line, setLine] = useState<string>()
   const [repeat] = useState(again)
 
   // Brings up the line, and once it has been read, the word in it.
@@ -100,6 +102,7 @@ function CardView({ due, at, of, again, onAnswer, onNext, onDrop, onClose }: Car
         const found = findWord(c, due)
         state = 'done'
         if (!found) return setGone(true)
+        setLine(c.wholeLine()?.cue.text)
         c.pickWords(found)
         setRange(found)
       }
@@ -148,7 +151,7 @@ function CardView({ due, at, of, again, onAnswer, onNext, onDrop, onClose }: Car
       <section className="review-card">
         <p className="review-big" lang="ja"><strong>{word.surface}</strong>{word.reading !== word.surface && <span>{word.reading}</span>}</p>
         <div>
-          <p className="review-context" lang="ja"><InLine due={due} /></p>
+          <p className="review-context" lang="ja"><InLine due={due} line={line} /></p>
           <p className="quiet">{repeat ? 'Once more, because it went wrong the first time.' : word.slip ? `Last time, ${word.slip}.` : 'Listen, then say it.'}</p>
         </div>
       </section>

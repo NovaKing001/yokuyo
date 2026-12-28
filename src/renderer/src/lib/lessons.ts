@@ -1,6 +1,7 @@
 import type { LessonAnswer, PairKind } from '@shared/types'
 import { patternOf, type PatternId } from './patterns'
 export { extraKana } from '@engine/core/pairs'
+import { heardFall } from '@engine/core/accent'
 
 /** What public/lessons/lessons.json holds. */
 export interface Clip {
@@ -135,16 +136,34 @@ export function standing(lesson: string, answers: LessonAnswer[]): { count: numb
 }
 
 export interface SayPair { short: Clip; long: Clip; drill: Drill }
-/** Pairs to say, the ones that went wrong the last time coming up more often. Both words come from the same source where possible. */
-export function makeSayRound(lesson: Lesson, book: LessonBook, answers: LessonAnswer[], rnd: () => number = Math.random): SayPair[] {
+/** Some of the pairs to say, those that went wrong the last time coming up more often. */
+function pairsToSay<T>(lesson: Lesson, answers: LessonAnswer[], rnd: () => number, make: (pair: Pair, i: number) => T | null): T[] {
   const last = new Map(answers.filter((a) => a.lesson === sayId(lesson.id)).map((a) => [a.clip, a.right]))
-  const all = (lesson.pairs ?? []).flatMap((pair, i): (SayPair & { at: number })[] => {
-    const drill = lesson.drills?.[i]
-    if (!drill) return []
-    const [short, long] = pair.map((ids) => book.clips.get(ids[0])!)
+  const all = (lesson.pairs ?? []).flatMap((pair, i) => {
+    const made = make(pair, i)
+    if (!made) return []
     const known = pair.flat().flatMap((id) => (last.has(id) ? [last.get(id)] : []))
     const weight = known.includes(false) ? 4 : known.length ? 1 : 2
-    return [{ short, long, drill, at: rnd() ** (1 / weight) }]
+    return [{ made, at: rnd() ** (1 / weight) }]
   })
-  return all.sort((a, b) => b.at - a.at).slice(0, 5).map(({ short, long, drill }) => ({ short, long, drill }))
+  return all.sort((a, b) => b.at - a.at).slice(0, 5).map((x) => x.made)
+}
+/** Both words come from the same source where possible. */
+export function makeSayRound(lesson: Lesson, book: LessonBook, answers: LessonAnswer[], rnd: () => number = Math.random): SayPair[] {
+  return pairsToSay(lesson, answers, rnd, (pair, i) => {
+    const drill = lesson.drills?.[i]
+    const [short, long] = pair.map((ids) => book.clips.get(ids[0])!)
+    return drill ? { short, long, drill } : null
+  })
+}
+
+/** Two words that only the pitch tells apart, in the order they are asked for. */
+export type PitchPair = [Clip, Clip]
+/** Where the pitch falls in a clip, as far as it can be heard: 0 = nowhere. */
+export const clipFall = (c: Clip): number => heardFall(c.accent, c.kana.length)
+export function makePitchRound(lesson: Lesson, book: LessonBook, answers: LessonAnswer[], rnd: () => number = Math.random): PitchPair[] {
+  return pairsToSay(lesson, answers, rnd, (pair): PitchPair => {
+    const [a, b] = pair.map((ids) => book.clips.get(ids[0])!)
+    return rnd() < 0.5 ? [a, b] : [b, a]
+  })
 }

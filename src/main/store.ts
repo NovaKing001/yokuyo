@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
 const queues = new Map<string, Promise<unknown>>()
@@ -20,19 +20,18 @@ export async function flushWrites(): Promise<void> {
   while (queues.size) await Promise.all(queues.values())
 }
 
-export function atomicWrite(path: string, data: string | Uint8Array): Promise<void> {
-  return serial(path, async () => {
-    await mkdir(dirname(path), { recursive: true })
-    const tmp = `${path}.${randomUUID().slice(0, 8)}.tmp`
-    try {
-      await writeFile(tmp, data)
-      await rename(tmp, path)
-    } catch (e) {
-      await rm(tmp, { force: true }).catch(() => undefined)
-      throw e
-    }
-  })
+async function replaceFile(path: string, data: string | Uint8Array): Promise<void> {
+  await mkdir(dirname(path), { recursive: true })
+  const tmp = `${path}.${randomUUID().slice(0, 8)}.tmp`
+  try {
+    await writeFile(tmp, data)
+    await rename(tmp, path)
+  } catch (e) {
+    await rm(tmp, { force: true }).catch(() => undefined)
+    throw e
+  }
 }
+export const atomicWrite = (path: string, data: string | Uint8Array): Promise<void> => serial(path, () => replaceFile(path, data))
 
 export const writeJson = (path: string, value: unknown): Promise<void> => atomicWrite(path, JSON.stringify(value))
 
@@ -50,5 +49,60 @@ export async function readJson<T>(path: string): Promise<T | null> {
     console.warn(`Corrupt JSON set aside: ${path}`)
     await rename(path, `${path}.corrupt`).catch(() => undefined)
     return null
+  }
+}
+
+/** A file with one line of JSON per entry: adding is cheap, and a damaged line costs only itself. */
+export class JsonLines<T> {
+  /** lines that make no sense to this version; they are kept when the file is written anew */
+  private foreign: string[] = []
+  /** the last write was cut off, so the next line has to begin a new one */
+  private torn = false
+  /** the file is there but can't be read: adding to it is safe, replacing it is not */
+  private unread?: unknown
+  constructor(private readonly path: string, private readonly parse: (raw: unknown) => T | null) {}
+
+  async load(): Promise<T[]> {
+    let text = ''
+    this.unread = undefined
+    try {
+      text = await readFile(this.path, 'utf8')
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
+        console.error(`Could not read ${this.path}`, e)
+        this.unread = e
+      }
+    }
+    this.torn = !!text && !text.endsWith('\n')
+    this.foreign = []
+    return text.split('\n').flatMap((line) => {
+      if (!line.trim()) return []
+      let entry: T | null = null
+      try {
+        entry = this.parse(JSON.parse(line))
+      } catch { /* kept as it is */ }
+      if (entry === null) this.foreign.push(line)
+      return entry === null ? [] : [entry]
+    })
+  }
+
+  append(entry: T): Promise<void> {
+    return serial(this.path, async () => {
+      await mkdir(dirname(this.path), { recursive: true })
+      // Until this has worked, half a line may be at the end.
+      const before = this.torn || this.unread ? '\n' : ''
+      this.torn = true
+      await appendFile(this.path, `${before}${JSON.stringify(entry)}\n`)
+      this.torn = false
+    })
+  }
+
+  /** `entries` is asked for when it is this write's turn, so that nothing added meanwhile is lost. */
+  rewrite(entries: () => T[]): Promise<void> {
+    return serial(this.path, async () => {
+      if (this.unread) throw this.unread
+      await replaceFile(this.path, [...this.foreign, ...entries().map((e) => JSON.stringify(e))].map((l) => `${l}\n`).join(''))
+      this.torn = false
+    })
   }
 }

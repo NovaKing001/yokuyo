@@ -1,7 +1,7 @@
 import type { LineText, PitchTrack, Recording, ScoreInput, TakeResult } from '@shared/types'
 import type { DictWord, WordEntry, WordQuery } from '@shared/types'
 import type { Melody } from './core/correct'
-import type { PairKind, PairMeasure } from '@shared/types'
+import type { PairKind, PairMeasure, SpokenMelody } from '@shared/types'
 import type { OnsetTarget, OnsetVerdict } from './core/onset'
 import type { RawPitch } from './core/swiftf0'
 
@@ -15,6 +15,7 @@ export interface Jobs {
   search: { args: WordQuery; result: DictWord[] }
   entry: { args: { surface: string; lemma?: string; reading?: string; pos?: string }; result: WordEntry | null }
   pair: { args: { take: Recording; short: string[]; long: string[]; kind: PairKind }; result: PairMeasure | null }
+  melody: { args: { take: Recording; kana: string[] }; result: SpokenMelody | null }
   onset: { args: { take: Recording; kana: string[]; at: number; target: OnsetTarget }; result: OnsetVerdict | null }
   correct: { args: { take: Recording; melody: Melody; rate: number }; result: Recording | null }
   score: { args: ScoreInput; result: TakeResult }

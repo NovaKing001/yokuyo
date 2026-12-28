@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import { ChevronDown, X } from 'lucide-react'
 
@@ -71,15 +71,26 @@ export function Slider({ label, value, min, max, step, onChange, onCommit, forma
   )
 }
 
+// Everything outside of an open dialog is inert and behind it, so what has to be seen and used from anywhere goes into it.
+let open: HTMLDialogElement[] = []
+const watchers = new Set<() => void>()
+const setOpenDialogs = (next: HTMLDialogElement[]) => { open = next; watchers.forEach((f) => f()) }
+/** The dialog in front; null when there is none. */
+export const useTopDialog = () => useSyncExternalStore((f) => { watchers.add(f); return () => void watchers.delete(f) }, () => open.at(-1) ?? null)
+
 /** Native <dialog>: focus trap, Esc and inert background come for free. */
 export function Dialog({ title, onClose, children, className = '', footer }: { title: string; onClose: () => void; children: ReactNode; className?: string; footer?: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   const heading = useId()
   useEffect(() => {
     const d = ref.current
-    if (!d || d.open) return
-    d.showModal()
-    ;(d.querySelector<HTMLElement>('[data-autofocus]') ?? d).focus({ preventScroll: true })
+    if (!d) return
+    if (!d.open) {
+      d.showModal()
+      ;(d.querySelector<HTMLElement>('[data-autofocus]') ?? d).focus({ preventScroll: true })
+    }
+    setOpenDialogs([...open, d])
+    return () => setOpenDialogs(open.filter((x) => x !== d))
   }, [])
   return (
     <dialog

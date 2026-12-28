@@ -7,6 +7,7 @@ import { GRADE_WORD, ago, isGreat, plural } from '@/lib/format'
 import { reducedMotion } from '@/lib/theme'
 import { useApp } from '@/store/app'
 import { OTHER_WORDS } from '@/lib/heard'
+import { AccentNote } from './AccentNote'
 import { VoiceParts } from './Emulate'
 import { HeardNote } from './HeardNote'
 import { MissedNote } from './ByEar'
@@ -18,6 +19,7 @@ const PROBLEM: Record<NonNullable<TakeResult['problem']>, [string, string]> = {
   'too-quiet': ['Too quiet to grade', 'Move closer to the microphone or raise its input level, then try again.'],
   'no-voice': ['No voice heard', 'Start speaking when “Speak now” appears. If the level bar below doesn’t move, choose another microphone.'],
   'no-reference': ['Nothing to compare with', 'The original has no clear pitch in this line. Try another one.'],
+  'only-original': ['Only the original was recorded', 'The microphone heard the speakers, but not you. Use headphones or turn the original down, then speak along.'],
   clipped: ['The recording is distorted', 'Your microphone was overloaded. Lower its input level or move back a little.'],
 }
 export const PARTS = [
@@ -100,6 +102,7 @@ export function ResultPanel({ take, fixed }: { take: TakeView; fixed?: boolean }
       </div>
       {part}
       {take.byEar && !fixed ? <MissedNote take={take} /> : <HeardNote heard={heard} />}
+      <AccentNote take={take} />
       <dl className="parts">
         {PARTS.map(([key, name, meaning]) => (
           <div key={key} data-tip={`${name}: ${meaning}`}>
@@ -159,6 +162,7 @@ export function KaraokeSummary() {
   const scored = views.filter((v) => !v.result.problem)
   const weakest = scored.length > 1 ? scored.reduce((a, b) => (b.result.total < a.result.total ? b : a)) : null
   const quiet = views.length - scored.length
+  const why = views.some((v) => v.result.problem === 'only-original') ? 'only-original' : 'no-voice'
   const practise = async (v: TakeView) => {
     const i = c.s.cues.findIndex((q) => q.id === v.cue.id)
     if (mode !== 'shadow') await useApp.getState().set({ mode: 'shadow' })
@@ -173,7 +177,7 @@ export function KaraokeSummary() {
           <h2 className="result-total" aria-label={`Average ${Math.round(avg.total)}, grade ${avg.grade}`}><CountUp to={avg.total} run={views.length} /></h2>
           <p className="result-grade"><b>{avg.grade}</b>{`Average of ${plural(scored.length, 'line')}`}</p>
         </div>
-      ) : <><h2 className="result-problem">No voice heard</h2><p>None of these lines could be graded. Check that the level bar moves when you speak.</p></>}
+      ) : <><h2 className="result-problem">{PROBLEM[why][0]}</h2><p>None of these lines could be graded. {why === 'no-voice' ? 'Check that the level bar moves when you speak.' : PROBLEM[why][1]}</p></>}
       {streak >= 3 && scored.length > 0 && <p className="summary-streak">Longest streak: <b>{streak}</b> kana on the melody</p>}
       <ul className="summary-lines">
         {views.map((v) => (

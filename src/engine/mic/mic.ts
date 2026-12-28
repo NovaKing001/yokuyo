@@ -62,11 +62,11 @@ export function leadIn(x: Float32Array, rate: number, beeps: number[] = []): num
   }
   if (!talks(0) && !talks(1)) return 0
   let last = 0
-  for (let k = 0; k < n && k - last <= 4; k++) if (talks(k)) last = k
+  for (let k = 0; k < n && k - last <= 11; k++) if (talks(k)) last = k
   return Math.min(x.length, (last + 3) * hop)
 }
 
-interface Capture { ctx: AudioContext; label: string; onBlock: Set<(frame: number, x: Float32Array) => void>; close(): Promise<void> }
+interface Capture { ctx: AudioContext; label: string; onBlock: Set<(frame: number, x: Float32Array) => void>; ended(): boolean; close(): Promise<void> }
 async function openCapture(workletUrl: string, deviceId?: string): Promise<Capture> {
   const stream = await openStream(deviceId)
   const ctx = new AudioContext({ latencyHint: 'interactive' })
@@ -83,9 +83,12 @@ async function openCapture(workletUrl: string, deviceId?: string): Promise<Captu
   const onBlock: Capture['onBlock'] = new Set()
   node.port.onmessage = (e: MessageEvent<{ frame: number; samples: Float32Array }>) => { for (const f of onBlock) f(e.data.frame, e.data.samples) }
   source.connect(node)
+  // An unplugged microphone goes on as pure silence. No sound at all is easier to notice.
+  let ended = false
+  stream.getAudioTracks()[0]?.addEventListener('ended', () => { ended = true; node.port.onmessage = null })
   let closed: Promise<void> | undefined
   return {
-    ctx, onBlock, label: stream.getAudioTracks()[0]?.label || 'Microphone',
+    ctx, onBlock, ended: () => ended, label: stream.getAudioTracks()[0]?.label || 'Microphone',
     close: () => (closed ??= (async () => {
       node.port.postMessage('stop'); node.port.onmessage = null; onBlock.clear()
       source.disconnect(); stream.getTracks().forEach((t) => t.stop())
@@ -134,6 +137,7 @@ export async function openMic(workletUrl: string, deviceId?: string): Promise<Mi
 
   return {
     label: cap.label,
+    ended: () => closed || cap.ended(),
     async startRecording(o) {
       if (closed) throw new MicError('other', 'The microphone is closed.')
       if (cap.ctx.state !== 'running') await cap.ctx.resume()

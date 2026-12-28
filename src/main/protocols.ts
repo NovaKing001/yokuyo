@@ -30,7 +30,8 @@ const CSP = [
 ].join('; ')
 
 const plain = (status: number, text: string, headers: Record<string, string> = {}): Response =>
-  new Response(text, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8', ...headers } })
+  // A file that is missing now may be back a moment later.
+  new Response(text, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', ...headers } })
 
 /** The interface itself, in production. */
 export function serveApp(root: string): void {

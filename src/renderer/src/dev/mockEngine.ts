@@ -113,6 +113,7 @@ let onScreen: CurvePoint[] = []
 const wobble = (t: number) => Math.sin(t * 5.1) * 1.1 + Math.sin(t * 13.7) * 0.5
 
 export const mockEngine: EngineApi = {
+  measureMelody: async (_t, kana) => ({ heights: kana.flatMap((_, i) => Array(4).fill(i ? -3 : 3)), fits: true }),
   judgeOnset: async (_r, _k, _at, target) => ({ fits: true, heard: target, sure: true, p: 0.9 }),
   init: async () => {},
   async analyzeMedia(url, { onProgress, signal }) {
@@ -179,7 +180,7 @@ export const mockEngine: EngineApi = {
   wordEntry: async ({ surface }) => ({ word: MOCK_WORDS.find((w) => w.word === surface) ?? MOCK_WORDS[0], others: MOCK_WORDS.slice(1, 3), sure: true }),
   alignMorae: align,
   toSemitones(t, start, end) { const c = curve(t, start, end); onScreen = c.points; return c },
-  async measurePair(_take, short, long) { await sleep(300); return { x: [0, 0, 0, 0, 0, 0, 0, 0], short: short.map(() => 0.2), long: long.map(() => 0.17) } },
+  async measurePair(_take, short, long) { await sleep(300); return { x: [0, 0, 0, 0, 0, 0, 0, 0], short: short.map(() => 0.2), long: long.map(() => 0.17), at: 1 } },
   async correctPitch(take) { await sleep(200); return take },
   async scoreTake({ reference, start, end, line }) {
     await sleep(350)
