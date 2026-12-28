@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Pause, Play, Trash2 } from 'lucide-react'
 import type { TakeMeta } from '@shared/types'
 import { Button, IconButton, Progress } from '@/components/ui'
@@ -12,20 +12,26 @@ import { useTakePlayer } from './player'
 
 const WINDOW = 90
 
+/** Takes on their way out: gone from the page, but only deleted once Undo is no longer on offer. */
+const leaving = new Map<string, number>()
+const UNDO_MS = 13_000
+
 export function ProgressPage() {
-  const { items, settings, go, fail } = useApp()
+  const { items, settings, go, fail, toast } = useApp()
   const [takes, setTakes] = useState<TakeMeta[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [more, setMore] = useState(8)
+  const reload = useRef<() => void>(undefined)
   const player = useTakePlayer()
   const { playing } = player
 
   useEffect(() => {
     let live = true
-    const load = () => window.yokuyo.takes.list().then((t) => { if (live) { setTakes(t); setError(null) } }, (e: unknown) => live && setError(message(e)))
+    const load = () => window.yokuyo.takes.list().then((t) => { if (live) { setTakes(t.filter((x) => !leaving.has(x.id))); setError(null) } }, (e: unknown) => live && setError(message(e)))
     void load()
     const off = window.yokuyo.takes.onChange(load)
-    return () => { live = false; off() }
+    reload.current = load
+    return () => { live = false; reload.current = undefined; off() }
   }, [])
 
   const stats = useMemo(() => {
@@ -49,6 +55,12 @@ export function ProgressPage() {
 
   const title = (id: string) => items.find((i) => i.id === id)?.title
   const open = (mediaId: string, at: number) => go({ name: 'studio', mediaId, at })
+  const remove = (t: TakeMeta) => {
+    if (playing === t.id) player.stop()
+    leaving.set(t.id, window.setTimeout(() => { window.yokuyo.takes.remove(t.id).catch(fail).finally(() => leaving.delete(t.id)) }, UNDO_MS))
+    reload.current?.()
+    toast('Deleted the take', 'info', { label: 'Undo', run: () => { clearTimeout(leaving.get(t.id)); leaving.delete(t.id); reload.current?.() } })
+  }
   const replay = (t: TakeMeta) => (playing === t.id ? player.stop() : void player.play(t))
 
   if (error) return <main className="page"><h1>Progress</h1><p role="alert">Your takes could not be loaded. {error}</p></main>
@@ -144,7 +156,7 @@ export function ProgressPage() {
               </button>
               <span className="time take-when">{ago(t.createdAt)}</span>
               <span className={`take-score ${isGreat(t.total) ? 'is-great' : ''}`}><b>{Math.round(t.total)}</b> {t.grade}</span>
-              <IconButton label="Delete this take" onClick={() => window.yokuyo.takes.remove(t.id).catch(fail)}><Trash2 size={16} /></IconButton>
+              <IconButton label="Delete this take" onClick={() => remove(t)}><Trash2 size={16} /></IconButton>
             </li>
           ))}
         </ul>

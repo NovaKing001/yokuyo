@@ -63,8 +63,8 @@ export const TRAINED: Record<PairKind, { w: number[]; bias: number }> = {
 /** How sure it must be before it says anything: between these it could be either. */
 export const SURE = 0.75
 export function judgePair(m: PairMeasure, mid: number[], kind: PairKind, paces: number[] = []): { long: number; verdict: PairVerdict } {
-  // One word says little about the pace, so a single one is only partly believed.
-  const slow = Math.exp(clamp(paces.reduce((s, p) => s + p, 0) / (paces.length + 0.4), -0.5, 0.7))
+  // One word says little about the pace, so a single one is only partly believed, and small differences are chance.
+  const pace = paces.reduce((s, p) => s + p, 0) / (paces.length + 0.4), slow = Math.abs(pace) < 0.08 ? 1 : Math.exp(clamp(pace, -0.5, 0.7))
   const x = slow === 1 ? m.x : lengths(m.short, m.long, m.at, slow, m.x[4], m.x[5])
   const { w, bias } = TRAINED[kind], z = x.reduce((s, v, i) => s + (v - mid[i]) * w[i], bias), long = 1 / (1 + Math.exp(-z))
   return { long, verdict: long >= SURE ? 'long' : long <= 1 - SURE ? 'short' : 'between' }
