@@ -345,6 +345,49 @@ export interface WordEntry {
   /** false when the word was only heard as kana, and words with other accents sound the same */
   sure: boolean
 }
+
+/** A dictionary the learner has added, or (builtIn) the English meanings that come with the app. In the order they are shown. */
+export interface Dictionary {
+  id: string
+  title: string
+  enabled: boolean
+  builtIn?: boolean
+  /** definitions in it */
+  entries: number
+  /** pitch accents in it */
+  pitches: number
+  bytes: number
+  revision?: string
+  author?: string
+  about?: string
+  attribution?: string
+}
+export interface AddedDictionaries { added: Dictionary[]; failed: { name: string; error: string }[] }
+export type DefTag = 'span' | 'div' | 'ol' | 'ul' | 'li' | 'ruby' | 'rt' | 'rp' | 'table' | 'thead' | 'tbody' | 'tfoot' | 'tr' | 'td' | 'th' | 'details' | 'summary' | 'br' | 'a' | 'img'
+/** A definition from an added dictionary, rebuilt from harmless parts by src/main/dictionaries/content.ts */
+export type DefNode = string | DefElement
+export interface DefElement {
+  tag: DefTag
+  content?: DefNode[]
+  lang?: string
+  style?: Record<string, string>
+  colSpan?: number
+  rowSpan?: number
+  /** a web page */
+  href?: string
+  /** another word */
+  look?: string
+  /** sizes in pixels, or in em; mono: only its shape counts, and it takes the colour of the text */
+  image?: { path: string; width?: number; height?: number; em?: boolean; mono?: boolean; alt: string }
+}
+export interface OwnEntry { term: string; reading: string; tags: { name: string; note?: string }[]; defs: DefNode[][] }
+/** What one added dictionary says about a word. */
+export interface OwnFound { id: string; title: string; entries: OwnEntry[]; /** where the pitch falls, 0 = never */ accents: number[] }
+/** A word that an added dictionary has; kana is '' when it doesn't say how it is read. */
+export interface OwnWord { word: string; kana: string }
+/** words: every spelling; meaning: the English one that comes with the app */
+export interface GlossQuery { words: string[]; kana: string; meaning?: string }
+
 export interface MoraTiming { start: number; end: number }
 
 // ───────────── Scoring ─────────────
@@ -586,6 +629,24 @@ export interface YokuyoApi {
     update(id: string, patch: SpeakerPatch): Promise<Speaker>
     remove(id: string): Promise<void>
     onChange(cb: (speakers: Speaker[]) => void): () => void
+  }
+  dictionaries: {
+    list(): Promise<Dictionary[]>
+    /** Yomitan or Yomichan .zip files; without paths the learner is asked for them. null when nothing was chosen */
+    add(paths?: string[]): Promise<AddedDictionaries | null>
+    cancelAdd(): Promise<void>
+    enable(id: string, enabled: boolean): Promise<Dictionary[]>
+    /** by: places up (negative) or down */
+    move(id: string, by: number): Promise<Dictionary[]>
+    remove(id: string): Promise<Dictionary[]>
+    lookup(words: string[], kana: string): Promise<OwnFound[]>
+    /** words that begin with this */
+    search(text: string, limit?: number): Promise<OwnWord[]>
+    /** the start of each meaning, from the first dictionary that has the word */
+    glosses(words: GlossQuery[]): Promise<string[]>
+    onChange(cb: (all: Dictionary[]) => void): () => void
+    /** without a name when nothing is being added any more */
+    onProgress(cb: (p: { name?: string; progress?: number }) => void): () => void
   }
   review: {
     log(): Promise<ReviewEntry[]>

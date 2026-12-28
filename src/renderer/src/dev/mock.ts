@@ -1,6 +1,6 @@
 /** window.yokuyo for a plain browser. Everything lives in memory; nothing is downloaded or saved. */
 import { DEFAULT_SETTINGS } from '@shared/defaults'
-import type { Cue, Job, LessonAnswer, ReviewEntry, MediaItem, ProbeResult, Settings, Speaker, SubtitleTrack, TakeMeta, WhisperModelId, YokuyoApi } from '@shared/types'
+import type { Cue, Dictionary, Job, LessonAnswer, ReviewEntry, MediaItem, ProbeResult, Settings, Speaker, SubtitleTrack, TakeMeta, WhisperModelId, YokuyoApi } from '@shared/types'
 import { splitMorae } from '@/lib/kana'
 
 const WAV = '/sample/first-lines.wav'
@@ -102,6 +102,15 @@ export function createMockApi(): YokuyoApi {
     speakerCbs.forEach((f) => f(speakers))
     return s
   }
+  let dictionaries: Dictionary[] = [
+    ...(q.has('dicts') ? [
+      { id: 'd1', title: 'みほん国語辞典', enabled: true, entries: 84_213, pitches: 0, bytes: 61e6, author: 'みほん', about: '画面を確かめるための見本です。' },
+      { id: 'd2', title: '見本アクセント辞典', enabled: true, entries: 0, pitches: 61_020, bytes: 9e6 },
+    ] : []),
+    { id: 'english', title: 'JMdict', enabled: true, builtIn: true, entries: 0, pitches: 0, bytes: 0 },
+  ]
+  const dictCbs = new Set<(d: Dictionary[]) => void>()
+  const putDicts = (d: Dictionary[]) => { dictionaries = d; dictCbs.forEach((f) => f(d)); return d }
   const lessonAnswers: LessonAnswer[] = q.has('fresh') ? [] : Array.from({ length: 17 }, (_, i) => ({ lesson: i % 3 ? 'pairs' : 'two', clip: 'w000', right: i % 4 > 0, at: now - i * 1000 }))
 
   return {
@@ -255,6 +264,19 @@ export function createMockApi(): YokuyoApi {
       update: async (id, { voices, ...p }) => { const s = speakers.find((x) => x.id === id)!; return putSpeaker({ ...s, ...p, voices: { ...s.voices, ...voices } }) },
       remove: async (id) => { speakers = speakers.filter((s) => s.id !== id); speakerCbs.forEach((f) => f(speakers)) },
       onChange: (cb) => { speakerCbs.add(cb); return () => speakerCbs.delete(cb) },
+    },
+    dictionaries: {
+      list: async () => dictionaries,
+      add: async () => { const d: Dictionary = { id: `d${Date.now()}`, title: `見本辞典 ${dictionaries.length}`, enabled: true, entries: 1200, pitches: 0, bytes: 2e6 }; putDicts([d, ...dictionaries]); return { added: [d], failed: [] } },
+      cancelAdd: async () => {},
+      enable: async (id, enabled) => putDicts(dictionaries.map((d) => (d.id === id ? { ...d, enabled } : d))),
+      move: async (id, by) => { const at = dictionaries.findIndex((d) => d.id === id), rest = dictionaries.filter((d) => d.id !== id); rest.splice(at + by, 0, dictionaries[at]); return putDicts(rest) },
+      remove: async (id) => putDicts(dictionaries.filter((d) => d.id !== id)),
+      lookup: async (words, kana) => dictionaries.filter((d) => !d.builtIn && d.enabled).map((d) => (d.pitches ? { id: d.id, title: d.title, entries: [], accents: [0] } : { id: d.id, title: d.title, accents: [], entries: [{ term: words[0], reading: kana, tags: [], defs: [['ことばの意味を日本語で説明する、見本の文です。\n「この語の使い方を示す例文」']] }] })),
+      search: async () => [],
+      glosses: async (list) => list.map((w) => (dictionaries.find((d) => d.enabled)?.builtIn ? w.meaning ?? '' : 'ことばの意味を日本語で説明する、見本の文です。')),
+      onChange: (cb) => { dictCbs.add(cb); return () => void dictCbs.delete(cb) },
+      onProgress: () => () => {},
     },
     review: {
       log: async () => reviewLog,

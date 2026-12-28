@@ -8,6 +8,7 @@ import { cardOf } from '@/lib/review'
 import { pickText } from '@/lib/wordgraph'
 import { saveWord } from '@/review/due'
 import { useApp } from '@/store/app'
+import { openOwn, ownWord } from './own'
 import { WordCard } from './WordCard'
 import { lookable, wholeWord, wordPattern } from './words'
 
@@ -29,9 +30,27 @@ function InLine({ text, range, entry }: { text: LineText; range: WordRange; entr
   )
 }
 
+/** A word of the line that only the added dictionaries have. They give no reading of an inflected form, so that of the dictionary form is asked for. */
+async function ownEntry(t: LineText['tokens'][number]): Promise<WordEntry | null> {
+  const word = t.dictionaryForm ?? t.surface
+  const found = await window.yokuyo.dictionaries.lookup([word], word === t.surface ? t.reading : '')
+  const first = found.flatMap((f) => f.entries)[0]
+  if (!first) return null
+  return { word: ownWord({ word, kana: first.reading || (word === t.surface ? t.reading : '') }, found), others: [], sure: true }
+}
+
+/** The entry with exactly this spelling, from the pitch accent dictionary or else from the added ones. */
+export async function findExactly(word: string): Promise<WordEntry | null> {
+  const e = await engine.wordEntry({ surface: word })
+  if (e && [e.word.word, e.word.kana, ...(e.word.also ?? [])].includes(word)) return e
+  const own = (await window.yokuyo.dictionaries.search(word, 5)).find((w) => w.word === word || w.kana === word)
+  return own ? { word: await openOwn(own), others: [], sure: true } : null
+}
+
 /** The entry of a word picked in the subtitles. */
 export function WordDialog({ mediaId, cue, text, pick, onClose }: { mediaId: string; cue: Cue; text: LineText; pick: WordRange; onClose: () => void }) {
   const fail = useApp((s) => s.fail)
+  const toast = useApp((s) => s.toast)
   const [choices] = useState(() => lookable(text, pick))
   const [token, setToken] = useState(choices[0])
   const [entry, setEntry] = useState<WordEntry | null | undefined>()
@@ -41,10 +60,12 @@ export function WordDialog({ mediaId, cue, text, pick, onClose }: { mediaId: str
     let live = true
     setAway(false)
     const t = text.tokens[token]
-    engine.wordEntry({ surface: t.surface, lemma: t.dictionaryForm, reading: t.reading, pos: t.pos }).then((e) => { if (live) setEntry(e) }, (e: unknown) => { fail(e); if (live) setEntry(null) })
+    engine.wordEntry({ surface: t.surface, lemma: t.dictionaryForm, reading: t.reading, pos: t.pos }).then(async (e) => e ?? ownEntry(t)).then((e) => { if (live) setEntry(e) }, (e: unknown) => { fail(e); if (live) setEntry(null) })
     return () => { live = false }
   }, [text, token, fail])
-  const open = (w: DictWord) => { engine.wordEntry({ surface: w.word, reading: w.kana }).then((e) => { if (e) { setEntry(e); setAway(true) } }, fail) }
+  const open = (w: DictWord) => { engine.wordEntry({ surface: w.word, reading: w.kana }).then((e) => { setEntry(e ?? { word: w, others: [], sure: true }); setAway(true) }, fail) }
+  /** a link in a definition leads to the word it names */
+  const look = (word: string) => { findExactly(word).then((e) => { if (e) { setEntry(e); setAway(true) } else toast(`None of the dictionaries has “${word}”.`) }, fail) }
 
   const range = wholeWord(text, { from: token, to: token })
   const said = pickText(text, range)
@@ -56,7 +77,7 @@ export function WordDialog({ mediaId, cue, text, pick, onClose }: { mediaId: str
         <div className="word-choices" role="group" aria-label="Words">{choices.map((i) => <Button key={i} lang="ja" data-on={i === token} aria-pressed={i === token} onClick={() => setToken(i)}>{text.tokens[i].surface}</Button>)}</div>
       )}
       {entry === undefined ? <p className="quiet" role="status">Looking it up</p>
-        : entry ? <WordCard word={entry.word} others={entry.others} sure={away || entry.sure} onOpen={open} save={away ? undefined : save}>{!away && <InLine text={text} range={range} entry={entry.word} />}</WordCard>
+        : entry ? <WordCard word={entry.word} others={entry.others} sure={away || entry.sure} onOpen={open} onLook={look} save={away ? undefined : save}>{!away && <InLine text={text} range={range} entry={entry.word} />}</WordCard>
           : <p>The dictionary doesn’t have <span lang="ja">{text.tokens[token].surface}</span>. Names and new words are often missing.</p>}
     </Dialog>
   )

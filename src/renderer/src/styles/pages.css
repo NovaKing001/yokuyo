@@ -92,3 +92,13 @@ textarea.code { font-family: ui-monospace, 'JetBrains Mono', monospace; font-siz
 
 .models { display: grid; gap: 0.9rem; }
 .model-active { margin-left: 0.6rem; padding: 0.05rem 0.6rem; border-radius: 99px; background: var(--raised); color: var(--muted); font-size: var(--size-1); font-weight: 700; }
+
+.dictionaries { display: grid; }
+.dictionaries li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.2rem 1rem; padding-block: 0.7rem; border-top: 1px solid var(--line); }
+.dictionaries li:last-child { border-bottom: 1px solid var(--line); }
+.dictionaries .switch-text { min-width: 0; overflow-wrap: anywhere; }
+.dictionary-actions { display: flex; align-items: center; }
+.dictionary-actions .icon-gap { width: 2.4rem; }
+.dictionaries details { grid-column: 1 / -1; font-size: var(--size-2); }
+.dictionaries summary { width: max-content; color: var(--muted); cursor: pointer; }
+.dictionary-about { max-height: 12rem; margin-top: 0.3rem; overflow: auto; overflow-wrap: anywhere; white-space: pre-line; }

@@ -21,6 +21,7 @@ import { dialogOpen, isTyping } from './lib/hooks'
 import { message, plural } from './lib/format'
 
 const MEDIA = /\.(mp4|m4v|mkv|webm|mov|avi|ts|m2ts|mts|wmv|flv|mpg|mpeg|ogv|3gp|vob|divx|mp3|m4a|m4b|aac|ogg|oga|opus|flac|wav|wma|aif|aiff|mka|ac3|ape|wv)$/i
+const DICTIONARY = /\.zip$/i
 const SUBS = /\.(srt|vtt|ass|ssa)$/i
 
 class Boundary extends Component<{ children: ReactNode; reset: string }, { error: unknown }> {
@@ -120,13 +121,18 @@ function useDropAndPaste() {
         const media = paths.filter((p) => MEDIA.test(p))
         const subs = paths.filter((p) => SUBS.test(p))
         const route = app().route
+        const zips = paths.filter((p) => DICTIONARY.test(p))
+        if (zips.length && !media.length && !subs.length) {
+          if (route.name !== 'studio' && route.name !== 'dictionary') app().go({ name: 'settings', section: 'dictionaries' })
+          return void (await app().addDictionaries(zips))
+        }
         if (subs.length && !media.length && route.name === 'studio') {
           app().putItem(await window.yokuyo.subtitles.addFiles(route.mediaId, subs))
           app().toast(`Added ${plural(subs.length, 'subtitle file')}`, 'good')
           return
         }
         if (!media.length) {
-          app().toast(subs.length ? 'To add subtitles, open the video first and drop the file there.' : 'Yokuyo can’t open that kind of file. Try a video or audio file.', 'info')
+          app().toast(subs.length ? 'To add subtitles, open the video first and drop the file there.' : 'Yokuyo can’t open that kind of file. Try a video or audio file, or a dictionary for Yomitan (.zip).', 'info')
           return
         }
         await window.yokuyo.library.importLocal(media)

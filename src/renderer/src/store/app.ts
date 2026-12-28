@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { DEFAULT_SETTINGS } from '@shared/defaults'
-import type { Job, MediaItem, Settings, Speaker, ToolStatus, VoiceStatus, WhisperModelId, WhisperStatus } from '@shared/types'
+import type { Dictionary, Job, MediaItem, Settings, Speaker, ToolStatus, VoiceStatus, WhisperModelId, WhisperStatus } from '@shared/types'
 import { message } from '@/lib/format'
 import { applyTheme } from '@/lib/theme'
 
@@ -14,6 +14,10 @@ interface AppState {
   jobs: Job[]
   /** the voices the learner follows */
   speakers: Speaker[]
+  /** in the order they are shown, the English meanings that come with the app included */
+  dictionaries: Dictionary[]
+  /** the file that is being added */
+  dictionaryAdding: { name: string; progress?: number } | null
   tools: ToolStatus | null
   toolProgress: number | null | undefined
   whisper: WhisperStatus | null
@@ -32,6 +36,8 @@ interface AppState {
   dismissToast(id: number): void
   fail(e: unknown): void
   putItem(item: MediaItem): void
+  /** asks for files when it isn't given any */
+  addDictionaries(paths?: string[]): Promise<void>
   refreshTools(): Promise<void>
   refreshWhisper(): Promise<void>
   refreshVoice(): Promise<void>
@@ -45,6 +51,8 @@ export const useApp = create<AppState>((set, get) => ({
   items: [],
   jobs: [],
   speakers: [],
+  dictionaries: [],
+  dictionaryAdding: null,
   tools: null,
   toolProgress: null,
   whisper: null,
@@ -59,10 +67,12 @@ export const useApp = create<AppState>((set, get) => ({
 
   async start() {
     const api = window.yokuyo
-    const [settings, items, jobs, speakers] = await Promise.all([api.settings.get(), api.library.list(), api.jobs.list(), api.speakers.list()])
-    set({ settings, items, jobs, speakers, onboarding: !settings.onboarded })
+    const [settings, items, jobs, speakers, dictionaries] = await Promise.all([api.settings.get(), api.library.list(), api.jobs.list(), api.speakers.list(), api.dictionaries.list()])
+    set({ settings, items, jobs, speakers, dictionaries, onboarding: !settings.onboarded })
     api.library.onChange((next) => set({ items: next }))
     api.speakers.onChange((next) => set({ speakers: next }))
+    api.dictionaries.onChange((next) => set({ dictionaries: next }))
+    api.dictionaries.onProgress(({ name, progress }) => set({ dictionaryAdding: name ? { name, progress } : null }))
     api.jobs.onChange((next) => {
       const before = new Map(get().jobs.map((j) => [j.id, j.stage]))
       set({ jobs: next })
@@ -117,6 +127,15 @@ export const useApp = create<AppState>((set, get) => ({
   dismissToast: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
   fail: (e) => get().toast(message(e), 'error'),
   putItem: (item) => set({ items: get().items.map((i) => (i.id === item.id ? item : i)) }),
+  async addDictionaries(paths) {
+    try {
+      const done = await window.yokuyo.dictionaries.add(paths)
+      if (!done) return
+      for (const f of done.failed) get().toast(`${f.name}: ${f.error}`, 'error')
+      const { added } = done
+      if (added.length) get().toast(added.length === 1 ? `“${added[0].title}” is ready` : `${added.length} dictionaries are ready`, 'good', get().route.name === 'dictionary' ? undefined : { label: 'Look up a word', run: () => get().go({ name: 'dictionary' }) })
+    } catch (e) { get().fail(e) }
+  },
   async refreshWhisper() {
     try {
       set({ whisper: await window.yokuyo.whisper.status() })

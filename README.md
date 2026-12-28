@@ -11,7 +11,7 @@ For 64-bit Linux on Intel or AMD:
 
 1. Get the newest `.AppImage` file from [Releases](https://github.com/NovaKing001/yokuyo/releases/latest). No account is needed.
 2. Make it executable: in your file manager's Properties, or with `chmod +x Yokuyo-*.AppImage`.
-3. Double-click it, or run it in a terminal: `./Yokuyo-1.7.0-linux-x86_64.AppImage`
+3. Double-click it, or run it in a terminal: `./Yokuyo-1.8.0-linux-x86_64.AppImage`
 
 If it stops with an error about FUSE, add `--appimage-extract-and-run` to the end of that command.
 There is no ready-made Windows or Mac version yet.
@@ -81,6 +81,13 @@ About 124,000 words are in it, and it works offline. Hear a word from a real rec
 synthetic voice, which says nouns with が because 橋 and 端 differ in nothing else. **Save to review** puts the word into
 your daily review. In a video, pick a word in the subtitles and press W: its entry opens, together with how the pitch
 moves in that very line, and saving it keeps the original voice.
+
+**Your own dictionaries.** Under Dictionaries in Settings you can add any dictionary made for Yomitan or Yomichan, such as
+Japanese ones that explain words in Japanese: choose the .zip file as it is, or drop it on the window. You can use
+several at once, put them in the order you like, and turn the English meanings off. If a dictionary has pitch accents of
+its own, they are shown next to its name. The accents above the subtitles, the synthetic voice and the grading keep using
+the built-in ones. Words that only your dictionaries have can be looked up too. Yokuyo comes with no such dictionaries.
+Dictionaries that hold only frequencies or single kanji can't be used, and a dictionary's own styling is left out.
 
 ## Habits
 
@@ -172,6 +179,7 @@ Space play, R record, ←/→ previous/next line, A original, S yours, C yours c
 | Folder | What it does |
 |---|---|
 | `src/main`, `src/preload` | Files, library, yt-dlp, ffmpeg, subtitles, Anki |
+| `src/main/dictionaries` | Adding Yomitan dictionaries, making them safe, and searching them |
 | `src/main/whisper` | Model downloads, running whisper.cpp, lines and word times |
 | `src/main/voice`, `native/voice.c` | Download of the synthetic voice, and talking to VOICEVOX |
 | `public/lessons` | Sounds and data of the listening lessons, with their licences |
@@ -187,7 +195,7 @@ Your library is in `~/.config/Yokuyo`. Local files are played from where they ar
 
 SwiftF0 pitch model (MIT), kuromoji and IPADIC, pitch accents from Kanjium (CC BY-SA 4.0),
 meanings from [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project) by the Electronic Dictionary Research and Development Group (CC BY-SA 4.0),
-Zen Maru Gothic (OFL), yt-dlp, ffmpeg (GPL),
+Zen Maru Gothic (OFL), yt-dlp, ffmpeg (GPL), yauzl (MIT),
 whisper.cpp and Silero VAD (MIT).
 The melodies of the accent check follow textbook rules and hold no speech data. Its limits were tested with the JSUT and JMD corpora (Saruwatari Lab, University of Tokyo), FLEURS (Google, CC BY 4.0) and a set of dialect readings; none of them is included.
 Lessons: recordings from Kanji alive (CC BY 4.0) and WaniKani by Tofugu (CC BY-SA 4.0), and VOICEVOX Nemo.

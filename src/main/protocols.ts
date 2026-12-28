@@ -105,9 +105,11 @@ async function fileBody(path: string, start: number, end: number, signal: AbortS
 export interface MediaFiles {
   item(id: string, name: string): string | undefined
   take(id: string): string | undefined
+  /** a picture inside a dictionary the learner has added */
+  picture(id: string, path: string): { type: string; bytes: Uint8Array } | null
 }
 
-/** media://item/<id>/<name> and media://take/<id>.wav, for known ids only. */
+/** media://item/<id>/<name>, media://take/<id>.wav and media://dict/<id>/<path>, for known ids only. */
 export function serveMedia(files: MediaFiles): void {
   protocol.handle('media', async (req) => {
     // the player asks from app:// or, in development, from the dev server; web pages can't reach this scheme
@@ -117,6 +119,15 @@ export function serveMedia(files: MediaFiles): void {
 
     const url = new URL(req.url)
     const parts = url.pathname.split('/').filter(Boolean)
+    if (url.hostname === 'dict' && parts.length === 2) {
+      let name = ''
+      try { name = decodeURIComponent(parts[1]) } catch { /* no such picture */ }
+      const p = name ? files.picture(parts[0], name) : null
+      if (!p) return plain(404, 'Not found', cors)
+      // An SVG from a dictionary must stay a picture, even if somebody managed to open it by itself.
+      const headers = { ...cors, 'Content-Type': p.type, 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" }
+      return new Response(req.method === 'HEAD' ? null : new Uint8Array(p.bytes), { headers })
+    }
     const path =
       url.hostname === 'item' && parts.length === 2
         ? files.item(parts[0], parts[1])

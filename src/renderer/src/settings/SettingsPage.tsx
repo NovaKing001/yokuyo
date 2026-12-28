@@ -8,6 +8,7 @@ import { engine } from '@/lib/engine'
 import { message, plural } from '@/lib/format'
 import { loadCustomCss, saveCustomCss } from '@/lib/theme'
 import { useApp } from '@/store/app'
+import { DictionarySettings } from './Dictionaries'
 import { WhisperSettings } from './Whisper'
 import { VoiceSetup } from '@/say/VoiceSetup'
 import { VOICES, voiceStyle } from '@shared/voices'
@@ -15,7 +16,7 @@ import { HeightSetting } from '@/studio/Emulate'
 import { ByEarSwitch } from '@/studio/ByEar'
 import { CountdownSetting, LiveFeedbackSetting, MetronomeSetting } from '@/studio/Controls'
 
-const SECTIONS = [['microphone', 'Microphone'], ['grading', 'Grading'], ['practice', 'Practice'], ['look', 'Look'], ['whisper', 'Whisper'], ['voice', 'Voice'], ['downloads', 'Downloads'], ['anki', 'Anki'], ['css', 'Custom CSS']] as const
+const SECTIONS = [['microphone', 'Microphone'], ['grading', 'Grading'], ['practice', 'Practice'], ['look', 'Look'], ['dictionaries', 'Dictionaries'], ['whisper', 'Whisper'], ['voice', 'Voice'], ['downloads', 'Downloads'], ['anki', 'Anki'], ['css', 'Custom CSS']] as const
 
 export function strictnessText(v: number): string {
   if (v < 0.2) return 'Relaxed. Getting the general melody right is enough. Good for fast speech and brand new lines.'
@@ -253,7 +254,7 @@ export function SettingsPage({ section }: { section?: string }) {
         {SECTIONS.map(([id, name]) => <button key={id} type="button" aria-current={current === id || undefined} onClick={() => { document.getElementById(`set-${id}`)?.scrollIntoView(); setCurrent(id) }}>{name}</button>)}
       </nav>
       <div className="settings-main">
-        <Microphone /><Grading /><Practice /><Look /><WhisperSettings Section={Section} /><Voice /><Downloads /><Anki /><CustomCss />
+        <Microphone /><Grading /><Practice /><Look /><DictionarySettings Section={Section} /><WhisperSettings Section={Section} /><Voice /><Downloads /><Anki /><CustomCss />
       </div>
     </main>
   )

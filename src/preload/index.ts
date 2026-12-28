@@ -40,6 +40,7 @@ const api: YokuyoApi = {
   voice: { ...remote('voice', ['status', 'install', 'cancelInstall', 'remove', 'read', 'say', 'word', 'sayWord']), onProgress: on('voice:progress') },
   lessons: remote('lessons', ['answers', 'save']),
   speakers: { ...remote('speakers', ['list', 'add', 'update', 'remove']), onChange: on('speakers:change') },
+  dictionaries: { ...remote('dictionaries', ['list', 'add', 'cancelAdd', 'enable', 'move', 'remove', 'lookup', 'search', 'glosses']), onChange: on('dictionaries:change'), onProgress: on('dictionaries:progress') },
   review: remote('review', ['log', 'save']),
   anki: remote('anki', ['ping', 'decks', 'noteTypes', 'fields', 'guessFieldMap', 'send']),
   openExternal: remote('app', ['openExternal']).openExternal,

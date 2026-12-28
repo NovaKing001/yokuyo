@@ -4,6 +4,8 @@ import { mkdir, stat } from 'node:fs/promises'
 import { basename, extname, isAbsolute, join, resolve } from 'node:path'
 import type { DownloadRequest, Job } from '@shared/types'
 import { Anki } from './anki'
+import { Dictionaries } from './dictionaries'
+import { convertInWorker } from './dictionaries/convert'
 import { UserError, plainMessage } from './errors'
 import { AUDIO_EXTENSIONS, VIDEO_EXTENSIONS, mediaKind, scanFolder } from './files'
 import { Importer } from './importer'
@@ -83,6 +85,8 @@ async function start(): Promise<void> {
   await review.load()
   const speakers = new Speakers(at('speakers.json'), (all) => send('speakers:change', all))
   await speakers.load()
+  const dictionaries = new Dictionaries(at('dictionaries'), convertInWorker, (all) => send('dictionaries:change', all), (p) => send('dictionaries:progress', p))
+  await dictionaries.load()
   const whisper = new Whisper(
     programs('whisper'),
     at('models'), app.getPath('temp'), () => settings.get(), (url, init) => net.fetch(url, init), (p) => send('whisper:progress', p),
@@ -123,7 +127,7 @@ async function start(): Promise<void> {
   await jobs.load()
   await seedSample(importer, library, at('state.json'))
 
-  serveMedia({ item: (id, name) => library.filePath(id, name), take: (id) => takes.audioPath(id) })
+  serveMedia({ item: (id, name) => library.filePath(id, name), take: (id) => takes.audioPath(id), picture: (id, path) => dictionaries.image(id, path) })
   if (DEV_URL) devPolicy(session.defaultSession, DEV_URL)
   else serveApp(join(import.meta.dirname, '../renderer'))
   lockPermissions()
@@ -299,6 +303,20 @@ async function start(): Promise<void> {
       update: (id, patch) => speakers.update(id, patch ?? {}),
       remove: (id) => speakers.remove(id),
     },
+    dictionaries: {
+      list: async () => dictionaries.list(),
+      add: async (paths) => {
+        const files = paths ?? (await pick({ title: 'Add a dictionary', properties: ['openFile', 'multiSelections'], filters: [{ name: 'Yomitan dictionaries', extensions: ['zip'] }] }))
+        return files.length ? dictionaries.add(files.map(checkPath)) : null
+      },
+      cancelAdd: async () => dictionaries.cancelAdd(),
+      enable: (id, enabled) => dictionaries.enable(id, enabled === true),
+      move: (id, by) => dictionaries.move(id, Number(by) || 0),
+      remove: (id) => dictionaries.remove(id),
+      lookup: async (words, kana) => dictionaries.lookup(words, String(kana)),
+      search: async (text, limit) => dictionaries.search(text, limit),
+      glosses: async (words) => dictionaries.glosses(words),
+    },
     review: {
       log: async () => review.log(),
       save: (entry) => review.save(entry),
@@ -346,6 +364,7 @@ async function start(): Promise<void> {
     if (quitting) return
     e.preventDefault()
     quitting = true
+    dictionaries.closeAll()
     // clean up, but never keep someone waiting for a stuck program
     const patience = new Promise((r) => setTimeout(r, 4000))
     void Promise.race([Promise.all([jobs.close(), whisper.cancelInstall(), voice.cancelInstall()]).then(flushWrites), patience]).finally(() => {
