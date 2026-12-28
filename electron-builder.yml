@@ -1,6 +1,6 @@
 appId: io.github.yokuyo
 productName: Yokuyo
-copyright: GPL-3.0-or-later
+copyright: Copyright (c) 2026 NovaKing001 and contributors, GPL-3.0-or-later
 directories:
   output: dist
   buildResources: resources
@@ -24,6 +24,10 @@ asarUnpack:
 
 # whisper.cpp from `npm run whisper`; nor can it be started from there.
 extraResources:
+  # the licenses have to travel with the app
+  - LICENSE
+  - THIRD-PARTY-NOTICES.md
+  - licenses/libraries.txt
   - from: resources/whisper/${os}-${arch}
     to: whisper
   # the small program from `npm run voice` that talks to VOICEVOX
