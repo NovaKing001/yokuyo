@@ -7,7 +7,7 @@ import { guessWordFields } from './anki-fields'
 import { UserError, plainMessage } from './errors'
 import { JsonLines, readJson, writeJson } from './store'
 
-const LEVELS = new Set([-1, 1, 2, 3, 4, 5])
+const LEVELS = new Set([-1, 0, 1, 2, 3, 4, 5])
 const isLevel = (v: unknown): v is KnownLevel => LEVELS.has(v as number)
 /** Learnt for this many days counts as known well, as in asbplayer and Anki. */
 const MATURE = 21
@@ -43,7 +43,7 @@ export function readAsb(raw: unknown): Pick<AsbWords, 'exact' | 'base'> | null {
     if (typeof r?.token !== 'string' || !r.token.trim()) continue
     const ignored = Array.isArray(r.states) && r.states.includes(0)
     const level = ignored ? -1 : r.status
-    if (!isLevel(level)) continue // 0 is a word that was never collected
+    if (!isLevel(level) || level === 0) continue // 0 is a word that was never collected
     const token = r.token.normalize('NFKC').trim()
     higher(exact, token, level)
     const lemmas = Array.isArray(r.lemmas) ? r.lemmas.filter((l): l is string => typeof l === 'string' && !!l.trim()) : []

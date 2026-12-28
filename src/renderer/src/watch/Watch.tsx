@@ -61,7 +61,7 @@ function View() {
           <Slider label="Size of the subtitles" min={0.6} max={2} step={0.1} value={s.watchSize} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set({ watchSize: v })} />
           <Switch label="Furigana" checked={s.showFurigana} onChange={(v) => set({ showFurigana: v })} />
           <Switch label="Dictionary accent" checked={s.showAccent} onChange={(v) => set({ showAccent: v })} />
-          <Switch label="Known words" hint="A line under the words you don’t know well yet" checked={s.knownWords} onChange={(v) => set({ knownWords: v })} />
+          <Switch label="Known words" hint="Marks the words you don’t know well yet" checked={s.knownWords} onChange={(v) => set({ knownWords: v })} />
           <Switch label="Translation" checked={s.showTranslation} onChange={(v) => set({ showTranslation: v })} />
           {s.showTranslation && <Switch label="Blur the translation" hint="Until you point at it" checked={s.watchBlur} onChange={(v) => set({ watchBlur: v })} />}
           <Switch label="List of lines" checked={s.watchList} onChange={(v) => set({ watchList: v })} />

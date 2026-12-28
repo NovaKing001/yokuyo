@@ -11,7 +11,7 @@ For 64-bit Linux on Intel or AMD:
 
 1. Get the newest `.AppImage` file from [Releases](https://github.com/NovaKing001/yokuyo/releases/latest). No account is needed.
 2. Make it executable: in your file manager's Properties, or with `chmod +x Yokuyo-*.AppImage`.
-3. Double-click it, or run it in a terminal: `./Yokuyo-1.10.0-linux-x86_64.AppImage`
+3. Double-click it, or run it in a terminal: `./Yokuyo-1.10.1-linux-x86_64.AppImage`
 
 If it stops with an error about FUSE, add `--appimage-extract-and-run` to the end of that command.
 There is no ready-made Windows or Mac version yet.
@@ -248,7 +248,7 @@ You can check a card before it is added, take it back, and go on making cards wh
 
 ## Known words
 
-Switch it on in Settings to see a line under the words of a subtitle that you don't know well yet. The levels come from what you mark
+Switch it on in Settings to mark the words of a subtitle that you don't know well yet: with a line under the word, by coloring the word itself, or both. Each of the six levels has its own color and a name you can change. The levels come from what you mark
 yourself, from the words you marked in asbplayer (its settings, **Annotation**, **Export Words**), and from your Anki cards, which are only read.
 
 ## Shortcuts

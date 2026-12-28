@@ -1,4 +1,5 @@
 import { DEFAULT_SETTINGS } from '@shared/defaults'
+import { cleanKnownNames } from '@shared/known'
 import { cleanParts } from '@shared/parts'
 import { cleanShortcuts } from '@shared/shortcuts'
 import { isThemeChoice } from '@shared/themes'
@@ -29,6 +30,10 @@ export function mergeSettings(...layers: unknown[]): Settings {
         out[k] = cleanShortcuts(v)
       } else if (k === 'partsOff') {
         out[k] = cleanParts(v)
+      } else if (k === 'knownLook') {
+        if (['line', 'text', 'both'].includes(v as string)) out[k] = v
+      } else if (k === 'knownNames') {
+        out[k] = cleanKnownNames(v)
       } else if (k === 'anki') {
         if (!isDict(v)) continue
         const anki = out.anki as Dict

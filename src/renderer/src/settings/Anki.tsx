@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import type { ComponentType, ReactNode } from 'react'
-import type { AnkiDuplicates, AnkiFieldSource, AnkiWaiting, Settings } from '@shared/types'
+import type { AnkiDuplicates, AnkiFieldSource, AnkiWaiting, KnownLevel, Settings } from '@shared/types'
+import { KNOWN_LEVELS, cleanKnownNames, knownName } from '@shared/known'
 import { openAnkiSettings, useMining } from '@/anki/mine'
-import { Button, Select, Slider, Switch } from '@/components/ui'
+import { Button, Segmented, Select, Slider, Switch } from '@/components/ui'
 import { useKnownWords } from '@/known/marks'
+import { markOf } from '@/lib/known'
 import { ago, message, plural } from '@/lib/format'
 import { useShortcutName } from '@/lib/shortcuts'
 import { useApp } from '@/store/app'
@@ -161,6 +163,28 @@ function WordFields() {
   )
 }
 
+/** What each level is called, everywhere in the app. */
+function KnownNames() {
+  const { settings: { knownNames: names }, set } = useApp()
+  const change = (level: KnownLevel, name: string) => void set({ knownNames: cleanKnownNames({ ...useApp.getState().settings.knownNames, [level]: name }) })
+  return (
+    <details className="anki-more">
+      <summary>What they mean, and your own names</summary>
+      <div className="known-names">
+        {KNOWN_LEVELS.map(({ level, name, about }) => (
+          <label key={level}>
+            <input key={knownName(names, level)} type="text" maxLength={24} aria-label={`Name for “${name}”`} data-known={markOf(level, true)} defaultValue={knownName(names, level)} placeholder={name}
+              onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+              onBlur={(e) => { change(level, e.target.value); if (!e.target.value.trim()) e.target.value = name }} />
+            <span className="quiet">{about}</span>
+          </label>
+        ))}
+      </div>
+      {Object.keys(names).length > 0 && <Button onClick={() => set({ knownNames: {} })}>Back to the usual names</Button>}
+    </details>
+  )
+}
+
 export function KnownSettings({ Section }: { Section: SectionType }) {
   const { settings: s, set, fail, toast } = useApp()
   const status = useKnownWords((k) => k.status)
@@ -179,15 +203,17 @@ export function KnownSettings({ Section }: { Section: SectionType }) {
   const { asb, anki } = status ?? {}
   return (
     <Section id="known" title="Known words">
-      <Switch label="Show how well I know each word" hint="A line under the words of a subtitle, in Watch and in Practice" checked={s.knownWords} onChange={(v) => set({ knownWords: v })} />
+      <Switch label="Show how well I know each word" hint="In subtitles, in Watch and in Practice" checked={s.knownWords} onChange={(v) => set({ knownWords: v })} />
       {s.knownWords && (
         <>
+          <Segmented label="How words are marked" value={s.knownLook} onChange={(v) => set({ knownLook: v })} options={[{ value: 'line', label: 'Line under the word' }, { value: 'text', label: 'Colored word' }, { value: 'both', label: 'Both' }]} />
+          {s.knownLook !== 'line' && <p className="quiet">The pitch marks above the word and the furigana keep their own colors.</p>}
           <ul className="known-key">
-            <li><span data-known="new">New</span></li><li><span data-known="learning">Learning</span></li><li><span data-known="young">Learned lately</span></li>
-            <li>{s.knownAll ? <span data-known="known">Known well</span> : <span className="quiet">No line: known well</span>}</li>
+            {KNOWN_LEVELS.map(({ level }) => { const mark = markOf(level, s.knownAll); return <li key={level}><span data-known={mark} className={mark ? undefined : 'quiet'}>{knownName(s.knownNames, level)}{mark ? '' : s.knownLook === 'text' ? ' (no color)' : ' (no line)'}</span></li> })}
           </ul>
-          <Switch label="Also mark the words I know well" checked={s.knownAll} onChange={(v) => set({ knownAll: v })} />
-          <p className="quiet">Open a word to say how well you know it.{key ? ` ${key} marks the open word as known.` : ''} What you mark in Yokuyo comes first, then asbplayer, then Anki.{status?.own ? ` You have marked ${plural(status.own, 'word')}.` : ''}</p>
+          <KnownNames />
+          <Switch label={`Also mark “${knownName(s.knownNames, 5)}”`} checked={s.knownAll} onChange={(v) => set({ knownAll: v })} />
+          <p className="quiet">Open a word to say how well you know it.{key ? ` ${key} marks the open word as “${knownName(s.knownNames, 5)}”.` : ''} What you mark in Yokuyo comes first, then asbplayer, then Anki.{status?.own ? ` You have marked ${plural(status.own, 'word')}.` : ''}</p>
           <div className="tool">
             <div><strong>asbplayer</strong><span className="quiet">{asb ? `${asb.words.toLocaleString()} words, brought over ${ago(asb.at)}` : 'In asbplayer, open the settings, go to Annotation and press Export Words. Then choose that file here.'}</span></div>
             <Button disabled={busy} onClick={bring}>{busy ? 'Reading' : asb ? 'Bring over again' : 'Choose the file'}</Button>

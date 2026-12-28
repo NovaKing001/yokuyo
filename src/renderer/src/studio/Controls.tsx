@@ -171,7 +171,7 @@ export function ViewMenu() {
           <h3>With the line</h3>
           <Switch label="Furigana" checked={s.showFurigana} onChange={(v) => set({ showFurigana: v })} />
           <Switch label="Dictionary accent" hint="A line over the high kana, with a hook where the pitch drops, in the color of its pattern" checked={s.showAccent} onChange={(v) => set({ showAccent: v })} />
-          <Switch label="Known words" hint="A line under the words you don’t know well yet" checked={s.knownWords} onChange={(v) => set({ knownWords: v })} />
+          <Switch label="Known words" hint="Marks the words you don’t know well yet" checked={s.knownWords} onChange={(v) => set({ knownWords: v })} />
           <Switch label="Romaji" checked={s.showRomaji} onChange={(v) => set({ showRomaji: v })} />
           <Switch label="IPA" hint="Phonetic script: how each sound is really said" checked={s.showIpa} onChange={(v) => set({ showIpa: v })} />
           <Switch label="Translation" checked={s.showTranslation} onChange={(v) => set({ showTranslation: v })} />

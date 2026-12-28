@@ -34,9 +34,9 @@ function goesOn(t: TextToken, before: TextToken | undefined, tied: boolean): boo
 const WORD = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}々]/u
 const NUMBER = /^[\d０-９.,．，〇一二三四五六七八九十百千万億]+$/
 
-/** The level of each token of a line: 0 for a new word, null for what isn't one. Endings go with their word. */
-export function lineLevels(text: LineText, words: KnownWords): (KnownLevel | 0 | null)[] {
-  const out: (KnownLevel | 0 | null)[] = []
+/** The level of each token of a line: 0 for a word never met, null for what isn't one. Endings go with their word. */
+export function lineLevels(text: LineText, words: KnownWords): (KnownLevel | null)[] {
+  const out: (KnownLevel | null)[] = []
   let tied = false
   text.tokens.forEach((t, i) => {
     tied = goesOn(t, text.tokens[i - 1], tied)
@@ -45,10 +45,10 @@ export function lineLevels(text: LineText, words: KnownWords): (KnownLevel | 0 |
   return out
 }
 
-export type KnownMark = 'new' | 'learning' | 'young' | 'known'
-/** What is drawn under a word; nothing for one that is known well, unless that is asked for. */
-export const markOf = (level: KnownLevel | 0 | null, all: boolean): KnownMark | undefined =>
-  level === null || level === -1 ? undefined : level === 0 || level === 1 ? 'new' : level === 2 ? 'learning' : level < 5 ? 'young' : all ? 'known' : undefined
+/** One look for each level; see known.css. */
+export type KnownMark = 'l0' | 'l1' | 'l2' | 'l3' | 'l4' | 'l5'
+/** What is drawn under a word; nothing for one of the best level, unless that is asked for. */
+export const markOf = (level: KnownLevel | null, all: boolean): KnownMark | undefined =>
+  level === null || level === -1 || (level === 5 && !all) ? undefined : `l${level}`
 
-export const LEVEL_NAMES: Record<KnownLevel, string> = { [-1]: 'Ignored', 1: 'Unknown', 2: 'Learning', 3: 'Graduated', 4: 'Young', 5: 'Mature' }
-export const SOURCE_NAMES: Record<KnownSource, string> = { own: 'marked by you', asb: 'from asbplayer', anki: 'from Anki' }
+export const SOURCE_NAMES: Record<KnownSource, string> = { own: 'Marked by you', asb: 'From asbplayer', anki: 'From Anki' }

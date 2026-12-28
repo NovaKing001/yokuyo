@@ -1,30 +1,47 @@
-/* How well words are known: a line under the word. The pitch accent keeps the space above it. */
+/* How well words are known: a line under the word, the word in color, or both (data-known-look on the root).
+   The pitch accent keeps the space above the word, and the furigana their own color.
+   Each level has its own color and its own kind of line, so that neither is needed alone. */
 :root {
-  --known-new: light-dark(#c62f2f, #ff8f8f);
-  --known-learning: light-dark(#9a5b00, #ffc45e);
-  --known-young: light-dark(#237a55, #7fd6a6);
-  --known-known: light-dark(#6d7f79, #8ea39b);
+  --known-0: light-dark(#b8162f, #ff9797);
+  --known-1: light-dark(#a24a00, #ffad55);
+  --known-2: light-dark(#776400, #f5dc5a);
+  --known-3: light-dark(#167742, #74dc8f);
+  --known-4: light-dark(#2563c4, #83b8ff);
+  --known-5: light-dark(#596a65, #a9bbb4);
 }
-[data-known='new'] { --known: var(--known-new); --known-style: dotted; }
-[data-known='learning'] { --known: var(--known-learning); --known-style: dashed; }
-[data-known='young'] { --known: var(--known-young); --known-style: solid; }
-[data-known='known'] { --known: var(--known-known); --known-style: solid; }
+[data-known='l0'] { --known: var(--known-0); --known-style: dotted; }
+[data-known='l1'] { --known: var(--known-1); --known-style: dashed; }
+[data-known='l2'] { --known: var(--known-2); --known-style: double; }
+[data-known='l3'] { --known: var(--known-3); --known-style: solid; }
+[data-known='l4'] { --known: var(--known-4); --known-style: solid; --known-thin: 0.67; }
+[data-known='l5'] { --known: var(--known-5); --known-style: solid; --known-thin: 0.34; }
 .word[data-known], .watch-line [data-known] { position: relative; }
-.word[data-known]::after, .watch-line [data-known]::after { content: ''; position: absolute; inset: auto 1px 0; border-bottom: 3px var(--known-style) var(--known); pointer-events: none; }
-.word[data-known='known']::after, .watch-line [data-known='known']::after { border-bottom-width: 1px; }
+.word[data-known]::after, .watch-line [data-known]::after { content: ''; position: absolute; inset: auto 1px 0; border-bottom: calc(3px * var(--known-thin, 1)) var(--known-style) var(--known); pointer-events: none; }
 .word[data-known].is-picked::after { bottom: 4px; }
 /* On top of a picture the colors can't follow the theme. */
-.watch-line [data-known]::after { bottom: 0.08em; border-bottom-width: 0.09em; }
-.watch-line [data-known='new'] { --known: #ff8f8f; }
-.watch-line [data-known='learning'] { --known: #ffc45e; }
-.watch-line [data-known='young'] { --known: #7fd6a6; }
-.watch-line [data-known='known'] { --known: #8ea39b; }
+.watch-line [data-known]::after { bottom: 0.08em; border-bottom-width: max(1px, calc(max(3px, 0.09em) * var(--known-thin, 1))); }
+.watch-line [data-known='l0'] { --known: #ff8585; }
+.watch-line [data-known='l1'] { --known: #ffa45c; }
+.watch-line [data-known='l2'] { --known: #f5dc5a; }
+.watch-line [data-known='l3'] { --known: #74dc8f; }
+.watch-line [data-known='l4'] { --known: #7db4ff; }
+.watch-line [data-known='l5'] { --known: #a9bcb5; }
+
+:root:is([data-known-look='text'], [data-known-look='both']) :is(.watch-line, .known-key) [data-known] { color: var(--known); }
+:root:is([data-known-look='text'], [data-known-look='both']) .lyric .word[data-known] .base { background: linear-gradient(90deg, var(--sung) var(--p), var(--known) var(--p)); background-clip: text; }
+:root[data-known-look='text'] :is(.lyric .word, .watch-line *)[data-known]::after { content: none; }
+:root[data-known-look='text'] .known-key [data-known] { border-bottom-color: transparent; }
 
 .known-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.8rem; font-size: var(--size-2); }
 .known-picker > div { display: flex; flex-wrap: wrap; gap: 0.3rem; }
 .known-picker button { padding: 0.1rem 0.7rem; border: 1.5px solid var(--line); border-radius: 99px; background: none; font-weight: 700; }
+.known-picker button[data-known] { text-decoration: underline var(--known-style) var(--known) calc(3px * var(--known-thin, 1)); text-underline-offset: 0.25em; }
+.known-picker button[data-known='l2'] { text-decoration-thickness: 1px; }
 .known-picker button:hover { border-color: var(--control); }
 .known-picker button[aria-pressed='true'] { border-color: var(--known, var(--text)); background: var(--ground); }
 .known-key { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; margin: 0; padding: 0; list-style: none; }
-.known-key span { position: relative; padding-bottom: 0.25rem; border-bottom: 3px var(--known-style) var(--known); font-weight: 700; }
-.known-key [data-known='known'] { border-bottom-width: 1px; }
+.known-key span { position: relative; padding-bottom: 0.25rem; border-bottom: calc(3px * var(--known-thin, 1)) var(--known-style) var(--known); font-weight: 700; }
+.known-names { display: grid; grid-template-columns: minmax(9rem, 13rem) 1fr; gap: 0.6rem 1rem; align-items: center; }
+.known-names label { display: contents; }
+.known-names + .btn { margin-top: 1rem; }
+.known-names input { border-bottom: calc(3px * var(--known-thin, 1)) var(--known-style, solid) var(--known, var(--control)); }

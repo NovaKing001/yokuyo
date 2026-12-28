@@ -45,12 +45,12 @@ describe('themes', () => {
     expect(pairs(PATTERNS)).toBeGreaterThan(10)
     expect(Math.min(...PATTERNS.flatMap((p) => ['original-text', 'voice-text', 'gold-text'].map((r) => apart(c[p], c[r]))))).toBeGreaterThan(8.5)
   })
-  it.each(THEMES.map((t) => [t.id, t] as const))('%s shows the lines under words that aren’t known yet', (id, t) => {
+  it.each(THEMES.map((t) => [t.id, t] as const))('%s shows how well words are known, also as the color of the text', (id, t) => {
     const known = readFileSync('src/renderer/src/styles/known.css', 'utf8')
     const color = (n: string) => new RegExp(`--known-${n}: light-dark\\((#\\w+), (#\\w+)\\)`).exec(known)![t.light ? 1 : 2]
     const { c } = block(id)
-    for (const n of ['new', 'learning', 'young', 'known']) for (const g of ['ground', 'raised', 'stage']) expect(contrast(color(n), c[g])).toBeGreaterThan(3)
-    for (const [a, b] of [['new', 'learning'], ['new', 'young'], ['learning', 'young']]) expect(apart(color(a), color(b))).toBeGreaterThan(10)
+    for (const n of ['0', '1', '2', '3', '4', '5']) for (const g of ['ground', 'raised', 'stage']) expect(contrast(color(n), c[g]), `${n} on ${g}`).toBeGreaterThan(4.5)
+    for (const a of '01234') for (const b of '01234') if (a < b) expect(apart(color(a), color(b)), `${a} and ${b}`).toBeGreaterThan(8)
   })
   it('falls back to Yokuyo’s own colors', () => {
     expect(themeFor('system', true).id).toBe('light')

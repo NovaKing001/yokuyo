@@ -320,8 +320,9 @@ export interface AnkiWaiting {
 }
 
 // ───────────── Known words ─────────────
-/** As asbplayer counts: 1 unknown, 2 learning, 3 graduated, 4 young, 5 mature; -1 ignored. A word without a level is new. */
-export type KnownLevel = -1 | 1 | 2 | 3 | 4 | 5
+/** As asbplayer counts: 0 uncollected, 1 unknown, 2 learning, 3 graduated, 4 young, 5 mature; -1 ignored. A word without a level counts as 0. */
+export type KnownLevel = -1 | 0 | 1 | 2 | 3 | 4 | 5
+export type KnownLook = 'line' | 'text' | 'both'
 /** Words with their level, by where the level comes from. What was marked in Yokuyo counts first, then asbplayer, then Anki. */
 export interface KnownWords {
   own: Record<string, KnownLevel>
@@ -458,9 +459,11 @@ export interface Settings {
   popupPause: boolean
   jellyfin: boolean
   anki: AnkiSettings
-  /** lines under the words of a subtitle that aren't well known yet */
+  /** marks the words of a subtitle that aren't well known yet */
   knownWords: boolean
-  /** words that are known well get a line too */
+  /** how it is shown: a line under the word, the word in color, or both */
+  knownLook: KnownLook
+  /** words of the best level are marked too */
   knownAll: boolean
   /** reads from Anki how well words are known */
   knownFromAnki: boolean
@@ -468,6 +471,8 @@ export interface Settings {
   knownDeck: string
   /** note type: the field with the word, '' to leave the note type out; the others are guessed */
   knownFields: Record<string, string>
+  /** level: the user's own name for it, where it isn't the usual one */
+  knownNames: Record<string, string>
 }
 
 // ───────────── Pitch ─────────────

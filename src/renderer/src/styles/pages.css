@@ -57,7 +57,7 @@
 @media (max-height: 720px) { .settings-nav button { padding-block: 0.25rem; } }
 .set-section { display: grid; gap: 1.1rem; justify-items: stretch; padding-block: 1.75rem; scroll-margin-top: 0; }
 .set-section + .set-section { border-top: 1px solid var(--line); }
-.set-section > .btn, .set-section > .field > .segmented { justify-self: start; }
+.set-section > .btn, .set-section > .segmented, .set-section > .field > .segmented { justify-self: start; }
 .strictness-text { min-height: 3.2em; }
 .tool { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
 .tool > div:first-child { flex: 1 1 14rem; display: grid; line-height: 1.5; }

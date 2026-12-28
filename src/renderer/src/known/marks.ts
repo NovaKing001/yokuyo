@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import { create } from 'zustand'
 import type { KnownLevel, KnownStatus, KnownWords, LineText } from '@shared/types'
+import { knownName } from '@shared/known'
 import { findLevel, lineLevels, markOf, type Found, type KnownMark } from '@/lib/known'
 import { useApp } from '@/store/app'
 
@@ -9,6 +10,9 @@ export const useKnownWords = create<{ words: KnownWords | null; status: KnownSta
 /** Keeps the levels up to date, for as long as the app is open. The words themselves are only here while they are shown. */
 export function useKnownSync(): void {
   const on = useApp((s) => s.settings.knownWords)
+  const look = useApp((s) => s.settings.knownLook)
+  // For known.css
+  useEffect(() => { document.documentElement.dataset.knownLook = look }, [look])
   useEffect(() => window.yokuyo.known.onChange(({ status, words, mark }) => {
     const now = useKnownWords.getState().words
     const wanted = useApp.getState().settings.knownWords
@@ -54,5 +58,5 @@ export async function toggleKnown(name: string, forms: string[]): Promise<void> 
   if (known && now.source === 'own') await markWord(forms, null)
   else await markWord(forms, known ? 1 : 5)
   const after = findLevel(useKnownWords.getState().words ?? words, forms)
-  useApp.getState().toast(after?.level === 5 ? `${name} counts as known` : `${name} no longer counts as known`)
+  useApp.getState().toast(`${name} is now “${knownName(useApp.getState().settings.knownNames, after?.level ?? 0)}”`)
 }

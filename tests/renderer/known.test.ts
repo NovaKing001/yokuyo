@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { KnownWords } from '../../src/shared/types'
+import { mergeSettings } from '../../src/main/settings'
+import { cleanKnownNames, knownName } from '../../src/shared/known'
 import { analyzeLine } from '../../src/engine/text/analyze'
 import { findLevel, lineLevels, markOf } from '../../src/renderer/src/lib/known'
 import { findAgain, joinLines } from '../../src/renderer/src/lib/mining'
@@ -12,6 +14,11 @@ const levels = async (line: string, w: Partial<KnownWords>) => {
 }
 
 describe('known words', () => {
+  it('are shown with a line, in color or with both, and with a line unless asked otherwise', () => {
+    expect(mergeSettings({ knownWords: true }).knownLook).toBe('line')
+    for (const look of ['line', 'text', 'both']) expect(mergeSettings({ knownLook: look }).knownLook).toBe(look)
+    for (const bad of ['blink', 3, null]) expect(mergeSettings({ knownLook: bad }).knownLook).toBe('line')
+  })
   it('takes your own mark first, then asbplayer, then Anki', () => {
     const w = words({ own: { 雨: 1 }, asb: { 雨: 5, 降っ: 3 }, asbBase: { 降る: 2 }, anki: { 雨: 4, 飴: 4 } })
     expect(findLevel(w, ['雨'])).toEqual({ level: 1, source: 'own' })
@@ -27,8 +34,12 @@ describe('known words', () => {
     expect((await levels('猫がいる', { anki: { 猫: 5 } })).いる).toBe(0)
   })
   it('draws nothing under words that are known well, unless asked to', () => {
-    expect([0, 1, 2, 3, 4, 5, -1, null].map((l) => markOf(l as never, false))).toEqual(['new', 'new', 'learning', 'young', 'young', undefined, undefined, undefined])
-    expect(markOf(5, true)).toBe('known')
+    expect([0, 1, 2, 3, 4, 5, -1, null].map((l) => markOf(l as never, false))).toEqual(['l0', 'l1', 'l2', 'l3', 'l4', undefined, undefined, undefined])
+    expect(markOf(5, true)).toBe('l5')
+  })
+  it('keeps names of your own, and only those', () => {
+    expect(cleanKnownNames({ 3: ' Almost ', 2: 'Learning', 1: '', 9: 'x', 4: 7 })).toEqual({ 3: 'Almost' })
+    expect([3, 5, -1].map((l) => knownName({ 3: 'Almost' }, l as never))).toEqual(['Almost', 'Known', 'Ignored'])
   })
   it('stays quick with many words', async () => {
     const many = Object.fromEntries(Array.from({ length: 30_000 }, (_, i) => [`語${i}`, 5 as const]))
