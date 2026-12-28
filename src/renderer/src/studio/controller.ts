@@ -1,6 +1,7 @@
 import { createStore } from 'zustand/vanilla'
-import type { Cue, CurvePoint, LineText, LivePitchFrame, MediaItem, MicSession, MoraTiming, PitchTrack, Recording, SaidMora, SubtitleTrack, TakeMeta, TakeResult, WordRange } from '@shared/types'
+import type { Cue, CurvePoint, LineText, LivePitchFrame, MediaItem, MicSession, MoraTiming, PitchTrack, Recording, SaidMora, Speaker, SubtitleTrack, TakeMeta, TakeResult, VoiceProfile, WordRange } from '@shared/types'
 import { keepRecording, LEAD } from '@engine/core/turns'
+import { octaveShift, voiceProfile } from '@engine/core/voice'
 import { asSaid } from '@engine/text/said'
 import { engine } from '@/lib/engine'
 import { clamp, findTakeOffset, lerp, longestGap, median, moraHeights, revive, stRange } from '@/lib/geometry'
@@ -8,6 +9,11 @@ import { ankiFurigana, writtenMorae } from '@/lib/kana'
 import { gradeFor, message } from '@/lib/format'
 import { covers, decodeWav, isFinished, moraInTake, sameRange, sliceLine, takesWith, takeToLine, trimRange, wordsInTake } from '@/lib/words'
 import { compareHeard, type Heard } from '@/lib/heard'
+import { LiveJudge, type LiveMark, type LiveTally } from '@/lib/karaoke'
+import { beatsBetween, beatsOf, playTick, type Beat, type BeatKind } from '@/lib/metronome'
+import { savedMorae, spanOfTake } from '@/lib/habits'
+import { loadTake } from '@/lib/thennow'
+import { isEmulating, learnerHz, profileOf, rememberLearnerHz, semitones, shiftTo, speakerOf } from '@/lib/speakers'
 import { MIC_HELP, micProblem, openMic } from '@/lib/mic'
 import type { MicProblem } from '@/lib/mic'
 import { useApp } from '@/store/app'
@@ -44,6 +50,8 @@ export interface TakeView {
   /** set when only these words of the line were practised; `cue` and `line` then cover just them */
   part?: WordRange
 }
+/** what to listen to; `corrected` is the learner's own voice with the original's melody */
+export type Hear = 'original' | 'yours' | 'corrected' | 'both'
 export interface StudioState {
   item: MediaItem | null
   loadError: string | null
@@ -64,10 +72,12 @@ export interface StudioState {
   take: TakeView | null
   timing: 'aligned' | 'raw'
   mora: number | null
-  hearing: 'original' | 'yours' | null
+  hearing: 'original' | 'yours' | 'corrected' | 'first' | null
   countIn: number
   karaoke: Map<string, TakeView>
   karaokeFrom: number
+  /** live feedback of this round of speaking along; null when it is off or nothing was judged yet */
+  tally: LiveTally | null
   best: Map<string, number>
   /** the words of the current line picked for listening or practice */
   pick: WordRange | null
@@ -77,12 +87,13 @@ export interface StudioState {
   finding: boolean
   /** what Whisper understood of the takes of this session; it never touches a grade */
   heard: Map<TakeView, Heard>
+  /** the voice in this recording; null until it has been measured, or when there is hardly any */
+  voice: VoiceProfile | null
 }
 
 const PAD = 0.06
 /** Hz of the beeps before the learner speaks */
 const BEEP = { go: 740, count: 520 }
-const VOICE_KEY = 'yokuyo.voiceHz'
 const FLOW: Phase[] = ['listen', 'ready', 'recording', 'scoring', 'countin', 'karaoke', 'finishing']
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 const settings = () => useApp.getState().settings
@@ -111,11 +122,11 @@ export class StudioController {
     item: null, loadError: null, mediaError: null, cues: [], cuesState: 'loading', translations: [], index: 0, line: null, version: 0,
     phase: 'idle', playing: false, loop: false, analysis: { status: 'loading', fraction: 0 },
     mic: { status: 'closed', session: null }, take: null, timing: 'aligned', mora: null, hearing: null, countIn: 0,
-    karaoke: new Map(), karaokeFrom: 0, best: new Map(), pick: null, history: [], advancing: false, finding: false, heard: new Map(),
+    karaoke: new Map(), karaokeFrom: 0, tally: null, best: new Map(), pick: null, history: [], advancing: false, finding: false, heard: new Map(), voice: null,
   }))
 
   /** the voice being recorded right now, on the media clock */
-  live: { t: number; hz: number }[] = []
+  live: { t: number; hz: number; loud?: boolean }[] = []
   /** when a verdict reveal started, for the lighting-up sequence */
   revealAt = 0
   track: PitchTrack | null = null
@@ -146,16 +157,20 @@ export class StudioController {
   private reopened = new Map<string, TakeView>()
   /** `zero`: where the line starts in the recording. Known after a countdown; otherwise the voice decides, and until then it is null */
   private shadow: { zero: number | null; heard: boolean; lastT: number; lastAt: number; start: number; rate: number } | null = null
+  private judge: LiveJudge | null = null
+  private beatCache = new WeakMap<MoraTiming[], Partial<Record<BeatKind, Beat[]>>>()
+  /** where the metronome was at its last look, and up to where its ticks have been sent out, in media time */
+  private ticked: { head: number; until: number } | null = null
   private cueToken = 0
   private noiseDb = -60
-  private voiceHz = Number(localStorage.getItem(VOICE_KEY)) || 0
+  private voiceHz = learnerHz()
   private heard: number[] = []
   private savedPos = -1
   private cueKey = ''
   private listening: Promise<unknown> = Promise.resolve()
   private later = 0
 
-  constructor(readonly mediaId: string, private readonly startAt?: number) {
+  constructor(readonly mediaId: string, private readonly startAt?: number, private readonly options: { /** never emulate the speaker, as in the review, whose scores are about words */ plain?: boolean } = {}) {
     this.media.preload = 'auto'
     this.media.playsInline = true
     this.media.preservesPitch = true
@@ -184,7 +199,8 @@ export class StudioController {
         if (now.settings.playbackRate !== before.settings.playbackRate) this.media.playbackRate = now.settings.playbackRate
         if (now.settings.volume !== before.settings.volume || now.settings.muted !== before.settings.muted) this.loudness()
         if (now.settings.micDeviceId !== before.settings.micDeviceId) void this.reopenMic()
-        if (now.settings !== before.settings) this.redraw()
+        if (now.settings !== before.settings || now.speakers !== before.speakers) this.redraw()
+        if (now.speakers !== before.speakers) this.shareVoice()
       }))
       window.yokuyo.library.update(this.mediaId, { lastOpenedAt: Date.now() }).then((i) => this.useItem(i), () => {})
       void this.loadCues(at)
@@ -231,6 +247,8 @@ export class StudioController {
     })
     const timer = setInterval(() => this.follow(), 40)
     this.cleanup.push(() => clearInterval(timer))
+    const metronome = setInterval(() => this.keepTime(), 25)
+    this.cleanup.push(() => clearInterval(metronome))
     const saver = setInterval(() => this.savePosition(), 10_000)
     this.cleanup.push(() => clearInterval(saver))
     this.cleanup.push(window.yokuyo.takes.onChange(() => void this.loadTakes()))
@@ -295,6 +313,7 @@ export class StudioController {
       this.reopened.clear()
       this.set({ cues, translations, cuesState: cues.length ? 'ready' : 'none', take: null, phase: 'idle', karaoke: new Map(), heard: new Map(), line: null, pick: null })
       if (cues.length) this.setIndex(clamp(cueAt(cues, at + 0.05), 0, cues.length - 1), true)
+      void this.measureVoice()
     } catch (e) {
       if (token !== this.cueToken) return
       this.set({ cuesState: 'error' })
@@ -444,6 +463,7 @@ export class StudioController {
       this.set({ analysis: { status: 'done', fraction: 1 } })
       for (const [k, l] of this.lines) if (!l.settled) this.lines.delete(k)
       this.refreshNearby()
+      void this.measureVoice()
     } catch (e) {
       if (this.disposed) return
       this.set({ analysis: { status: 'error', fraction: 0, error: message(e) } })
@@ -452,6 +472,67 @@ export class StudioController {
   private refreshNearby() {
     const { index } = this.s
     for (let i = index - 1; i <= index + 3; i++) void this.ensureLine(i)
+  }
+
+  // ───────── the speaker's voice ─────────
+  speaker(): Speaker | undefined { return speakerOf(app().speakers, this.mediaId) }
+  emulating(): boolean { return !this.options.plain && isEmulating(app().speakers, settings(), this.mediaId) }
+  /** The switch belongs to the speaker when this is one the learner follows. */
+  async setEmulating(on: boolean) {
+    const speaker = this.speaker()
+    await (speaker ? window.yokuyo.speakers.update(speaker.id, { emulate: on }) : app().set({ emulate: on }))
+  }
+  /** How high, lively and fast this voice is, from lines all over the recording. */
+  private async measureVoice() {
+    const { cues, cuesState, analysis } = this.s
+    const { track } = this
+    if (!track || analysis.status !== 'done' || cuesState === 'loading') return
+    const token = this.cueToken
+    const lines = cues.length ? cues : engine.findPhrases(track)
+    const step = Math.max(1, lines.length / 60)
+    const some = Array.from({ length: Math.min(60, lines.length) }, (_, i) => lines[Math.floor(i * step)])
+    const texts = await Promise.all(some.map((c) => this.textFor(c.text, c.said)))
+    if (this.disposed || token !== this.cueToken) return
+    this.set({ voice: voiceProfile(track, some, texts.map((t) => t?.morae.length)) })
+    this.shareVoice()
+  }
+  /** Adds what was measured here to what is known about the speaker. */
+  private shareVoice() {
+    const { voice } = this.s
+    const speaker = this.speaker()
+    const old = speaker?.voices[this.mediaId]
+    if (!voice || !speaker || (old && Math.abs(semitones(old.hz, voice.hz)) < 0.05 && old.voiced === voice.voiced && old.pace === voice.pace)) return
+    window.yokuyo.speakers.update(speaker.id, { voices: { [this.mediaId]: voice } }).catch((e: unknown) => console.error('The voice could not be saved', e))
+  }
+  /** Whole octaves the learner stays away from the speaker in this line, in semitones; 'auto' when their own voice isn't known yet. */
+  private shiftFor(line: LineData): number | 'auto' {
+    // Asked for with every point that is drawn.
+    const now = [line, settings(), app().speakers, this.s.voice, this.voiceHz]
+    if (this.aim?.of.every((v, i) => v === now[i])) return this.aim.shift
+    const shift = this.findShift(line)
+    this.aim = { of: now, shift }
+    return shift
+  }
+  private aim: { of: unknown[]; shift: number | 'auto' } | null = null
+  private findShift(line: LineData): number | 'auto' {
+    const speaker = this.speaker()
+    const usual = ((speaker && profileOf(speaker)) ?? this.s.voice)?.hz
+    // One octave for all lines of a speaker. A line far from their voice is somebody else's.
+    const theirs = usual && line.centreHz && Math.abs(semitones(line.centreHz, usual)) < 7 ? usual : line.centreHz
+    return shiftTo(theirs, this.voiceHz, settings().emulateHeight) ?? 'auto'
+  }
+  /** The middle of the voice to aim for in a line, in Hz; null while not emulating. */
+  targetHz(line: LineData | null): number | null {
+    if (!line?.centreHz || !this.emulating()) return null
+    const shift = this.shiftFor(line)
+    return line.centreHz * 2 ** ((shift === 'auto' ? octaveShift(semitones(this.voiceCentre(), line.centreHz)) : shift) / 12)
+  }
+  /** Room for the learner's own height next to the speaker's, while the two are compared as they are. */
+  liveRange(line: LineData): { lo: number; hi: number } {
+    const target = this.targetHz(line)
+    if (!target || !this.live.length) return line.range
+    const mine = clamp(semitones(this.voiceHz || this.voiceCentre(), target), -9, 9)
+    return { lo: Math.min(line.range.lo, mine - 3), hi: Math.max(line.range.hi, mine + 3) }
   }
 
   // ───────── picked words ─────────
@@ -472,7 +553,7 @@ export class StudioController {
   }
 
   /** Plays the picked words (or the given ones): the original, the learner's recording, or both in turn. */
-  async hearWords(what: 'original' | 'yours' | 'both', range: WordRange | null = this.s.pick): Promise<void> {
+  async hearWords(what: Hear, range: WordRange | null = this.s.pick): Promise<void> {
     if (!range) return this.hear(what)
     const { index, phase } = this.s
     const line = this.wholeLine()
@@ -485,7 +566,7 @@ export class StudioController {
       // Looked up meanwhile, so that yours follows the original without a wait.
       const mine = what === 'original' ? null : this.takeWith(index, own)
       mine?.catch(() => {})
-      if (what !== 'yours') {
+      if (what === 'original' || what === 'both') {
         this.set({ hearing: 'original' })
         this.noteMuted()
         if (!(await this.playWords(words.cue, run))) return
@@ -495,12 +576,10 @@ export class StudioController {
       if (run !== this.run || what === 'original') return
       const at = view && wordsInTake(view, own)
       if (!at) {
-        if (what === 'yours') app().toast(view ? 'These words were not heard in your recording.' : 'There is no recording of these words yet. Practise them, or the whole line, first.', 'info')
+        if (what !== 'both') app().toast(view ? 'These words were not heard in your recording.' : 'There is no recording of these words yet. Practise them, or the whole line, first.', 'info')
         return
       }
-      this.set({ hearing: 'yours' })
-      const { samples, sampleRate, peak } = view.recording
-      await this.playSamples(samples, sampleRate, at.from - 0.05, at.to + 0.06, peak, run, { clock: (sec) => this.headIn(view, sec) })
+      await this.playMine(view, at.from - 0.05, at.to + 0.06, run, what === 'corrected')
     } catch (e) { if (run === this.run) app().fail(e) } finally {
       if (run === this.run) this.set({ hearing: null })
     }
@@ -600,6 +679,8 @@ export class StudioController {
     return lerp(this.voiceHz, now, k)
   }
   liveSt(hz: number, line: LineData | null): number {
+    const target = this.targetHz(line)
+    if (target) return semitones(hz, target)
     if (settings().songMode && line?.centreHz) {
       let st = 12 * Math.log2(hz / line.centreHz)
       const mid = (line.range.lo + line.range.hi) / 2
@@ -607,16 +688,71 @@ export class StudioController {
       while (st - mid < -6) st += 12
       return st
     }
-    return 12 * Math.log2(hz / this.voiceCentre())
+    return 12 * Math.log2(hz / this.voiceCentre()) - (line ? this.judge?.offset(line.cue.id) ?? 0 : 0)
+  }
+  /** What the live feedback says about the kana of a line that has no grade yet. */
+  liveMarks(cueId: string): (LiveMark | undefined)[] | undefined { return this.judge?.marks(cueId) }
+  /** Judges the kana just said. The line before still counts, for a learner who is a little behind. */
+  private judgeLive(now: number) {
+    const { judge } = this
+    if (!judge) return
+    const { strictness } = settings()
+    const songMode = settings().songMode && !this.emulating()
+    let news = false
+    let height: number | undefined
+    for (let i = Math.max(this.s.karaokeFrom, this.s.index - 1); i <= this.s.index; i++) {
+      const line = this.cachedLine(i)
+      if (!line?.settled || !line.voiced || !line.kana.length) continue
+      news = judge.update({ id: line.cue.id, points: line.points, timings: line.timings },
+        { frames: this.live, now, centreHz: this.voiceCentre(), known: this.voiceHz > 0 || this.heard.length > 60 },
+        { strictness, songCentreHz: songMode ? line.centreHz || undefined : undefined }) || news
+      const target = this.targetHz(line)
+      if (target && judge.marks(line.cue.id)?.some((m) => m?.final)) height = semitones(this.voiceCentre(), target) + judge.offset(line.cue.id)
+    }
+    if (news) this.set({ tally: { ...judge.tally, height } })
   }
   private noteVoice(hz: number) {
     this.heard.push(hz)
     if (this.heard.length > 400) this.heard.shift()
   }
   private rememberVoice() {
-    if (this.heard.length < 30) return
+    // A voice that is being put on says nothing about the usual one.
+    if (this.heard.length < 30 || (this.voiceHz && this.emulating())) return
     this.voiceHz = this.voiceCentre()
-    localStorage.setItem(VOICE_KEY, this.voiceHz.toFixed(1))
+    rememberLearnerHz(this.voiceHz)
+  }
+
+  // ───────── metronome ─────────
+  /** The beats of a line; none while the metronome is off. */
+  beats(line: LineData | null): Beat[] {
+    const { metronome, metronomeBeat } = settings()
+    if (!metronome || !line?.kana.length) return []
+    let kinds = this.beatCache.get(line.timings)
+    if (!kinds) this.beatCache.set(line.timings, (kinds = {}))
+    return (kinds[metronomeBeat] ??= beatsOf(line.timings, metronomeBeat))
+  }
+  /** Sends out the ticks of the next moment. They follow the media clock, so they stay right at any speed and after a jump. */
+  private keepTime() {
+    const { phase, playing, hearing, index, loop } = this.s
+    const { metronome, metronomeSound, metronomeVolume, playbackRate } = settings()
+    const speaking = phase === 'recording' && !!this.shadow && this.shadow.zero !== null
+    const head = metronome && metronomeSound && metronomeVolume > 0 && hearing !== 'yours' && (playing || this.takeClock || speaking) ? this.playhead() : null
+    if (head === null) { this.ticked = null; return }
+    const ctx = this.audio()
+    // The players' clock says what is heard now; a sound from the audio context is heard this much later than asked for.
+    const delay = this.takeClock ? 0 : ctx.outputLatency || 0
+    const rate = this.takeClock ? 1 : speaking ? this.shadow!.rate : playbackRate
+    const before = this.ticked
+    const jumped = !before || head < before.head - 0.05 || head > before.head + 0.6 * rate
+    // Starting right on a kana, its beat still belongs to it.
+    const after = jumped ? head - 0.02 : before.until
+    const until = Math.max(after, head + (0.08 + delay) * rate)
+    this.ticked = { head, until }
+    const goesOn = phase === 'karaoke' || (phase === 'idle' && !loop && !this.takeClock)
+    const beats = goesOn ? [...this.beats(this.cachedLine(index)), ...this.beats(this.cachedLine(index + 1))] : this.beats(this.s.line)
+    for (const b of beatsBetween(beats, after, until)) {
+      playTick(ctx, ctx.destination, Math.max(ctx.currentTime, ctx.currentTime + (b.t - head) / rate - delay), b.first, metronomeVolume)
+    }
   }
 
   // ───────── playback ─────────
@@ -949,11 +1085,13 @@ export class StudioController {
 
   private async grade(ref: { line: LineData; track: PitchTrack }, take: Recording, rate: number, takeOffset?: number): Promise<TakeResult> {
     const { cue, text } = ref.line
-    const { strictness, songMode, latencyMs } = settings()
+    const { strictness, latencyMs } = settings()
+    const emulate = this.emulating() ? { shift: this.shiftFor(ref.line) } : undefined
+    const songMode = settings().songMode && !emulate
     const referenceSamples = await this.samplesOf(cue)
     return engine.scoreTake({
       reference: ref.track, start: cue.start, end: cue.end, take, takeOffset, rate,
-      line: text ?? undefined, words: cue.words, referenceSamples, settings: { strictness, songMode, latencyMs },
+      line: text ?? undefined, words: cue.words, referenceSamples, emulate, settings: { strictness, songMode, latencyMs },
     })
   }
   private async score(ref: { line: LineData; track: PitchTrack }, recording: Recording, o: { frames: LivePitchFrame[]; rate: number; mode: 'shadow' | 'karaoke'; takeOffset?: number; part?: WordRange }): Promise<TakeView> {
@@ -969,7 +1107,7 @@ export class StudioController {
       const meta: Omit<TakeMeta, 'id' | 'audioUrl' | 'createdAt'> = {
         mediaId: this.mediaId, cueId: cue.id, cueText: cue.text, cueStart: cue.start, cueEnd: cue.end, mode: o.mode, part: o.part, rate: o.rate, offset,
         total: result.total, grade: result.grade, parts: result.parts,
-        morae: result.morae.map((m) => ({ kana: ref.line.kana[m.index] ?? '', score: m.score, deltaSt: m.deltaSt, ownSt: m.ownSt })).filter((m) => m.kana),
+        morae: savedMorae(ref.line, result, o.rate), span: spanOfTake(result), voice: result.voice,
       }
       window.yokuyo.takes.save(meta, s.saveTakes ? engine.encodeWav(recording) : null).then((saved) => { entry.id = saved.id }).catch((e: unknown) => app().toast(`Your grade is here, but it could not be saved. ${message(e)}`, 'error'))
       if (!o.part) this.set({ best: new Map(this.s.best).set(cue.id, Math.max(this.s.best.get(cue.id) ?? 0, result.total)) })
@@ -1029,7 +1167,9 @@ export class StudioController {
     const run = this.cancel()
     const { index: from, cues } = this.s
     const rate = settings().playbackRate
-    this.set({ take: null, mora: null, phase: 'countin', countIn: 3, karaoke: new Map(), karaokeFrom: from })
+    this.set({ take: null, mora: null, phase: 'countin', countIn: 3, karaoke: new Map(), karaokeFrom: from, tally: null })
+    this.judge = settings().liveFeedback ? new LiveJudge() : null
+    let looked = 0
     this.live = []
     this.heard = []
     this.stopKaraoke = false
@@ -1065,9 +1205,10 @@ export class StudioController {
       const t = at(f)
       if (this.live.length && t <= this.live[this.live.length - 1].t) return
       const voiced = f.hz > 0 && f.confidence > 0.4 && f.rmsDb > -58
-      this.live.push({ t, hz: voiced ? f.hz : 0 })
+      this.live.push({ t, hz: voiced ? f.hz : 0, loud: f.rmsDb > Math.max(this.noiseDb + 10, -50) })
       if (voiced) this.noteVoice(f.hz)
       if (this.live.length > 4000) this.live.splice(0, 1000)
+      if (++looked % 4 === 0) this.judgeLive(t)
     }))
     let scoring: Promise<unknown> = Promise.resolve()
     let next = from
@@ -1143,6 +1284,7 @@ export class StudioController {
     } finally {
       offs.forEach((f) => f())
       this.loudness(1)
+      if (run === this.run) this.judge = null
     }
   }
 
@@ -1247,7 +1389,7 @@ export class StudioController {
     })
   }
 
-  async hear(what: 'original' | 'yours' | 'both'): Promise<void> {
+  async hear(what: Hear): Promise<void> {
     const { take, cues, index, phase, pick } = this.s
     if (FLOW.includes(phase)) return
     if (pick && !(take?.part && sameRange(take.part, pick))) return this.hearWords(what)
@@ -1255,7 +1397,7 @@ export class StudioController {
     if (!cue) return
     const run = this.cancel()
     try {
-      if (what !== 'yours') {
+      if (what === 'original' || what === 'both') {
         this.set({ hearing: 'original' })
         this.noteMuted()
         if (!(take?.part ? await this.playWords(cue, run) : await this.playRange(cue.start - PAD, cue.end + PAD, run))) return
@@ -1264,15 +1406,81 @@ export class StudioController {
         if (!take) return
         if (what === 'both') await wait(250)
         if (run !== this.run) return
-        this.set({ hearing: 'yours' })
         const len = (cue.end - cue.start) / take.rate
-        const { samples, sampleRate, peak, durationSec } = take.recording
+        const { durationSec } = take.recording
         // Slow speakers are still talking when the original would long be over.
         const to = take.result.problem ? durationSec : Math.max(take.offset + len + 0.6, ...take.result.morae.map((m) => (m.takeEnd ?? 0) + 0.3))
         const from = take.result.problem ? 0 : Math.min(take.offset, ...take.result.morae.map((m) => m.takeStart ?? Infinity)) - 0.15
-        await this.playSamples(samples, sampleRate, from, to, peak, run, { clock: (sec) => this.headIn(take, sec) })
+        await this.playMine(take, from, to, run, what === 'corrected')
       }
     } catch (e) { app().fail(e) } finally {
+      if (run === this.run) this.set({ hearing: null })
+    }
+  }
+
+  /** The learner's recording, and after it (or only) the same with the pitch corrected. */
+  private async playMine(view: TakeView, from: number, to: number, run: number, onlyCorrected: boolean) {
+    const clock = (sec: number) => this.headIn(view, sec)
+    const wanted = onlyCorrected || settings().correctPitch
+    const better = wanted ? this.corrected(view) : null
+    better?.catch(() => {})
+    if (!onlyCorrected) {
+      this.set({ hearing: 'yours' })
+      const { samples, sampleRate, peak } = view.recording
+      if (!(await this.playSamples(samples, sampleRate, from, to, peak, run, { clock })) || !better) return
+      await wait(250)
+    }
+    const fixed = await better
+    if (run !== this.run) return
+    if (!fixed) {
+      if (onlyCorrected) app().toast('There is too little voice in this recording to correct its pitch.', 'info')
+      return
+    }
+    this.set({ hearing: 'corrected' })
+    // At the level of the real take, so that only the pitch differs.
+    await this.playSamples(fixed.samples, fixed.sampleRate, from, to, view.recording.peak, run, { clock })
+  }
+  private readonly fixed = new WeakMap<TakeView, Promise<Recording | null>>()
+  private corrected(view: TakeView): Promise<Recording | null> {
+    let p = this.fixed.get(view)
+    if (!p) {
+      const { result, line, recording, rate, cue } = view
+      const places: [number, number][] = []
+      for (const m of result.morae) {
+        const t = line.timings[m.index]
+        if (!t || m.takeStart === undefined || m.takeEnd === undefined) continue
+        for (const [x, y] of [[m.takeStart, t.start - cue.start], [m.takeEnd, t.end - cue.start]]) {
+          const last = places[places.length - 1]
+          if (!last || (x > last[0] && y >= last[1])) places.push([x, y])
+        }
+      }
+      p = result.problem ? Promise.resolve(null) : engine.correctPitch(recording, result.original, places, rate, result.voice?.targetHz)
+      this.fixed.set(view, p)
+      p.catch(() => this.fixed.delete(view))
+    }
+    return p
+  }
+
+  /** The first kept recording of what this take is about, when it is an earlier one. */
+  firstTake(view: TakeView): TakeMeta | null {
+    const same = this.s.history.filter((t) => t.audioUrl && t.cueId === view.cue.id && t.cueText === view.cue.text && sameRange(t.part, view.part) && t.createdAt < view.createdAt - 1000)
+    return same[same.length - 1] ?? null
+  }
+  /** The first take, and right after it this one. */
+  async hearThenNow(first: TakeMeta, view: TakeView) {
+    const run = this.cancel()
+    try {
+      const before = await loadTake(first)
+      if (run !== this.run) return
+      this.set({ hearing: 'first' })
+      if (!(await this.playSamples(before.samples, before.sampleRate, before.from, before.to, before.peak, run))) return
+      await wait(300)
+      if (run !== this.run) return
+      this.set({ hearing: 'yours' })
+      const len = (view.cue.end - view.cue.start) / view.rate
+      const { samples, sampleRate, peak } = view.recording
+      await this.playSamples(samples, sampleRate, view.offset - 0.15, view.offset + len + 0.6, peak, run, { clock: (sec) => this.headIn(view, sec) })
+    } catch (e) { if (run === this.run) app().fail(e) } finally {
       if (run === this.run) this.set({ hearing: null })
     }
   }

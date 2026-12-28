@@ -29,7 +29,7 @@ export function toggleMute() {
   const { settings: s, set } = useApp.getState()
   void set(s.volume === 0 ? { volume: 0.5, muted: false } : { muted: !s.muted })
 }
-function Volume() {
+export function Volume() {
   const { volume, muted } = useApp((s) => s.settings)
   const set = useApp((s) => s.set)
   const now = muted ? 0 : volume
@@ -71,6 +71,30 @@ export function CountdownSetting() {
   )
 }
 
+/** Shared by the Studio menu and the Settings page. */
+export function MetronomeSetting() {
+  const { settings: s, set } = useApp()
+  return (
+    <>
+      <Switch label="Metronome" hint="Shows a beat under the melody while a line plays and while you speak" checked={s.metronome} onChange={(v) => set({ metronome: v })} />
+      {s.metronome && (
+        <>
+          <Select label="Beat" value={s.metronomeBeat} onChange={(v) => set({ metronomeBeat: v === 'steady' ? 'steady' : 'kana' })}
+            options={[{ value: 'kana', label: 'On each kana' }, { value: 'steady', label: 'Steady' }]} />
+          <p className="quiet">{s.metronomeBeat === 'steady' ? 'An even beat at the usual pace of the line. Real speech is a little less regular.' : 'Follows the timing of the original speaker, kana by kana.'}</p>
+          <Switch label="Tick out loud" hint="Best with headphones, or the microphone hears the ticks too" checked={s.metronomeSound} onChange={(v) => set({ metronomeSound: v })} />
+          {s.metronomeSound && <Slider label="Volume of the ticks" min={0.05} max={1} step={0.05} value={s.metronomeVolume} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set({ metronomeVolume: v })} />}
+        </>
+      )}
+    </>
+  )
+}
+/** Shared by the Studio menu and the Settings page. */
+export function LiveFeedbackSetting() {
+  const { settings: s, set } = useApp()
+  return <Switch label="Light up kana as I speak" hint="In “Speak along”: gold when you follow the melody, pink with an arrow when you are too high or too low" checked={s.liveFeedback} onChange={(v) => set({ liveFeedback: v })} />
+}
+
 export function ViewMenu() {
   const { settings: s, set } = useApp()
   return (
@@ -78,9 +102,10 @@ export function ViewMenu() {
       {() => (
         <div className="menu-form">
           <Switch label="Furigana" checked={s.showFurigana} onChange={(v) => set({ showFurigana: v })} />
-          <Switch label="Dictionary accent" hint="A line over the high kana, with a hook where the pitch drops" checked={s.showAccent} onChange={(v) => set({ showAccent: v })} />
+          <Switch label="Dictionary accent" hint="A line over the high kana, with a hook where the pitch drops, in the colour of its pattern" checked={s.showAccent} onChange={(v) => set({ showAccent: v })} />
           <Switch label="Romaji" checked={s.showRomaji} onChange={(v) => set({ showRomaji: v })} />
           <Switch label="Translation" checked={s.showTranslation} onChange={(v) => set({ showTranslation: v })} />
+          <Switch label="Correct my pitch too" hint="After your own voice you hear it again with the original’s pitch, so you can tell what was off" checked={s.correctPitch} onChange={(v) => set({ correctPitch: v })} />
           {s.mode === 'shadow' ? (
             <>
               <Select label="Play the original" value={String(s.repeatOriginal)} onChange={(v) => set({ repeatOriginal: +v })}
@@ -91,6 +116,8 @@ export function ViewMenu() {
           ) : (
             <Slider label="Original while I speak" min={0} max={1} step={0.05} value={s.guideVolume} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set({ guideVolume: v })} />
           )}
+          {s.mode === 'karaoke' && <LiveFeedbackSetting />}
+          <MetronomeSetting />
         </div>
       )}
     </Popover>

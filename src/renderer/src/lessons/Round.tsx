@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Check, Volume2, X } from 'lucide-react'
+import { PatternName } from '@/components/PatternName'
 import { Button, IconButton } from '@/components/ui'
 import { dialogOpen } from '@/lib/hooks'
-import { LESSON_TEXT, SOURCE_TEXT, patternName, type Choice, type Clip, type Lesson, type LessonBook, type Question } from '@/lib/lessons'
+import { LESSON_TEXT, SOURCE_TEXT, accentPattern, clipPattern, extraKana, patternName, type Choice, type Clip, type Lesson, type LessonBook, type Question } from '@/lib/lessons'
 import { useApp } from '@/store/app'
 import { Measured, Pattern } from './Pattern'
+import { Beats } from './Beats'
 import { hush, play } from './sound'
 
 interface Props {
@@ -103,8 +105,9 @@ export function Round({ lesson, questions, book, onAnswer, onAgain, onClose }: P
                 {missed.map(({ clip }) => (
                   <li key={clip.id}>
                     <IconButton label={`Play ${clip.word}`} aria-disabled={playing === clip.id} onClick={() => hear(clip)}><Volume2 size={20} /></IconButton>
-                    <Pattern kana={clip.kana} accent={clip.accent} />
+                    {lesson.drills ? <span className="choice-kana" lang="ja">{clip.kana.join('')}</span> : <Pattern kana={clip.kana} accent={clip.accent} id={clipPattern(clip)} />}
                     <span><strong lang="ja">{clip.word}{clip.particle && 'が'}</strong><span className="quiet">{clip.meaning}</span></span>
+                    {!lesson.drills && <PatternName id={clipPattern(clip)} />}
                   </li>
                 ))}
               </ul>
@@ -117,6 +120,9 @@ export function Round({ lesson, questions, book, onAnswer, onAgain, onClose }: P
 
   const right = pick === q.answer
   const words = q.choices[0].word !== undefined
+  // Sound pairs differ in their kana, not in their melody.
+  const sound = q.choices[q.answer].kana && q.choices[q.answer]
+  const compared = sound && q.choices.map((c, i) => (i === q.answer ? q.clip : other(c) ?? book.clips.get(c.clips[0])!))
   return (
     <main className="page round">
       {head}
@@ -124,6 +130,7 @@ export function Round({ lesson, questions, book, onAnswer, onAgain, onClose }: P
         <button type="button" className={`big-play ${playing === q.clip.id ? 'is-on' : ''}`} aria-label="Play it again" data-tip="Play it again" data-keys="Space" onClick={() => hear(q.clip)}><Volume2 size={40} /></button>
         <p className="round-prompt" role="status">
           {!answered ? (words ? 'Which word did you hear?' : 'Which melody did you hear?')
+            : sound ? <>{right ? <Check size={22} aria-hidden /> : <X size={22} aria-hidden />}{right ? 'Yes: ' : 'It was “'}{sound.name!.toLowerCase()}{!right && '”'}</>
             : right ? <><Check size={22} aria-hidden />Yes: {patternName(q.clip.accent, q.clip.kana, q.clip.particle).toLowerCase()}</>
               : <><X size={22} aria-hidden />It was “{patternName(q.clip.accent, q.clip.kana, q.clip.particle).toLowerCase()}”</>}
         </p>
@@ -133,11 +140,12 @@ export function Round({ lesson, questions, book, onAnswer, onAgain, onClose }: P
             const compare = answered ? (i === q.answer ? q.clip : other(c)) : undefined
             return (
               <button key={i} type="button" className={`choice ${state}`} disabled={answered && !compare} onClick={() => (answered ? hear(compare!) : choose(i))}
-                aria-label={`${c.word ? `${c.word}, ${c.meaning}. ` : ''}${patternName(c.accent, q.clip.kana, q.clip.particle)}`}>
+                aria-label={`${c.word ? `${c.word}, ${c.meaning}. ` : ''}${c.name ?? patternName(c.accent, q.clip.kana, q.clip.particle)}`}>
                 <kbd>{i + 1}</kbd>
                 {c.word && <span className="choice-word"><strong lang="ja">{c.word}{q.clip.particle && 'が'}</strong><span>{c.meaning}</span></span>}
-                <Pattern kana={q.clip.kana} accent={c.accent} />
-                <span className="choice-name">{answered && compare ? <><Volume2 size={15} aria-hidden />{i === q.answer || compare.kana.join() === q.clip.kana.join() ? 'Listen' : <>Compare with <span lang="ja">{compare.word}</span></>}</> : patternName(c.accent, q.clip.kana, q.clip.particle)}</span>
+                {c.kana ? <span className="choice-kana" lang="ja">{c.kana.map((k, j) => <span key={j} className={c === q.choices[1] && j === extraKana(q.choices[0].kana!, c.kana!) ? 'is-extra' : ''}>{k}</span>)}</span>
+                  : <Pattern kana={q.clip.kana} accent={c.accent} id={accentPattern(c.accent, q.clip.kana, q.clip.particle)} />}
+                <span className="choice-name">{!c.kana && <PatternName id={accentPattern(c.accent, q.clip.kana, q.clip.particle)} />}<span>{c.kana ? <>{answered && <Volume2 size={15} aria-hidden />}{answered ? 'Listen' : c.name}</> : answered && compare ? <><Volume2 size={15} aria-hidden />{i === q.answer || compare.kana.join() === q.clip.kana.join() ? 'Listen' : <>Compare with <span lang="ja">{compare.word}</span></>}</> : patternName(c.accent, q.clip.kana, q.clip.particle)}</span></span>
               </button>
             )
           })}
@@ -146,10 +154,12 @@ export function Round({ lesson, questions, book, onAnswer, onAgain, onClose }: P
       <section className="round-answer" aria-hidden={!answered}>
         {answered && (
           <>
-            <Measured clip={q.clip} />
+            {compared ? <Beats kind={q.kind!} extra={extraKana(q.choices[0].kana!, q.choices[1].kana!)} rows={compared.map((c, i) => ({ name: c.word, kana: c.kana, sec: c.times.map(([a, b]) => b - a), long: i === 1, on: i === q.answer }))} />
+              : <Measured clip={q.clip} />}
             <div className="round-word">
               <strong lang="ja">{q.clip.word}{q.clip.particle && 'が'}</strong>
               <span>{q.clip.meaning}</span>
+              {!sound && <PatternName id={clipPattern(q.clip)} />}
               <small className="quiet">{SOURCE_TEXT[q.clip.source]}</small>
               <button ref={next} type="button" className="btn btn-solid" onClick={go}>{at + 1 < questions.length ? 'Next' : 'See how it went'}<kbd aria-hidden>Enter</kbd></button>
             </div>

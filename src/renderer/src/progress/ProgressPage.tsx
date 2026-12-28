@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Pause, Play, Trash2 } from 'lucide-react'
 import type { TakeMeta } from '@shared/types'
 import { Button, IconButton, Progress } from '@/components/ui'
@@ -6,6 +6,9 @@ import { useApp } from '@/store/app'
 import { ago, isGreat, message, plural } from '@/lib/format'
 import { byDay, dayKey, daysBack, lineStats, MIN_TAKES, streak, weakKana, weakPatterns } from './stats'
 import { GoalChart, ScoreChart, WeakChart } from './charts'
+import { Habits } from './Habits'
+import { ThenNow } from './ThenNow'
+import { useTakePlayer } from './player'
 
 const WINDOW = 90
 
@@ -14,15 +17,15 @@ export function ProgressPage() {
   const [takes, setTakes] = useState<TakeMeta[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [more, setMore] = useState(8)
-  const [playing, setPlaying] = useState<string | null>(null)
-  const audio = useRef<HTMLAudioElement | null>(null)
+  const player = useTakePlayer()
+  const { playing } = player
 
   useEffect(() => {
     let live = true
     const load = () => window.yokuyo.takes.list().then((t) => { if (live) { setTakes(t); setError(null) } }, (e: unknown) => live && setError(message(e)))
     void load()
     const off = window.yokuyo.takes.onChange(load)
-    return () => { live = false; off(); audio.current?.pause() }
+    return () => { live = false; off() }
   }, [])
 
   const stats = useMemo(() => {
@@ -46,14 +49,7 @@ export function ProgressPage() {
 
   const title = (id: string) => items.find((i) => i.id === id)?.title
   const open = (mediaId: string, at: number) => go({ name: 'studio', mediaId, at })
-  const replay = (t: TakeMeta) => {
-    audio.current?.pause()
-    if (playing === t.id || !t.audioUrl) return setPlaying(null)
-    const a = new Audio(t.audioUrl)
-    audio.current = a
-    a.onended = () => setPlaying((p) => (p === t.id ? null : p))
-    a.play().then(() => setPlaying(t.id), () => { setPlaying(null); fail('This recording could not be played. It may have been deleted.') })
-  }
+  const replay = (t: TakeMeta) => (playing === t.id ? player.stop() : void player.play(t))
 
   if (error) return <main className="page"><h1>Progress</h1><p role="alert">Your takes could not be loaded. {error}</p></main>
   if (!takes) return <main className="page" aria-busy="true"><h1>Progress</h1></main>
@@ -82,6 +78,16 @@ export function ProgressPage() {
           <p className="quiet">{left ? `${plural(left, 'more line')} to reach your goal.` : 'You reached your goal for today.'} {stats.streak > 1 ? `You have practised ${stats.streak} days in a row.` : stats.streak === 1 ? 'Practise tomorrow too and a streak begins.' : ''}</p>
         </div>
         <div className="today-days"><h3>Lines per day</h3><GoalChart days={stats.twoWeeks} goal={goal} /></div>
+      </section>
+
+      <section aria-labelledby="habits">
+        <h2 id="habits">Your habits this week</h2>
+        <Habits takes={takes} open={open} title={title} />
+      </section>
+
+      <section aria-labelledby="then">
+        <h2 id="then">Then and now</h2>
+        <ThenNow takes={takes} player={player} open={open} title={title} />
       </section>
 
       <section aria-labelledby="scores">

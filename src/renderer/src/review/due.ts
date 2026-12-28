@@ -1,0 +1,52 @@
+import { useEffect } from 'react'
+import { create } from 'zustand'
+import type { LineText, ReviewEntry, TakeMeta } from '@shared/types'
+import { engine } from '@/lib/engine'
+import { allWords, today, type Due, type Word } from '@/lib/review'
+import { useApp } from '@/store/app'
+
+interface ReviewState {
+  ready: boolean
+  words: Map<string, Word>
+  log: ReviewEntry[]
+  takes: TakeMeta[]
+  list: Due[]
+}
+export const useReview = create<ReviewState>(() => ({ ready: false, words: new Map(), log: [], takes: [], list: [] }))
+
+/** Older practice says little about today. */
+const REACH = 60 * 86_400_000
+const texts = new Map<string, LineText | null>()
+let running: Promise<void> | null = null
+let again = false
+
+/** Works out today's words anew. Only words whose video is still in the library can be practised. */
+export function refreshReview(): Promise<void> {
+  if (running) { again = true; return running }
+  running = (async () => {
+    do {
+      again = false
+      const [takes, log] = await Promise.all([window.yokuyo.takes.list({ since: Date.now() - REACH }), window.yokuyo.review.log()])
+      const here = new Set(useApp.getState().items.map((i) => i.id))
+      const usable = takes.filter((t) => here.has(t.mediaId) && t.cueText)
+      for (const t of usable) {
+        if (!texts.has(t.cueText)) texts.set(t.cueText, await engine.analyzeText(t.cueText.replace(/\s*\n\s*/g, ' ')).catch(() => null))
+      }
+      const words = allWords(usable, texts)
+      useReview.setState({ ready: true, words, log: [...log], takes, list: today(words, log) })
+    } while (again)
+  })().finally(() => { running = null })
+  return running
+}
+
+/** Keeps the count in the navigation right. */
+export function useReviewCount(): number {
+  const items = useApp((s) => s.items)
+  useEffect(() => {
+    // The first pictures of the app come first.
+    const t = setTimeout(() => void refreshReview().catch((e: unknown) => console.error('Could not work out the review', e)), useReview.getState().ready ? 0 : 1500)
+    return () => clearTimeout(t)
+  }, [items])
+  useEffect(() => window.yokuyo.takes.onChange(() => void refreshReview().catch(() => {})), [])
+  return useReview((s) => s.list.length)
+}

@@ -2,10 +2,12 @@ import type { CurvePoint, PitchTrack } from '@shared/types'
 import { hzToSt, median, quantile, stToHz } from './dsp'
 import { HOP_SEC, type RawPitch } from './swiftf0'
 
-export const TRACK_VERSION = 2
+export const TRACK_VERSION = 3
 export const VOICED = 0.5
 /** Below VOICED a frame still counts when it carries on from a clear one next to it. */
 const FAINT = 0.2
+/** The noise of し or さ can pass for a pitch for a moment, but only a voice makes the model this sure. */
+const SOLID = 0.7
 /** Longest faint edge, frames */
 const EDGE = 5
 /** Media is analysed over the whole range so that songMode can be switched later without a new pass. */
@@ -21,6 +23,14 @@ export const CLEAN_MARGIN = 80
  */
 function followEdges(raw: RawPitch, st: Float64Array, fmax: number) {
   const n = st.length, clear = Array.from(st, (v) => !Number.isNaN(v))
+  // Only a stretch with a solid frame in it has edges worth following
+  for (let i = 0; i < n;) {
+    if (!clear[i]) { i++; continue }
+    let j = i, best = 0
+    while (j < n && clear[j]) best = Math.max(best, raw.confidence[j++])
+    if (best < SOLID) clear.fill(false, i, j)
+    i = j
+  }
   for (const dir of [1, -1]) for (let i = 0; i < n; i++) {
     if (!clear[i] || clear[i + dir]) continue
     for (let k = i + dir, steps = 0; k >= 0 && k < n && Number.isNaN(st[k]) && steps < EDGE; k += dir, steps++) {

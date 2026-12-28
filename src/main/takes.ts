@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { appendFile, mkdir, readFile, rm } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import type { TakeMeta } from '@shared/types'
+import type { TakeMeta, VoiceMatch } from '@shared/types'
 import { UserError } from './errors'
 import { parseWav } from './media/wav'
 import { atomicWrite, serial } from './store'
@@ -10,13 +10,20 @@ import { atomicWrite, serial } from './store'
 type Stored = Omit<TakeMeta, 'audioUrl'> & { audio?: boolean }
 const ID = /^[0-9a-f-]{36}$/
 
+function voiceOf(v: Partial<VoiceMatch> | undefined): VoiceMatch | undefined {
+  if (!v || ![v.score, v.height, v.shift, v.pace].every(Number.isFinite)) return undefined
+  return { score: v.score!, height: v.height!, shift: v.shift!, pace: v.pace!, ...(Number.isFinite(v.range) ? { range: v.range } : {}) }
+}
 /** The newer details of a take; anything malformed is left out rather than kept. */
-function details({ part, rate, offset }: Partial<Stored>): Pick<Stored, 'part' | 'rate' | 'offset'> {
+function details({ part, rate, offset, span, voice }: Partial<Stored>): Pick<Stored, 'part' | 'rate' | 'offset' | 'span' | 'voice'> {
   const index = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0
+  const match = voiceOf(voice)
   return {
+    ...(match ? { voice: match } : {}),
     ...(part && index(part.from) && index(part.to) && part.from <= part.to ? { part: { from: part.from, to: part.to } } : {}),
     ...(Number.isFinite(rate) && rate! > 0 ? { rate } : {}),
     ...(Number.isFinite(offset) ? { offset } : {}),
+    ...(Number.isFinite(span?.yours) && Number.isFinite(span?.original) ? { span: { yours: span!.yours, original: span!.original } } : {}),
   }
 }
 
@@ -32,8 +39,8 @@ export class Takes {
     const text = await readFile(this.log, 'utf8').catch(() => '')
     this.all = text.split('\n').flatMap((line) => {
       try {
-        const { part, rate, offset, ...t } = JSON.parse(line) as Stored
-        return ID.test(t.id) && typeof t.mediaId === 'string' && Number.isFinite(t.total) ? [{ ...t, ...details({ part, rate, offset }) }] : []
+        const { part, rate, offset, span, voice, ...t } = JSON.parse(line) as Stored
+        return ID.test(t.id) && typeof t.mediaId === 'string' && Number.isFinite(t.total) ? [{ ...t, ...details({ part, rate, offset, span, voice }) }] : []
       } catch {
         return []
       }

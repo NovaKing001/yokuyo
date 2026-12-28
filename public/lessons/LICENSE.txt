@@ -12,5 +12,6 @@ v*.opus   Synthetic. VOICEVOX Nemo, https://voicevox.hiroshiba.jp/nemo/
 lessons.json
           Pitch accents: Kanjium, https://github.com/mifunetoshiro/kanjium, CC BY-SA 4.0.
           Meanings: Kanji alive (CC BY 4.0) for its recordings, otherwise written for Yokuyo.
+          Sound pairs: the numbers under "drills" are lengths of the beats in these recordings.
           Loudness, timing and melody of each clip were measured by Yokuyo.
           This file as a whole: CC BY-SA 4.0.

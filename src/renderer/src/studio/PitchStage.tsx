@@ -31,9 +31,9 @@ function Status() {
         : phase === 'recording' ? (c.waitingForVoice() ? 'Speak now' : 'Recording')
           : phase === 'scoring' ? 'Comparing the two voices'
             : phase === 'finishing' ? 'Grading the last line'
-              : hearing === 'original' ? 'The original' : hearing === 'yours' ? 'Your voice' : null
+              : hearing === 'original' ? 'The original' : hearing === 'yours' ? 'Your voice' : hearing === 'corrected' ? 'Your voice, pitch corrected' : hearing === 'first' ? 'Your first take' : null
   if (!text) return null
-  const yours = phase === 'ready' || phase === 'recording' || hearing === 'yours'
+  const yours = phase === 'ready' || phase === 'recording' || (hearing !== null && hearing !== 'original')
   return (
     <div className={`stage-status ${yours ? 'is-yours' : ''}`} role="status">
       {yours ? <Mic size={18} aria-hidden /> : phase === 'scoring' || phase === 'finishing' ? <Timer size={18} aria-hidden /> : <Ear size={18} aria-hidden />}{text}
@@ -41,7 +41,22 @@ function Status() {
   )
 }
 
-export function PitchStage({ view, setView }: { view: StageView; setView: (v: StageView) => void }) {
+/** How the round of speaking along is going. The melody only: the full grade follows from the recording. */
+function LiveScore() {
+  const tally = useStudio((s) => s.tally)
+  const phase = useStudio((s) => s.phase)
+  if (phase !== 'karaoke' || !tally) return null
+  return (
+    <div className="live-score" data-tip="The melody of your kana so far. The full grade of a line follows when it is over.">
+      <span>Melody <b>{Math.round(tally.score)}</b></span>
+      {tally.height !== undefined && <span>Height <b>{Math.abs(tally.height) < 1.5 ? 'right' : `${Math.round(Math.abs(tally.height))} too ${tally.height > 0 ? 'high' : 'low'}`}</b></span>}
+      <span className={tally.streak >= 5 ? 'is-hot' : ''}><b key={tally.streak}>{tally.streak}</b> in a row</span>
+    </div>
+  )
+}
+
+/** fixed: the words are chosen already, as in the review, and stay that way */
+export function PitchStage({ view, setView, fixed }: { view: StageView; setView: (v: StageView) => void; fixed?: boolean }) {
   const c = useController()
   const canvas = useRef<HTMLCanvasElement>(null)
   const wrap = useRef<HTMLDivElement>(null)
@@ -151,7 +166,7 @@ export function PitchStage({ view, setView }: { view: StageView; setView: (v: St
       )}
       <div className="stage-foot">
         <div className="stage-left">
-          {pick && still && whole ? <PickBar line={whole} pick={pick} /> : <Status />}
+          {pick && still && whole && !fixed ? <PickBar line={whole} pick={pick} /> : <Status />}
           {headphones ? (
             <div className="stage-tip">
               <span>Wear headphones for this. Otherwise the microphone hears the original too, and you would be graded on it.</span>
@@ -164,6 +179,7 @@ export function PitchStage({ view, setView }: { view: StageView; setView: (v: St
             </div>
           )}
         </div>
+        <LiveScore />
         {still && !!whole?.text && (
           <div className="stage-tools">
             {graph ? saved > 1 && (
@@ -173,9 +189,9 @@ export function PitchStage({ view, setView }: { view: StageView; setView: (v: St
             ) : graded && <Segmented label="Timing of your curve" value={timing} onChange={(v) => c.setTiming(v)} options={[
               { value: 'aligned', label: 'Lined up', tip: 'Your curve moved so each kana sits under the original' },
               { value: 'raw', label: 'As spoken', tip: 'Your curve with your own timing' }]} />}
-            <Segmented label="View" value={view} onChange={setView} options={[
+            {!fixed && <Segmented label="View" value={view} onChange={setView} options={[
               { value: 'curve', label: 'Curve', tip: 'The melody as it flows' },
-              { value: 'words', label: 'By word', tip: 'The height of each kana, word by word' }]} />
+              { value: 'words', label: 'By word', tip: 'The height of each kana, word by word' }]} />}
           </div>
         )}
       </div>

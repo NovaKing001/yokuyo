@@ -1,0 +1,62 @@
+/* Emulating a voice, and the speakers the learner follows. */
+.emulate-btn { max-width: 14rem; border-width: 1.5px; }
+.emulate-btn span { overflow: hidden; text-overflow: ellipsis; }
+.emulate-btn.is-on { background: var(--original); color: #10302a; }
+.emulate-btn.is-on:hover { text-decoration: none; }
+.who { display: grid; gap: 0.75rem; padding-top: 0.9rem; border-top: 1px solid var(--line); }
+.who p { display: grid; line-height: 1.5; }
+.who small { color: var(--muted); }
+.who .row { gap: 0.25rem 0.5rem; }
+
+.voice-match { display: grid; gap: 0.45rem; padding: 0.7rem 0.9rem 0.8rem; border-radius: var(--round-s); background: var(--sunken); }
+.voice-match h3 { display: flex; justify-content: space-between; font-size: var(--size-2); }
+.voice-parts { display: grid; gap: 0.15rem; font-size: var(--size-2); }
+.voice-parts li { display: flex; justify-content: space-between; gap: 1rem; }
+.voice-parts span { color: var(--muted); }
+.voice-parts b { color: var(--voice-text); }
+.voice-parts .is-good b { color: var(--gold-text); }
+
+.speakers-intro { max-width: 44rem; margin-top: 0.75rem; }
+.speaker { display: grid; gap: 1rem; }
+.speaker-head { display: flex; align-items: center; gap: 0.5rem; }
+.page .speaker-head h2 { font-size: 1.7rem; font-weight: 900; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.speaker-head .btn { margin-left: auto; }
+.speaker-body { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 3rem; margin-bottom: 0.75rem; }
+.speaker-voice, .speaker-close { display: grid; align-content: start; gap: 0.8rem; min-width: 0; }
+.speaker-voice .select { max-width: 22rem; }
+.speaker-close .voice-parts { font-size: 1rem; }
+.speaker-score { display: flex; align-items: center; gap: 0.9rem; }
+.speaker-score > b { font-size: 3.2rem; font-weight: 900; line-height: 1; }
+.speaker-score span { display: grid; line-height: 1.45; }
+.speaker-score small { color: var(--muted); }
+.speaker-score .is-better { color: var(--gold-text); font-weight: 700; }
+.height-scale { display: block; width: 100%; height: auto; }
+.height-scale .is-theirs { fill: var(--original); opacity: 0.55; }
+.height-scale .is-aim { fill: none; stroke: var(--original); stroke-width: 2; stroke-dasharray: 5 4; }
+.height-scale .is-usual { stroke: var(--text); stroke-width: 3; stroke-linecap: round; }
+.height-scale .is-latest { fill: var(--voice); stroke: var(--ground); stroke-width: 2; }
+.scale-key { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.45rem; color: var(--muted); font-size: var(--size-2); }
+.scale-key i { width: 1.5rem; height: 0.8rem; border-radius: 99px; margin-left: 0.8rem; }
+.scale-key i:first-child { margin-left: 0; }
+.scale-key .is-theirs { background: var(--original); opacity: 0.55; }
+.scale-key .is-aim { border: 2px dashed var(--original); }
+.scale-key .is-usual { width: 3px; height: 1rem; background: var(--text); }
+.scale-key .is-latest { width: 0.8rem; background: var(--voice); }
+.speaker-media li { display: flex; align-items: center; gap: 0.75rem; border-top: 1px solid var(--line); }
+.speaker-media .shelf-open { flex: 1; min-width: 0; }
+.speaker-media .is-suggested .shelf-open { opacity: 0.75; }
+.speaker-pick { display: grid; }
+.speaker-pick .check > span { display: grid; min-width: 0; line-height: 1.4; }
+.speaker-pick .check small { margin-left: 0; }
+.new-speaker { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; align-items: end; gap: 1rem; margin-top: 1rem; }
+@media (max-width: 1050px) { .speaker-body { grid-template-columns: 1fr; gap: 1.5rem; } .top-nav { gap: 1.25rem; padding-inline: 1.5rem; } .top-nav nav button { padding-inline: 0.75rem; } }
+/* In the result the three stand side by side, so that the notes keep their room. */
+.voice-match .voice-parts { grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 0.75rem; }
+.voice-match .voice-parts li { display: grid; gap: 0; line-height: 1.35; }
+@container result (max-height: 33rem) {
+  .has-voice .result-total { font-size: 3rem; }
+  .has-voice .parts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.9rem; }
+  .has-voice .parts > div { grid-template-columns: minmax(0, 1fr); }
+  .has-voice .part-bar { grid-column: 1; }
+  .has-voice .voice-match { gap: 0.2rem; padding-block: 0.45rem 0.55rem; }
+}

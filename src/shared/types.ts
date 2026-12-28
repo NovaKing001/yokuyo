@@ -164,8 +164,34 @@ export interface VoiceSentence { text: string; phrases: VoicePhrase[] }
 /** One answer in a listening lesson. */
 export interface LessonAnswer { lesson: string; clip: string; right: boolean; at: number }
 
+// ───────────── Speakers ─────────────
+/** What one recording says about the voice in it. */
+export interface VoiceProfile {
+  /** middle of the voice */
+  hz: number
+  /** semitones between its low and its high parts */
+  range: number
+  /** kana per second while speaking; absent without Japanese subtitles */
+  pace?: number
+  /** seconds of voice this is based on */
+  voiced: number
+}
+/** Someone whose voice the learner copies, a "language parent", and the media they speak in. */
+export interface Speaker {
+  id: string
+  name: string
+  mediaIds: string[]
+  /** whether their voice is emulated when one of their media is practised */
+  emulate: boolean
+  /** by media id, for media that have been opened */
+  voices: Record<string, VoiceProfile>
+  createdAt: number
+}
+export type SpeakerPatch = Partial<Pick<Speaker, 'name' | 'mediaIds' | 'emulate' | 'voices'>>
+
 // ───────────── Settings ─────────────
 export type PracticeMode = 'shadow' | 'karaoke'
+export type EmulateHeight = 'auto' | 'exact'
 export interface AnkiSettings {
   enabled: boolean
   url: string
@@ -185,6 +211,11 @@ export interface Settings {
   strictness: number
   /** compare absolute notes (octave-folded) instead of speaker-relative intonation */
   songMode: boolean
+  /** also compare the height, range and pace of the voice with the speaker's. For media of a followed speaker,
+   *  the speaker's own `emulate` counts instead */
+  emulate: boolean
+  /** auto: an octave lower or higher when the speaker's voice is far from the learner's; exact: always their real height */
+  emulateHeight: EmulateHeight
   mode: PracticeMode
   playbackRate: number
   /** loudness of the original everywhere, 0..1 */
@@ -198,6 +229,17 @@ export interface Settings {
   /** whole seconds, 1..10 */
   countdownSec: number
   autoAdvance: boolean
+  /** karaoke mode: light up each kana while you speak, with a running score */
+  liveFeedback: boolean
+  metronome: boolean
+  /** a beat on each kana as the original says it, or an even one */
+  metronomeBeat: 'kana' | 'steady'
+  /** false: the beat is only shown */
+  metronomeSound: boolean
+  /** 0..1 */
+  metronomeVolume: number
+  /** after your own voice, play it again with the original's pitch */
+  correctPitch: boolean
   showFurigana: boolean
   showRomaji: boolean
   showAccent: boolean
@@ -298,6 +340,19 @@ export interface FeedbackNote {
   text: string
   moraIndexes?: number[]
 }
+/** How close a voice as a whole is to the speaker's; only worked out while emulating them. */
+export interface VoiceMatch {
+  /** 0..100 */
+  score: number
+  /** yours minus theirs in semitones, after `shift` */
+  height: number
+  /** octaves the learner may stay away from the speaker, in semitones: -12 is an octave below */
+  shift: number
+  /** how widely your voice moves compared with theirs, 1 = the same; absent when the original hardly moves here */
+  range?: number
+  /** your speed compared with theirs, 1 = the same, above 1 = faster */
+  pace: number
+}
 export interface TakeResult {
   total: number
   grade: Grade
@@ -309,11 +364,43 @@ export interface TakeResult {
   /** the learner's curve after time alignment, same axes */
   yoursAligned: CurvePoint[]
   morae: MoraResult[]
+  /** set while emulating the speaker; `targetHz` is the middle of their voice in this line, after the shift */
+  voice?: VoiceMatch & { targetHz: number }
   notes: FeedbackNote[]
   /** set when there was nothing to grade */
   problem?: 'too-quiet' | 'no-voice' | 'no-reference' | 'clipped'
 }
 
+export interface SavedMora {
+  kana: string
+  score?: number
+  deltaSt?: number
+  /** see MoraResult */
+  ownSt?: number
+  /** the original's height, on the scale of deltaSt; this and the lengths are absent in takes from before 1.5 */
+  refSt?: number
+  /** seconds this kana lasted, and how long it should have at the speed of the take */
+  len?: number
+  refLen?: number
+}
+/** What tells the two words of a sound pair apart: a long vowel, a small っ or an ん. */
+export type PairKind = 'long' | 'stop' | 'n'
+export interface PairMeasure {
+  x: number[]
+  /** seconds of each kana, laid out as either word */
+  short: number[]
+  long: number[]
+}
+export type PairVerdict = 'short' | 'long' | 'between'
+/** One answer of the daily review, or a word that was taken out of it. */
+export interface ReviewEntry {
+  /** surface and reading of the word */
+  card: string
+  /** 0..100, the first try of the day */
+  score?: number
+  drop?: true
+  at: number
+}
 export interface TakeMeta {
   id: string
   mediaId: string
@@ -326,7 +413,11 @@ export interface TakeMeta {
   grade: Grade
   parts: TakeResult['parts']
   /** semitone deltas by kana, for the weak-spots view */
-  morae: { kana: string; score?: number; deltaSt?: number; /** see MoraResult */ ownSt?: number }[]
+  morae: SavedMora[]
+  /** how far the voice moved in this take and in the original, in semitones; absent in takes from before 1.5 */
+  span?: { yours: number; original: number }
+  /** set when the speaker's voice was being emulated; `total` then counts it too */
+  voice?: VoiceMatch
   createdAt: number
   /** set when only some words of the line were practised: the first and last token, counted in the whole line.
    *  cueId stays the line's id; cueText, cueStart, cueEnd and morae describe just those words */
@@ -431,6 +522,19 @@ export interface YokuyoApi {
     answers(): Promise<LessonAnswer[]>
     save(answer: Omit<LessonAnswer, 'at'>): Promise<LessonAnswer>
   }
+  speakers: {
+    list(): Promise<Speaker[]>
+    /** a medium belongs to one speaker, so adding it here takes it from any other */
+    add(name: string, mediaIds: string[]): Promise<Speaker>
+    /** `voices` is merged, everything else replaced */
+    update(id: string, patch: SpeakerPatch): Promise<Speaker>
+    remove(id: string): Promise<void>
+    onChange(cb: (speakers: Speaker[]) => void): () => void
+  }
+  review: {
+    log(): Promise<ReviewEntry[]>
+    save(entry: Omit<ReviewEntry, 'at'>): Promise<ReviewEntry>
+  }
   anki: {
     ping(): Promise<{ ok: boolean; error?: string }>
     decks(): Promise<string[]>
@@ -488,6 +592,8 @@ export interface ScoreInput {
   /** 16 kHz mono samples of the original line, for the 'sound' part; optional */
   referenceSamples?: Float32Array
   settings: Pick<Settings, 'strictness' | 'songMode' | 'latencyMs'>
+  /** compare the voice as a whole too, moved by this many semitones (whole octaves); 'auto' goes by the take. Not in song mode */
+  emulate?: { shift: number | 'auto' }
 }
 export interface EngineApi {
   /** loads model, dictionary and accents; idempotent */
@@ -512,6 +618,12 @@ export interface EngineApi {
   /** speaker-relative semitone curve for drawing; t in media seconds */
   toSemitones(track: PitchTrack, start: number, end: number): { points: CurvePoint[]; centreHz: number }
   scoreTake(input: ScoreInput): Promise<TakeResult>
+  /** the take with the original's melody, in the learner's own voice, height and timing; null when there is too little voice.
+   *  places: moments of the recording and the moments of the line (seconds from its start) that belong to them.
+   *  middleHz: put the voice at this height instead of its own */
+  correctPitch(take: Recording, original: CurvePoint[], places: [take: number, line: number][], rate: number, middleHz?: number): Promise<Recording | null>
+  /** how long the beats of a word are, laid out as each word of a sound pair; null when there is no voice in it */
+  measurePair(take: Recording, short: string[], long: string[], kind: PairKind): Promise<PairMeasure | null>
   encodeWav(rec: Recording): ArrayBuffer
   toRomaji(kana: string): string
 }

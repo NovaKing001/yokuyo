@@ -170,6 +170,8 @@ export const mockEngine: EngineApi = {
   analyzeText: async (text) => tokenise(text),
   alignMorae: align,
   toSemitones(t, start, end) { const c = curve(t, start, end); onScreen = c.points; return c },
+  async measurePair(_take, short, long) { await sleep(300); return { x: [0, 0, 0, 0, 0, 0, 0, 0], short: short.map(() => 0.2), long: long.map(() => 0.17) } },
+  async correctPitch(take) { await sleep(200); return take },
   async scoreTake({ reference, start, end, line }) {
     await sleep(350)
     const problem = new URLSearchParams(location.search).get('problem') as TakeResult['problem'] | null

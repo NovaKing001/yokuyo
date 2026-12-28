@@ -11,7 +11,8 @@ import { useApp } from '@/store/app'
 import { WhisperSettings } from './Whisper'
 import { VoiceSetup } from '@/say/VoiceSetup'
 import { VOICES, voiceStyle } from '@shared/voices'
-import { CountdownSetting } from '@/studio/Controls'
+import { HeightSetting } from '@/studio/Emulate'
+import { CountdownSetting, LiveFeedbackSetting, MetronomeSetting } from '@/studio/Controls'
 
 const SECTIONS = [['microphone', 'Microphone'], ['grading', 'Grading'], ['practice', 'Practice'], ['look', 'Look'], ['whisper', 'Whisper'], ['voice', 'Voice'], ['downloads', 'Downloads'], ['anki', 'Anki'], ['css', 'Custom CSS']] as const
 
@@ -53,7 +54,9 @@ function Grading() {
     <Section id="grading" title="Grading">
       <Slider label="How strict" min={0} max={1} step={0.05} value={v} format={(x) => strictnessText(x).split('.')[0]} onChange={setV} onCommit={(x) => set({ strictness: x })} />
       <p className="strictness-text" role="status">{strictnessText(v).split('. ').slice(1).join('. ')} The ribbon on the stage gets wider or narrower to match.</p>
-      <Switch label="Song mode" hint="Compares the actual notes, in any octave. Leave it off for speech: then only the melody counts, whatever the height of your voice." checked={settings.songMode} onChange={(x) => set({ songMode: x })} />
+      <Switch label="Song mode" hint="Compares the actual notes, in any octave. Leave it off for speech: then only the melody counts, whatever the height of your voice. Not used while you emulate a voice." checked={settings.songMode} onChange={(x) => set({ songMode: x })} />
+      <Switch label="Emulate the voice" hint="Also compares the height, range and pace of your voice with the speaker’s. People you follow on the Speakers page have a switch of their own." checked={settings.emulate} onChange={(x) => set({ emulate: x })} />
+      <HeightSetting />
     </Section>
   )
 }
@@ -65,7 +68,10 @@ function Practice() {
       <Select label="Goal for a day" value={String(s.dailyGoalLines)} onChange={(v) => set({ dailyGoalLines: +v })} options={[...new Set([5, 10, 20, 30, 50, 100, s.dailyGoalLines])].sort((a, b) => a - b).map((n) => ({ value: String(n), label: plural(n, 'line') }))} />
       <Slider label="Volume of the original" min={0} max={1} step={0.05} value={s.muted ? 0 : s.volume} format={(v) => (v ? `${Math.round(v * 100)}%` : 'Off')} onChange={(v) => set({ volume: v, muted: false })} />
       <CountdownSetting />
+      <LiveFeedbackSetting />
+      <MetronomeSetting />
       <Switch label="Move on to the next line by itself" hint="After a B or better in “Listen, then repeat”" checked={s.autoAdvance} onChange={(v) => set({ autoAdvance: v })} />
+      <Switch label="Correct my pitch too" hint="After your own voice you hear it again with the original’s pitch, so you can tell what was off" checked={s.correctPitch} onChange={(v) => set({ correctPitch: v })} />
       <Switch label="Keep my recordings" hint="So you can listen to old takes on the Progress page. Grades are kept either way." checked={s.saveTakes} onChange={(v) => set({ saveTakes: v })} />
     </Section>
   )
@@ -78,7 +84,7 @@ function Look() {
       <div className="field"><span className="field-label">Theme</span>
         <Segmented label="Theme" value={s.theme} onChange={(v) => set({ theme: v })} options={[{ value: 'system', label: 'Same as system' }, { value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }]} /></div>
       <Switch label="Furigana" checked={s.showFurigana} onChange={(v) => set({ showFurigana: v })} />
-      <Switch label="Dictionary accent" hint="A line over the high kana, with a hook where the pitch drops" checked={s.showAccent} onChange={(v) => set({ showAccent: v })} />
+      <Switch label="Dictionary accent" hint="A line over the high kana, with a hook where the pitch drops, in the colour of its pattern" checked={s.showAccent} onChange={(v) => set({ showAccent: v })} />
       <Switch label="Romaji" checked={s.showRomaji} onChange={(v) => set({ showRomaji: v })} />
       <Switch label="Translation" hint="When the item has a second subtitle track" checked={s.showTranslation} onChange={(v) => set({ showTranslation: v })} />
     </Section>

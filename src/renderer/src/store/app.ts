@@ -1,10 +1,10 @@
 import { create } from 'zustand'
 import { DEFAULT_SETTINGS } from '@shared/defaults'
-import type { Job, MediaItem, Settings, ToolStatus, VoiceStatus, WhisperModelId, WhisperStatus } from '@shared/types'
+import type { Job, MediaItem, Settings, Speaker, ToolStatus, VoiceStatus, WhisperModelId, WhisperStatus } from '@shared/types'
 import { message } from '@/lib/format'
 import { applyTheme } from '@/lib/theme'
 
-export type Route = { name: 'library' } | { name: 'lessons' } | { name: 'say' } | { name: 'progress' } | { name: 'settings'; section?: string } | { name: 'studio'; mediaId: string; at?: number }
+export type Route = { name: 'library' } | { name: 'review' } | { name: 'lessons' } | { name: 'say' } | { name: 'speakers' } | { name: 'progress' } | { name: 'settings'; section?: string } | { name: 'studio'; mediaId: string; at?: number }
 export interface Toast { id: number; text: string; tone: 'info' | 'good' | 'error'; action?: { label: string; run: () => void } }
 
 interface AppState {
@@ -12,6 +12,8 @@ interface AppState {
   settings: Settings
   items: MediaItem[]
   jobs: Job[]
+  /** the voices the learner follows */
+  speakers: Speaker[]
   tools: ToolStatus | null
   toolProgress: number | null | undefined
   whisper: WhisperStatus | null
@@ -42,6 +44,7 @@ export const useApp = create<AppState>((set, get) => ({
   settings: DEFAULT_SETTINGS,
   items: [],
   jobs: [],
+  speakers: [],
   tools: null,
   toolProgress: null,
   whisper: null,
@@ -56,9 +59,10 @@ export const useApp = create<AppState>((set, get) => ({
 
   async start() {
     const api = window.yokuyo
-    const [settings, items, jobs] = await Promise.all([api.settings.get(), api.library.list(), api.jobs.list()])
-    set({ settings, items, jobs, onboarding: !settings.onboarded })
+    const [settings, items, jobs, speakers] = await Promise.all([api.settings.get(), api.library.list(), api.jobs.list(), api.speakers.list()])
+    set({ settings, items, jobs, speakers, onboarding: !settings.onboarded })
     api.library.onChange((next) => set({ items: next }))
+    api.speakers.onChange((next) => set({ speakers: next }))
     api.jobs.onChange((next) => {
       const before = new Map(get().jobs.map((j) => [j.id, j.stage]))
       set({ jobs: next })

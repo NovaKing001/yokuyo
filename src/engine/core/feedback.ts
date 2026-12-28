@@ -1,4 +1,4 @@
-import type { FeedbackNote, LineText, TextToken } from '@shared/types'
+import type { FeedbackNote, LineText, TextToken, VoiceMatch } from '@shared/types'
 import { splitMorae } from '../text/kana'
 
 /** What the comparison measured, one entry per mora. Notes may only state what is in here. */
@@ -29,6 +29,8 @@ export interface Evidence {
   song: boolean
   /** units are morae of `line` */
   named: boolean
+  /** set while emulating the speaker */
+  voice?: VoiceMatch
 }
 interface Candidate extends FeedbackNote { weight: number; token?: number }
 
@@ -68,13 +70,24 @@ export function feedback(e: Evidence): FeedbackNote[] {
 
   const flat = e.spread > 1.2 && e.ownSpread < Math.max(0.8, e.spread * 0.4) && M > 1 && Math.abs(e.rawGain) < 0.35
   const upside = e.spread > 1.2 && M > 1 && e.rawGain <= -0.3
+  const v = e.voice
+  if (v && !e.wrongWords) {
+    const st = Math.round(Math.abs(v.height)), place = v.shift ? `, an octave ${v.shift < 0 ? 'below' : 'above'} theirs` : ''
+    if (Math.abs(v.height) > 1.7 * e.tol) add('fix', 56 + Math.min(12, st), v.height > 0
+      ? `Your voice is about ${st} semitones too high. Start the ${it} lower${place}, with a relaxed throat.`
+      : `Your voice is about ${st} semitones too low. Start the ${it} a little higher${place}.`)
+    if (v.range !== undefined && v.range < 0.7 && !flat && !upside) add('fix', 54, `Your voice moves only ${Math.round(v.range * 100)}% as far up and down as theirs. Exaggerate the high and the low parts.`)
+    else if (v.range !== undefined && v.range > 1.5 && !upside) add('tip', 42, 'Your voice moves further up and down than theirs. They speak more calmly.')
+    if (v.score >= 85 && e.parts.melody >= 70) add('good', 18, 'In height, range and pace you sound close to this speaker.')
+    else if (Math.abs(v.height) < 1.2) add('good', 3, `Your voice sits at the right height${place}.`)
+  }
   if (!e.wrongWords) {
     if (Math.abs(e.key) > 0.8) add('fix', 82, `Your notes are ${e.key > 0 ? 'higher' : 'lower'} than the original all the way through. Listen for the first note and start from there.`)
     if (upside) add('fix', 80, `Your voice goes up where the original goes down, and down where it goes up. Hum the ${it} once with the original before you say it.`)
     else if (flat) add('fix', 78, `Your voice stays almost level through the ${it}. Let it rise and fall as much as the original does.`)
     else if (e.parts.melody < 55 && e.bend < 0.6) add('fix', 57, `Your voice rises and falls in other places than the original. ${M <= 6 ? 'Say it slowly together with the original once, kana by kana.' : 'Take the line in short pieces and copy one at a time.'}`)
-    else if (e.rawGain < 0.62 && e.spread > 1.5 && e.bend > 0.75) add('tip', 40, 'You follow the shape of the melody, but with small steps. Make the high parts higher and the low parts lower.')
-    else if (e.rawGain > 1.75 && e.bend > 0.8) add('tip', 25, 'You follow the shape of the melody with bigger steps than the original. A calmer voice would come closer.')
+    else if (!v && e.rawGain < 0.62 && e.spread > 1.5 && e.bend > 0.75) add('tip', 40, 'You follow the shape of the melody, but with small steps. Make the high parts higher and the low parts lower.')
+    else if (!v && e.rawGain > 1.75 && e.bend > 0.8) add('tip', 25, 'You follow the shape of the melody with bigger steps than the original. A calmer voice would come closer.')
   }
 
   // ───────── Single movements ─────────
@@ -141,7 +154,9 @@ export function feedback(e: Evidence): FeedbackNote[] {
   if (!e.wrongWords) {
     // The length of a kana or two says little about how fast someone speaks.
     const loose = M <= 2 ? 1.35 : 1
-    if (e.pace > 1.18 * loose) add('tip', 32 + Math.min(12, (e.pace - 1) * 20), 'You spoke more slowly than the original. Once the melody feels easy, try it a little faster.')
+    if (v && e.pace > 1.1 * loose) add('fix', 44 + Math.min(12, (e.pace - 1) * 30), `You spoke ${Math.round((1 - 1 / e.pace) * 100)}% more slowly than this speaker. ${e.pace > 1.35 ? 'Take a shorter piece first, then speed up.' : 'Run the words together the way they do.'}`)
+    else if (v && e.pace < 0.9 / loose) add('fix', 44 + Math.min(12, (1 / e.pace - 1) * 30), `You spoke ${Math.round((1 / e.pace - 1) * 100)}% faster than this speaker. Take as much time as they do.`)
+    else if (e.pace > 1.18 * loose) add('tip', 32 + Math.min(12, (e.pace - 1) * 20), 'You spoke more slowly than the original. Once the melody feels easy, try it a little faster.')
     else if (e.pace < 0.85 / loose) add('tip', 32 + Math.min(12, (1 / e.pace - 1) * 20), 'You spoke faster than the original. Take a little more time.')
     if (e.late !== undefined && Math.abs(e.late) > 0.2) add('tip', 36, e.late > 0 ? 'You came in after the original. Start together with it.' : 'You started before the original. Wait for its first sound.')
     if (!good.length && e.parts.melody >= 80) add('good', 1, 'Your melody follows the original closely.')

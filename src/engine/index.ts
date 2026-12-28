@@ -44,6 +44,8 @@ export const engine: EngineApi = {
     const { strictness, songMode, latencyMs } = input.settings
     return (await brain()).call('score', { ...input, reference, settings: { strictness, songMode, latencyMs } })
   },
+  async correctPitch(take, original, places, rate, middleHz) { return (await brain()).call('correct', { take, melody: { original, places, middleHz }, rate }) },
+  async measurePair(take, short, long, kind) { return (await brain()).call('pair', { take, short, long, kind }) },
   encodeWav,
   toRomaji,
 }

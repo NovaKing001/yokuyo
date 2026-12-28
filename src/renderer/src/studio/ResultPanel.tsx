@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { AudioLines, Check, CircleCheck, Ear, Layers, Lightbulb, Mic, Wrench } from 'lucide-react'
+import { AudioLines, Check, CircleCheck, Ear, History, Layers, Lightbulb, Mic, WandSparkles, Wrench } from 'lucide-react'
 import type { TakeResult } from '@shared/types'
 import { Button, IconButton, Popover } from '@/components/ui'
 import { X } from 'lucide-react'
-import { GRADE_WORD, isGreat, plural } from '@/lib/format'
+import { GRADE_WORD, ago, isGreat, plural } from '@/lib/format'
 import { reducedMotion } from '@/lib/theme'
 import { useApp } from '@/store/app'
 import { OTHER_WORDS } from '@/lib/heard'
+import { VoiceParts } from './Emulate'
 import { HeardNote } from './HeardNote'
 import { useController, useStudio } from './context'
 import { karaokeAverage } from './controller'
@@ -66,13 +67,14 @@ function AnkiButton() {
   )
 }
 
-export function ResultPanel({ take }: { take: TakeView }) {
+export function ResultPanel({ take, fixed }: { take: TakeView; fixed?: boolean }) {
   const c = useController()
   const hearing = useStudio((s) => s.hearing)
   const fromKaraoke = useStudio((s) => take.mode === 'karaoke' && s.karaoke.size > 0)
   const heard = useStudio((s) => s.heard.get(take))
   const { result } = take
-  const part = take.part && (
+  const first = useStudio(() => c.firstTake(take))
+  const part = take.part && !fixed && (
     <p className="result-part">You practised <b lang="ja">{take.cue.text.replace(/[\s、。，．]+$/, '')}</b><Button variant="plain" onClick={() => c.pickWords(null)}>Back to the whole line</Button></p>
   )
   const heading = useRef<HTMLHeadingElement>(null)
@@ -90,7 +92,7 @@ export function ResultPanel({ take }: { take: TakeView }) {
     )
   }
   return (
-    <aside className={`result ${isGreat(result.total) ? 'is-great' : ''}`} aria-label="Result">
+    <aside className={`result ${isGreat(result.total) ? 'is-great' : ''} ${result.voice ? 'has-voice' : ''}`} aria-label="Result">
       <div className="result-top">
         <h2 ref={heading} className="result-total" aria-label={`${Math.round(result.total)} out of 100, grade ${result.grade}`}><CountUp to={result.total} run={take.createdAt} /></h2>
         <p className="result-grade"><b>{result.grade}</b>{GRADE_WORD[result.grade]}</p>
@@ -106,6 +108,12 @@ export function ResultPanel({ take }: { take: TakeView }) {
           </div>
         ))}
       </dl>
+      {result.voice && (
+        <section className="voice-match" aria-label="Their voice and yours">
+          <h3 data-tip="How close you are to this speaker’s voice. It counts towards the grade while you emulate them">Like their voice <span>{result.voice.score}</span></h3>
+          <VoiceParts voice={result.voice} />
+        </section>
+      )}
       {result.notes.length > 0 && (
         <ul className="notes">
           {result.notes.map((n, i) => (
@@ -120,8 +128,15 @@ export function ResultPanel({ take }: { take: TakeView }) {
         <div className="result-listen">
           <Button data-on={hearing === 'original'} tip="Hear original" keys="A" onClick={() => c.hear('original')}><Ear size={16} aria-hidden />Original</Button>
           <Button data-on={hearing === 'yours'} tip="Hear yours" keys="S" onClick={() => c.hear('yours')}><Mic size={16} aria-hidden />Yours</Button>
+          <Button data-on={hearing === 'corrected'} tip={result.voice ? 'Hear your own voice with the original’s melody, at the height to aim for' : 'Hear your own voice with the original’s pitch'} keys="C" onClick={() => c.hear('corrected')}><WandSparkles size={16} aria-hidden />Corrected</Button>
           <Button tip="Hear both, back to back" keys="D" onClick={() => c.hear('both')}><AudioLines size={16} aria-hidden />Both</Button>
         </div>
+        {first && (
+          <p className="result-then">
+            <span data-tip={`Recorded ${ago(first.createdAt)}`}>First take <b>{Math.round(first.total)}</b></span>
+            <Button variant="plain" data-on={hearing === 'first'} tip="Your first take, then this one" onClick={() => c.hearThenNow(first, take)}><History size={16} aria-hidden />Then and now</Button>
+          </p>
+        )}
         <div className="result-more">
           <AnkiButton />
           {fromKaraoke && <Button variant="plain" onClick={() => c.backToSummary()}>Back to the summary</Button>}
@@ -136,6 +151,7 @@ export function KaraokeSummary() {
   const map = useStudio((s) => s.karaoke)
   const heard = useStudio((s) => s.heard)
   const other = (v: TakeView) => { const h = heard.get(v); return h?.state === 'done' && h.same < OTHER_WORDS }
+  const streak = useStudio((s) => s.tally?.best ?? 0)
   const mode = useApp((s) => s.settings.mode)
   const views = [...map.values()].sort((a, b) => a.cue.start - b.cue.start)
   const avg = karaokeAverage(views)
@@ -157,6 +173,7 @@ export function KaraokeSummary() {
           <p className="result-grade"><b>{avg.grade}</b>{`Average of ${plural(scored.length, 'line')}`}</p>
         </div>
       ) : <><h2 className="result-problem">No voice heard</h2><p>None of these lines could be graded. Check that the level bar moves when you speak.</p></>}
+      {streak >= 3 && scored.length > 0 && <p className="summary-streak">Longest streak: <b>{streak}</b> kana on the melody</p>}
       <ul className="summary-lines">
         {views.map((v) => (
           <li key={v.cue.id}><button type="button" onClick={() => c.openTake(v.cue.id)}>

@@ -1,6 +1,8 @@
 /// <reference lib="webworker" />
 import * as ort from 'onnxruntime-web/wasm'
 import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url'
+import { measurePair } from './core/pairs'
+import { shiftPitch, wantedPitch } from './core/correct'
 import { resample, SR } from './core/dsp'
 import { refineReference } from './core/refine'
 import { score } from './core/score'
@@ -53,6 +55,17 @@ const jobs: { [K in JobName]: (a: Jobs[K]['args']) => Promise<Jobs[K]['result']>
   },
   async samples({ samples, sampleRate }) { return makeTrack(await detect(run, resample(samples, sampleRate, SR), FMIN, FMAX_SONG)) },
   async text(a) { return analyzeLine(a.text, await text()) },
+  async pair({ take, short, long, kind }) {
+    const x = resample(take.samples, take.sampleRate, SR), track = makeTrack(await detect(run, x, FMIN, FMAX_SPEECH), 0, FMAX_SPEECH)
+    return track.hz.filter((v) => v > 0).length < 5 ? null : measurePair(x, track, short, long, kind)
+  },
+  async correct({ take, melody, rate }) {
+    const track = makeTrack(await detect(run, resample(take.samples, take.sampleRate, SR), FMIN, FMAX_SPEECH), 0, FMAX_SPEECH)
+    const wanted = wantedPitch(track, melody, rate)
+    if (!wanted) return null
+    const samples = shiftPitch(take.samples, take.sampleRate, track, wanted)
+    return { ...take, samples, peak: samples.reduce((a, b) => Math.max(a, Math.abs(b)), 0) }
+  },
   async score(input) {
     const take16 = resample(input.take.samples, input.take.sampleRate, SR), fmax = input.settings.songMode ? FMAX_SONG : FMAX_SPEECH
     const takeTrack = makeTrack(await detect(run, take16, FMIN, fmax), 0, fmax)

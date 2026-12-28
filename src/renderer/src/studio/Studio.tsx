@@ -6,6 +6,7 @@ import { useApp } from '@/store/app'
 import { StudioController } from './controller'
 import { StudioContext, useController, useStudio } from './context'
 import { FocusButton, KeysButton, ModeSwitch, Timeline, Transport, ViewMenu, stepRate, stepVolume, toggleMute } from './Controls'
+import { EmulateMenu } from './Emulate'
 import { LineEditor } from './LineEditor'
 import { Lyric } from './Lyric'
 import { PitchStage } from './PitchStage'
@@ -17,8 +18,8 @@ import { isStill, letGo } from './WordPick'
 
 const KEYS: [string, string][] = [
   ['Space', 'Play or pause'], ['R', 'Practise, stop, or try again'], ['←  →', 'Previous or next line'], ['N', 'Practise the next line'],
-  ['A', 'Hear the original'], ['S', 'Hear yours'], ['D', 'Hear both, back to back'],
-  ['L', 'Loop this line or the picked words'], ['[  ]', 'Slower or faster'], ['↑  ↓', 'Original louder or quieter'], ['M', 'Mute the original'],
+  ['A', 'Hear the original'], ['S', 'Hear yours'], ['C', 'Hear yours with the pitch corrected'], ['D', 'Hear both, back to back'],
+  ['L', 'Loop this line or the picked words'], ['[  ]', 'Slower or faster'], ['↑  ↓', 'Original louder or quieter'], ['M', 'Mute the original'], ['T', 'Metronome on or off'], ['V', 'Emulate this voice, or the melody only'],
   ['G', 'Curve, or word by word'], ['E', 'Edit this line'], ['F', 'Only the stage'], ['Esc', 'Stop, or let go of the picked words'], ['?', 'This list'],
 ]
 
@@ -59,11 +60,15 @@ function StudioView() {
       const el = e.target as HTMLElement
       if (e.key === ' ' && el.matches?.('button, summary, input') && el.matches(':focus-visible')) return
       if (e.key.startsWith('Arrow') && el.matches?.('input[type=radio], input[type=range]:not(.timeline input), [role=separator]')) return
+      const toggleVoice = () => {
+        const on = !c.emulating()
+        c.setEmulating(on).then(() => useApp.getState().toast(on ? 'Emulating this voice: height, range and pace count too' : 'Only the melody counts now, whatever the height of your voice'), useApp.getState().fail)
+      }
       const act: Record<string, () => void> = {
         ' ': () => c.togglePlay(), r: () => c.main(), n: () => void c.nextAndPractise(),
         ArrowLeft: () => c.step(-1), ArrowRight: () => c.step(1), ArrowUp: () => stepVolume(1), ArrowDown: () => stepVolume(-1),
-        m: toggleMute, g: () => setView(view === 'words' ? 'curve' : 'words'),
-        a: () => void c.hear('original'), s: () => void c.hear('yours'), d: () => void c.hear('both'),
+        m: toggleMute, t: () => { const { settings: s, set } = useApp.getState(); void set({ metronome: !s.metronome }) }, v: toggleVoice, g: () => setView(view === 'words' ? 'curve' : 'words'),
+        a: () => void c.hear('original'), s: () => void c.hear('yours'), c: () => void c.hear('corrected'), d: () => void c.hear('both'),
         l: () => c.toggleLoop(), '[': () => stepRate(-1), ']': () => stepRate(1),
         e: () => { if (c.s.cues.length) { c.cancel(); setSheet('edit') } }, f: () => setFocus(!focus), '?': () => setSheet('keys'),
       }
@@ -96,6 +101,7 @@ function StudioView() {
       <header className="studio-bar">
         <IconButton label={typed ? 'Back to your sentences' : 'Back to the library'} onClick={() => go({ name: typed ? 'say' : 'library' })}><ArrowLeft size={20} /></IconButton>
         <h1 lang="ja" title={item.title}>{item.title}</h1>
+        <EmulateMenu />
         <Button variant="plain" onClick={() => setSheet('subs')}><Captions size={18} aria-hidden />Subtitles</Button>
         <ViewMenu />
         <KeysButton open={() => setSheet('keys')} />

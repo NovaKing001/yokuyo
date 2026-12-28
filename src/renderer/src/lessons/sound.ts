@@ -1,3 +1,4 @@
+import type { Recording } from '@shared/types'
 import { parseBook, type Clip, type LessonBook } from '@/lib/lessons'
 import { useApp } from '@/store/app'
 
@@ -31,6 +32,24 @@ export function hush() {
   try { now?.stop() } catch { /* not started */ }
   now = undefined
 }
+/** Plays what the learner just said, about as loud as the clips. */
+export async function playTake({ samples, sampleRate, peak }: Recording): Promise<void> {
+  hush()
+  ctx ??= new AudioContext()
+  if (ctx.state === 'suspended') await ctx.resume()
+  const buffer = ctx.createBuffer(1, Math.max(1, samples.length), sampleRate)
+  buffer.copyToChannel(new Float32Array(samples), 0)
+  await start(buffer, Math.min(8, 0.6 / Math.max(0.02, peak)))
+}
+function start(buffer: AudioBuffer, level: number): Promise<void> {
+  const src = ctx!.createBufferSource()
+  const gain = ctx!.createGain()
+  gain.gain.value = level
+  src.buffer = buffer
+  src.connect(gain).connect(ctx!.destination)
+  now = src
+  return new Promise((done) => { src.onended = () => done(); src.start() })
+}
 /** Plays a clip and resolves at its end, or as soon as something else is played. */
 export async function play(c: Clip): Promise<void> {
   hush()
@@ -40,11 +59,5 @@ export async function play(c: Clip): Promise<void> {
   const buffer = await sound(c)
   if (mine !== turn) return
   const { volume, muted } = useApp.getState().settings
-  const src = ctx.createBufferSource()
-  const gain = ctx.createGain()
-  gain.gain.value = c.gain * (muted ? 0 : volume)
-  src.buffer = buffer
-  src.connect(gain).connect(ctx.destination)
-  now = src
-  await new Promise<void>((done) => { src.onended = () => done(); src.start() })
+  await start(buffer, c.gain * (muted ? 0 : volume))
 }

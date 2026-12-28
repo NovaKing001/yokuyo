@@ -10,6 +10,7 @@ import { Importer } from './importer'
 import { CALL, type Events, type MainApi, type Reply } from './ipc'
 import { Jobs, type JobContext, type JobOutcome, type JobSpec } from './jobs'
 import { Lessons } from './lessons'
+import { Review } from './review'
 import { Library, readSubtitleFile } from './library'
 import { Ffmpeg } from './media/ffmpeg'
 import { ANALYSIS_FILE } from './media/prepare'
@@ -18,6 +19,7 @@ import { APP_URL, devPolicy, inlineImage, registerSchemes, serveApp, serveMedia 
 import { SettingsStore } from './settings'
 import { flushWrites, readJson, writeJson } from './store'
 import { SUBTITLE_EXTENSIONS } from './subtitles'
+import { Speakers } from './speakers'
 import { Takes } from './takes'
 import { Tools } from './tools'
 import { voiceStyle } from '@shared/voices'
@@ -76,6 +78,10 @@ async function start(): Promise<void> {
   const voice = new Voice(programs('voice'), at('voice'), (url, init) => net.fetch(url, init), (p) => send('voice:progress', p))
   const lessons = new Lessons(at('lessons.jsonl'))
   await lessons.load()
+  const review = new Review(at('review.jsonl'))
+  await review.load()
+  const speakers = new Speakers(at('speakers.json'), (all) => send('speakers:change', all))
+  await speakers.load()
   const whisper = new Whisper(
     programs('whisper'),
     at('models'), app.getPath('temp'), () => settings.get(), (url, init) => net.fetch(url, init), (p) => send('whisper:progress', p),
@@ -272,6 +278,16 @@ async function start(): Promise<void> {
     lessons: {
       answers: async () => lessons.answers(),
       save: (answer) => lessons.save(answer),
+    },
+    speakers: {
+      list: async () => speakers.list(),
+      add: (name, mediaIds) => speakers.add(name, mediaIds),
+      update: (id, patch) => speakers.update(id, patch ?? {}),
+      remove: (id) => speakers.remove(id),
+    },
+    review: {
+      log: async () => review.log(),
+      save: (entry) => review.save(entry),
     },
     anki: {
       ping: () => anki.ping(),

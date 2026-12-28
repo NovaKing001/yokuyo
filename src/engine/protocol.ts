@@ -1,4 +1,6 @@
-import type { LineText, PitchTrack, ScoreInput, TakeResult } from '@shared/types'
+import type { LineText, PitchTrack, Recording, ScoreInput, TakeResult } from '@shared/types'
+import type { Melody } from './core/correct'
+import type { PairKind, PairMeasure } from '@shared/types'
 import type { RawPitch } from './core/swiftf0'
 
 /** What the page can ask a worker to do. */
@@ -8,6 +10,8 @@ export interface Jobs {
   chunk: { args: { url: string; start: number; end: number; total: number; fmin: number; fmax: number }; result: RawPitch }
   samples: { args: { samples: Float32Array; sampleRate: number }; result: PitchTrack }
   text: { args: { text: string }; result: LineText }
+  pair: { args: { take: Recording; short: string[]; long: string[]; kind: PairKind }; result: PairMeasure | null }
+  correct: { args: { take: Recording; melody: Melody; rate: number }; result: Recording | null }
   score: { args: ScoreInput; result: TakeResult }
 }
 export type JobName = keyof Jobs

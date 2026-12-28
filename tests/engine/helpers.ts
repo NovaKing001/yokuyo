@@ -31,14 +31,14 @@ export const AME = '雨が降っているから、傘を持っていきます。
 export const KYO = '今日はとても暑いので、水をたくさん飲みました。'
 export async function trackOf(samples: Float32Array, fmax = FMAX_SONG) { return makeTrack(await detect(runModel, samples, FMIN, fmax), 0, fmax) }
 /** The whole path the worker takes, in Node. Files are names in tests/fixtures. */
-export async function grade(reference: string, take: string | Float32Array, opts: { text?: string | null; strictness?: number; songMode?: boolean; takeOffset?: number; rate?: number; latencyMs?: number; samples?: boolean; /** just these words, or this stretch, of the reference */ line?: LineText; start?: number; end?: number } = {}): Promise<TakeResult> {
+export async function grade(reference: string, take: string | Float32Array, opts: { text?: string | null; strictness?: number; songMode?: boolean; takeOffset?: number; rate?: number; latencyMs?: number; emulate?: ScoreInput['emulate']; samples?: boolean; /** just these words, or this stretch, of the reference */ line?: LineText; start?: number; end?: number } = {}): Promise<TakeResult> {
   const ref = wav(`tests/fixtures/${reference}.wav`).samples, x = typeof take === 'string' ? wav(`tests/fixtures/${take}.wav`).samples : take
   const text = opts.text === undefined ? (reference.startsWith('ame') ? AME : KYO) : opts.text, start = opts.start ?? 0, end = opts.end ?? ref.length / SR, songMode = opts.songMode ?? false
   let track = await trackOf(ref)
   const referenceSamples = opts.samples === false ? undefined : ref.slice(Math.round(start * SR), Math.round(end * SR))
   if (referenceSamples && !songMode) track = await refineReference(runModel, track, start, end, referenceSamples)
   const input: ScoreInput = {
-    reference: track, start, end, referenceSamples, takeOffset: opts.takeOffset, rate: opts.rate,
+    reference: track, start, end, referenceSamples, emulate: opts.emulate, takeOffset: opts.takeOffset, rate: opts.rate,
     take: { samples: x, sampleRate: SR, durationSec: x.length / SR, peak: x.reduce((a, b) => Math.max(a, Math.abs(b)), 0) },
     line: opts.line ? opts.line : text ? analyzeLine(text, await textTools()) : undefined, settings: { strictness: opts.strictness ?? 0.5, songMode, latencyMs: opts.latencyMs ?? 0 },
   }

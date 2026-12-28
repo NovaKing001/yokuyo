@@ -8,10 +8,12 @@
  *    a sensible difference in liveliness and part of any overall drift.
  * 3. Rhythm: when each mora starts and how long it lasts, after removing the start and the pace.
  * 4. Sound: how much each stretch resembles the expected sound. Coarse by nature, so weighted low.
+ * 5. Voice, only while emulating the speaker: exactly what 2 and 3 take out, namely height, liveliness and pace.
  */
-import type { CurvePoint, Grade, MoraResult, MoraTiming, PitchTrack, ScoreInput, TakeResult } from '@shared/types'
+import type { CurvePoint, Grade, MoraResult, MoraTiming, PitchTrack, ScoreInput, TakeResult, VoiceMatch } from '@shared/types'
 import { alignLine, breaks, type Alignment, type Segment } from './align'
-import { clamp, median, quantile } from './dsp'
+import { clamp, median, quantile, stToHz } from './dsp'
+import { octaveShift } from './voice'
 import { feedback, type Evidence } from './feedback'
 import { cls, NCLASS, phoneMap, STEP, type PhoneMap } from './phones'
 import { hasBackground } from './refine'
@@ -566,6 +568,20 @@ function grade({ input, take16, takeTrack }: PreparedTake, behind: number): Take
   const late = known ? t0[first] - shift - lineOnset : undefined
   if (late !== undefined) rhythm -= clamp((Math.abs(late) - 0.12) * 40, 0, 12)
 
+  // ───────── The voice as a whole ─────────
+  const voiceMatch = (): VoiceMatch => {
+    const apart = offset - refCentre, shift = input.emulate!.shift === 'auto' ? octaveShift(apart) : input.emulate!.shift, height = apart - shift
+    // Low and high parts of the same moments, so that a kana one of the two whispers doesn't count as a narrow voice.
+    const reach = (v: number[]) => quantile(v, 0.9) - quantile(v, 0.1), theirs = reach(P.map((p) => p.r)), mine = reach(P.map((p) => p.y))
+    const range = M >= 4 && theirs >= 2 ? mine / theirs : undefined
+    const parts: [number, number][] = [
+      [0.5, fall(Math.abs(height) - 0.7, 3.2 * tol, 1.8)],
+      [0.27, fall(Math.abs(Math.log2(pace)) - 0.06, 0.42 * tol, 1.8)],
+      ...(range === undefined ? [] : [[0.23, fall(Math.abs(Math.log2(clamp(range, 0.1, 10))) - 0.15, 0.75 * tol, 1.8)] as [number, number]]),
+    ]
+    return { score: Math.round(wmean(parts.map((p) => p[1]), parts.map((p) => p[0]))), height: round(height), shift, ...(range === undefined ? {} : { range: round(range) }), pace: round(1 / pace) }
+  }
+
   // ───────── Coverage and total ─────────
   const len = (i: number) => units[i].to - units[i].from
   const cover = use.reduce((s, i) => s + len(i), 0) / units.reduce((s, _, i) => s + len(i), 0)
@@ -580,6 +596,9 @@ function grade({ input, take16, takeTrack }: PreparedTake, behind: number): Take
   const wrongWords = heard && sound < 52
   melody = clamp(melody * keep, 0, 100); rhythm = clamp(rhythm * keep, 0, 100); sound = clamp(sound * keep, 0, 100)
   let total = 0.55 * melody + 0.25 * rhythm + 0.2 * sound
+  const voice = input.emulate && tune && !song ? voiceMatch() : undefined
+  // It can only cost points: a voice of the right height doesn't make up for the wrong melody or other words.
+  if (voice) total *= 1 - 0.4 * (1 - voice.score / 100)
   if (wrongWords) total *= 0.5 + (0.5 * sound) / 52
   if (clipShare > 0.04) total -= 3
   total = Math.round(clamp(total, 0, 100))
@@ -611,7 +630,7 @@ function grade({ input, take16, takeTrack }: PreparedTake, behind: number): Take
   })
 
   // ───────── Curves ─────────
-  const centre = song ? refCentre + octave : tune ? offset : takeCentre
+  const centre = voice ? refCentre + voice.shift : song ? refCentre + octave : tune ? offset : takeCentre
   const yours = curve(takeSt, takeTrack, centre, (t) => t * rate - shift, -0.5, (end - start) * 1.6 + 1)
   const nearestRef = (f: number) => { const v = refAt(start + f * STEP); return Number.isNaN(v) ? refCentre : v }
   const yoursAligned: CurvePoint[] = []
@@ -620,8 +639,8 @@ function grade({ input, take16, takeTrack }: PreparedTake, behind: number): Take
   const evidence: Evidence = {
     line, units: units.map((u, i) => ({ present: present[i], delta: delta[i], ref: refLevel[i], mine: myLevel[i], lag: lag[i], stretch: stretch[i], length: r1[i] - r0[i], pauseBefore: u.pauseBefore })),
     breaks: br, pace, cover, rawGain, bend, spread, ownSpread, err, wrongWords, extraPause, tol, late, clipShare, key: song ? key : 0, parts: { melody, rhythm, sound }, song,
-    named: segments.length > 0,
+    named: segments.length > 0, voice,
   }
-  const result: TakeResult = { total, grade: gradeOf(total), parts: { melody: Math.round(melody), rhythm: Math.round(rhythm), sound: Math.round(sound) }, original, yours, yoursAligned, morae, notes: feedback(evidence) }
+  const result: TakeResult = { total, grade: gradeOf(total), parts: { melody: Math.round(melody), rhythm: Math.round(rhythm), sound: Math.round(sound) }, original, yours, yoursAligned, morae, ...(voice ? { voice: { ...voice, targetHz: round(stToHz(refCentre + voice.shift)) } } : {}), notes: feedback(evidence) }
   return result
 }

@@ -7,6 +7,7 @@ import { keepBold } from '../../src/main/anki'
 import { Jobs, type JobContext, type JobOutcome, type JobSpec } from '../../src/main/jobs'
 import { mergeSettings } from '../../src/main/settings'
 import { Takes } from '../../src/main/takes'
+import { Review } from '../../src/main/review'
 import { DEFAULT_SETTINGS } from '@shared/defaults'
 
 const used = (map: Record<string, string>): Record<string, string> => Object.fromEntries(Object.entries(map).filter(([, v]) => v !== 'none'))
@@ -54,6 +55,24 @@ describe('volume', () => {
     expect(mergeSettings({ volume: 3, guideVolume: -1, muted: true })).toMatchObject({ volume: 1, guideVolume: 0, muted: true })
     expect(mergeSettings({ volume: 0.4, muted: 'yes' })).toMatchObject({ volume: 0.4, muted: false })
     expect(mergeSettings({ latencyMs: 80 })).toMatchObject({ volume: 1, muted: false })
+  })
+})
+
+describe('the review log', () => {
+  it('survives a restart, damaged lines and nonsense', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'yokuyo-review-'))
+    const file = join(dir, 'review.jsonl')
+    const a = new Review(file)
+    await a.load()
+    await a.save({ card: '駅|えき', score: 140 })
+    await a.save({ card: 'どこ|どこ', drop: true })
+    await expect(a.save({ card: '', score: 3 })).rejects.toThrow()
+    await expect(a.save({ card: 'x', score: NaN })).rejects.toThrow()
+    await writeFile(file, `${await readFile(file, 'utf8')}{broken\nnull\n{"card":"x"}\n`)
+    const b = new Review(file)
+    await b.load()
+    expect(b.log().map(({ card, score, drop }) => ({ card, score, drop }))).toEqual([{ card: '駅|えき', score: 100, drop: undefined }, { card: 'どこ|どこ', score: undefined, drop: true }])
+    await rm(dir, { recursive: true })
   })
 })
 

@@ -55,6 +55,8 @@ describe('pitch', () => {
     expect(heard([[160, 0.35, -32], [98, 0.8, -30], [95, 0.97, -29], [92, 0.9, -30], [90, 0.4, -60]])).toBe(3)
     expect(heard([[100, 0.9, -29], [98, 0.9, -29]])).toBe(2)
     expect(heard([[100, 0.6, -29], [98, 0.55, -29]])).toBe(0)
+    // the hiss of し, which looks a little like a steady high pitch
+    expect(heard([[379, 0.18, -31], [381, 0.39, -30], [381, 0.57, -29], [382, 0.46, -30], [379, 0.24, -32]])).toBe(0)
   })
   it('draws relative to the speaker', async () => {
     const a = toSemitones(await trackOf(wav('tests/fixtures/ame_ref.wav').samples), 0, 3.4), b = toSemitones(await trackOf(wav('tests/fixtures/ame_higher_voice.wav').samples), 0, 3.4)
