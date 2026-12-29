@@ -205,12 +205,12 @@ export function PitchStage({ view, setView, fixed, onSplit }: { view: StageView;
       <div className="stage-foot">
         <div className="stage-left">
           {weak && mode === 'loop' && phase === 'idle' && whole && weak.cueId === whole.cue.id && !hidden ? <WeakSpots line={whole} spots={weak.spots} /> : pick && still && whole && !fixed ? <PickBar line={whole} pick={pick} onSplit={onSplit} /> : <Status />}
-          {weak ? null : headphones ? (
+          {weak || (pick && still) ? null : headphones ? (
             <div className="stage-tip">
               <span>Wear headphones for this. Otherwise the microphone hears the original too, and {mode === 'loop' ? 'its pitch is drawn as yours' : 'you would be graded on it'}.</span>
               <Button variant="plain" onClick={() => setKnowsHeadphones(true)}>Got it</Button>
             </div>
-          ) : !knowsWords && !pick && !hearing && !hidden && phase === 'idle' && !!whole?.text && (
+          ) : !knowsWords && !hearing && !hidden && phase === 'idle' && !!whole?.text && (
             <div className="stage-tip">
               <span>Click a word to hear it or practice just that part.</span>
               <Button variant="plain" onClick={() => setKnowsWords(true)}>Got it</Button>
