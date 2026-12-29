@@ -30,7 +30,7 @@ It then works like any other entry: in the pop-up dictionary, on the Dictionary 
 A word can have a picture of your own, which then shows whenever you look it up. Press **Add a picture** in the pop-up dictionary or in a whole entry, and take one from:
 
 - **The clipboard.** Copy a picture anywhere. Ctrl+V works while the pop-up is open, without opening the menu.
-- **A search.** Free pictures from Wikimedia Commons show right there. **Google**, **Bing** and **いらすとや** open in a window inside Yokuyo: right-click a picture and choose **Use for** your word.
+- **A search.** Free pictures from Wikimedia Commons show right there. **Google**, **Bing** and **いらすとや** open in a window inside Yokuyo: right-click a picture and choose **Use for** your word. To always search with another word after it, such as 傘 **イラスト**, type it in the field beside the sites or in Settings. It counts for Google and Bing.
 - **The video**, as it is at that moment.
 - **A file**, or a picture you drop on the pop-up.
 

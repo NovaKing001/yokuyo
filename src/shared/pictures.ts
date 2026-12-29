@@ -6,6 +6,11 @@ export const PICTURE_SITES: Record<PictureSite, { label: string; url: (text: str
   bing: { label: 'Bing', url: (t) => `https://www.bing.com/images/search?q=${encodeURIComponent(t)}` },
   irasutoya: { label: 'いらすとや', url: (t) => `https://www.irasutoya.com/search?q=${encodeURIComponent(t)}` },
 }
+/** What is looked for: the word, and after it what the user always adds, such as イラスト. いらすとや has only drawings, and finds less with more words. */
+export const pictureQuery = (site: PictureSite, text: string, suffix: string): string => {
+  const more = suffix.trim()
+  return site === 'irasutoya' || !more || text.endsWith(more) ? text : `${text} ${more}`
+}
 export const isPictureSite = (v: unknown): v is PictureSite => typeof v === 'string' && Object.hasOwn(PICTURE_SITES, v)
 
 /** The reading tells 辛い (からい) from 辛い (つらい). A word whose reading nobody knew matches all of them. */

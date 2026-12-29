@@ -80,7 +80,7 @@ export function BookLook() {
 }
 
 /** Text that is kept a moment after it was typed, and at once when the field is left. */
-function useTyped(value: string, save: (v: string) => void): [string, (v: string) => void, () => void] {
+export function useTyped(value: string, save: (v: string) => void): [string, (v: string) => void, () => void] {
   const [text, setText] = useState(value)
   const wait = useRef<{ timer: number; v: string } | null>(null)
   const latest = useRef(save)

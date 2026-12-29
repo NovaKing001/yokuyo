@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { englishTerm, fetchPicture, readCommons, searchPictures } from '../../src/main/picture-search'
 import { Pictures } from '../../src/main/pictures'
-import { findPicture } from '../../src/shared/pictures'
+import { findPicture, pictureQuery } from '../../src/shared/pictures'
 import { fitted } from '../../src/renderer/src/pictures/shrink'
 
 const jpeg = (n = 0) => new Uint8Array([0xff, 0xd8, 0xff, n]).buffer
@@ -63,6 +63,12 @@ describe('pictures of words', () => {
 
 const page = (index: number, title: string) => ({ index, title: `File:${title}.jpg`, imageinfo: [{ thumburl: `https://t/330px-${title}`, responsiveUrls: { 2: `https://t/960px-${title}` }, descriptionurl: 'https://c/x', extmetadata: { Artist: { value: '<a href="//x">Some  One</a>' }, LicenseShortName: { value: 'CC0' } } }] })
 describe('searching for pictures', () => {
+  it('adds the words of the user on Google and Bing, once', () => {
+    expect(pictureQuery('bing', '傘', ' イラスト ')).toBe('傘 イラスト')
+    expect(pictureQuery('google', '傘 イラスト', 'イラスト')).toBe('傘 イラスト')
+    expect(pictureQuery('google', '傘', ' ')).toBe('傘')
+    expect(pictureQuery('irasutoya', '傘', 'イラスト')).toBe('傘')
+  })
   it('searches by the English meaning, and keeps the order', async () => {
     const asked: string[] = []
     const fetch = async (url: string) => { asked.push(new URL(url).searchParams.get('gsrsearch')!); return Response.json({ query: { pages: [page(2, 'b'), page(1, 'a'), page(3, 'gone')] } }) }

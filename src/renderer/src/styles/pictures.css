@@ -36,6 +36,8 @@
 
 .dialog.picture-web { width: calc(100vw - 6rem); max-width: 90rem; height: calc(100vh - 5rem); max-height: none; }
 .picture-web .dialog-inner { height: 100%; max-height: none; }
-.picture-web .dialog-body { flex: 1; grid-template-rows: auto minmax(0, 1fr); gap: 0.6rem; padding: 0.2rem 0 0; overflow: hidden; }
+.picture-web .dialog-body { flex: 1; grid-template-rows: auto minmax(0, 1fr); gap: 0.6rem; padding: 0.4rem 0 0; overflow: hidden; }
 .picture-web-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; padding: 0 1.5rem 0 1rem; }
+.picture-suffix { display: flex; align-items: center; gap: 0.3rem; }
+.picture-suffix input { width: 9rem; }
 .picture-web-page { background: #fff; }

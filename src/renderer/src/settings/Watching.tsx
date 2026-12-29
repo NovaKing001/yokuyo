@@ -4,6 +4,7 @@ import type { JellyfinStatus, PopupTrigger, Settings, WatchPlay } from '@shared/
 import { Button, Select, Slider, Switch } from '@/components/ui'
 import { message } from '@/lib/format'
 import { useShortcutName } from '@/lib/shortcuts'
+import { useTyped } from './Books'
 import { FuriganaOwn, WatchFurigana } from './Furigana'
 import { PopupLook } from './PopupLook'
 import { useApp } from '@/store/app'
@@ -54,6 +55,7 @@ export function PopupSettings({ Section }: { Section: SectionType }) {
           {s.popupAutoClose && <Slider label="Closes after" min={0.5} max={10} step={0.5} value={s.popupCloseSec} format={(v) => (v === 1 ? '1 second' : `${v} seconds`)} onChange={(v) => set({ popupCloseSec: v })} />}
           <Switch label="Pictures for words" hint="Paste, drop or search for a picture in the pop-up. The word keeps it." checked={s.wordPictures} onChange={(v) => set({ wordPictures: v })} />
           {s.wordPictures && <Select label="Size of the picture" value={s.pictureSize} onChange={(v) => set({ pictureSize: v as Settings['pictureSize'] })} options={[{ value: 'small', label: 'Small, beside the definition' }, { value: 'wide', label: 'Wide, above the definition' }]} />}
+          {s.wordPictures && <PictureSuffix />}
           {s.wordPictures && s.anki.enabled && <Switch label="Put the picture on Anki cards" hint="In the field you chose for it, or below the meaning" checked={s.pictureOnCards} onChange={(v) => set({ pictureOnCards: v })} />}
           <PopupLook />
         </>
@@ -128,5 +130,15 @@ export function JellyfinSettings({ Section }: { Section: SectionType }) {
         </>
       ) : <SignIn done={setStatus} />)}
     </Section>
+  )
+}
+
+function PictureSuffix() {
+  const { settings: s, set } = useApp()
+  const [text, setText, keep] = useTyped(s.pictureSuffix, (pictureSuffix) => void set({ pictureSuffix }))
+  return (
+    <label className="field"><span className="field-label">Add to picture searches</span>
+      <input type="text" lang="ja" maxLength={60} value={text} placeholder="Nothing" spellCheck={false} autoComplete="off" onChange={(e) => setText(e.target.value)} onBlur={keep} />
+      <span className="quiet">Comes after the word on Google and Bing. With イラスト, 傘 is searched as 傘 イラスト.</span></label>
   )
 }

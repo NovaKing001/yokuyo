@@ -556,6 +556,8 @@ export interface Settings {
   wordPictures: boolean
   /** beside the definition, or across the pop-up */
   pictureSize: 'small' | 'wide'
+  /** added after the word on Google and Bing, such as イラスト */
+  pictureSuffix: string
   /** a card for a word gets its picture */
   pictureOnCards: boolean
   jellyfin: boolean
