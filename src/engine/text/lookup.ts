@@ -2,6 +2,7 @@
 import type { DictWord, WordEntry, WordQuery } from '@shared/types'
 import { accentByHand, inflecting } from './analyze'
 import { EXTRA } from './extra-words'
+import { isSuffix, meantBy, OWN_WORDS } from './kana-words'
 import { isKana, romajiToKana, splitMorae, toHira } from './kana'
 
 /** Words that JMdict doesn't count as common come after all of those that it does. */
@@ -34,9 +35,10 @@ export class WordIndex {
       const [w, k, rank, kind, meaning] = line.split('\t')
       if (meaning) about.set(`${w}\t${toHira(k || w)}`, { rank: rank === 'x' ? RARE : Number(rank), kind: kind as DictWord['kind'], meaning })
     }
+    for (const [w, kind, , meaning] of OWN_WORDS) about.set(`${w}\t${w}`, { rank: 0, kind, meaning })
     // The same word in another spelling is one entry: 押し入れ, 押入れ, 押入
     const same = new Map<string, Row>()
-    for (const line of [...EXTRA, ...accents.split('\n')]) {
+    for (const line of [...EXTRA, ...OWN_WORDS.map(([w, , a]) => `${w}\t\t${a}`), ...accents.split('\n')]) {
       const [word, k, pos] = line.split('\t')
       if (!pos) continue
       const kana = k || word, hira = toHira(kana), known = about.get(`${word}\t${hira}`)
@@ -94,6 +96,15 @@ export class WordIndex {
   }
   private kanaMatch(r: Row, kana: string): number { return r.hira === kana ? 0 : r.hira.startsWith(kana) ? 4 : -1 }
 
+  /** What a word in hiragana usually is, for the ones where the ranks alone would say something else. */
+  private meant(kana: string, inflects: boolean): { row: Row; sure: boolean } | undefined {
+    const usual = meantBy(kana)
+    const row = usual && this.get(this.byWord, usual.word)?.find((r) => r.hira === kana)
+    if (!usual || !row || (inflects && row.kind !== 'v' && row.kind !== 'a')) return undefined
+    // The marks above the line say it with the accent that was set by hand.
+    const hand = accentByHand(kana)
+    return { row: hand === undefined || row.accents[0] === hand ? row : { ...row, accents: [hand, ...row.accents.filter((a) => a !== hand)] }, sure: usual.sure }
+  }
   /** Only a word that is written just like this; the reading decides between several. */
   exact(word: string, reading: string): WordEntry | null {
     const written = this.get(this.byWord, word)
@@ -108,11 +119,14 @@ export class WordIndex {
     const inflects = inflecting(pos)
     const shared = (r: Row) => { let n = 0; while (n < kana.length && r.hira[n] === kana[n]) n++; return n }
     const best = (list: Row[]) => [...list].sort((a, b) => (kana ? shared(b) - shared(a) || a.hira.length - b.hira.length : 0) || a.order - b.order)[0]
-    const written = this.get(this.byWord, word)
+    if (isSuffix(surface, pos)) return null
+    const meant = this.meant(word, inflects)
+    const written = meant ? undefined : this.get(this.byWord, word)
     // 行く is both いく and ゆく: the reading decides. Without one it is the commonest.
     let row = written && best(kana && !inflects ? written.filter((r) => r.hira === kana) : written)
     let sure = true
-    if (!row) {
+    if (meant) ({ row, sure } = meant)
+    else if (!row) {
       // Written in kana here, but with kanji in the dictionary: きれい is 綺麗.
       const all = (this.get(this.byKana, isKana(word) ? toHira(word) : inflects ? '' : kana) ?? []).filter((r) => !pos || !r.kind || (inflects ? r.kind === (pos === '動詞' ? 'v' : 'a') : r.kind !== 'v' && r.kind !== 'a'))
       const hand = accentByHand(word)
@@ -121,7 +135,7 @@ export class WordIndex {
       sure = (hand !== undefined && right.length > 0) || new Set(all.filter((r) => r.common).map((r) => r.accents[0])).size <= 1
     }
     if (!row) return null
-    const others = (this.get(this.byKana, row.hira) ?? []).filter((r) => r !== row).sort((a, b) => a.order - b.order)
+    const others = (this.get(this.byKana, row.hira) ?? []).filter((r) => r !== row && r.word !== row.word).sort((a, b) => a.order - b.order)
     return { word: plain(row), others: others.slice(0, 12).map(plain), sure }
   }
 }

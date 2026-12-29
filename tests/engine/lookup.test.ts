@@ -2,6 +2,7 @@ import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { analyzeLine } from '../../src/engine/text/analyze'
 import { romajiToKana } from '../../src/engine/text/kana'
+import { KANA_WORDS } from '../../src/engine/text/kana-words'
 import { WordIndex } from '../../src/engine/text/lookup'
 import { readBuf, textTools } from './helpers'
 
@@ -10,6 +11,20 @@ const index = new WordIndex(file('accents'), file('meanings'))
 const top = (text: string, n = 3) => index.search({ text }).slice(0, n).map((w) => w.word)
 
 describe('the dictionary', () => {
+  it('knows what everyday words in kana mean', async () => {
+    for (const [kana, word] of KANA_WORDS) { const e = index.entry({ surface: kana }); expect([e?.word.word, ...(e?.word.also ?? [])], kana).toContain(word); expect(e!.word.kana, kana).toBe(kana) }
+    const tools = await textTools()
+    const means = (line: string, s: string) => { const t = analyzeLine(line, tools).tokens.find((x) => x.surface === s)!; return index.entry({ surface: t.surface, lemma: t.dictionaryForm, reading: t.reading, pos: t.pos }) }
+    expect(means('先生になりたい。', 'なり')!.word.meaning).toMatch(/^to become/)
+    expect(means('だれですか。', 'だれ')!.word.meaning).toBe('who')
+    expect(means('この本', 'この')!.word.meaning).toMatch(/^this/)
+    expect(means('あれは何ですか。', 'あれ')!.word.meaning).toMatch(/^that/)
+    expect(means('田中さんです。', 'さん')).toBeNull()
+    // the kanji decide where there are any
+    expect(means('桃が生る。', '生る')!.word.meaning).toBe('to bear fruit')
+    expect(means('人が帰る。', '帰る')!.sure).toBe(true)
+    expect(index.entry({ surface: 'かえる', lemma: 'かえる', pos: '動詞' })!.sure).toBe(false)
+  })
   it('reads romaji', () => {
     const want: Record<string, string | null> = { hashi: 'はし', toukyou: 'とうきょう', 'tōkyō': 'とうきょう', kitte: 'きって', matcha: 'まっちゃ', shinbun: 'しんぶん', konna: 'こんな', "shin'ai": 'しんあい', hon: 'ほん', onna: 'おんな', rain: null, bridge: null, 'ha shi': 'はし' }
     for (const [s, k] of Object.entries(want)) expect(romajiToKana(s), s).toBe(k ?? (s === 'rain' ? 'らいん' : null))
