@@ -1,7 +1,7 @@
 {
   "name": "yokuyo",
   "productName": "Yokuyo",
-  "version": "1.11.1",
+  "version": "1.12.0",
   "description": "Practice Japanese pronunciation by matching the pitch of real speech",
   "author": "Yokuyo",
   "license": "GPL-3.0-or-later",
@@ -25,6 +25,7 @@
     "@fontsource/zen-old-mincho": "^6.0.0",
     "ffmpeg-static": "^5.3.0",
     "hls.js": "^1.7.5",
+    "jassub": "^2.5.41",
     "kuromoji": "^0.1.2",
     "lucide-react": "^1.96.0",
     "onnxruntime-web": "^1.31.1",

@@ -14,7 +14,7 @@ const OPTIONAL_STRINGS = ['micDeviceId', 'libraryDir', 'ytdlpPath', 'ffmpegPath'
 /** Shares of the full volume; the player refuses anything outside 0 to 1. */
 const UNIT = ['volume', 'guideVolume', 'metronomeVolume']
 
-const CHOICES: Record<string, string[]> = { bookDirection: ['vertical', 'horizontal'], bookFlow: ['pages', 'scroll'], bookFurigana: ['printed', 'all', 'unknown', 'point', 'none'], bookPage: ['full', 'words', 'phrases', 'sentences', 'paragraphs'], bookFont: ['round', 'mincho', 'gothic', 'own'], bookFoot: ['book', 'chapter', 'none'] }
+const CHOICES: Record<string, string[]> = { watchSigns: ['off', 'signs', 'all'], bookDirection: ['vertical', 'horizontal'], bookFlow: ['pages', 'scroll'], bookFurigana: ['printed', 'all', 'unknown', 'point', 'none'], bookPage: ['full', 'words', 'phrases', 'sentences', 'paragraphs'], bookFont: ['round', 'mincho', 'gothic', 'own'], bookFoot: ['book', 'chapter', 'none'] }
 const RANGES: Record<string, [number, number]> = { bookSize: [14, 48], bookSpacing: [1.5, 3], bookMargin: [0, 1], bookLetters: [0, 0.3], bookRuby: [0.35, 0.7], bookParaSpace: [0, 2], bookLine: [10, 80], ...POPUP_RANGES }
 /** Whole numbers: how much of something a page holds. */
 const COUNTS: Record<string, [number, number]> = { bookWords: [1, 1000], bookPhrases: [1, 100], bookSentences: [1, 50], bookParagraphs: [1, 20] }

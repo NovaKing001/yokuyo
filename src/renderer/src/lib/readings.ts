@@ -23,9 +23,9 @@ const save = (mediaId: string, cue: Cue): void => {
  * Listens to the line and notes in the cue itself what was heard, so that everybody who has the cue gets it. True when that changes how it is read.
  * Without a track it does without the pitch model, which is a little less exact.
  */
-export async function hearLine(item: MediaItem, cue: Cue, track?: PitchTrack): Promise<boolean> {
+export async function hearLine(item: MediaItem, cue: Cue, track?: PitchTrack, sound = () => engine.loadSamples(item.analysisUrl, cue.start, cue.end)): Promise<boolean> {
   if (!worthHearing(cue, !!track)) return false
-  const samples = await engine.loadSamples(item.analysisUrl, cue.start, cue.end)
+  const samples = await sound()
   if (samples.length < 3200) return false
   const hand = () => cue.readings?.filter((r) => r.by === 'hand') ?? []
   const found = await engine.hearReadings({ text: flat(cue.text), start: cue.start, end: cue.end, words: cue.words, kept: hand() }, samples, track)

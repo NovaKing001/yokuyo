@@ -2,12 +2,12 @@ import { readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 import type { Cue, MediaKind } from '@shared/types'
 import { UserError, isCancelled } from '../errors'
-import { guessLang, langLabel, readSubtitles } from '../subtitles'
+import { guessLang, langLabel, readSubtitles, styledText } from '../subtitles'
 import type { Ffmpeg } from './ffmpeg'
 import { pickAudio, planPlayback, type Probe } from './probe'
 import { ensureCanonicalWav } from './wav'
 
-export interface PreparedSubtitle { label: string; lang: string; cues: Cue[] }
+export interface PreparedSubtitle { label: string; lang: string; cues: Cue[]; /** the file as it was, when it has a look of its own */ styled?: string }
 export interface Prepared {
   kind: MediaKind
   /** file name inside dir when a playable copy was made */
@@ -107,13 +107,14 @@ async function extractSubtitles(ff: Ffmpeg, probe: Probe, source: string, dir: s
   const out: PreparedSubtitle[] = []
   for (const f of files) {
     try {
-      const cues = readSubtitles(await readFile(f.path), f.path)
+      const bytes = await readFile(f.path)
+      const cues = readSubtitles(bytes, f.path)
       if (cues.length) {
         const heard = guessLang(cues.map((c) => c.text))
         // files often carry a wrong tag, but kana doesn't lie
         const lang = heard === 'ja' ? 'ja' : (f.s.lang ?? heard)
         const what = f.s.title ?? (f.s.forced ? 'embedded, forced' : 'embedded')
-        out.push({ label: lang === 'und' ? what : `${langLabel(lang)} (${what})`, lang, cues })
+        out.push({ label: lang === 'und' ? what : `${langLabel(lang)} (${what})`, lang, cues, ...(f.ass ? { styled: styledText(bytes, f.path) } : {}) })
       }
     } catch {
       // a damaged or empty stream

@@ -134,6 +134,7 @@ export const mockEngine: EngineApi = {
   analyzeSamples: async (s, r) => track(s, r),
   serializeTrack: () => null,
   deserializeTrack: () => null,
+  spokenTimes: async ({ line, start, end }) => ({ timings: line.morae.map((_, i) => ({ start: start + (i * (end - start)) / line.morae.length, end: start + ((i + 1) * (end - start)) / line.morae.length })), by: 'guess' }),
   async loadSamples(url, start, end) { return (await read(url)).slice(Math.round(start * 16000), Math.round(end * 16000)) },
   findPhrases(t) {
     const out = []

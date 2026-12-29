@@ -30,7 +30,8 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.`
 // Packages that come without a license file of their own.
-const MISSING = { 'onnxruntime-web': mit('Microsoft Corporation'), 'onnxruntime-common': mit('Microsoft Corporation') }
+const apache = readFileSync(join(root, 'node_modules/flatbuffers/LICENSE'), 'utf8').trim()
+const MISSING = { abslink: apache, 'lfa-ponyfill': mit('ThaUnknown'), throughput: mit('ThaUnknown'), 'onnxruntime-web': mit('Microsoft Corporation'), 'onnxruntime-common': mit('Microsoft Corporation') }
 
 /** The folder that `name` resolves to when it is required from `from`, as npm lays them out. */
 const find = (name, from) => {

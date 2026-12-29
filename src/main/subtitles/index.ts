@@ -9,6 +9,12 @@ export { decodeText } from './decode'
 export { parseSubtitles } from './parse'
 export { srtName, toSrt } from './write'
 
+/** The text of a file that can say how its lines look, for keeping it beside them. */
+export function styledText(bytes: Uint8Array, filename: string): string | undefined {
+  const text = decodeText(bytes)
+  return parseSubtitles(text, filename).format === 'ass' ? text : undefined
+}
+
 export const SUBTITLE_EXTENSIONS = ['srt', 'vtt', 'ass', 'ssa', 'json3']
 
 const ms = (t: number): number => Math.round(t * 1000) / 1000

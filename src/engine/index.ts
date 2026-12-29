@@ -41,6 +41,7 @@ export const engine: EngineApi = {
   wordEntry: (word) => brain.use(false, (w) => w.call('entry', word)),
   alignMorae,
   placeMorae: (line, track, start, end, words, samples) => brain.use(true, (w) => w.call('align', { line, track: sliceTrack(track, start - 0.5, end + 0.5), start, end, words, samples })),
+  spokenTimes: (input) => brain.use(false, (w) => w.call('spoken', input, input.sound ? [input.sound.samples.buffer as ArrayBuffer] : [])),
   toSemitones,
   async scoreTake(input) {
     // Only the neighbourhood of the line travels to the worker, not a whole film's pitch.

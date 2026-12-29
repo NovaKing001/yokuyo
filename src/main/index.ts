@@ -31,6 +31,7 @@ import { killAll } from './proc'
 import { APP_URL, devPolicy, inlineImage, registerSchemes, serveApp, serveMedia } from './protocols'
 import { SettingsStore } from './settings'
 import { flushWrites, readJson, writeJson } from './store'
+import { Signs } from './signs'
 import { SUBTITLE_EXTENSIONS, srtName, toSrt } from './subtitles'
 import { Speakers } from './speakers'
 import { Takes } from './takes'
@@ -168,6 +169,7 @@ async function start(): Promise<void> {
     },
   })
   await jellyfin.load()
+  const signs = new Signs({ library, ffmpeg, jellyfin })
   void jellyfin.checkSounds()
   const anki = new Anki(() => settings.get().anki, library, ffmpeg, app.getPath('temp'), {
     dictionaries, remote: (id) => jellyfin.localUrl(id),
@@ -188,7 +190,7 @@ async function start(): Promise<void> {
   await followSettings()
   await seedSample(importer, library, at('state.json'))
 
-  serveMedia({ item: (id, name) => library.filePath(id, name), take: (id) => takes.audioPath(id), picture: (id, path) => dictionaries.image(id, path), book: (id, name) => books.image(id, name), jellyfin: (...a) => jellyfin.serve(...a) })
+  serveMedia({ item: (id, name) => library.filePath(id, name), take: (id) => takes.audioPath(id), picture: (id, path) => dictionaries.image(id, path), book: (id, name) => books.image(id, name), font: (id) => signs.font(id), jellyfin: (...a) => jellyfin.serve(...a) })
   if (DEV_URL) devPolicy(session.defaultSession, DEV_URL)
   else serveApp(join(import.meta.dirname, '../renderer'))
   lockPermissions()
@@ -329,6 +331,10 @@ async function start(): Promise<void> {
         if (!savedFiles.has(path) || !existsSync(path)) throw new UserError("This file can't be found. It may have been moved or deleted.")
         shell.showItemInFolder(path)
       },
+    },
+    signs: {
+      list: (mediaId) => signs.list(mediaId),
+      draw: (mediaId, trackId, want) => signs.draw(mediaId, trackId, want === 'signs' ? 'signs' : 'all'),
     },
     analysis: {
       load: (id) => library.loadAnalysis(id),
@@ -497,6 +503,7 @@ async function start(): Promise<void> {
         return jobs.add({ type: 'jellyfin', mediaId }, item.title)
       },
       report: (mediaId, r) => jellyfin.report(mediaId, r),
+      sound: (mediaId, from, sec) => jellyfin.sound(mediaId, from, sec),
     },
     app: { openExternal, about: () => about(app.getVersion()) },
   }

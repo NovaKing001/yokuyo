@@ -11,6 +11,7 @@ import { shiftPitch, wantedPitch } from './core/correct'
 import { resample, SR } from './core/dsp'
 import { refineReference } from './core/refine'
 import { score } from './core/score'
+import { spokenTimes } from './core/spoken'
 import { detect, detectFrames, type RunModel } from './core/swiftf0'
 import { FMAX_SONG, FMAX_SPEECH, FMIN, makeTrack } from './core/track'
 import { WavReader } from './core/wav'
@@ -107,6 +108,7 @@ const jobs: { [K in JobName]: (a: Jobs[K]['args']) => Promise<Jobs[K]['result']>
     return { ...take, samples, peak: samples.reduce((a, b) => Math.max(a, Math.abs(b)), 0) }
   },
   async align(a) { return alignMorae(a.line, a.track, a.start, a.end, a.words, a.samples) },
+  async spoken(a) { return spokenTimes(a) },
   async score(input) {
     const take16 = resample(input.take.samples, input.take.sampleRate, SR), fmax = input.settings.songMode ? FMAX_SONG : FMAX_SPEECH
     const takeTrack = makeTrack(await detect(run, take16, FMIN, fmax), 0, fmax)

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Cue, LineText, TextToken, WordRange } from '@shared/types'
 import { WordDialog } from '@/dictionary/WordDialog'
 import { partMorae } from '@/lib/kana'
@@ -7,6 +7,7 @@ import { useApp } from '@/store/app'
 import { useKnown } from '@/known/marks'
 import { wordGroups } from '@/studio/Lyric'
 import { useWatch, useWatcher } from './context'
+import { saidOf } from './spoken'
 
 /** The line breaks of the subtitles, which the analysis turns into spaces of the same length. */
 function rowBreaks(cue: Cue, text: LineText): Set<number> {
@@ -19,16 +20,17 @@ function rowBreaks(cue: Cue, text: LineText): Set<number> {
 }
 
 function Words({ cue, text, onWord }: { cue: Cue; text: LineText; onWord?: (i: number) => void }) {
-  const { showFurigana, showAccent } = useApp((s) => s.settings)
+  const { showFurigana, showAccent, watchSpoken } = useApp((s) => s.settings)
   const colors = useMemo(() => (showAccent ? moraPatterns(text, wordPatterns(text)) : []), [showAccent, text])
   const known = useKnown(text)
   const breaks = useMemo(() => rowBreaks(cue, text), [cue, text])
   const piece = (t: TextToken) => (
     <>
       {partMorae(t).map(({ part, from, count }, i) => {
+        const said = watchSpoken ? <span className="watch-said" data-from={from} data-count={count}>{part.text}</span> : part.text
         const base = showAccent && colors.slice(from, from + count).some(Boolean)
-          ? <span className="watch-part">{part.text}<span className="accent" aria-hidden="true">{text.morae.slice(from, from + count).map((m, k) => <i key={k} className={`${m.high ? 'hi' : ''} ${m.dropAfter ? 'drop' : ''} ${colors[from + k] ? `pat-${colors[from + k]}` : ''}`} />)}</span></span>
-          : part.text
+          ? <span className="watch-part">{said}<span className="accent" aria-hidden="true">{text.morae.slice(from, from + count).map((m, k) => <i key={k} className={`${m.high ? 'hi' : ''} ${m.dropAfter ? 'drop' : ''} ${colors[from + k] ? `pat-${colors[from + k]}` : ''}`} />)}</span></span>
+          : said
         return showFurigana && part.ruby ? <ruby key={i}>{base}<rt>{part.ruby}</rt></ruby> : <span key={i}>{base}</span>
       })}
     </>
@@ -45,21 +47,56 @@ function Words({ cue, text, onWord }: { cue: Cue; text: LineText; onWord?: (i: n
   })
 }
 
+/** Fills the words with color as they are said. Written straight into the page, as nothing else changes that often. */
+function useSaid(text: LineText | null) {
+  const c = useWatcher()
+  const box = useRef<HTMLParagraphElement>(null)
+  const times = useWatch((s) => s.times)
+  const playing = useWatch((s) => s.playing)
+  const { showFurigana, showAccent, watchSpoken } = useApp((s) => s.settings)
+  useEffect(() => {
+    const parts = watchSpoken ? [...(box.current?.querySelectorAll<HTMLElement>('.watch-said') ?? [])].map((el) => ({ el, from: +el.dataset.from!, count: +el.dataset.count!, p: '' })) : []
+    if (!parts.length) return
+    const paint = () => {
+      const now = c.media.currentTime
+      for (const part of parts) {
+        const p = `${(saidOf(times, part.from, part.count, now) * 100).toFixed(1)}%`
+        if (p !== part.p) part.el.style.setProperty('--p', (part.p = p))
+      }
+    }
+    paint()
+    if (!playing) {
+      c.media.addEventListener('seeked', paint)
+      return () => c.media.removeEventListener('seeked', paint)
+    }
+    // 30 times a second looks smooth, and each time the picture has to be put together again.
+    let last = 0
+    let raf = requestAnimationFrame(function run(at) {
+      if (at - last > 30) { last = at; paint() }
+      raf = requestAnimationFrame(run)
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [c, text, times, playing, showFurigana, showAccent, watchSpoken])
+  return box
+}
+
 /** The line that is said now, over the video. */
 export function Subtitle({ off, both }: { off: boolean; both: boolean }) {
   const c = useWatcher()
   const cue = useWatch((s) => (s.shown ? s.cues[s.index] : undefined))
   const text = useWatch((s) => s.text)
   useWatch((s) => s.translations)
+  const hidden = useWatch((s) => s.hidden)
   const { popupDictionary, watchBlur, watchSize } = useApp((s) => s.settings)
+  const said = useSaid(text)
   const [looking, setLooking] = useState<{ cue: Cue; text: LineText; pick: WordRange } | null>(null)
-  const translation = cue && both ? c.translationFor(cue) : ''
+  const translation = cue && both ? c.translationLeft(cue) : ''
   // Without the pop-up, a word opens the whole entry.
   const onWord = popupDictionary || !cue || !text ? undefined : (i: number) => { c.hold(); setLooking({ cue, text, pick: { from: i, to: i } }) }
   return (
     <div className="watch-subs" style={{ '--subs': Math.min(2, Math.max(0.6, watchSize)) } as React.CSSProperties}>
-      {cue?.text.trim() && !off && (
-        <p className="watch-line" lang="ja" data-scan="hover" data-scan-cue={cue.id}>
+      {cue?.text.trim() && !off && !hidden.has(cue.id) && (
+        <p className="watch-line" lang="ja" ref={said} data-scan="hover" data-scan-cue={cue.id}>
           {text ? <Words cue={cue} text={text} onWord={onWord} /> : cue.text.split('\n').flatMap((row, i) => (i ? [<br key={`b${i}`} />, row] : [row]))}
         </p>
       )}

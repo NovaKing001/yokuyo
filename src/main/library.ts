@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto'
-import { copyFile, mkdir, readFile, readdir, rename, rm, stat } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, join, resolve, sep } from 'node:path'
 import type { Cue, MediaItem, MediaKind, MediaPatch, MediaSource, SubtitleOrigin, SubtitleTrack } from '@shared/types'
 import { UserError } from './errors'
 import { ANALYSIS_FILE } from './media/prepare'
 import { Readings } from './readings'
-import { SUBTITLE_EXTENSIONS, guessLang, langFromFilename, langLabel, readSubtitles } from './subtitles'
+import { SUBTITLE_EXTENSIONS, guessLang, langFromFilename, langLabel, readSubtitles, styledText } from './subtitles'
 import { readJson, writeJson } from './store'
 
 /** What item.json holds. Paths inside the item's folder are bare file names. */
@@ -25,13 +25,17 @@ interface StoredItem {
   subtitles: SubtitleTrack[]
   activeSubtitleId?: string
   translationSubtitleId?: string
+  /** the subtitles whose signs and songs are drawn; without it, the app picks */
+  signsSubtitleId?: string
   /** the sound isn't here yet, so it can be watched but not practiced */
   watchOnly?: boolean
+  /** made since .ass files are kept as they were, so there is no need to look for them again */
+  looksKept?: boolean
   /** the sound that is here is surely the one that is heard while watching; missing on what 1.10.1 and older fetched from Jellyfin */
   soundChecked?: boolean
 }
 interface Entry { dir: string; item: StoredItem; missing: boolean; /** how often its file came back; the player remembers that an address failed, so it needs a new one */ back?: number }
-export interface NewSubtitle { label: string; lang: string; origin: SubtitleOrigin; cues: Cue[] }
+export interface NewSubtitle { label: string; lang: string; origin: SubtitleOrigin; cues: Cue[]; /** the .ass file as it was */ styled?: string }
 export interface NewItem {
   title: string
   kind: MediaKind
@@ -56,7 +60,7 @@ export class Library {
   private away = new Set<string>()
   /** subtitles that were removed since the start, for whoever wants them back */
   readonly readings = new Readings((id) => this.entry(id).dir)
-  private removed = new Map<string, { media: string; at: number; track: SubtitleTrack; cues: unknown; active: boolean; translation: boolean }>()
+  private removed = new Map<string, { media: string; at: number; track: SubtitleTrack; cues: unknown; styled: string | null; active: boolean; translation: boolean }>()
   constructor(
     private readonly indexFile: string,
     private readonly defaultRoot: string,
@@ -123,7 +127,7 @@ export class Library {
   }
 
   private view(e: Entry): MediaItem {
-    const { version: _v, mediaFile: _m, soundChecked: _c, thumbFile, source, ...rest } = e.item
+    const { version: _v, mediaFile: _m, soundChecked: _c, looksKept: _l, thumbFile, source, ...rest } = e.item
     const { sizeBytes: _s, ...plainSource } = source
     const path = this.playablePath(e)
     return {
@@ -291,7 +295,7 @@ export class Library {
     const id = randomUUID().replace(/-/g, '').slice(0, 12)
     const item: StoredItem = {
       version: 1, id, title: fresh.title, kind: fresh.kind, source: fresh.source, durationSec: fresh.durationSec,
-      mediaFile: fresh.mediaFile, thumbFile: fresh.thumbFile, addedAt: Date.now(), subtitles: [], ...(fresh.source.type === 'jellyfin' ? { watchOnly: true } : {}),
+      mediaFile: fresh.mediaFile, thumbFile: fresh.thumbFile, addedAt: Date.now(), subtitles: [], looksKept: true, ...(fresh.source.type === 'jellyfin' ? { watchOnly: true } : {}),
     }
     const entry: Entry = { dir: join(dirname(work), id), item, missing: false }
     await this.putTracks(work, item, fresh.subtitles)
@@ -308,6 +312,7 @@ export class Library {
     for (const s of subs) {
       const track: SubtitleTrack = { id: randomUUID().slice(0, 8), label: this.freeLabel(item, s.label), lang: s.lang, origin: s.origin, offsetMs: 0 }
       await writeJson(join(dir, 'subtitles', `${track.id}.json`), s.cues)
+      if (s.styled) await writeFile(join(dir, 'subtitles', `${track.id}.ass`), s.styled)
       item.subtitles.push(track)
       sizes.set(track.id, s.cues.length)
     }
@@ -334,7 +339,7 @@ export class Library {
     const has = (k: keyof MediaPatch): boolean => Object.hasOwn(patch, k)
     if (typeof patch.title === 'string' && patch.title.trim()) e.item.title = patch.title.trim().slice(0, 500)
     for (const k of ['lastOpenedAt', 'lastPositionSec'] as const) if (has(k) && (patch[k] === undefined || Number.isFinite(patch[k]))) e.item[k] = patch[k]
-    for (const k of ['activeSubtitleId', 'translationSubtitleId'] as const) {
+    for (const k of ['activeSubtitleId', 'translationSubtitleId', 'signsSubtitleId'] as const) {
       if (has(k) && (!patch[k] || e.item.subtitles.some((t) => t.id === patch[k]))) e.item[k] = patch[k] || undefined
     }
     await this.saveItem(e)
@@ -483,13 +488,14 @@ export class Library {
     const e = this.entry(id)
     const track = this.track(e, trackId)
     const file = join(e.dir, 'subtitles', `${track.id}.json`)
-    this.removed.set(track.id, { media: id, at: e.item.subtitles.indexOf(track), track, cues: await readJson(file), active: e.item.activeSubtitleId === track.id, translation: e.item.translationSubtitleId === track.id })
+    this.removed.set(track.id, { media: id, at: e.item.subtitles.indexOf(track), track, cues: await readJson(file), styled: await this.styled(id, trackId), active: e.item.activeSubtitleId === track.id, translation: e.item.translationSubtitleId === track.id })
     e.item.subtitles = e.item.subtitles.filter((t) => t !== track)
     if (e.item.activeSubtitleId === track.id) e.item.activeSubtitleId = undefined
     if (e.item.translationSubtitleId === track.id) e.item.translationSubtitleId = undefined
     await this.putTracks(e.dir, e.item, []) // next best track takes over
     await this.saveItem(e)
     await rm(file, { force: true })
+    await rm(file.replace(/json$/, 'ass'), { force: true })
     this.changed()
     return this.view(e)
   }
@@ -500,6 +506,7 @@ export class Library {
     const old = this.removed.get(trackId)
     if (!old || old.media !== id) throw new UserError('These subtitles can’t be brought back anymore.')
     if (old.cues) await writeJson(join(e.dir, 'subtitles', `${trackId}.json`), old.cues)
+    if (old.styled) await writeFile(join(e.dir, 'subtitles', `${trackId}.ass`), old.styled)
     this.removed.delete(trackId)
     e.item.subtitles.splice(old.at, 0, old.track)
     if (old.active) e.item.activeSubtitleId = trackId
@@ -507,6 +514,31 @@ export class Library {
     await this.saveItem(e)
     this.changed()
     return this.view(e)
+  }
+
+  // ───────── the look of .ass files ─────────
+  folder = (id: string): string => this.entry(id).dir
+  looksKept = (id: string): boolean => !!this.entry(id).item.looksKept
+  /** The .ass file a track was made of, if it was one. */
+  async styled(id: string, trackId: string): Promise<string | null> {
+    const e = this.entry(id)
+    return readFile(join(e.dir, 'subtitles', `${this.track(e, trackId).id}.ass`), 'utf8').catch(() => null)
+  }
+  /** Finds the track that was made of this file, by its lines, and keeps the file beside it. */
+  async putStyled(id: string, text: string, cues: Cue[]): Promise<void> {
+    const e = this.entry(id)
+    const lines = new Set(cues.map((c) => `${c.id}|${c.text}`))
+    let best: { track: SubtitleTrack; like: number } | undefined
+    for (const track of e.item.subtitles) {
+      if (track.origin !== 'local' && track.origin !== 'jellyfin') continue
+      if ((await this.styled(id, track.id)) !== null) continue
+      const own = await readJson<Cue[]>(join(e.dir, 'subtitles', `${track.id}.json`))
+      if (!Array.isArray(own) || !own.length) continue
+      const both = own.filter((c) => lines.has(`${c.id}|${c.text}`)).length
+      const like = both / Math.min(own.length, lines.size) + both / Math.max(own.length, lines.size)
+      if (both >= Math.min(own.length, lines.size) * 0.8 && like > (best?.like ?? 0)) best = { track, like }
+    }
+    if (best) await writeFile(join(e.dir, 'subtitles', `${best.track.id}.ass`), text)
   }
 
   // ───────── analysis cache ─────────
@@ -525,8 +557,11 @@ export async function readSubtitleFile(path: string, mediaBase = ''): Promise<Ne
   }
   if ((await stat(path)).size > 50e6) throw new UserError(`“${name}” is too large to be a subtitle file.`)
   let cues: Cue[]
+  let styled: string | undefined
   try {
-    cues = readSubtitles(await readFile(path), name)
+    const bytes = await readFile(path)
+    cues = readSubtitles(bytes, name)
+    styled = styledText(bytes, name)
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code) throw e
     throw new UserError(`“${name}” is damaged and can't be read.`, String(e))
@@ -535,6 +570,6 @@ export async function readSubtitleFile(path: string, mediaBase = ''): Promise<Ne
   const stem = basename(name, extname(name))
   const heard = guessLang(cues.map((c) => c.text))
   const lang = heard === 'ja' ? 'ja' : (langFromFilename(stem, mediaBase) ?? heard)
-  return { label: lang === 'und' ? stem : `${langLabel(lang)} (${extname(name).slice(1).toLowerCase()})`, lang, origin: 'local', cues }
+  return { label: lang === 'und' ? stem : `${langLabel(lang)} (${extname(name).slice(1).toLowerCase()})`, lang, origin: 'local', cues, ...(styled ? { styled } : {}) }
 }
 

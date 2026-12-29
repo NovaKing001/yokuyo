@@ -1,8 +1,9 @@
-import type { CueWord, LineText, MoraTiming, PitchTrack, Reading, Recording, ScoreInput, TakeResult } from '@shared/types'
+import type { CueWord, LineText, MoraTiming, PitchTrack, Reading, Recording, ScoreInput, SpokenTimes, TakeResult } from '@shared/types'
 import type { DictWord, ScanWord, WordEntry, WordQuery } from '@shared/types'
 import type { Melody } from './core/correct'
 import type { PairKind, PairMeasure, SpokenMelody } from '@shared/types'
 import type { OnsetTarget, OnsetVerdict } from './core/onset'
+import type { SpokenInput } from './core/spoken'
 import type { RawPitch } from './core/swiftf0'
 
 /** What the page can ask a worker to do. */
@@ -26,6 +27,7 @@ export interface Jobs {
   onset: { args: { take: Recording; kana: string[]; at: number; target: OnsetTarget }; result: OnsetVerdict | null }
   correct: { args: { take: Recording; melody: Melody; rate: number }; result: Recording | null }
   align: { args: { line: LineText; track: PitchTrack; start: number; end: number; words?: CueWord[]; samples?: Float32Array }; result: MoraTiming[] }
+  spoken: { args: SpokenInput; result: SpokenTimes }
   score: { args: ScoreInput; result: TakeResult }
 }
 export type JobName = keyof Jobs

@@ -3,6 +3,7 @@ import { normaliseLang } from '../subtitles/clean'
 export interface VideoStream { index: number; codec: string; profile: string; width: number; height: number; cover: boolean; isDefault: boolean }
 export interface AudioStream { index: number; codec: string; lang?: string; title?: string; isDefault: boolean; sampleRate: number }
 export interface TextStream { index: number; codec: string; lang?: string; title?: string; forced: boolean }
+export interface Attachment { index: number; codec: string; filename: string; mime: string }
 export interface Probe {
   /** ffmpeg's demuxer names, e.g. ['mov','mp4','m4a',…] */
   containers: string[]
@@ -11,6 +12,8 @@ export interface Probe {
   video: VideoStream[]
   audio: AudioStream[]
   subtitles: TextStream[]
+  /** files that travel inside this one, such as fonts */
+  attachments: Attachment[]
 }
 
 const TEXT_CODECS = new Set(['subrip', 'srt', 'ass', 'ssa', 'mov_text', 'webvtt', 'text'])
@@ -20,8 +23,9 @@ export function parseProbe(stderr: string): Probe | null {
   const start = stderr.search(/^Input #0, /m)
   if (start < 0) return null
   const lines = stderr.slice(start).split(/\r?\n/)
-  const probe: Probe = { containers: /^Input #0, (.+?), from /.exec(lines[0])?.[1].split(',') ?? [], video: [], audio: [], subtitles: [] }
+  const probe: Probe = { containers: /^Input #0, (.+?), from /.exec(lines[0])?.[1].split(',') ?? [], video: [], audio: [], subtitles: [], attachments: [] }
   let current: { title?: string } | null = null
+  let attached: Attachment | null = null
   for (const line of lines.slice(1)) {
     if (/^(Output #|Stream mapping|At least one output)/.test(line)) break
     const dur = /^\s+Duration: (\d+):(\d\d):(\d\d(?:\.\d+)?)/.exec(line)
@@ -37,6 +41,7 @@ export function parseProbe(stderr: string): Probe | null {
       const rest = st[5]
       const isDefault = /\(default\)/.test(rest)
       current = null
+      attached = null
       if (st[3] === 'Video') {
         const dims = /, (\d{2,5})x(\d{2,5})/.exec(rest)
         const v: VideoStream = {
@@ -53,9 +58,11 @@ export function parseProbe(stderr: string): Probe | null {
         const s: TextStream = { index, codec, lang, forced: /\(forced\)/.test(rest) }
         probe.subtitles.push(s)
         current = s
-      }
+      } else if (st[3] === 'Attachment') probe.attachments.push((attached = { index, codec, filename: '', mime: '' }))
       continue
     }
+    const about = attached && /^\s+(filename|mimetype)\s*: (.+)$/i.exec(line)
+    if (about) attached![about[1].toLowerCase() === 'filename' ? 'filename' : 'mime'] = about[2].trim()
     const title = /^\s+title\s*: (.+)$/i.exec(line)
     if (title) {
       if (current) current.title ??= title[1].trim()

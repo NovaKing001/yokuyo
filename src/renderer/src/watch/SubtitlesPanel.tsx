@@ -9,6 +9,7 @@ import { useApp } from '@/store/app'
 import { pickTrack } from '@/studio/controller'
 import { SaveSubtitles } from '@/studio/SaveSubtitles'
 import { useWatch, useWatcher } from './context'
+import { pickSigns } from './signs'
 
 const over = (stage: string) => ['done', 'error', 'cancelled'].includes(stage)
 
@@ -42,6 +43,9 @@ export function SubtitlesPanel() {
   }
   const use = (patch: Parameters<typeof window.yokuyo.library.update>[1]) => run(async () => putItem(await window.yokuyo.library.update(item.id, patch)))
   const names = item.subtitles.map((t) => ({ value: t.id, label: t.label || langName(t.lang) }))
+  const signs = useWatch((s) => s.signs)
+  const want = useApp((s) => s.settings.watchSigns)
+  const usable = (signs ?? []).filter((t) => t.signs || want === 'all')
   const offset = track?.offsetMs ?? 0
   return (
     <div className="menu-form">
@@ -49,6 +53,7 @@ export function SubtitlesPanel() {
         <>
           <Select label="Subtitles" value={track?.id ?? ''} disabled={busy} options={[...(track ? [] : [{ value: '', label: 'Choose subtitles' }]), ...names]} onChange={(v) => { if (v) void use({ activeSubtitleId: v }) }} />
           <Select label="Translation" value={item.translationSubtitleId ?? ''} disabled={busy} options={[{ value: '', label: 'None' }, ...names.filter((n) => n.value !== track?.id)]} onChange={(v) => use({ translationSubtitleId: v || undefined })} />
+          {usable.length > 1 && <Select label="Signs and songs from" value={pickSigns(item, usable)?.trackId ?? ''} disabled={busy} options={names.filter((n) => usable.some((t) => t.trackId === n.value))} onChange={(v) => use({ signsSubtitleId: v })} />}
         </>
       ) : <p>There are no subtitles yet.</p>}
       {track && (

@@ -66,6 +66,7 @@ export const SHORTCUTS = all({
   loopLine: { group: 'Watching', screens: ['watch'], label: 'Loop this line in Practice', keys: ['L'] },
   subtitles: { group: 'Watching', screens: ['watch'], label: 'Subtitles on or off', keys: ['S'] },
   translation: { group: 'Watching', screens: ['watch'], label: 'Translation on or off', keys: ['T'] },
+  signs: { group: 'Watching', screens: ['watch'], label: 'Signs and songs in their own look, on or off', keys: ['G'] },
   earlier: { group: 'Watching', screens: ['watch'], label: 'Subtitles a little earlier', keys: [','], repeat: true },
   later: { group: 'Watching', screens: ['watch'], label: 'Subtitles a little later', keys: ['.'], repeat: true },
   beginsHere: { group: 'Watching', screens: ['watch'], label: 'The nearest line begins right now', keys: ['B'] },

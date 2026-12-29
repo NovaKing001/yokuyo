@@ -33,6 +33,7 @@ const api: YokuyoApi = {
   youtube: remote('youtube', ['probe', 'download', 'fetchSubtitles']),
   jobs: { ...remote('jobs', ['list', 'cancel', 'retry', 'dismiss']), onChange: on('jobs:change') },
   subtitles: remote('subtitles', ['cues', 'addFiles', 'saveCues', 'setOffset', 'saveReadings', 'remove', 'restore', 'saveFile', 'showFile']),
+  signs: remote('signs', ['list', 'draw']),
   analysis: remote('analysis', ['load', 'save']),
   takes: { ...remote('takes', ['save', 'list', 'remove']), onChange: (cb) => on('takes:change')(() => cb()) },
   tools: { ...remote('tools', ['status', 'installYtdlp']), onProgress: on('tools:progress') },
@@ -49,7 +50,7 @@ const api: YokuyoApi = {
   playlist: remote('playlist', ['list', 'save']),
   anki: { ...remote('anki', ['ping', 'decks', 'noteTypes', 'fields', 'guessFieldMap', 'send', 'preview', 'undo', 'setUp', 'check', 'waiting', 'sendWaiting', 'dropWaiting', 'show']), onChange: on('anki:change') },
   known: { ...remote('known', ['words', 'status', 'mark', 'importAsb', 'forgetAsb', 'refreshAnki']), onChange: on('known:change') },
-  jellyfin: { ...remote('jellyfin', ['status', 'signIn', 'quickStart', 'quickWait', 'quickStop', 'signOut', 'home', 'browse', 'open', 'prepare', 'report']), onChange: on('jellyfin:change') },
+  jellyfin: { ...remote('jellyfin', ['status', 'signIn', 'quickStart', 'quickWait', 'quickStop', 'signOut', 'home', 'browse', 'open', 'prepare', 'report', 'sound']), onChange: on('jellyfin:change') },
   ...remote('app', ['openExternal', 'about']),
 }
 

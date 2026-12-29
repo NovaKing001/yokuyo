@@ -28,6 +28,7 @@ extraResources:
   - LICENSE
   - THIRD-PARTY-NOTICES.md
   - licenses/libraries.txt
+  - licenses/libass.txt
   - from: resources/whisper/${os}-${arch}
     to: whisper
   # the small program from `npm run voice` that talks to VOICEVOX

@@ -8,7 +8,17 @@ Press **Watch** beside a video for a big picture with the subtitles over it. Go 
 
 P takes the line you just heard to Practice, and L loops it there.
 
-When a word can be read in several ways, Yokuyo listens to the line for the right one. [Practice](practice.md#words-with-several-readings) has more, and there you can also change a reading. Videos on a Jellyfin server show the usual readings until you practice them.
+When a word can be read in several ways, Yokuyo listens to the line for the right one. [Practice](practice.md#words-with-several-readings) has more, and there you can also change a reading. Videos on a Jellyfin server show the usual readings until you practice them or let words light up.
+
+To see each word light up as it is spoken, turn on **Light up words as they're spoken** in the menu with the eye. Yokuyo listens to the sound for this. Where the subtitles say something else than the voice, or the sound can't be read, it spreads the words evenly over the line, so they can be early or late. For Jellyfin videos it reads the file from your server a second time while you watch; you can turn that off in **Settings, Watching**.
+
+### Signs and songs
+
+Some `.ass` subtitles don't only hold what people say. They also put translated signs, notes and song texts into the picture, with their own place, font and colors. Watch draws those as the file has them. What people say stays in Yokuyo's look, so you can still point at the words.
+
+Under the eye button you can choose to draw only the signs, so that songs are shown as subtitles whose words you can look up, or nothing at all. If more than one of the subtitles has signs, choose which to use under **Subtitles**. Practice leaves signs out.
+
+The fonts come from the video file, or else from your computer. Nothing is fetched from the internet. A video with many signs needs a little more memory; without any, nothing changes.
 
 ### Shortcuts
 
@@ -21,6 +31,7 @@ When a word can be read in several ways, Yokuyo listens to the line for the righ
 | ↑ ↓, M | Volume, mute |
 | O | Straight through, stop after each line, or skip the gaps |
 | S, T | Subtitles, translation |
+| G | Signs and songs in their own look, on or off |
 | , . | Subtitles a little earlier or later |
 | B | The nearest line begins right now |
 | V | List of lines |

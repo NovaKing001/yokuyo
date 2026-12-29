@@ -7,6 +7,10 @@
 .watch-video .media-el { grid-area: 1 / 1; }
 .watch-video:has(.video-error) .media-el { visibility: hidden; }
 .watch-video .video-error { grid-area: 1 / 1; place-self: center; z-index: 1; }
+/* What .ass subtitles draw, under Yokuyo's own */
+.watch-signs { position: absolute; inset: 0; pointer-events: none; }
+.watch-signs canvas { position: absolute; }
+.watch-video:has(.video-error) .watch-signs { visibility: hidden; }
 .watch-waiting { position: absolute; top: 1rem; right: 1rem; padding: 0.2rem 0.9rem; border-radius: 99px; background: rgb(5 11 11 / 0.7); color: #f1f4ec; font-size: var(--size-2); animation: watch-late 0.2s 0.6s both; }
 @keyframes watch-late { from { opacity: 0; } }
 /* On top of a picture the colors can't follow the theme. */
@@ -163,3 +167,8 @@
 .continue { position: relative; }
 .continue-watch { position: absolute; right: 1.75rem; top: 1rem; }
 .continue:has(.continue-watch) :is(small, strong) { padding-right: 7.5rem; }
+
+/* Words that fill with color while they are said. The theme's own color, light enough for the dark box under the line. */
+.watch-line { --sung: oklch(from var(--original) 0.83 max(c, 0.14) h); }
+.watch-said { background: linear-gradient(90deg, var(--sung) var(--p, 0%), var(--unsaid, #fbfdf8) var(--p, 0%)); background-clip: text; color: transparent; }
+:root:is([data-known-look='text'], [data-known-look='both']) .watch-line [data-known] { --unsaid: var(--known); }

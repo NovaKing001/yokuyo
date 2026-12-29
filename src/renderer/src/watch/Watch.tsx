@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Captions, ChevronLeft, ChevronRight, Eye, Keyboard, ListVideo, Maximize, Mic, Minimize, Minus, Pause, Play, Plus, RotateCcw, Settings, SquareStack } from 'lucide-react'
-import { Button, IconButton, Popover, Segmented, Slider, Switch } from '@/components/ui'
+import { Button, IconButton, Popover, Segmented, Select, Slider, Switch } from '@/components/ui'
 import { engine } from '@/lib/engine'
 import { clock } from '@/lib/format'
 import { useFullscreen } from '@/lib/fullscreen'
@@ -13,7 +13,7 @@ import { RATES, Volume, stepRate, stepVolume, toggleMute } from '@/studio/Contro
 import { WatchContext, useWatch, useWatcher } from './context'
 import { WatchController } from './controller'
 import { Lines } from './Lines'
-import { PLAY } from './play'
+import { PLAY, SIGNS } from './play'
 import { Subtitle } from './Subtitle'
 import { SubtitlesPanel, WriteSubtitles } from './SubtitlesPanel'
 
@@ -63,8 +63,10 @@ function View() {
           <Switch label="Furigana" checked={s.showFurigana} onChange={(v) => set({ showFurigana: v })} />
           <Switch label="Dictionary accent" checked={s.showAccent} onChange={(v) => set({ showAccent: v })} />
           <Switch label="Known words" hint="Marks the words you don’t know well yet" checked={s.knownWords} onChange={(v) => set({ knownWords: v })} />
+          <Switch label="Light up words as they’re spoken" hint="Each word fills with color while it is said" checked={s.watchSpoken} onChange={(v) => set({ watchSpoken: v })} />
           <Switch label="Translation" checked={s.showTranslation} onChange={(v) => set({ showTranslation: v })} />
           {s.showTranslation && <Switch label="Blur the translation" hint="Until you point at it" checked={s.watchBlur} onChange={(v) => set({ watchBlur: v })} />}
+          <Select label="Signs and songs in the video" value={s.watchSigns} options={SIGNS} onChange={(v) => set({ watchSigns: v as typeof s.watchSigns })} />
           <Switch label="List of lines" checked={s.watchList} onChange={(v) => set({ watchList: v })} />
         </div>
       )}
@@ -122,8 +124,8 @@ function WatchView() {
 
   useEffect(() => {
     if (!ready) return
-    video.current!.prepend(c.media)
-    return () => c.media.remove()
+    video.current!.prepend(c.media, c.signs.box)
+    return () => { c.media.remove(); c.signs.box.remove() }
   }, [c, ready])
   useEffect(() => setHost({
     mediaId: c.mediaId, cue: (id) => c.s.cues.find((x) => x.id === id), hold: () => c.hold(), release: () => c.release(), card: (o) => c.card(o),
@@ -143,6 +145,7 @@ function WatchView() {
     watchPlay: () => void set({ watchPlay: PLAY[(PLAY.findIndex((p) => p.value === now().watchPlay) + 1) % PLAY.length].value }),
     ankiCard: () => { if (!sendOpenWord()) void c.card() }, ankiCheck: () => { if (!sendOpenWord(true)) void c.card({ check: true }) }, known: markOpenWord, ...levelKeys, ankiAdd: () => void c.card({ last: true }), practiceLine: () => c.practice(), loopLine: () => c.practice(true),
     subtitles: () => setOff((v) => !v), translation: () => void set({ showTranslation: !now().showTranslation }), lines: () => void set({ watchList: !now().watchList }),
+    signs: () => void set({ watchSigns: now().watchSigns === 'off' ? 'all' : 'off' }),
     earlier: () => void c.nudge(-100).catch(fail), later: () => void c.nudge(100).catch(fail), beginsHere: () => void c.startsNow().catch(fail),
     stop: () => (full ? toggleFull() : false), fullScreen: toggleFull, list: () => setKeys(true), settings: openSettings,
   })

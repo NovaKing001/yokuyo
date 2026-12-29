@@ -36,7 +36,8 @@ because only the shape of the melody counts. [More about practicing](docs/practi
 ### Watch, and look words up as you go
 
 Watch with Japanese subtitles, pitch accents above the words, and a dictionary that opens when you point at one. Words can
-be marked by how well you know them, in your own colors. Works with your files, YouTube downloads and your own Jellyfin server, and takes
+light up as they are spoken, and be marked by how well you know them, in your own colors. Signs and songs in `.ass`
+subtitles keep their own look. Works with your files, YouTube downloads and your own Jellyfin server, and takes
 lines from [asbplayer](https://github.com/asbplayer/asbplayer). [More about watching](docs/watching.md)
 
 <img src="docs/images/watch.png" alt="Watching a video with Japanese and English subtitles. The word 発音 is looked up, with its reading, its flat pitch pattern and its meaning." width="100%">

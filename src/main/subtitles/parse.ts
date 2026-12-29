@@ -1,4 +1,5 @@
 import type { CueWord } from '@shared/types'
+import { assEvents } from './ass'
 import { decodeEntities, stripTags } from './clean'
 
 /** Straight from the file: raw text, tags and labels still in. */
@@ -119,76 +120,12 @@ export function unroll(cues: RawCue[]): RawCue[] | null {
   return out
 }
 
-const RUBY_STYLE = /^(rubi|ruby|furigana)/i
-const SIGN_STYLE = /(^|[\s_\-.])(signs?|typeset(ting)?|ts|title|titles|eyecatch|logo|credits?|staff|note|notes)([\s_\-.\d]|$)|看板|テロップ|字幕スタッフ/i
-
-function assTime(s: string): number | null {
-  const m = /^\s*(\d+):(\d{1,2}):(\d{1,2})(?:[.:](\d{1,3}))?/.exec(s)
-  return m && seconds(m[1], m[2], m[3], m[4])
-}
-
-function assPlain(s: string): string {
-  // \p1 … \p0 is a vector drawing, not text
-  return s
-    .replace(/\{[^}]*\\p[1-9][^}]*\}.*?(?=\{[^}]*\\p0[^}]*\}|$)/gs, '')
-    .replace(/\{[^}]*\}/g, '')
-    .replace(/\\N/g, '\n')
-    .replace(/\\[nh]/g, ' ')
-}
-
-function assWords(raw: string, start: number): CueWord[] | undefined {
-  const re = /\{[^}]*?\\(?:k|K|kf|ko)(\d+)[^}]*\}([^{]*(?:\{(?![^}]*\\[kK][fo]?\d)[^}]*\}[^{]*)*)/g
-  const words: CueWord[] = []
-  let t = start
-  for (const m of raw.matchAll(re)) {
-    const end = t + Number(m[1]) / 100
-    const text = assPlain(m[2]).replace(/\n/g, ' ')
-    if (text.trim()) words.push({ text, start: t, end })
-    t = end
-  }
-  return words.length > 1 ? words : undefined
-}
-
+/** Lines of an .ass file that are spoken become lines to practice. What is a sign or a song is decided in ass.ts. */
 export function parseAss(text: string): RawCue[] {
-  interface Event extends RawCue { style: string; placed: boolean }
-  let section = ''
-  let format = ['layer', 'start', 'end', 'style', 'name', 'marginl', 'marginr', 'marginv', 'effect', 'text']
-  const events: Event[] = []
-  for (const line of splitLines(text)) {
-    const head = /^\s*\[(.+?)\]\s*$/.exec(line)
-    if (head) {
-      section = head[1].toLowerCase()
-      continue
-    }
-    if (section !== 'events') continue
-    const kv = /^\s*(Format|Dialogue)\s*:\s?(.*)$/i.exec(line)
-    if (!kv) continue
-    if (kv[1].toLowerCase() === 'format') {
-      format = kv[2].split(',').map((f) => f.trim().toLowerCase())
-      continue
-    }
-    const parts = kv[2].split(',')
-    // only the last column, the text, may contain commas
-    const cols = [...parts.slice(0, format.length - 1), parts.slice(format.length - 1).join(',')]
-    const col = (name: string): string => cols[format.indexOf(name)] ?? ''
-    const start = assTime(col('start'))
-    const end = assTime(col('end'))
-    if (start === null || end === null || end <= start) continue
-    const raw = col('text')
-    const plain = assPlain(raw)
-    const style = col('style').replace(/^\*/, '').trim()
-    // 'fx' lines are generated copies of a karaoke line, one per syllable
-    if (!plain.trim() || RUBY_STYLE.test(style) || /^fx$/i.test(col('effect').trim())) continue
-    events.push({ start, end, text: plain, words: assWords(raw, start), style, placed: /\\(pos|move|i?clip|org)\b/.test(raw) })
-  }
-  const total = events.length
-  const placed = events.filter((e) => e.placed).length
-  // Captions converted from Japanese TV place every single line, so position only means "sign" when it is the exception
-  let spoken = events.filter((e) => !SIGN_STYLE.test(e.style) && !(e.placed && placed < total * 0.4 && !e.words))
-  if (spoken.length < total * 0.25) spoken = events
   const seen = new Set<string>()
-  return spoken
+  return assEvents(text)
     .filter((e) => {
+      if (!e.practice) return false
       const key = `${e.start}|${e.end}|${e.text}` // the same line on several layers
       return !seen.has(key) && seen.add(key)
     })

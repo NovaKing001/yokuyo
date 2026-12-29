@@ -87,6 +87,8 @@ export interface MediaItem {
   activeSubtitleId?: string
   /** optional second track shown as translation */
   translationSubtitleId?: string
+  /** the subtitles whose signs and songs are drawn over the video; without it, the app picks */
+  signsSubtitleId?: string
   bestScore?: number
   takeCount: number
   /** the local original can't be found (moved, deleted or its drive isn't mounted) */
@@ -95,7 +97,7 @@ export interface MediaItem {
   watchOnly?: boolean
 }
 export type MediaPatch = Partial<Pick<MediaItem,
-  'title' | 'lastOpenedAt' | 'lastPositionSec' | 'activeSubtitleId' | 'translationSubtitleId'>>
+  'title' | 'lastOpenedAt' | 'lastPositionSec' | 'activeSubtitleId' | 'translationSubtitleId' | 'signsSubtitleId'>>
 
 export interface FolderEntry {
   path: string
@@ -364,6 +366,13 @@ export interface KnownStatus {
   anki: { words: number; at: number; error?: string; /** the fields that words are read from: note type, then field */ fields: [string, string][] } | null
   busy: boolean
 }
+export type SignsWanted = 'signs' | 'all'
+/** Subtitles that draw something in a look of their own, and how many lines of it. */
+export interface SignTrack { trackId: string; signs: number; songs: number }
+/** Something that is drawn over the video, so that it isn't shown as a subtitle too. */
+export interface DrawnLine { start: number; end: number; text: string; song?: boolean }
+/** ass: a script with only these lines; fonts: media:// addresses. Times are those of the file, without the nudge */
+export interface DrawnSigns { ass: string; fonts: string[]; lines: DrawnLine[] }
 /** While watching: straight through, stopping after each line, or jumping over the parts where nobody speaks */
 export type WatchPlay = 'through' | 'pause' | 'skip'
 /** hover: over subtitles and definitions by pointing, elsewhere with Shift; shift: only with Shift; click: only by clicking */
@@ -483,6 +492,12 @@ export interface Settings {
   watchList: boolean
   /** highlights the word under the pointer, also without the pop-up */
   hoverWord: boolean
+  /** what .ass subtitles draw over the video in their own look: nothing, only signs, or songs too */
+  watchSigns: 'off' | SignsWanted
+  /** each word lights up while it is said */
+  watchSpoken: boolean
+  /** for that, the sound of Jellyfin videos is read from the server a second time; without it the moments are guessed */
+  watchSpokenJellyfin: boolean
   popupDictionary: boolean
   popupTrigger: PopupTrigger
   /** the video waits while a word is open */
@@ -1003,6 +1018,11 @@ export interface YokuyoApi {
     /** takes back a remove; possible until the app is closed */
     restore(mediaId: string, trackId: string): Promise<MediaItem>
   }
+  signs: {
+    /** the subtitles that have signs or songs. Slow the first time, when the fonts are fetched from the video */
+    list(mediaId: string): Promise<SignTrack[]>
+    draw(mediaId: string, trackId: string, want: SignsWanted): Promise<DrawnSigns>
+  }
   analysis: {
     load(mediaId: string): Promise<unknown | null>
     save(mediaId: string, data: unknown): Promise<void>
@@ -1176,6 +1196,8 @@ export interface YokuyoApi {
     /** fetches its sound, so that it can be practiced */
     prepare(mediaId: string): Promise<Job>
     report(mediaId: string, r: JellyfinReport): Promise<void>
+    /** a piece of its sound, 16 kHz mono, 16 bit; nothing is stored */
+    sound(mediaId: string, from: number, sec: number): Promise<ArrayBuffer>
     onChange(cb: (s: JellyfinStatus) => void): () => void
   }
   known: {
@@ -1256,6 +1278,8 @@ export interface ScoreInput {
   /** compare the voice as a whole too, moved by this many semitones (whole octaves); 'auto' goes by the take. Not in song mode */
   emulate?: { shift: number | 'auto' }
 }
+/** by: heard in the sound, given with the subtitles, or only spread over the line */
+export interface SpokenTimes { timings: MoraTiming[]; by: 'sound' | 'words' | 'guess' }
 export interface EngineApi {
   /** loads model, dictionary and accents; idempotent */
   init(): Promise<void>
@@ -1298,6 +1322,8 @@ export interface EngineApi {
   alignMorae(line: LineText, track: PitchTrack, start: number, end: number, words?: CueWord[], samples?: Float32Array): MoraTiming[]
   /** the same in the background, for long stretches */
   placeMorae(line: LineText, track: PitchTrack, start: number, end: number, words?: CueWord[], samples?: Float32Array): Promise<MoraTiming[]>
+  /** when each mora is said, without the pitch model and in the background */
+  spokenTimes(input: { line: LineText; start: number; end: number; sound?: { samples: Float32Array; from: number }; words?: CueWord[]; exact?: boolean }): Promise<SpokenTimes>
   /** speaker-relative semitone curve for drawing; t in media seconds */
   toSemitones(track: PitchTrack, start: number, end: number): { points: CurvePoint[]; centreHz: number }
   scoreTake(input: ScoreInput): Promise<TakeResult>

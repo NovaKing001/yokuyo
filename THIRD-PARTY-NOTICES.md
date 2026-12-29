@@ -17,6 +17,7 @@ downloads when you ask for it, work by other people that keeps its own license. 
 | The model that finds the pitch of a voice | [SwiftF0](https://github.com/lars76/swift-f0) by Lars Nieradzik | [MIT](public/models/swift-f0.LICENSE) | |
 | The model that finds where each kana starts | Trained for Yokuyo on the HTS voices "Mei" and "NIT ATR503 M001" | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) voices | [Notice](public/models/phone-model.NOTICE.txt) |
 | Letters of the app, and of books | Zen Maru Gothic and Zen Old Mincho | [SIL Open Font License 1.1](licenses/libraries.txt) | |
+| Letters for signs whose own font is missing | Liberation Sans, by way of JASSUB | [SIL Open Font License 1.1](licenses/libass.txt) | |
 | Letters for IPA | Andika by SIL International, cut down and renamed | [SIL Open Font License 1.1](src/renderer/src/assets/ipa-font.LICENSE.txt) | |
 
 If you pass on the pitch accents, the meanings or `public/lessons/lessons.json`, or something made from them, CC BY-SA
@@ -39,6 +40,10 @@ above, none of these recordings are included.
 | [Silero VAD](https://github.com/snakers4/silero-vad) | MIT | Comes with whisper.cpp |
 
 ffmpeg and whisper.cpp are separate programs that Yokuyo starts.
+
+Signs and songs of `.ass` subtitles are drawn by [libass](https://github.com/libass/libass) (ISC), through
+[JASSUB](https://github.com/ThaUnknown/jassub) (MIT), with FreeType, HarfBuzz, FriBidi (LGPL 2.1 or later) and Brotli inside.
+The license texts, and where the source is, are in [licenses/libass.txt](licenses/libass.txt).
 
 The JavaScript libraries inside the app, such as React, ONNX Runtime Web, kuromoji and hls.js, are listed with their full
 license texts in [licenses/libraries.txt](licenses/libraries.txt).

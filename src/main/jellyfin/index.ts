@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { rm, writeFile } from 'node:fs/promises'
+import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { JellyfinHome, JellyfinPage, JellyfinReport, JellyfinStatus, MediaItem, MediaSource } from '@shared/types'
 import { CancelledError, UserError, isCancelled } from '../errors'
@@ -12,7 +12,7 @@ import { ANALYSIS_FILE, THUMB_FILE } from '../media/prepare'
 import { ensureCanonicalWav } from '../media/wav'
 import { parseRange } from '../range'
 import { atomicWrite, readJson } from '../store'
-import { guessLang, langLabel, readSubtitles } from '../subtitles'
+import { decodeText, guessLang, langLabel, readSubtitles, styledText } from '../subtitles'
 import { normaliseLang } from '../subtitles/clean'
 import { JellyfinClient, PROFILE, TICKS, authHeader, entryOf, isJfId, planStream, serverAddresses, soundsIn, titleOf, withoutKey, type Fetch, type JfItem, type JfSource, type Login } from './client'
 
@@ -24,6 +24,8 @@ type Source = Extract<MediaSource, { type: 'jellyfin' }>
 const CHUNK = 2 * 1024 * 1024
 const PAGE = 60
 const FIELDS = 'fields=PrimaryImageAspectRatio&enableImageTypes=Primary&imageTypeLimit=1'
+/** Jellyfin writes another font into the subtitles it hands out where they ask for Arial. */
+const withArial = (ass: string): string => ass.replace(/^(\s*Style\s*:[^,]*,)Arial Unicode MS,/gim, '$1Arial,')
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 
 /** The learner's own Jellyfin server: signing in, looking around, and playing from it. The page never sees the token. */
@@ -222,16 +224,40 @@ export class Jellyfin {
         const kind = /^(ass|ssa)$/i.test(s.Codec ?? '') ? 'ass' : 'srt'
         try {
           const res = await c.ok(`/Videos/${id}/${encodeURIComponent(source.Id)}/Subtitles/${s.Index}/Stream.${kind}`, { timeoutMs: 10 * 60_000 })
-          const cues = readSubtitles(new Uint8Array(await res.arrayBuffer()), `jellyfin.${kind}`)
+          const bytes = new Uint8Array(await res.arrayBuffer())
+          const cues = readSubtitles(bytes, `jellyfin.${kind}`)
           if (!cues.length) continue
           const heard = guessLang(cues.map((q) => q.text))
           const lang = heard === 'ja' ? 'ja' : (normaliseLang(s.Language) ?? heard)
           const what = s.Title?.trim() || (s.IsForced ? 'forced' : '')
-          found.push({ label: [lang === 'und' ? 'Subtitles' : langLabel(lang), what && `(${what.slice(0, 60)})`].filter(Boolean).join(' '), lang, origin: 'jellyfin', cues })
+          found.push({ label: [lang === 'und' ? 'Subtitles' : langLabel(lang), what && `(${what.slice(0, 60)})`].filter(Boolean).join(' '), lang, origin: 'jellyfin', cues, ...(kind === 'ass' ? { styled: withArial(styledText(bytes, 'jellyfin.ass') ?? '') } : {}) })
         } catch (e) { console.warn('Jellyfin subtitles could not be read', (e as Error).message) }
       }
       if (found.length && !this.o.library.get(mediaId)?.subtitles.some((t) => t.origin === 'jellyfin')) await this.o.library.addTracks(mediaId, found)
     } finally { this.busy.delete(mediaId) }
+  }
+
+  /** The fonts inside a video, put into `dir`, and if need be its .ass subtitles as they are. */
+  async styled(mediaId: string, dir: string, texts: boolean): Promise<{ texts: string[]; /** nothing failed on the way */ whole: boolean }> {
+    const { source } = this.item(mediaId)
+    const c = this.client()
+    const jf = await c.json<JfItem>(`/Items/${source.itemId}?userId=${this.login!.userId}`)
+    const file = jf.MediaSources?.find((s) => s.Id === source.sourceId)
+    const at = `/Videos/${source.itemId}/${encodeURIComponent(source.sourceId)}`
+    let whole = true
+    for (const a of (file?.MediaAttachments ?? []).slice(0, 200)) {
+      const ext = /\.(ttf|otf|ttc|otc)$/i.exec(a.FileName ?? '')?.[0].toLowerCase() ?? (/font|ttf|otf|sfnt/i.test(`${a.Codec} ${a.MimeType}`) ? '.ttf' : '')
+      if (!ext) continue
+      try {
+        const res = await c.ok(`${at}/Attachments/${Number(a.Index)}`, { timeoutMs: 5 * 60_000 })
+        await writeFile(join(dir, `${String(Number(a.Index)).padStart(4, '0')}${ext}`), Buffer.from(await res.arrayBuffer()))
+      } catch (e) { whole = false; console.warn('A font on Jellyfin could not be read', (e as Error).message) }
+    }
+    const out: string[] = []
+    if (texts) for (const s of (file?.MediaStreams ?? []).filter((x) => x.Type === 'Subtitle' && /^(ass|ssa)$/i.test(x.Codec ?? '')).slice(0, 16)) {
+      try { out.push(withArial(decodeText(new Uint8Array(await (await c.ok(`${at}/Subtitles/${s.Index}/Stream.ass`, { timeoutMs: 10 * 60_000 })).arrayBuffer())))) } catch (e) { whole = false; console.warn('Jellyfin subtitles could not be read', (e as Error).message) }
+    }
+    return { texts: out, whole }
   }
 
   /** Fetches the sound that is heard while watching and turns it into what the pitch graph and Whisper read. */
@@ -253,6 +279,27 @@ export class Jellyfin {
       await this.o.library.putAnalysis(mediaId, wav)
       return { mediaId }
     } finally { await rm(dir, { recursive: true, force: true }) }
+  }
+
+  private hearing: Promise<unknown> = Promise.resolve()
+  /**
+   * A piece of the sound that is heard while watching, to see when its words are said. ffmpeg jumps to the place in the file,
+   * so only this stretch is read from the server. One piece at a time, and nothing of it stays on the disk.
+   */
+  sound(mediaId: string, from: number, sec: number): Promise<ArrayBuffer> {
+    const { source } = this.item(mediaId)
+    if (!Number.isFinite(from) || from < 0 || !(sec > 0 && sec <= 120)) throw new UserError('This part of the sound can’t be read.')
+    const work = this.hearing.catch(() => {}).then(async () => {
+      const dir = await this.o.library.workDir()
+      try {
+        const raw = join(dir, 'piece.raw')
+        await this.o.ffmpeg.exec(['-http_proxy', '', '-ss', String(from), '-i', await this.localUrl(mediaId), '-t', String(sec), '-map', `0:a:${source.audio?.nth ?? 0}`, '-vn', '-sn', '-dn', '-af', 'aresample=16000:async=1:first_pts=0', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', '-f', 's16le', raw], { signal: AbortSignal.timeout(45_000) })
+        const b = await readFile(raw)
+        return b.buffer.slice(b.byteOffset, b.byteOffset + (b.byteLength & ~1)) as ArrayBuffer
+      } finally { await rm(dir, { recursive: true, force: true }) }
+    })
+    this.hearing = work
+    return work
   }
 
   /** The one sound of a file, made small by the server. */

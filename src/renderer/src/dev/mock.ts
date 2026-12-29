@@ -201,7 +201,8 @@ export function createMockApi(): YokuyoApi {
       remove: async (id, t) => change(id, { subtitles: items.find((i) => i.id === id)!.subtitles.filter((s) => s.id !== t) }),
       restore: async (id) => items.find((i) => i.id === id)!,
     },
-    analysis: { load: async () => null, save: async () => {} },
+    signs: { list: async () => [], draw: async () => ({ ass: '', fonts: [], lines: [] }) },
+  analysis: { load: async () => null, save: async () => {} },
     takes: {
       save: async (m, wav) => { const t: TakeMeta = { ...m, id: `n${Date.now()}`, createdAt: Date.now(), audioUrl: wav ? URL.createObjectURL(new Blob([wav], { type: 'audio/wav' })) : undefined }; takes = [t, ...takes]; takeCbs.forEach((f) => f()); return t },
       list: async (f) => takes.filter((t) => !f?.mediaId || t.mediaId === f.mediaId),
@@ -353,7 +354,7 @@ export function createMockApi(): YokuyoApi {
       signOut: async () => (jelly = { signedIn: false }),
       home: async () => ({ libraries: [{ id: 'a', title: 'Anime', about: '', kind: 'folder', wide: true }], resume: [{ id: 'b', title: 'しろくまカフェ', about: 'S01E02, 24 min', kind: 'media', wide: true, progress: 0.4 }], next: [] }),
       browse: async ({ start = 0 }) => ({ title: 'Anime', total: 80, start, entries: Array.from({ length: 40 }, (_, i) => ({ id: `s${start + i}`, title: `作品 ${start + i + 1}`, about: '2019', kind: 'media' as const, wide: false, watched: i % 7 === 0 })) }),
-      open: async () => items[0], prepare: async () => jobs[0], report: async () => {}, onChange: () => () => {},
+      open: async () => items[0], prepare: async () => jobs[0], report: async () => {}, sound: async () => new ArrayBuffer(0), onChange: () => () => {},
     },
     about: async () => ({ version: '0.0.0', system: 'Browser', kernel: 'none' }),
     openExternal: async (u) => void open(u, '_blank', 'noopener'),
