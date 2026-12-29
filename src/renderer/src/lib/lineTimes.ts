@@ -32,13 +32,13 @@ export const stopAfter = (cues: Cue[], i: number): number => {
 /** Silence shorter than this is watched, not jumped over. */
 const GAP = 2
 /** What the player does by itself at a moment while it runs; `stopped`: the line it stopped after last. */
-export function nextMove(play: WatchPlay, cues: Cue[], t: number, before: number, stopped: string | null): { pause: number } | { seek: number } | null {
+export function nextMove(play: WatchPlay, cues: Cue[], t: number, before: number, stopped: string | null, /** lines to stop after however it plays */ stops?: (cue: Cue) => boolean): { pause: number } | { seek: number } | null {
   const i = cueAt(cues, t)
-  if (play === 'pause') {
+  if (play === 'pause' || stops) {
     // Asked about 25 times a second, so the end of a line lies between the last look and this one.
     for (let k = Math.max(0, cueAt(cues, before)); k <= i; k++) {
       const at = stopAfter(cues, k)
-      if (cues[k].id !== stopped && before < at && t >= at && t - before < 1) return { pause: k }
+      if (cues[k].id !== stopped && before < at && t >= at && t - before < 1 && (play === 'pause' || stops!(cues[k]))) return { pause: k }
     }
   }
   if (play === 'skip') {

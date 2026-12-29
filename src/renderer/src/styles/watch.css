@@ -173,3 +173,6 @@
 .watch-line { --sung: var(--spoken-video, oklch(from var(--original) 0.83 max(c, 0.14) h)); }
 .watch-said { background: linear-gradient(90deg, var(--sung) var(--p, 0%), var(--unsaid, #fbfdf8) var(--p, 0%)); background-clip: text; color: transparent; }
 :root:is([data-known-look='text'], [data-known-look='both']) .watch-line [data-known] { --unsaid: var(--known); }
+
+.watch-stop { display: grid; gap: 0.7rem; }
+.watch-stop-levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.1rem 0.8rem; }

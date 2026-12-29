@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Cue, WatchPlay } from '../../src/shared/types'
 import { nextMove, stopAfter, textDuring } from '../../src/renderer/src/lib/lineTimes'
 import { Holds } from '../../src/renderer/src/watch/play'
+import { stopsFor } from '../../src/renderer/src/lib/knownStop'
 import { furiganaOf } from '../../src/renderer/src/popup/word'
 
 const cue = (id: string, start: number, end: number, text = id): Cue => ({ id, start, end, text })
@@ -61,5 +62,24 @@ describe('what keeps the video waiting', () => {
     expect(h.drop('hover')).toBe(false)
     h.add('hover', true); h.clear()
     expect(h.drop('hover')).toBe(false)
+  })
+})
+
+describe('stopping after chosen lines', () => {
+  const go = (play: WatchPlay, from: number, to: number, stopped: string | null, only: string[]) => {
+    for (let before = from, t = from + 0.04; t <= to; before = t, t += 0.04) { const m = nextMove(play, cues, t, before, stopped, (c) => only.includes(c.id)); if (m) return m }
+    return null
+  }
+  it('stops only after those, in every way to play', () => {
+    expect(go('through', 0, 12.5, null, ['b'])).toEqual({ pause: 1 })
+    expect(go('through', 0, 12.5, null, [])).toBeNull()
+    expect(go('pause', 0, 3, null, [])).toEqual({ pause: 0 })
+    expect(go('skip', 2.2, 9, null, ['b'])).toEqual({ pause: 1 })
+    expect(go('skip', 4.1, 9, 'b', ['b'])).toEqual({ seek: 9.5 })
+  })
+  it('knows i+1 from any number', () => {
+    expect([0, 1, 2, 3].map((n) => stopsFor(n, 1))).toEqual([false, true, false, false])
+    expect([0, 1, 2, 3].map((n) => stopsFor(n, 2))).toEqual([false, true, true, false])
+    expect([0, 1, 9].map((n) => stopsFor(n, 0))).toEqual([false, true, true])
   })
 })

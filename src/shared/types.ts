@@ -497,6 +497,11 @@ export interface Settings {
   watchBlur: boolean
   /** the video waits while the pointer is on the subtitles */
   watchHoverPause: boolean
+  /** the video stops after a line with words of the statuses in `watchStopLevels` */
+  watchStop: boolean
+  watchStopLevels: KnownLevel[]
+  /** how many of them a line may have, 1..5; 1 is i+1, 0 is any number */
+  watchStopWords: number
   /** size of the subtitles, 1 = normal */
   watchSize: number
   /** the list of lines beside the video */

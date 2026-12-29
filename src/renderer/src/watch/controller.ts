@@ -11,6 +11,9 @@ import { cueAt, nextMove, stopAfter, textDuring } from '@/lib/lineTimes'
 import { attach, whyNot } from '@/lib/player'
 import { useApp } from '@/store/app'
 import { pickTrack } from '@/studio/controller'
+import { missingIn, missingNow } from '@/known/missing'
+import { useKnownWords } from '@/known/marks'
+import { countWords, stopsFor } from '@/lib/knownStop'
 import { Holds } from './play'
 import { SignLayer, pickSigns } from './signs'
 import { handTimed, Sound, SpokenLines } from './spoken'
@@ -67,6 +70,7 @@ export class WatchController {
   private started = false
   /** plays on once the pop-up dictionary is closed */
   private readonly holds = new Holds()
+  private readonly parsed = new WeakMap<Cue, LineText>()
 
   constructor(readonly mediaId: string, private readonly startAt?: number) {
     this.media.preload = 'auto'
@@ -265,7 +269,7 @@ export class WatchController {
     const { cues, index, shown } = this.s
     const t = this.media.currentTime
     if (cues.length && !this.media.paused && !this.media.seeking) {
-      const move = nextMove(settings().watchPlay, cues, t, this.before, this.stopped)
+      const move = nextMove(settings().watchPlay, cues, t, this.before, this.stopped, settings().watchStop ? this.stops : undefined)
       if (move && 'pause' in move) {
         this.stopped = cues[move.pause].id
         this.media.pause()
@@ -281,6 +285,13 @@ export class WatchController {
       void this.read()
     } else if (on !== shown) this.set({ shown: on })
   }
+  /** Whether the words of a line make the video stop after it, by the statuses they have at that moment. */
+  private readonly stops = (cue: Cue): boolean => {
+    const { knownWords, watchStopLevels, watchStopWords } = settings()
+    const { words } = useKnownWords.getState()
+    const text = this.parsed.get(cue)
+    return knownWords && !!words && !!text && watchStopLevels.length > 0 && !this.s.hidden.has(cue.id) && stopsFor(countWords(text, words, watchStopLevels, missingNow()), watchStopWords)
+  }
   /** Takes the line apart, for the readings and the marks. Without them the text tools don't even have to be loaded. */
   private async read() {
     const { showFurigana, showAccent, popupDictionary, knownWords, watchSpoken } = settings()
@@ -292,6 +303,7 @@ export class WatchController {
     void this.textOf(next)
     const show = async () => {
       const text = await this.textOf(cue)
+      if (cue && text) { this.parsed.set(cue, text); if (settings().watchStop) void missingIn([text]) }
       if (this.s.cues[this.s.index] !== cue) return
       // Another reading can have another number of kana.
       this.set({ text, ...(text?.morae.length === this.s.times?.timings.length ? {} : { times: null }) })

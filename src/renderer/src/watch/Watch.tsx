@@ -9,6 +9,7 @@ import { levelKeys, markOpenWord, sendOpenWord } from '@/popup/PopupLayer'
 import { setHost, usePopup } from '@/popup/store'
 import { ShortcutsDialog } from '@/settings/Shortcuts'
 import { FuriganaSetting } from '@/settings/Furigana'
+import { WatchStop } from '@/settings/WatchStop'
 import { useApp } from '@/store/app'
 import { RATES, Volume, stepRate, stepVolume, toggleMute } from '@/studio/Controls'
 import { WatchContext, useWatch, useWatcher } from './context'
@@ -69,6 +70,7 @@ function View() {
           <Switch label="Translation" checked={s.showTranslation} onChange={(v) => set({ showTranslation: v })} />
           {s.showTranslation && <Switch label="Blur the translation" hint="Until you point at it" checked={s.watchBlur} onChange={(v) => set({ watchBlur: v })} />}
           <Switch label="Pause while I point at the subtitles" checked={s.watchHoverPause} onChange={(v) => set({ watchHoverPause: v })} />
+          <WatchStop />
           <Select label="Signs and songs in the video" value={s.watchSigns} options={SIGNS} onChange={(v) => set({ watchSigns: v as typeof s.watchSigns })} />
           <Switch label="List of lines" checked={s.watchList} onChange={(v) => set({ watchList: v })} />
         </div>

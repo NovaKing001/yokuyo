@@ -76,6 +76,8 @@ export async function missingIn(lines: LineText[]): Promise<((t: TextToken) => b
   await ask(lines.flatMap((l) => headsOf(l)))
   return (t) => has.get(keyOf(askOf(t))) === false
 }
+/** The same with what is known by now, for when there is no time to ask. */
+export const missingNow = (): ((t: TextToken) => boolean) | undefined => (skipsMissing() ? (t) => has.get(keyOf(askOf(t))) === false : undefined)
 /** The same for the counted words of a book. */
 export async function missingOf(words: { surface: string; form: string }[]): Promise<((surface: string, form: string) => boolean) | undefined> {
   if (!skipsMissing()) return undefined

@@ -8,6 +8,8 @@ Press **Watch** beside a video for a big picture with the subtitles over it. Go 
 
 The video waits while you point at the subtitles or at a word's pop-up, and plays on when you leave them. To turn this off, use **Pause while I point at the subtitles** in the menu with the eye.
 
+Watch can also pause by itself after lines with certain words. Turn on **Pause after lines with certain words** in the same menu, then choose which [word statuses](words.md) count and how many such words a line has: exactly one (i+1), up to a few, or any number. It works with every way to play. Press Space to go on.
+
 P takes the line you just heard to Practice, and L loops it there.
 
 When a word can be read in several ways, Yokuyo listens to the line for the right one. [Practice](practice.md#words-with-several-readings) has more, and there you can also change a reading. Videos on a Jellyfin server show the usual readings until you practice them or let words light up.

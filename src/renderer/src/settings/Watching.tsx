@@ -8,6 +8,7 @@ import { PopupLook } from './PopupLook'
 import { useApp } from '@/store/app'
 import { PLAY, SIGNS } from '@/watch/play'
 import { SpokenColor } from './SpokenColor'
+import { WatchStop } from './WatchStop'
 
 type SectionType = ComponentType<{ id: string; title: string; children: ReactNode }>
 
@@ -25,6 +26,7 @@ export function WatchSettings({ Section }: { Section: SectionType }) {
           {s.watchSpoken && s.jellyfin && <Switch label="Listen to Jellyfin videos for it" hint="Yokuyo reads the video from your server a second time to hear when each word is said. Off, it guesses, and words can light up noticeably early or late." checked={s.watchSpokenJellyfin} onChange={(v) => set({ watchSpokenJellyfin: v })} />}
           <Switch label="Blur the translation" hint="It gets clear when you point at it" checked={s.watchBlur} onChange={(v) => set({ watchBlur: v })} />
           <Switch label="Pause while I point at the subtitles" hint="The video plays on when the pointer leaves them" checked={s.watchHoverPause} onChange={(v) => set({ watchHoverPause: v })} />
+          <WatchStop />
           <Select label="Signs and songs in the video" value={s.watchSigns} onChange={(v) => set({ watchSigns: v as Settings['watchSigns'] })} options={SIGNS} />
           <p className="quiet">For .ass subtitles, which can place translated signs and song texts in the picture, with their own fonts and colors. What people say stays in Yokuyo’s look, so you can point at the words.</p>
         </>
