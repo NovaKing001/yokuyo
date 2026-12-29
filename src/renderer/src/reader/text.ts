@@ -14,7 +14,7 @@ export interface Piece { mark?: KnownMark; units: Unit[] }
 export interface Stretch { to?: BookPlace | string; pieces: Piece[] }
 interface Reading { from: number; to: number; ruby: string }
 /** What is known about the words of a text, by token. */
-export interface Read { line: LineText | null; marks: (KnownMark | undefined)[]; hard: boolean[]; rules?: (FuriganaRule | undefined)[] }
+export interface Read { line: LineText | null; marks: (KnownMark | undefined)[]; hard: boolean[]; rules?: (FuriganaRule | undefined)[]; /** with `unknown`: what the book prints shows whatever the status */ keep?: boolean }
 
 /** The readings that a book prints, by their place in the text. */
 export function printed(runs: BookRun[]): Reading[] {
@@ -42,7 +42,8 @@ export function layOut(runs: BookRun[], furigana: BookFurigana, read?: Read, cli
   const over = (r: { from: number; to: number }, test: (i: number) => boolean) => words.some((w, i) => meets(w, r) && test(i))
 
   const own = furigana === 'none' ? [] : printed(runs)
-  const readings = line || furigana === 'unknown' ? own.filter((r) => over(r, wants)) : [...own]
+  const keep = furigana !== 'unknown' || !!read?.keep
+  const readings = line ? own.filter((r) => over(r, (i) => wants(i) || (keep && rule(i) !== 'never'))) : keep ? [...own] : []
   if (line && furigana !== 'none') {
     // A reading that would cross a link or squeeze over characters set side by side is left out.
     const edges = parts.filter((p) => typeof p.run !== 'string' && (link(p.run) !== undefined || 'tcy' in p.run))

@@ -550,6 +550,8 @@ export interface Settings {
   /** 0 narrow .. 1 wide */
   bookMargin: number
   bookFurigana: BookFurigana
+  /** by status, the furigana that the book prints shows anyway; the status only decides about the rest */
+  bookKeepPrinted: boolean
   /** word statuses in books. They also need `knownWords` */
   bookStatuses: boolean
   /** marks words of the best level in books too; `knownAll` is for everywhere else */

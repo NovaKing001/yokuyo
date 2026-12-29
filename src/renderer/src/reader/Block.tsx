@@ -54,10 +54,11 @@ function Text({ block, chapter, index, book, furigana, act, from, to }: Part & {
   const text = blockText(block)
   const read = useReadText(text)
   const { line, marks, hard, rules } = read
+  const keep = useApp((s) => s.settings.bookKeepPrinted)
   const chosen = useApp((s) => furigana !== 'none' && Object.keys(s.settings.furiganaWords).length > 0)
-  const stretches = useMemo(() => layOut(block.runs, furigana, { line, marks, hard, rules }, from === undefined && to === undefined ? undefined : { from: from ?? 0, to: to ?? Infinity } satisfies Clip), [block, furigana, line, marks, hard, rules, from, to])
+  const stretches = useMemo(() => layOut(block.runs, furigana, { line, marks, hard, rules, keep }, from === undefined && to === undefined ? undefined : { from: from ?? 0, to: to ?? Infinity } satisfies Clip), [block, furigana, line, marks, hard, rules, keep, from, to])
   // Only the readings move text about; the marks don't.
-  const readings = line ? `${furigana === 'unknown' ? hard.map(Number).join('') : ''}/${chosen ? rules.map((r) => r?.[0] ?? '-').join('') : ''}` : ''
+  const readings = line ? `${furigana === 'unknown' && keep}${furigana === 'unknown' ? hard.map(Number).join('') : ''}/${chosen ? rules.map((r) => r?.[0] ?? '-').join('') : ''}` : ''
   const moves = furigana === 'all' || furigana === 'unknown' || chosen
   useLayoutEffect(() => act.read(chapter, index, line, moves), [act, chapter, index, line, readings, moves, furigana])
   const own = block.type === 'p' && (block.align || block.indent || /^[\s「『（〈《【〔［“(]/.test(text))

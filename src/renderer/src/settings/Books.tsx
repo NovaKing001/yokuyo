@@ -67,7 +67,12 @@ export function BookLook() {
       <div role="radiogroup" aria-label="Furigana" className="radios">
         {FURIGANA.map((f) => <label key={f.value} className="check"><input type="radio" name="book-furigana" checked={s.bookFurigana === f.value} onChange={() => set({ bookFurigana: f.value })} />{f.label}</label>)}
       </div>
-      {s.bookFurigana === 'unknown' && <FuriganaLevels />}
+      {s.bookFurigana === 'unknown' && (
+        <>
+          <FuriganaLevels />
+          <Switch label="Always show what the book prints" hint="Whatever the status. Words you set to “Never” stay without" checked={s.bookKeepPrinted} onChange={(v) => set({ bookKeepPrinted: v })} />
+        </>
+      )}
       {s.bookFurigana !== 'none' && <FuriganaOwn />}
       <h3>Words</h3>
       <Switch label="Show word statuses" checked={s.bookStatuses && s.knownWords} onChange={(v) => set(v ? { bookStatuses: true, knownWords: true } : { bookStatuses: false })} />

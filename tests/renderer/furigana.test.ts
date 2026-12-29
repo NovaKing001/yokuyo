@@ -63,6 +63,16 @@ describe('furigana of single words', () => {
     expect(show('point', { 母: 'never', 傘: 'always' })).toBe('父傘!')
     expect(show('none', { 傘: 'always' })).toBe('')
   })
+  it('keeps what the book prints by status too when asked to, but not on a word that never has any', () => {
+    const line = read('母と父が傘を')
+    const show = (o: { hard?: string; words?: FuriganaWords; keep?: boolean; line?: LineText | null }) => layOut([{ text: '母', ruby: 'かか' }, 'と父が傘を'], 'unknown', { line: o.line === undefined ? line : o.line, marks: [], hard: line.tokens.map((t) => t.surface === o.hard), rules: furiganaRules(line, o.words ?? {}), keep: o.keep })
+      .flatMap((s) => s.pieces.flatMap((p) => p.units)).filter((u) => u.ruby).map((u) => u.bits[0].text + u.ruby).join(' ')
+    expect(show({ keep: true, hard: '傘' })).toBe('母かか 傘かさ')
+    expect(show({ keep: false, hard: '傘' })).toBe('傘かさ')
+    expect(show({ keep: false, hard: '母' })).toBe('母かか')
+    expect(show({ keep: true, words: { 母: 'never' } })).toBe('')
+    expect(show({ keep: true, line: null })).toBe('母かか')
+  })
 })
 it('keeps only choices that make sense, and forgets the ones taken back', () => {
   const s = mergeSettings({ furiganaLevels: [5, -1, 9, 'x', 5], furiganaWords: { 母: 'never', 父: 'maybe', '': 'never' } })

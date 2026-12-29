@@ -8,7 +8,7 @@ export const DEFAULT_SETTINGS: Settings = {
   saveTakes: true, dailyGoalLines: 20, wordSentences: true, asbplayer: false, asbplayerPort: 8766, onboarded: false, freeMemory: true, partsOff: [], whisperModel: 'small', whisperGpu: true, whisperPhrases: true, checkWords: true, voiceStyle: 10005,
   shortcuts: {},
   watchMode: true, watchPlay: 'through', watchBlur: false, watchHoverPause: true, watchStop: false, watchStopLevels: [0, 1], watchStopWords: 1, watchSize: 1, watchList: true, watchSigns: 'all', watchSpoken: false, watchSpokenJellyfin: true, hoverWord: false, popupDictionary: true, popupTrigger: 'hover', popupPause: true, popupAutoClose: false, popupCloseSec: 2, ...POPUP_LOOK, jellyfin: false,
-  bookDirection: 'vertical', bookFlow: 'pages', bookSize: 22, bookSpacing: 2.1, bookMargin: 0.5, bookFurigana: 'printed', bookStatuses: true, bookKnownAll: false,
+  bookDirection: 'vertical', bookFlow: 'pages', bookSize: 22, bookSpacing: 2.1, bookMargin: 0.5, bookFurigana: 'printed', bookKeepPrinted: true, bookStatuses: true, bookKnownAll: false,
   bookPage: 'full', bookWords: 100, bookPhrases: 5, bookSentences: 3, bookParagraphs: 1, bookWhole: true,
   bookFont: 'round', bookFontName: '', bookBold: false, bookLetters: 0, bookRuby: 0.48, bookParaSpace: 0, bookIndent: true, bookLine: 46, bookTheme: '', bookFoot: 'book', bookFade: true, bookCss: '',
   anki: { enabled: false, url: 'http://127.0.0.1:8765', deck: '', noteType: '', fieldMap: {}, tags: ['yokuyo'], wordCards: true, apiKey: '', duplicates: 'stop', waitForAnki: true, checkFirst: false, padBefore: 150, padAfter: 150 },
