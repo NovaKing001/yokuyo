@@ -23,6 +23,7 @@ import { VOICES, voiceStyle } from '@shared/voices'
 import { HeightSetting } from '@/studio/Emulate'
 import { ByEarSwitch } from '@/studio/ByEar'
 import { BackingSetting, CountdownSetting, GuideVolume, LiveFeedbackSetting, LivePitchSetting, LoopSetting, MetronomeSetting, PlaylistRounds } from '@/studio/Controls'
+import { SpokenColor } from './SpokenColor'
 
 
 export function strictnessText(v: number): string {
@@ -101,6 +102,7 @@ function Look() {
   return (
     <Section id="look" title="Look">
       <ThemePicker />
+      <SpokenColor />
       <Switch label="Highlight the word I point at" hint="In books, Watch and Practice, also without the pop-up. It is the word that the number keys mark" checked={s.hoverWord} onChange={(v) => set({ hoverWord: v })} />
       <FuriganaSetting /><FuriganaOwn />
       <Switch label="Listen for readings" hint="When a word can be read in several ways, like 方 (ほう or かた), Yokuyo uses the one it hears in the original" checked={s.hearReadings} onChange={(v) => set({ hearReadings: v })} />

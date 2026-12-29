@@ -60,6 +60,8 @@ export function mergeSettings(...layers: unknown[]): Settings {
         out[k] = cleanKnownNames(v)
       } else if (k === 'knownColors') {
         out[k] = cleanKnownColors(v)
+      } else if (k === 'spokenColor') {
+        if (v === '' || (typeof v === 'string' && /^#[\da-f]{6}$/i.test(v))) out[k] = v
       } else if (k === 'anki') {
         if (!isDict(v)) continue
         const anki = out.anki as Dict

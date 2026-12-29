@@ -30,7 +30,7 @@ export function readable(color: string, grounds: string[]): string {
 }
 
 /** Any CSS color as #rrggbb, by letting the browser work it out. */
-function resolved(color: string): string | null {
+export function resolved(color: string): string | null {
   const probe = document.createElement('span')
   probe.style.color = color
   if (!probe.style.color) return null
@@ -51,12 +51,19 @@ export function knownColorsCss(own: KnownColors, grounds: string[]): string {
 }
 /** Sets the colors for the theme that is on. Your own CSS still comes after it. */
 export function applyKnownColors(own: KnownColors): void {
-  let el = document.getElementById('known-colors')
+  put('known-colors', Object.keys(own).length ? knownColorsCss(own, pageGrounds()) : '')
+}
+export const spokenColorCss = (color: string, grounds: string[]): string => (color ? `:root { --spoken: ${readable(color, grounds)}; --spoken-video: ${readable(color, VIDEO)}; }` : '')
+/** The color of words while the original says them; '' leaves it to the theme. */
+export function applySpokenColor(color: string): void { put('spoken-color', color && spokenColorCss(color, pageGrounds())) }
+
+function put(id: string, css: string): void {
+  let el = document.getElementById(id)
   if (!el) {
     el = document.createElement('style')
-    el.id = 'known-colors'
+    el.id = id
     const custom = document.getElementById('custom-css')
     if (custom) custom.before(el); else document.head.append(el)
   }
-  el.textContent = Object.keys(own).length ? knownColorsCss(own, pageGrounds()) : ''
+  el.textContent = css
 }

@@ -42,9 +42,9 @@
 .known-key span { position: relative; padding-bottom: 0.25rem; border-bottom: calc(3px * var(--known-thin, 1)) var(--known-style) var(--known); font-weight: 700; }
 .known-names { display: grid; grid-template-columns: 2.6rem minmax(9rem, 13rem) 1fr; gap: 0.6rem 1rem; align-items: center; margin: 0; padding: 0; list-style: none; }
 .known-names li { display: contents; }
-.known-names input[type='color'] { width: 2.6rem; height: 2.2rem; padding: 3px; border: 1.5px solid var(--control); border-radius: 8px; background: none; cursor: pointer; }
-.known-names input[type='color']::-webkit-color-swatch-wrapper { padding: 0; }
-.known-names input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
+:is(.known-names, .spoken-color) input[type='color'] { width: 2.6rem; height: 2.2rem; padding: 3px; border: 1.5px solid var(--control); border-radius: 8px; background: none; cursor: pointer; }
+:is(.known-names, .spoken-color) input[type='color']::-webkit-color-swatch-wrapper { padding: 0; }
+:is(.known-names, .spoken-color) input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .known-names + .quiet { margin: 0.9rem 0 0; }
 .known-back { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1rem; }
 .known-names input[type='text'] { border-bottom: calc(3px * var(--known-thin, 1)) var(--known-style, solid) var(--known, var(--control)); }
@@ -88,3 +88,7 @@
 .furigana-own { display: grid; gap: 0.5rem; max-height: 22rem; margin: 0.6rem 0 0; padding: 0; overflow: auto; list-style: none; }
 .furigana-own li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; }
 .furigana-own strong { flex: 1 1 6rem; }
+.spoken-color { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+.spoken-color label { flex: 1 1 18rem; display: flex; align-items: center; gap: 0.9rem; cursor: pointer; }
+.spoken-color label input { flex: none; }
+.spoken-color small { display: block; color: var(--muted); font-size: var(--size-1); }

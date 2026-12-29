@@ -12,5 +12,5 @@ export const DEFAULT_SETTINGS: Settings = {
   bookPage: 'full', bookWords: 100, bookPhrases: 5, bookSentences: 3, bookParagraphs: 1, bookWhole: true,
   bookFont: 'round', bookFontName: '', bookBold: false, bookLetters: 0, bookRuby: 0.48, bookParaSpace: 0, bookIndent: true, bookLine: 46, bookTheme: '', bookFoot: 'book', bookFade: true, bookCss: '',
   anki: { enabled: false, url: 'http://127.0.0.1:8765', deck: '', noteType: '', fieldMap: {}, tags: ['yokuyo'], wordCards: true, apiKey: '', duplicates: 'stop', waitForAnki: true, checkFirst: false, padBefore: 150, padAfter: 150 },
-  knownWords: false, knownSkipMissing: false, knownLook: 'line', knownAll: false, knownFromAnki: true, knownDeck: '', knownFields: {}, knownNames: {}, knownColors: {},
+  knownWords: false, knownSkipMissing: false, knownLook: 'line', knownAll: false, knownFromAnki: true, knownDeck: '', knownFields: {}, knownNames: {}, knownColors: {}, spokenColor: '',
 }

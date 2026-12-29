@@ -170,6 +170,6 @@
 .continue:has(.continue-watch) :is(small, strong) { padding-right: 7.5rem; }
 
 /* Words that fill with color while they are said. The theme's own color, light enough for the dark box under the line. */
-.watch-line { --sung: oklch(from var(--original) 0.83 max(c, 0.14) h); }
+.watch-line { --sung: var(--spoken-video, oklch(from var(--original) 0.83 max(c, 0.14) h)); }
 .watch-said { background: linear-gradient(90deg, var(--sung) var(--p, 0%), var(--unsaid, #fbfdf8) var(--p, 0%)); background-clip: text; color: transparent; }
 :root:is([data-known-look='text'], [data-known-look='both']) .watch-line [data-known] { --unsaid: var(--known); }

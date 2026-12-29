@@ -13,7 +13,7 @@ export function FuriganaLevels() {
   return (
     <div className="furigana-levels" role="group" aria-label="Statuses with furigana">
       {KNOWN_LEVELS.map(({ level }) => <label key={level} className="check"><input type="checkbox" checked={s.furiganaLevels.includes(level)} onChange={(e) => pick(level, e.target.checked)} />{knownName(s.knownNames, level)}</label>)}
-      <label className="check"><input type="checkbox" checked={s.furiganaPlain} onChange={(e) => set({ furiganaPlain: e.target.checked })} /><span>Words without a mark, such as numbers or the <span lang="ja">校</span> in <span lang="ja">モデル校</span></span></label>
+      <label className="check"><input type="checkbox" checked={s.furiganaPlain} onChange={(e) => set({ furiganaPlain: e.target.checked })} /><span>Numbers, and small words such as the <span lang="ja">校</span> in <span lang="ja">モデル校</span></span></label>
       <p className="quiet">The same choice counts in books, Watch and Practice.</p>
     </div>
   )

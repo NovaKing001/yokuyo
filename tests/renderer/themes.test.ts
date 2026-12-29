@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { mergeSettings } from '../../src/main/settings'
-import { knownColorsCss, readable } from '../../src/renderer/src/known/colors'
+import { knownColorsCss, readable, spokenColorCss } from '../../src/renderer/src/known/colors'
 import { THEMES, themeFor } from '../../src/shared/themes'
 
 const css = ['tokens', 'themes'].map((f) => readFileSync(`src/renderer/src/styles/${f}.css`, 'utf8')).join('\n')
@@ -76,4 +76,12 @@ describe('themes', () => {
     expect(mergeSettings({ theme: 'mocha' }).theme).toBe('mocha')
     expect(mergeSettings({ theme: 'gone' }).theme).toBe('system')
   })
+})
+
+it('shows the color of spoken words so that it can be read, on the page and over a video', () => {
+  expect(spokenColorCss('', ['#ffffff'])).toBe('')
+  expect(spokenColorCss('#ff8800', ['#000000'])).toBe(':root { --spoken: #ff8800; --spoken-video: #ff8800; }')
+  const [page, video] = [...spokenColorCss('#ffee00', ['#ffffff']).matchAll(/#[\da-f]{6}/g)].map((m) => m[0])
+  expect(page).not.toBe('#ffee00')
+  expect(video).toBe('#ffee00')
 })

@@ -65,7 +65,7 @@ A word that the subtitles write in kana isn't matched to a card in kanji.
 
 Furigana can depend on the status of a word. Choose **By word status** in **Settings, Look** for Watch, Practice and the review, and in **Settings, Books** for books. Then tick the statuses that get furigana, for example Ignored, if those are mostly names. The ticks count everywhere.
 
-**Words without a mark** are numbers and words that only go with others, such as the 校 in モデル校. They have a tick of their own.
+Numbers, and small words that only go with others, such as the 校 in モデル校, have a tick of their own. They are never marked by themselves, so by default they have no furigana.
 
 For a single word, open it in the pop-up dictionary and pick **Always** or **Never** next to Furigana, or point at it and press J. That goes before its status, in every video and book. If you turn furigana off altogether, no word has it. **Settings, Look** lists the words you chose this for.
 

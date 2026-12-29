@@ -594,6 +594,8 @@ export interface Settings {
   knownNames: Record<string, string>
   /** level: the user's own color for it, "#rrggbb", where it isn't the usual one */
   knownColors: Record<string, string>
+  /** what words fill with while the original says them, #rrggbb; '' is the color of the theme */
+  spokenColor: string
 }
 
 // ───────────── Pitch ─────────────

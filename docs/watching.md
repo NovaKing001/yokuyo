@@ -12,6 +12,8 @@ When a word can be read in several ways, Yokuyo listens to the line for the righ
 
 To see each word light up as it is spoken, turn on **Light up words as they're spoken** in the menu with the eye. Yokuyo listens to the sound for this. Where the subtitles say something else than the voice, or the sound can't be read, it spreads the words evenly over the line, so they can be early or late. For Jellyfin videos it reads the file from your server a second time while you watch; you can turn that off in **Settings, Watching**.
 
+The words fill with a color of the theme. **Color of spoken words**, in **Settings, Look**, changes it, for Practice too.
+
 ### Signs and songs
 
 Some `.ass` subtitles don't only hold what people say. They also put translated signs, notes and song texts into the picture, with their own place, font and colors. Watch draws those as the file has them. What people say stays in Yokuyo's look, so you can still point at the words.
