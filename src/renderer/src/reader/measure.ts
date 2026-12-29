@@ -47,7 +47,7 @@ export const gapOf = (s: Shape) => s.size * 3
 export const padOf = (s: Shape) => Math.round(s.size * 0.7)
 /** The font comes in many small files, each with some of the letters. With these at hand the text doesn't change after it appears. */
 export async function lettersOf(blocks: BookBlock[]): Promise<void> {
-  const family = getComputedStyle(document.body).fontFamily
+  const { fontFamily: family, fontWeight: weight } = getComputedStyle(document.querySelector('.rd-flow') ?? document.body)
   const text = (head: boolean) => [...new Set(blocks.filter((b) => (b.type === 'h') === head).map(blockText).join(''))].join('')
-  await Promise.race([Promise.allSettled([document.fonts.load(`500 20px ${family}`, text(false)), document.fonts.load(`900 20px ${family}`, text(true))]), new Promise((r) => setTimeout(r, 500))])
+  await Promise.race([Promise.allSettled([document.fonts.load(`${weight} 20px ${family}`, text(false)), document.fonts.load(`900 20px ${family}`, text(true))]), new Promise((r) => setTimeout(r, 500))])
 }

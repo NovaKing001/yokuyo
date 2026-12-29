@@ -30,7 +30,8 @@ export function readText(root: HTMLElement): { text: string; pieces: Piece[] } {
       text += n.data
     } else if (n instanceof HTMLBRElement) cut()
     else if (n instanceof Element && !n.matches(SKIP)) {
-      const block = n !== root && !inline(n)
+      // What a book leaves for the next page is hidden, and still part of its text.
+      const block = n !== root && !(n as HTMLElement).hidden && !inline(n)
       if (block) cut()
       n.childNodes.forEach(walk)
       if (block) cut()

@@ -16,11 +16,14 @@ function Preview({ theme }: { theme: ThemeId }) {
   )
 }
 
-export function ThemePicker() {
+/** `value` and `onChange`: for a choice other than the theme of the app. */
+export function ThemePicker({ value, onChange }: { value?: ThemeChoice; onChange?: (id: ThemeChoice) => void } = {}) {
   const { settings: s, set } = useApp()
+  const now = value ?? s.theme
+  const choose = onChange ?? ((theme: ThemeChoice) => void set({ theme }))
   const card = (id: ThemeChoice, name: string, full = name) => (
     <label key={id} className="theme-card">
-      <input type="radio" name="theme" aria-label={full} checked={s.theme === id} onChange={() => set({ theme: id })} />
+      <input type="radio" name="theme" aria-label={full} checked={now === id} onChange={() => choose(id)} />
       {id === 'system' ? <span className="theme-both"><Preview theme="dark" /><Preview theme="light" /></span> : <Preview theme={id} />}
       <span>{name}</span>
     </label>

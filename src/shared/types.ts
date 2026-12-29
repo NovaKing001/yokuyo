@@ -7,7 +7,7 @@
  */
 
 import type { OnsetTarget, OnsetVerdict } from '../engine/core/onset'
-import type { Book, BookChapter, BookDirection, BookFlow, BookFurigana, BookPatch, BookPlace, BookWords, NewBook } from './books'
+import type { Book, BookChapter, BookDirection, BookFont, BookFoot, BookPage, BookFlow, BookFurigana, BookPatch, BookPlace, BookWords, NewBook } from './books'
 import type { ThemeChoice } from './themes'
 import type { CustomShortcuts } from './shortcuts'
 
@@ -484,6 +484,36 @@ export interface Settings {
   bookStatuses: boolean
   /** marks words of the best level in books too; `knownAll` is for everywhere else */
   bookKnownAll: boolean
+  bookPage: BookPage
+  /** how many of each a page holds */
+  bookWords: number
+  bookPhrases: number
+  bookSentences: number
+  bookParagraphs: number
+  /** a page of so many words ends with a sentence, so that it may hold a few more or less */
+  bookWhole: boolean
+  bookFont: BookFont
+  /** the name of an installed font, for `own` */
+  bookFontName: string
+  /** 400 or 700 */
+  bookBold: boolean
+  /** space between letters, 0..0.3 of their size */
+  bookLetters: number
+  /** size of the furigana, 0.35..0.7 of the text */
+  bookRuby: number
+  /** empty space between paragraphs, in lines */
+  bookParaSpace: number
+  /** the first line of a paragraph begins one letter further in */
+  bookIndent: boolean
+  /** the most letters in a line */
+  bookLine: number
+  /** a theme for books only; empty: the one of the app */
+  bookTheme: ThemeChoice | ''
+  bookFoot: BookFoot
+  /** pages fade in */
+  bookFade: boolean
+  /** the reader's own CSS for the text of books */
+  bookCss: string
   anki: AnkiSettings
   /** marks the words of a subtitle that aren't well known yet */
   knownWords: boolean

@@ -25,7 +25,7 @@ type Goal = { at: BookPlace; before?: true }
 /** Text waits this long for its readings, so that it doesn't move right after it appears. */
 const PATIENCE = 700
 
-export function Pages({ ref, book, chapters, shape, furigana, start, act, onSpot, lines }: ViewProps) {
+export function Pages({ ref, book, chapters, shape, dress, fade: fades, furigana, start, act, onSpot, lines }: ViewProps) {
   const fail = useApp((s) => s.fail)
   const [part, setPart] = useState<Part | null>(null)
   const [tick, again] = useState(0)
@@ -49,7 +49,7 @@ export function Pages({ ref, book, chapters, shape, furigana, start, act, onSpot
   const gap = gapOf(shape)
   const step = (shape.vertical ? shape.height : shape.width) + gap
   const depth = shape.vertical ? shape.width : shape.height
-  const look = `${shape.vertical}/${shape.width}/${shape.height}/${shape.size}/${shape.line}/${furigana}`
+  const look = `${shape.vertical}/${shape.width}/${shape.height}/${shape.size}/${shape.line}/${furigana}/${dress.key}`
 
   /** Lays a place out without knowing the pages before it. */
   const open = useCallback((chapter: BookChapter, at: BookPlace) => {
@@ -200,7 +200,7 @@ export function Pages({ ref, book, chapters, shape, furigana, start, act, onSpot
     if (busy.current || !part || !box.current) return
     const n = now.current
     const at = performance.now()
-    const calm = at - turned.current > 250 && !reducedMotion()
+    const calm = fades && at - turned.current > 250 && !reducedMotion()
     turned.current = at
     usePopup.getState().close()
     const fade = () => { if (calm) box.current?.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: 130, easing: 'ease-out' }) }
@@ -301,7 +301,7 @@ export function Pages({ ref, book, chapters, shape, furigana, start, act, onSpot
       onScroll={(e) => { const at = shape.vertical ? e.currentTarget.scrollTop : e.currentTarget.scrollLeft; const n = now.current; if (part && Math.abs(at - n.page * step) > 1) show(n.page, true) }}
       onFocus={(e) => { const r = e.target.getClientRects()[0]; if (part && r) { const p = pageOf(r); const n = now.current; if (p !== n.page && p >= n.first && p <= n.last) { show(p, false); goal.current = { at: anchor.current } } } }}
       style={{ left: shape.left - (shape.vertical ? pad : 0), top: shape.top - (shape.vertical ? 0 : pad), width: shape.width + (shape.vertical ? pad * 2 : 0), height: shape.height + (shape.vertical ? 0 : pad * 2), padding: shape.vertical ? `0 ${pad}px` : `${pad}px 0`, fontSize: shape.size, lineHeight: `${shape.line}px` }}>
-      <div ref={flow} className={`rd-flow ${part?.skip || part?.from ? 'is-cont' : ''}`} style={{ width: shape.width, height: shape.height, columnWidth: step - gap, columnGap: gap }}>
+      <div ref={flow} className={`rd-flow ${part?.skip || part?.from ? 'is-cont' : ''}`} style={{ ...dress.style, width: shape.width, height: shape.height, columnWidth: step - gap, columnGap: gap }}>
         <div ref={lead} />
         {part && blocks && blocks.slice(part.from, part.to).map((b, i) => <Block key={`${part.chapter}:${part.from + i}`} block={b} chapter={part.chapter} index={part.from + i} book={book.id} furigana={furigana} room={room} breaks={breaks[part.from + i]} act={acts} />)}
       </div>

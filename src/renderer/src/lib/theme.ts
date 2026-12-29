@@ -6,14 +6,24 @@ const THEME_KEY = 'yokuyo.theme'
 const listeners = new Set<() => void>()
 const media = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: light)') : null
 let choice: ThemeChoice = 'system'
+/** while a book with a theme of its own is open */
+let over: ThemeChoice | null = null
+const show = () => {
+  document.documentElement.dataset.theme = themeFor(over ?? choice, !!media?.matches).id
+  listeners.forEach((l) => l())
+}
 
 export function applyTheme(theme: ThemeChoice) {
   choice = theme
   localStorage.setItem(THEME_KEY, theme)
-  document.documentElement.dataset.theme = themeFor(theme, !!media?.matches).id
-  listeners.forEach((l) => l())
+  show()
 }
-media?.addEventListener('change', () => applyTheme(choice))
+/** Another theme for as long as something is open; null goes back to the chosen one. */
+export function overrideTheme(theme: ThemeChoice | null) {
+  over = theme
+  show()
+}
+media?.addEventListener('change', show)
 
 /** The theme of last time, so that the window does not start in other colors while the settings load. */
 export function applyLastTheme() {

@@ -42,7 +42,7 @@ function around(chapters: Chapters, at: BookPlace, before: number, after: number
 }
 
 /** A book as one long strip. Only what is near is in the page. */
-export function Scroll({ ref, book, chapters, shape, furigana, start, act, onSpot, lines }: ViewProps) {
+export function Scroll({ ref, book, chapters, shape, dress, fade, furigana, start, act, onSpot, lines }: ViewProps) {
   const fail = useApp((s) => s.fail)
   const [part, setPart] = useState<Stretch | null>(null)
   const [tick, again] = useState(0)
@@ -57,7 +57,7 @@ export function Scroll({ ref, book, chapters, shape, furigana, start, act, onSpo
   const tell = useRef(onSpot)
   tell.current = onSpot
   const { vertical } = shape
-  const look = `${vertical}/${shape.width}/${shape.height}/${shape.size}/${shape.line}/${furigana}`
+  const look = `${vertical}/${shape.width}/${shape.height}/${shape.size}/${shape.line}/${furigana}/${dress.key}`
   const looked = useRef(look)
   /** what fits in the window at once, in characters */
   const full = useRef(1000)
@@ -157,7 +157,7 @@ export function Scroll({ ref, book, chapters, shape, furigana, start, act, onSpo
     move(dir * Math.max(shape.line, Math.floor(view() / shape.line - 1) * shape.line))
     own.current = NaN
     settle()
-    if (!reducedMotion()) flow.current?.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 130, easing: 'ease-out' })
+    if (fade && !reducedMotion()) flow.current?.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 130, easing: 'ease-out' })
   }
   useImperativeHandle(ref, () => ({ turn, go: (p) => void go(p) }))
 
@@ -192,7 +192,7 @@ export function Scroll({ ref, book, chapters, shape, furigana, start, act, onSpo
     <div ref={box} className="rd-strip" tabIndex={-1} data-ready={!!part || undefined} style={{ fontSize: shape.size, lineHeight: `${shape.line}px` }}
       onScroll={() => { cancelAnimationFrame(frame.current); frame.current = requestAnimationFrame(settle) }}
       onWheel={(e) => { if (vertical && !e.ctrlKey && Math.abs(e.deltaY) > Math.abs(e.deltaX)) box.current!.scrollLeft -= e.deltaMode ? e.deltaY * shape.line : e.deltaY }}>
-      <div ref={flow} className="rd-flow" style={vertical ? { height: shape.height, marginTop: shape.top } : { width: shape.width }}>
+      <div ref={flow} className="rd-flow" style={{ ...dress.style, ...(vertical ? { height: shape.height, marginTop: shape.top } : { width: shape.width }) }}>
         {part && sections.map((c) => {
           const blocks = chapters.peek(c)?.blocks ?? []
           const breaks = pageBreaks(blocks)

@@ -66,6 +66,12 @@ export type BookDirection = 'vertical' | 'horizontal'
 /** printed: as in the book; unknown: only on words that aren't well known; point: while the pointer is on the word */
 export type BookFurigana = 'printed' | 'all' | 'unknown' | 'point' | 'none'
 
+/** How much a page holds: as much as fits, or a number of something. A phrase ends at a comma, a sentence at a full stop */
+export type BookPage = 'full' | 'words' | 'phrases' | 'sentences' | 'paragraphs'
+/** Zen Maru Gothic, Zen Old Mincho, the usual gothic of the system, or one that the reader names */
+export type BookFont = 'round' | 'mincho' | 'gothic' | 'own'
+export type BookFoot = 'book' | 'chapter' | 'none'
+
 /** stands for a sign that has no single character of its own */
 export const SIGN = '〓'
 export const runText = (r: BookRun): string => (typeof r === 'string' ? r : 'sign' in r ? ([...r.alt].length === 1 ? r.alt : SIGN) : r.text)

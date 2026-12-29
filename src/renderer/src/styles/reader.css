@@ -24,25 +24,30 @@
 .rd-flow :is(p, h2, h3, h4) { white-space: pre-wrap; text-wrap: wrap; font-size: inherit; line-height: inherit; }
 /* An empty paragraph is an empty line. */
 .rd-flow :is(p, h2, h3, h4):empty { min-block-size: 1lh; }
-.rd-first { text-indent: 1em; }
+.rd-first { text-indent: var(--rd-indent, 1em); }
+.rd-flow p + p { margin-block-start: var(--rd-para, 0); }
+/* The rest of a paragraph that began on the page before */
+.rd-flow .rd-goes-on { margin-block-start: 0; }
+.rd-flow [hidden] { display: none !important; }
 .rd-center { text-align: center; }
 .rd-end { text-align: end; }
 .rd-flow :is(h2, h3, h4) { break-after: avoid; break-inside: avoid; margin-block: 1lh; font-weight: 700; }
 .rd-flow h2 { font-size: 1.35em; font-weight: 900; }
 .rd-flow h3 { font-size: 1.15em; }
 .rd-flow :is(h2, h3, h4) + :is(h2, h3, h4) { margin-block-start: 0; }
-.rd-page > .rd-flow > div:first-child + *, .rd-strip section > :first-child { margin-block-start: 0; }
+.rd-page > .rd-flow > div:first-child + *, .is-counted > :first-child, .rd-strip section > :first-child { margin-block-start: 0; }
 .rd-flow hr { inline-size: 30%; block-size: 0; margin-block: 1lh; margin-inline: auto; border: 0; border-block-start: 1.5px solid var(--line); }
 .rd-break { break-after: column; }
 .rd-flow figure { display: flex; flex-direction: column; align-items: center; justify-content: center; break-inside: avoid; margin-block: 0.5lh; }
 .rd-page .rd-full { break-before: column; break-after: column; block-size: 100%; margin-block: 0; }
+.rd-page .is-counted > .rd-full { break-before: auto; break-after: auto; }
 .rd-picture { display: block; padding: 0; border: 0; border-radius: 4px; background: none; line-height: 0; cursor: zoom-in; }
 /* Drawings are often black on nothing. */
 .is-dark .rd-picture img, .is-dark ~ .rd-large img { background: #fff; }
 .rd-flow figcaption { padding-block-start: 0.4lh; font-size: 0.8em; line-height: 1.8; color: var(--muted); }
 .rd-gone { font-size: 0.8em; }
 
-.rd-flow rt { font-size: 0.48em; font-weight: 500; color: var(--muted); user-select: none; -webkit-user-select: none; }
+.rd-flow rt { letter-spacing: 0; font-size: var(--rd-ruby, 0.48em); font-weight: 500; color: var(--muted); user-select: none; -webkit-user-select: none; }
 .rd-tcy { text-combine-upright: all; }
 .rd-dots { text-emphasis: '•'; text-emphasis-position: over right; }
 .rd-bold { font-weight: 900; }
@@ -55,7 +60,7 @@
 .rd-flow a:hover { text-decoration: underline; text-underline-offset: 0.3em; }
 /* The reading of the word under the pointer lies over the space between the lines. */
 .rd-point { position: relative; white-space: nowrap; }
-.rd-point::after { content: attr(data-ruby); position: absolute; inset-block-end: calc(100% - 0.1em); inset-inline-start: 50%; translate: -50% 0; font-size: 0.48em; line-height: 1.1; color: var(--muted); visibility: hidden; pointer-events: none; }
+.rd-point::after { content: attr(data-ruby); position: absolute; inset-block-end: calc(100% - 0.1em); inset-inline-start: 50%; translate: -50% 0; letter-spacing: 0; font-size: var(--rd-ruby, 0.48em); line-height: 1.1; color: var(--muted); visibility: hidden; pointer-events: none; }
 .is-vertical .rd-point::after { translate: 0 -50%; }
 .rd-word:hover .rd-point::after { visibility: visible; }
 
@@ -93,3 +98,9 @@
 .radios input { appearance: none; flex: none; width: 1.15rem; height: 1.15rem; margin: 0; border: 1.5px solid var(--control); border-radius: 50%; cursor: pointer; }
 .radios input:checked { border: 0.33rem solid var(--original-text); }
 .radios .check { padding: 0.18rem 0; }
+
+/* Settings, Books */
+.book-pages { display: grid; gap: 0.7rem; }
+.book-pages .quiet { font-size: var(--size-1); }
+.book-count input { width: 7rem; min-height: 2.6rem; padding: 0.45rem 0.9rem; border: 1.5px solid var(--control); border-radius: var(--round-s); background: var(--sunken); }
+.rd-look > .btn { justify-self: start; }

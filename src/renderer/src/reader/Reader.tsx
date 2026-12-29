@@ -6,14 +6,15 @@ import { currentSentence, markOpenWordAs, sendSentence, useBookHost } from '@/bo
 import { MarkRest, undoMarks } from '@/books/MarkRest'
 import { hearSentence, practiceSentence, stopHearing, type Said } from '@/books/speak'
 import { useBook, useBooksSync } from '@/books/store'
-import { Button, Dialog, IconButton, Popover } from '@/components/ui'
+import { Button, Dialog, IconButton, Popover, Switch } from '@/components/ui'
+import { overrideTheme } from '@/lib/theme'
 import { useFullscreen } from '@/lib/fullscreen'
 import { useSize } from '@/lib/hooks'
 import { useShortcutName, useShortcuts } from '@/lib/shortcuts'
 import { onThemeChange } from '@/lib/theme'
 import { markOpenWord, sendOpenWord } from '@/popup/PopupLayer'
 import { usePopup } from '@/popup/store'
-import { BookLook } from '@/settings/Books'
+import { BookLook, COUNT_OF } from '@/settings/Books'
 import { ShortcutsDialog } from '@/settings/Shortcuts'
 import { ThemePicker } from '@/settings/Themes'
 import { useApp } from '@/store/app'
@@ -21,10 +22,12 @@ import { bookImage } from '@shared/books'
 import type { Picture } from './Block'
 import { Chapters } from './chapters'
 import { charsOf } from './measure'
+import { Counted } from './Counted'
+import { dressOf, scopedCss } from './dress'
 import { Pages } from './Pages'
 import { ContentsPanel, SearchPanel, type SearchState } from './Panels'
 import { Scroll } from './Scroll'
-import { firstSentence, headingAt, order, progressAt, sentenceOf, shapeOf, textsBetween } from './text'
+import { firstSentence, headingAt, order, progressAt, progressIn, sentenceOf, shapeOf, textsBetween } from './text'
 import { realPlace, type Spot, type View } from './view'
 
 const FURIGANA_KEY = 'yokuyo.bookFurigana'
@@ -201,17 +204,26 @@ function Opened({ book, place }: { book: Book; place?: BookPlace }) {
     if (Math.trunc(w.sum / 160) !== before) turn(delta > 0 ? 1 : -1)
   }
 
-  const { bookDirection, bookSize, bookSpacing, bookMargin } = s
+  const { bookDirection, bookSize, bookSpacing, bookMargin, bookLetters, bookLine } = s
+  const { bookFont, bookFontName, bookBold, bookRuby, bookParaSpace, bookIndent, bookCss, bookPage, bookWhole, bookTheme } = s
+  const dress = useMemo(() => dressOf({ bookFont, bookFontName, bookBold, bookLetters, bookRuby, bookParaSpace, bookIndent, bookCss }), [bookFont, bookFontName, bookBold, bookLetters, bookRuby, bookParaSpace, bookIndent, bookCss])
+  const css = useMemo(() => scopedCss(bookCss), [bookCss])
+  const many = bookPage === 'full' ? 0 : s[COUNT_OF[bookPage]]
+  const count = useMemo(() => (bookPage === 'full' ? null : { unit: bookPage, count: many, whole: bookWhole }), [bookPage, many, bookWhole])
+  useEffect(() => { if (bookTheme) { overrideTheme(bookTheme); return () => overrideTheme(null) } }, [bookTheme])
   const lastSize = useRef(size)
   // Hidden for a moment, the page has no size. It stays as it was.
   if (size.width > 100 && size.height > 100) lastSize.current = size
   const { width, height } = lastSize.current
-  const shape = useMemo(() => (width > 100 ? shapeOf(width, height, { bookDirection, bookSize, bookSpacing, bookMargin }) : null), [width, height, bookDirection, bookSize, bookSpacing, bookMargin])
-  const Text = s.bookFlow === 'pages' ? Pages : Scroll
+  const shape = useMemo(() => (width > 100 ? shapeOf(width, height, { bookDirection, bookSize, bookSpacing, bookMargin, bookLetters, bookLine }) : null), [width, height, bookDirection, bookSize, bookSpacing, bookMargin, bookLetters, bookLine])
   const heading = spot && book.contents[headingAt(book, spot.from)]?.title
   const settingsKey = useShortcutName('settings')
-  const at = spot ? (spot.last ? 100 : Math.floor(progressAt(book, spot.from, chapters.peek(spot.from.chapter)) * 100)) : null
-  const text = useMemo(() => shape && <Text ref={view} book={first.current} chapters={chapters} shape={shape} furigana={s.bookFurigana} start={here.current?.at ?? start} act={act} onSpot={onSpot} lines={lines} />, [Text, shape, chapters, s.bookFurigana, start, act, onSpot, lines])
+  const at = spot ? (spot.last ? 100 : s.bookFoot === 'chapter' ? Math.floor(progressIn(book, spot.from, chapters.peek(spot.from.chapter)) * 100) : Math.floor(progressAt(book, spot.from, chapters.peek(spot.from.chapter)) * 100)) : null
+  const text = useMemo(() => {
+    if (!shape) return null
+    const all = { ref: view, book: first.current, chapters, shape, dress, fade: s.bookFade, furigana: s.bookFurigana, start: here.current?.at ?? start, act, onSpot, lines }
+    return s.bookFlow === 'scroll' ? <Scroll {...all} /> : count ? <Counted {...all} count={count} /> : <Pages {...all} />
+  }, [s.bookFlow, count, shape, dress, s.bookFade, chapters, s.bookFurigana, start, act, onSpot, lines])
   return (
     <main ref={main} className={`rd ${vertical ? 'is-vertical' : ''} ${dark ? 'is-dark' : ''}`} onPointerMove={pointed} onPointerLeave={left} onWheel={onWheel}>
       <header className={`studio-bar rd-bar ${near ? 'is-near' : ''}`}>
@@ -225,12 +237,13 @@ function Opened({ book, place }: { book: Book; place?: BookPlace }) {
           {(shut) => <SearchPanel book={book} found={found} onFound={setFound} go={(h) => { shut(); hit.current = { place: h.place, length: h.hit.length }; jump(h.place) }} />}
         </Popover>
         <Popover letGo label="Text and furigana" button={<ALargeSmall size={21} aria-hidden />} className="icon-btn" align="end">
-          {() => <div className="menu-form rd-look"><BookLook />{settingsKey && <p className="quiet"><small>All settings: {settingsKey}</small></p>}</div>}
+          {() => <div className="menu-form rd-look"><BookLook /><Button onClick={() => go({ name: 'settings', section: 'books' })}>Font, colors, CSS and more{settingsKey && <kbd>{settingsKey}</kbd>}</Button></div>}
         </Popover>
-        <Popover letGo label="Theme" button={<Palette size={19} aria-hidden />} className="icon-btn" align="end">{() => <div className="menu-form rd-themes"><ThemePicker /></div>}</Popover>
+        <Popover letGo label="Theme" button={<Palette size={19} aria-hidden />} className="icon-btn" align="end">{() => <div className="menu-form rd-themes"><Switch label="Another theme for books" checked={!!bookTheme} onChange={(on) => set({ bookTheme: on ? s.theme : '' })} />{bookTheme ? <ThemePicker value={bookTheme} onChange={(t) => set({ bookTheme: t })} /> : <ThemePicker />}</div>}</Popover>
         <IconButton label={full ? 'Leave the full screen' : 'Full screen'} shortcut="fullScreen" onClick={toggleFull}>{full ? <Minimize size={19} /> : <Maximize size={19} />}</IconButton>
         <IconButton label="Keyboard shortcuts" shortcut="list" onClick={() => setKeys(true)}><Keyboard size={19} /></IconButton>
       </header>
+      {css && <style>{css}</style>}
       <div className="rd-room" ref={box}>
         {text}
         {s.bookFlow === 'pages' && shape && (['left', 'right'] as const).map((side) => {
@@ -239,7 +252,7 @@ function Opened({ book, place }: { book: Book; place?: BookPlace }) {
         })}
       </div>
       <footer className="rd-foot">
-        {at !== null && <span>{at}%</span>}
+        {at !== null && s.bookFoot !== 'none' && <span>{at}%{s.bookFoot === 'chapter' && ' of the chapter'}</span>}
         {way && <Button variant="plain" onClick={() => { view.current?.go(way.place); setWay(null) }}><Undo2 size={16} aria-hidden />Back to where you were</Button>}
       </footer>
       {rest && <MarkRest texts={rest} onClose={() => setRest(null)} />}
@@ -257,7 +270,7 @@ export function Reader({ id, place }: { id: string; /** instead of where it was 
   if (!book || !book.chars.length) {
     return (
       <main className="crash">
-        <h1>{book ? 'There is nothing to read in this book' : 'This book isn’t here any more'}</h1>
+        <h1>{book ? 'There is nothing to read in this book' : 'This book isn’t here anymore'}</h1>
         <p>{book ? 'Remove it and add the file again.' : 'It may have been removed. Your other books are on the Books page.'}</p>
         <Button variant="solid" onClick={() => go({ name: 'books' })}>Go to your books</Button>
       </main>

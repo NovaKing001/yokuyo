@@ -21,6 +21,30 @@ Furigana can show as the book prints it, on every word, only on words you don't 
 
 Point at a word to open the pop-up dictionary, with its meaning, its pitch and its status. **Hear the sentence** lets the [synthetic voice](lessons.md#say-anything) say it, with the readings of the book. **Practice it** opens it in Practice, and Esc brings you back to the page.
 
+### How much a page holds
+
+A page is as full as the window allows, or it holds a number of words, phrases, sentences or paragraphs that you choose. Pick it in **Settings, Books** under "A page holds", or with the letters button at the top of the book.
+
+- **Words** are counted like the word statuses: endings go with their word, and particles don't count. With "End pages with a sentence" a page may hold a few words more or less.
+- **Phrases** end at a comma or at the end of a sentence.
+- Headings stay with the text after them, and a picture gets a page of its own.
+- What doesn't fit in the window goes on on the next page, so nothing is cut off.
+
+### Fonts, colors and your own CSS
+
+**Settings, Books** also has the font, bold letters, the space between letters and paragraphs, the size of furigana, the longest line, and a theme that is only used while you read. "Back to the usual look" undoes all of it.
+
+If you know CSS, write your own under "Your own CSS". It changes the text of all books, and nothing else in Yokuyo. The styles that a book brings along are not used. For example:
+
+```css
+body { color: #e8dcc0; }
+p { text-align: justify; }
+rt { color: var(--gold); }
+.rd-word:hover { background: var(--raised); }
+```
+
+`body` is the whole text, `p` a paragraph, `h2` to `h4` headings, `rt` furigana, `figure` a picture and `.rd-word` a word. If a book looks wrong afterward, press **Clear the CSS**.
+
 ## Which words you know
 
 A book shows the same statuses as your videos. Point at a word and press 0 to 5, or I to ignore it. More about them is under [Known words](words.md#known-words).

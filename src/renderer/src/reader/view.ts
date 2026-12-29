@@ -3,6 +3,7 @@ import type { Book, BookFurigana, BookPlace } from '@shared/books'
 import type { LineText } from '@shared/types'
 import type { Chapters } from './chapters'
 import type { BlockActions } from './Block'
+import type { Dress } from './dress'
 import type { Shape } from './text'
 
 /** What is on the page. */
@@ -25,6 +26,9 @@ export interface ViewProps {
   book: Book
   chapters: Chapters
   shape: Shape
+  dress: Dress
+  /** pages fade in */
+  fade: boolean
   furigana: BookFurigana
   start: BookPlace
   act: Omit<BlockActions, 'read' | 'moved'>

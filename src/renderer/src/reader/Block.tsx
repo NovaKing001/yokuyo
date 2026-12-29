@@ -4,7 +4,7 @@ import { blockText, bookImage, type BookBlock, type BookFurigana, type BookPlace
 import type { LineText } from '@shared/types'
 import { useReadText } from '@/books/words'
 import { useApp } from '@/store/app'
-import { layOut, type Bit, type Stretch, type Unit } from './text'
+import { layOut, type Bit, type Clip, type Stretch, type Unit } from './text'
 
 export type Picture = Extract<BookBlock, { type: 'image' }>
 /** What the blocks tell the page. The same object for as long as the book is open. */
@@ -28,15 +28,16 @@ const bit = (b: Bit, i: number, book: string): ReactNode => {
 }
 const unit = (u: Unit, i: number, book: string, point: boolean): ReactNode => {
   const bits = u.bits.map((b, k) => bit(b, k, book))
-  if (u.ruby === undefined) return u.bits.length === 1 && !i ? bits[0] : <span key={i}>{bits}</span>
+  if (u.ruby === undefined && !u.hide) return u.bits.length === 1 && !i ? bits[0] : <span key={i}>{bits}</span>
   // While it only shows under the pointer it must not push the text apart.
+  if (u.hide) return <span key={i} hidden>{bits}</span>
   return point ? <span key={i} className="rd-point" data-ruby={u.ruby}>{bits}</span> : <ruby key={i}>{bits}<rt>{u.ruby}</rt></ruby>
 }
 function draw(stretches: Stretch[], book: string, point: boolean, follow: (to: BookPlace) => void): ReactNode {
   return stretches.map(({ to, pieces }, i) => {
     const inside = pieces.map((p, k) => {
       const units = p.units.map((u, n) => unit(u, n, book, point))
-      return p.mark || p.units.length > 1 || p.units[0].ruby !== undefined ? <span key={k} className="rd-word" data-known={p.mark}>{units}</span> : typeof units[0] === 'string' ? units[0] : <Fragment key={k}>{units[0]}</Fragment>
+      return p.mark || p.units.length > 1 || p.units[0].ruby !== undefined ? <span key={k} hidden={p.units.every((u) => u.hide) || undefined} className="rd-word" data-known={p.mark}>{units}</span> : typeof units[0] === 'string' ? units[0] : <Fragment key={k}>{units[0]}</Fragment>
     })
     if (to === undefined) return pieces.length === 1 && typeof inside[0] === 'string' ? inside[0] : <span key={i}>{inside}</span>
     const open = () => { if (typeof to === 'string') window.yokuyo.openExternal(to).catch(useApp.getState().fail); else follow(to) }
@@ -47,18 +48,20 @@ function draw(stretches: Stretch[], book: string, point: boolean, follow: (to: B
 /** Text without statuses, for what stands under a picture. */
 const Plain = ({ runs, book, follow }: { runs: BookRun[]; book: string; follow: (to: BookPlace) => void }) => <>{draw(layOut(runs, 'printed'), book, false, follow)}</>
 
-function Text({ block, chapter, index, book, furigana, act }: { block: Extract<BookBlock, { runs: BookRun[] }>; chapter: number; index: number; book: string; furigana: BookFurigana; act: BlockActions }) {
+/** What of a text is on the page, in characters; all of it when this is left out. As two numbers, so that nothing is drawn again without need. */
+interface Part { from?: number; to?: number }
+function Text({ block, chapter, index, book, furigana, act, from, to }: Part & { block: Extract<BookBlock, { runs: BookRun[] }>; chapter: number; index: number; book: string; furigana: BookFurigana; act: BlockActions }) {
   const text = blockText(block)
   const read = useReadText(text)
   const { line, marks, hard } = read
-  const stretches = useMemo(() => layOut(block.runs, furigana, { line, marks, hard }), [block, furigana, line, marks, hard])
+  const stretches = useMemo(() => layOut(block.runs, furigana, { line, marks, hard }, from === undefined && to === undefined ? undefined : { from: from ?? 0, to: to ?? Infinity } satisfies Clip), [block, furigana, line, marks, hard, from, to])
   // Only the readings move text about; the marks don't.
   const readings = furigana === 'all' && line ? 1 : furigana === 'unknown' && line ? hard.map(Number).join('') : 0
   useLayoutEffect(() => act.read(chapter, index, line, furigana === 'all' || furigana === 'unknown'), [act, chapter, index, line, readings, furigana])
   const own = block.type === 'p' && (block.align || block.indent || /^[\s「『（〈《【〔［“(]/.test(text))
   return createElement(block.type === 'p' ? 'p' : `h${block.level + 1}`, {
     lang: 'ja', 'data-scan': 'hover', 'data-scan-cue': `${chapter}:${index}`,
-    className: block.type === 'p' ? [own ? '' : 'rd-first', block.align ? `rd-${block.align}` : ''].filter(Boolean).join(' ') || undefined : undefined,
+    className: block.type === 'p' ? [from ? 'rd-goes-on' : own ? '' : 'rd-first', block.align ? `rd-${block.align}` : ''].filter(Boolean).join(' ') || undefined : undefined,
     style: block.type === 'p' && block.indent ? { paddingInlineStart: `${block.indent}em` } : undefined,
   }, draw(stretches, book, furigana === 'point', act.follow))
 }
@@ -85,8 +88,8 @@ function Image({ block, room, book, act }: { block: Picture; room: Room; book: s
 }
 
 /** One part of a chapter: always exactly one element, so that the page can find it by its number. */
-export const Block = memo(function Block({ block, chapter, index, book, furigana, room, breaks, act }: { block: BookBlock; chapter: number; index: number; book: string; furigana: BookFurigana; room: Room; breaks: boolean; act: BlockActions }) {
-  if ('runs' in block) return <Text block={block} chapter={chapter} index={index} book={book} furigana={furigana} act={act} />
+export const Block = memo(function Block({ block, chapter, index, book, furigana, room, breaks, act, from, to }: Part & { block: BookBlock; chapter: number; index: number; book: string; furigana: BookFurigana; room: Room; breaks: boolean; act: BlockActions }) {
+  if ('runs' in block) return <Text block={block} chapter={chapter} index={index} book={book} furigana={furigana} act={act} from={from} to={to} />
   if (block.type === 'image') return <Image block={block} room={room} book={book} act={act} />
   if (block.type === 'rule') return <hr />
   return <div className={breaks ? 'rd-break' : undefined} />

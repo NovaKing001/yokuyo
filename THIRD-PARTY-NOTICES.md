@@ -16,7 +16,7 @@ downloads when you ask for it, work by other people that keeps its own license. 
 | The starter lesson "First lines" | Synthetic voice made with Open JTalk and the HTS voice "Mei" by the MMDAgent Project Team, Nagoya Institute of Technology | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | |
 | The model that finds the pitch of a voice | [SwiftF0](https://github.com/lars76/swift-f0) by Lars Nieradzik | [MIT](public/models/swift-f0.LICENSE) | |
 | The model that finds where each kana starts | Trained for Yokuyo on the HTS voices "Mei" and "NIT ATR503 M001" | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) voices | [Notice](public/models/phone-model.NOTICE.txt) |
-| Letters of the app | Zen Maru Gothic | [SIL Open Font License 1.1](licenses/libraries.txt) | |
+| Letters of the app, and of books | Zen Maru Gothic and Zen Old Mincho | [SIL Open Font License 1.1](licenses/libraries.txt) | |
 | Letters for IPA | Andika by SIL International, cut down and renamed | [SIL Open Font License 1.1](src/renderer/src/assets/ipa-font.LICENSE.txt) | |
 
 If you pass on the pitch accents, the meanings or `public/lessons/lessons.json`, or something made from them, CC BY-SA
