@@ -180,6 +180,8 @@ export const mockEngine: EngineApi = {
   },
   calibrateLatency: async () => { await sleep(1200); return 84 },
   analyzeText: async (text) => tokenise(text),
+  readingsAt: async (text, at) => (text.startsWith('方', at) ? ['ほう', 'かた', 'がた'] : []),
+  hearReadings: async () => [],
   searchWords: async ({ text }) => MOCK_WORDS.filter((w) => !text || w.word.includes(text) || w.kana.startsWith(text)),
   wordEntry: async ({ surface }) => ({ word: MOCK_WORDS.find((w) => w.word === surface) ?? MOCK_WORDS[0], others: MOCK_WORDS.slice(1, 3), sure: true }),
   alignMorae: align,

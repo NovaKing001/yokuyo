@@ -9,6 +9,7 @@ import { lookable } from '@/dictionary/words'
 import { tryPicked } from '@/sentences/tries'
 import { useApp } from '@/store/app'
 import { covers, sameRange, takesWith } from '@/lib/words'
+import { ReadingMenu } from './ReadingMenu'
 import { useController, useStudio } from './context'
 import type { LineData, Phase, StudioState } from './controller'
 
@@ -106,6 +107,7 @@ export function PickBar({ line, pick, onSplit }: { line: LineData; pick: WordRan
       <Button variant="plain" shortcut="original" tip="Hear the original" data-on={hearing === 'original'} onClick={() => c.hearWords('original')}><Ear size={16} aria-hidden />Original</Button>
       <Button variant="plain" data-on={hearing === 'yours'} disabled={!yours} shortcut="yours" tip="Hear yours" onClick={() => c.hearWords('yours')}><Mic size={16} aria-hidden />Yours</Button>
       <Button variant="plain" shortcut="lookUp" tip="Look it up in the dictionary" onClick={() => c.lookUp()}><BookOpen size={16} aria-hidden />Look up</Button>
+      {pick.from === pick.to && <ReadingMenu key={`${line.cue.id}/${pick.from}`} line={line} token={pick.from} />}
       <Button variant="soft" onClick={() => c.main()}>{looping ? 'Loop' : 'Practice'}<span className="pick-more">{many ? 'these words' : 'this word'}</span></Button>
       {tries && lookable(text, pick).length === 1 && <IconButton label="Try it in sentences" onClick={() => void tryPicked(text, pick)}><MessagesSquare size={16} /></IconButton>}
       <AddToList />

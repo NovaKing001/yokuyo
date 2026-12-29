@@ -312,3 +312,13 @@
 .accent-note.is-unsure p { color: var(--muted); font-weight: 500; }
 .accent-note.is-right > svg { color: var(--gold-text); }
 .accent-note.is-wrong > svg { color: var(--voice-text); }
+
+.reading-btn { gap: 0.25rem; }
+.reading-menu { grid-template-columns: minmax(0, 1fr); width: min(19rem, calc(100vw - 3rem)); }
+.menu-form.reading-menu > h3 { color: var(--text); }
+.reading-ways { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.reading-ways .btn { min-height: 2.2rem; padding: 0.2rem 0.8rem; }
+.reading-ways .btn[data-on='true'] { background: var(--original); color: var(--on-original); }
+.reading-menu form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 0.5rem; }
+.reading-menu form .btn { min-height: 2.6rem; }
+.reading-menu form .btn span { margin-left: 0.3rem; }

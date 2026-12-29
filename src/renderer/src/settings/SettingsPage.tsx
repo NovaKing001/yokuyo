@@ -102,6 +102,7 @@ function Look() {
       <ThemePicker />
       <Switch label="Highlight the word I point at" hint="In books, Watch and Practice, also without the pop-up. It is the word that the number keys mark" checked={s.hoverWord} onChange={(v) => set({ hoverWord: v })} />
       <Switch label="Furigana" checked={s.showFurigana} onChange={(v) => set({ showFurigana: v })} />
+      <Switch label="Listen for readings" hint="When a word can be read in several ways, like 方 (ほう or かた), Yokuyo uses the one it hears in the original" checked={s.hearReadings} onChange={(v) => set({ hearReadings: v })} />
       <Switch label="Dictionary accent" hint="A line over the high kana, with a hook where the pitch drops, in the color of its pattern" checked={s.showAccent} onChange={(v) => set({ showAccent: v })} />
       <Switch label="Romaji" checked={s.showRomaji} onChange={(v) => set({ showRomaji: v })} />
       <Switch label="IPA" hint="The line in phonetic script: how each sound is really said" checked={s.showIpa} onChange={(v) => set({ showIpa: v })} />

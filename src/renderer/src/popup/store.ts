@@ -1,12 +1,14 @@
 import { create } from 'zustand'
-import type { AnkiWord, DictWord, ScanWord, WordEntry, WordRange } from '@shared/types'
+import { shifted } from '@shared/readings'
+import type { AnkiWord, DictWord, Reading, ScanWord, WordEntry, WordRange } from '@shared/types'
 import { engine } from '@/lib/engine'
+import { lineReadings } from '@/lib/readings'
 import { ownInUse, ownWord } from '@/dictionary/own'
 import { useApp } from '@/store/app'
 import type { Pointed } from './point'
 
 /** What a word stands in: a subtitle, or a sentence of a book. */
-export interface Line { id: string; text: string; /** where it begins in the text of its element, when that has more than this line */ from?: number }
+export interface Line { id: string; text: string; /** where it begins in the text of its element, when that has more than this line */ from?: number; readings?: Reading[] }
 /** The page whose lines are looked up, for what can be done with a word besides reading about it. */
 export interface Host<L extends Line = Line> {
   /** the recording its lines are from; a book has none */
@@ -75,8 +77,10 @@ export const usePopup = create<PopupState>((set, get) => ({
 
 const MOST = 6
 /** Looks up what is under the pointer: phrases first, then the word, then smaller words in it. */
-export async function lookUpAt({ text, at }: Pick<Pointed, 'text' | 'at'>): Promise<Found[]> {
-  const scans = await engine.scanText(text, at)
+export async function lookUpAt({ text, at, from, root }: Pick<Pointed, 'text' | 'at'> & Partial<Pointed>): Promise<Found[]> {
+  const id = root?.dataset.scanCue
+  const line = id === undefined || from === undefined ? undefined : host?.cue(id, from + at)
+  const scans = await engine.scanText(text, at, line && shifted(lineReadings(line), (from ?? 0) - (line.from ?? 0), text))
   const unknown = [...new Set(scans.filter((s) => !s.entry).map((s) => s.word))]
   const own = unknown.length && ownInUse(useApp.getState().dictionaries) ? new Set(await window.yokuyo.dictionaries.known(unknown)) : new Set<string>()
   const out: Found[] = []

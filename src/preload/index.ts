@@ -32,7 +32,7 @@ const api: YokuyoApi = {
   },
   youtube: remote('youtube', ['probe', 'download', 'fetchSubtitles']),
   jobs: { ...remote('jobs', ['list', 'cancel', 'retry', 'dismiss']), onChange: on('jobs:change') },
-  subtitles: remote('subtitles', ['cues', 'addFiles', 'saveCues', 'setOffset', 'remove', 'restore', 'saveFile', 'showFile']),
+  subtitles: remote('subtitles', ['cues', 'addFiles', 'saveCues', 'setOffset', 'saveReadings', 'remove', 'restore', 'saveFile', 'showFile']),
   analysis: remote('analysis', ['load', 'save']),
   takes: { ...remote('takes', ['save', 'list', 'remove']), onChange: (cb) => on('takes:change')(() => cb()) },
   tools: { ...remote('tools', ['status', 'installYtdlp']), onProgress: on('tools:progress') },

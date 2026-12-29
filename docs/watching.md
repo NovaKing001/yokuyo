@@ -8,6 +8,8 @@ Press **Watch** beside a video for a big picture with the subtitles over it. Go 
 
 P takes the line you just heard to Practice, and L loops it there.
 
+When a word can be read in several ways, Yokuyo listens to the line for the right one. [Practice](practice.md#words-with-several-readings) has more, and there you can also change a reading. Videos on a Jellyfin server show the usual readings until you practice them.
+
 ### Shortcuts
 
 | Key | What it does |

@@ -40,7 +40,7 @@ function wordAnchors(line: LineText, words: CueWord[]): Map<number, number> {
 }
 
 export interface Segment { cls: number; mora: number; onset: boolean; mayDevoice: boolean; /** frames of the phone map */ from: number; to: number }
-export interface Alignment { timings: MoraTiming[]; segments: Segment[]; /** mean log-likelihood ratio per frame, higher = the text fits the audio */ fit: number }
+export interface Alignment { timings: MoraTiming[]; segments: Segment[]; /** mean log-likelihood ratio per frame, higher = the text fits the audio */ fit: number; /** log-likelihood of the whole stretch, to compare two readings of the same line */ total: number }
 
 /**
  * Fits the sounds of the line to the audio: a segmental Viterbi search where each sound has a
@@ -48,7 +48,7 @@ export interface Alignment { timings: MoraTiming[]; segments: Segment[]; /** mea
  */
 export function alignLine(line: LineText, map: PhoneMap, words?: CueWord[]): Alignment {
   const M = line.morae.length, T = map.frames
-  if (!M) return { timings: [], segments: [], fit: 0 }
+  if (!M) return { timings: [], segments: [], fit: 0, total: 0 }
   const br = breaks(line), phones = moraPhones(line.morae.map((m) => m.kana), br.map((b) => b > 0))
   const anchors = words?.length ? wordAnchors(line, words) : new Map<number, number>()
   // Speaking rate: voiced or loud time shared between the morae, corrected below by a second pass
@@ -64,7 +64,7 @@ export function alignLine(line: LineText, map: PhoneMap, words?: CueWord[]): Ali
     for (let t = 0; t < T; t++) a[t + 1] = a[t] + EMIT * Math.max(-5, Math.min(5, Math.log(map.p[t * NCLASS + c] + 1e-4) - LOG_PRIOR[c]))
     return (cum[c] = a)
   }
-  let best: MoraTiming[] = [], segments: Segment[] = [], fit = 0
+  let best: MoraTiming[] = [], segments: Segment[] = [], fit = 0, total = 0
   for (let pass = 0; pass < 2; pass++) {
     const states: State[] = []
     const pause = (mora: number) => states.push({ cls: SIL, alt: -1, mora, onset: false, pause: true, mu: 0, sd: 1, max: T })
@@ -116,8 +116,9 @@ export function alignLine(line: LineText, map: PhoneMap, words?: CueWord[]): Ali
       }
       back.push(bk); prev = cur
     }
-    if (prev[T] <= NEG / 2) return { timings: spread(M, map), segments: [], fit: -1 }
+    if (prev[T] <= NEG / 2) return { timings: spread(M, map), segments: [], fit: -1, total: -Infinity }
     const out: MoraTiming[] = Array.from({ length: M }, () => ({ start: -1, end: -1 }))
+    total = prev[T]
     let t = T, gain = 0, frames = 0
     segments = []
     for (let s = S - 1; s >= 0; s--) {
@@ -136,7 +137,7 @@ export function alignLine(line: LineText, map: PhoneMap, words?: CueWord[]): Ali
     if (Math.abs(Math.log(spoken / rate)) < 0.12) break
     rate = Math.min(60, Math.max(6, spoken))
   }
-  return { timings: best, segments, fit }
+  return { timings: best, segments, fit, total }
 }
 /** Last resort for hopeless input: even spacing. */
 const spread = (M: number, map: PhoneMap): MoraTiming[] => {

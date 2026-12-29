@@ -1,9 +1,10 @@
 import { createStore } from 'zustand/vanilla'
-import type { AnkiRequest, AnkiWord, Cue, CurvePoint, Grading, LineText, LivePitchFrame, MediaItem, MicSession, MoraTiming, PitchTrack, PracticeMode, Recording, SaidMora, Speaker, Settings, SubtitleTrack, TakeMeta, TakeResult, VoiceProfile, WordRange } from '@shared/types'
+import type { AnkiRequest, AnkiWord, Cue, CurvePoint, Grading, LineText, LivePitchFrame, MediaItem, MicSession, MoraTiming, PitchTrack, PracticeMode, Reading, Recording, SaidMora, Speaker, Settings, SubtitleTrack, TakeMeta, TakeResult, VoiceProfile, WordRange } from '@shared/types'
 import { keepRecording, LEAD } from '@engine/core/turns'
 import { octaveShift, voiceProfile } from '@engine/core/voice'
 import { asSaid } from '@engine/text/said'
 import { engine } from '@/lib/engine'
+import { hearLine, lineReadings, setReading, worthHearing } from '@/lib/readings'
 import { clamp, findTakeOffset, lerp, longestGap, median, moraHeights, revive, stRange } from '@/lib/geometry'
 import { mine } from '@/anki/mine'
 import { ankiFurigana, writtenMorae } from '@/lib/kana'
@@ -238,6 +239,7 @@ export class StudioController {
         if (now.settings.playbackRate !== before.settings.playbackRate) this.media.playbackRate = this.rate()
         if (now.settings.volume !== before.settings.volume || now.settings.muted !== before.settings.muted) this.loudness()
         if (now.settings.micDeviceId !== before.settings.micDeviceId) void this.reopenMic()
+        if (now.settings.hearReadings !== before.settings.hearReadings) this.readAgain()
         if (now.settings.hideText !== before.settings.hideText) this.hideAgain()
         if (now.settings !== before.settings || now.speakers !== before.speakers) this.redraw()
         if (now.speakers !== before.speakers) this.shareVoice()
@@ -399,12 +401,12 @@ export class StudioController {
   }
 
   /** said: how the synthetic voice read the line, which counts for more than the dictionary. */
-  private textFor(text: string, said?: SaidMora[]): Promise<LineText | null> {
+  private textFor(text: string, said?: SaidMora[], readings?: Reading[]): Promise<LineText | null> {
     if (!text.trim()) return Promise.resolve(null)
-    const key = said ? `${text}\n${JSON.stringify(said)}` : text
+    const key = said || readings ? `${text}\n${JSON.stringify([said, readings])}` : text
     let p = this.texts.get(key)
     if (!p) {
-      p = engine.analyzeText(text.replace(/\s*\n\s*/g, ' ')).then((line) => (said ? asSaid(line, said) : line)).catch(() => null)
+      p = engine.analyzeText(text.replace(/\s*\n\s*/g, ' '), false, readings).then((line) => (said ? asSaid(line, said) : line)).catch(() => null)
       this.texts.set(key, p)
       if (this.texts.size > 600) this.texts.delete(this.texts.keys().next().value!)
     }
@@ -442,17 +444,30 @@ export class StudioController {
     if (running) return running
     const token = this.cueToken
     const p = (async () => {
-      const text = await this.textFor(cue.text, cue.said)
+      const text = await this.textFor(cue.text, cue.said, lineReadings(cue))
       if (token !== this.cueToken || this.disposed) return null
       const track = this.track
       const settled = this.s.analysis.status === 'done'
       // The sound itself places the kana more exactly than pitch alone, above all over music.
       const samples = track && text?.morae.length && cue.end - cue.start < 30 ? await this.samplesOf(cue) : undefined
       if (token !== this.cueToken || this.disposed) return null
-      const line = this.build(cue, text, track, settled, samples)
-      this.lines.set(cue.id, line)
-      if (this.lines.size > 300) this.lines.delete(this.lines.keys().next().value!)
-      this.set({ version: this.s.version + 1, ...(this.s.cues[this.s.index]?.id === cue.id ? { line: this.words ?? line } : {}) })
+      const hearing = !!track && settled && !!text && worthHearing(cue, true)
+      let line = this.build(cue, text, track, settled && !hearing, samples)
+      const show = () => {
+        this.lines.set(cue.id, line)
+        if (this.lines.size > 300) this.lines.delete(this.lines.keys().next().value!)
+        this.set({ version: this.s.version + 1, ...(this.s.cues[this.s.index]?.id === cue.id ? { line: this.words ?? line } : {}) })
+      }
+      show()
+      if (!hearing) return line
+      // The line can be read already while the original is listened to for how its words are said.
+      const other = await hearLine(this.s.item!, cue, track).catch((e: unknown) => { console.error('The line could not be listened to', e); return false })
+      if (token !== this.cueToken || this.disposed) return null
+      const now = other ? await this.textFor(cue.text, cue.said, lineReadings(cue)) : text
+      if (token !== this.cueToken || this.disposed) return null
+      line = now === text ? { ...line, settled: true } : this.build(cue, now, track, true, samples)
+      if (now?.tokens.length !== text.tokens.length) this.unpick(cue)
+      show()
       return line
     })().catch((e: unknown) => { console.error(e); return null }).finally(() => {
       this.pending.delete(cue.id)
@@ -462,6 +477,36 @@ export class StudioController {
     this.pending.set(cue.id, p)
     return p
   }
+  /** Words are counted, so a pick means nothing once a line is cut into other words. */
+  private unpick(cue: Cue) {
+    if (this.s.cues[this.s.index]?.id !== cue.id || !this.s.pick) return
+    this.words = null
+    this.set({ pick: null })
+  }
+  /** Lines whose words are read another way now. */
+  private readAgain(ids?: Set<string>) {
+    for (const id of [...this.lines.keys()]) if (!ids || ids.has(id)) this.lines.delete(id)
+    this.refreshNearby()
+  }
+  /** The learner says how a word of the current line is read; null leaves it to Yokuyo. */
+  async chooseReading(token: number, kana: string | null) {
+    const { cues, index, phase, take } = this.s
+    const cue = cues[index]
+    const text = this.wholeLine()?.text
+    if (!cue || !text?.tokens[token] || !['idle', 'result'].includes(phase)) return
+    this.cancel()
+    const at = text.tokens.slice(0, token).reduce((n, t) => n + t.surface.length, 0)
+    const same = setReading(this.mediaId, cues, cue, { at, text: text.tokens[token].surface }, kana)
+    // What was graded was graded against the other kana.
+    this.recent = this.recent.filter((r) => r.view.cue.id !== cue.id)
+    this.reopened.clear()
+    this.words = null
+    if (take?.cue.id === cue.id) this.set({ take: null, phase: 'idle' })
+    this.readAgain(new Set(same.map((c) => c.id)))
+    const line = await this.ensureLine(index)
+    if (line?.text && line.text.tokens.length !== text.tokens.length) this.unpick(cue)
+  }
+
   cachedLine(index: number): LineData | null {
     const cue = this.s.cues[index]
     return cue ? this.lines.get(cue.id) ?? null : null
@@ -478,7 +523,7 @@ export class StudioController {
   }
   /** Where the kana are in a line that is being edited and isn't one of the lines yet. */
   async readCue(cue: Cue): Promise<LineData> {
-    const text = await this.textFor(cue.text, cue.said)
+    const text = await this.textFor(cue.text, cue.said, lineReadings(cue))
     const done = this.s.analysis.status === 'done' && this.track
     const track = done || !text?.morae.length || cue.end - cue.start > 30 ? this.track : await this.trackAround(cue)
     return this.build(cue, text, track, false, track && text?.morae.length && cue.end - cue.start < 30 ? await this.samplesOf(cue) : undefined)
@@ -494,7 +539,8 @@ export class StudioController {
       return line && { line, track: this.track }
     }
     const track = await this.trackAround(cue)
-    const line = this.build(cue, await this.textFor(cue.text, cue.said), track, true, await this.samplesOf(cue))
+    await hearLine(item, cue, track).catch((e: unknown) => console.error('The line could not be listened to', e))
+    const line = this.build(cue, await this.textFor(cue.text, cue.said, lineReadings(cue)), track, true, await this.samplesOf(cue))
     this.lines.set(cue.id, line)
     this.set({ version: this.s.version + 1, ...(this.s.index === index ? { line: this.words ?? line } : {}) })
     return { line, track }
@@ -565,7 +611,7 @@ export class StudioController {
     const lines = cues.length ? cues : engine.findPhrases(track)
     const step = Math.max(1, lines.length / 60)
     const some = Array.from({ length: Math.min(60, lines.length) }, (_, i) => lines[Math.floor(i * step)])
-    const texts = await Promise.all(some.map((c) => this.textFor(c.text, c.said)))
+    const texts = await Promise.all(some.map((c) => this.textFor(c.text, c.said, lineReadings(c))))
     if (this.disposed || token !== this.cueToken) return
     this.set({ voice: voiceProfile(track, some, texts.map((t) => t?.morae.length)) })
     this.shareVoice()
@@ -1375,7 +1421,7 @@ export class StudioController {
       this.recent = [entry, ...this.recent].slice(0, 12)
       const meta: Omit<TakeMeta, 'id' | 'audioUrl' | 'createdAt'> = {
         mediaId: this.mediaId, cueId: cue.id, cueText: cue.text, cueStart: cue.start, cueEnd: cue.end, mode: o.mode, part: o.part, rate: o.rate, offset,
-        total: result.total, grade: result.grade, parts: result.parts,
+        total: result.total, grade: result.grade, parts: result.parts, readings: lineReadings(cue),
         morae: savedMorae(ref.line, result, o.rate), span: spanOfTake(result), voice: result.voice, alone: view.alone,
       }
       window.yokuyo.takes.save(meta, s.saveTakes ? engine.encodeWav(recording) : null).then((saved) => { entry.id = saved.id }).catch((e: unknown) => app().toast(`Your grade is here, but it could not be saved. ${message(e)}`, 'error'))
@@ -2062,7 +2108,7 @@ export class StudioController {
     // A card is about the whole sentence, also when only a word of it was practised.
     const of = cue ?? (take && !take.part ? take.cue : cues[index])
     if (!of?.text.trim()) return app().toast('This line has no text yet, so there is nothing to make a card of.')
-    const text = await this.textFor(of.text, of.said)
+    const text = await this.textFor(of.text, of.said, lineReadings(of))
     const request: AnkiRequest = {
       mode: last ? 'update-last' : 'new', mediaId: this.mediaId, start: of.start, end: of.end, sentence: of.text.replace(/\n/g, ''),
       sentenceFurigana: text ? ankiFurigana(text) : undefined, translation: this.translationFor(of) || undefined, word,

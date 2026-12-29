@@ -41,6 +41,16 @@ export interface SubtitleTrack {
 }
 /** One mora as the synthetic voice said it, in katakana. */
 export interface SaidMora { kana: string; high: boolean; dropAfter?: boolean }
+/** A word that is read in another way than the dictionary would. */
+export interface Reading {
+  /** where the word starts in the text of the line, with line breaks as spaces */
+  at: number
+  text: string
+  /** hiragana */
+  kana: string
+  /** heard in the original, or put right by the learner */
+  by: 'ear' | 'hand'
+}
 export interface CueWord { text: string; start: number; end: number }
 export interface Cue {
   id: string
@@ -52,6 +62,10 @@ export interface Cue {
   words?: CueWord[]
   /** how the synthetic voice read this line; goes before the dictionary */
   said?: SaidMora[]
+  /** words of this line that are read in another way than the dictionary would */
+  readings?: Reading[]
+  /** the original was listened to for them; quick: without the pitch model, as while watching */
+  heard?: 'quick' | 'full'
 }
 
 export interface MediaItem {
@@ -424,6 +438,8 @@ export interface Settings {
   showRomaji: boolean
   /** the line in phonetic script */
   showIpa: boolean
+  /** words with several readings get the one that is heard in the original */
+  hearReadings: boolean
   showAccent: boolean
   showTranslation: boolean
   saveTakes: boolean
@@ -863,6 +879,8 @@ export interface TakeMeta {
   total: number
   grade: Grade
   parts: TakeResult['parts']
+  /** the readings that were in use, where they aren't those of the dictionary; counted in cueText */
+  readings?: Reading[]
   /** semitone deltas by kana, for the weak-spots view */
   morae: SavedMora[]
   /** how far the voice moved in this take and in the original, in semitones; absent in takes from before 1.5 */
@@ -969,6 +987,8 @@ export interface YokuyoApi {
     /** stores phrases found by the engine or edited by the user */
     saveCues(mediaId: string, label: string, lang: string, cues: Cue[], replaceTrackId?: string): Promise<{ item: MediaItem; trackId: string }>
     setOffset(mediaId: string, trackId: string, offsetMs: number): Promise<MediaItem>
+    /** Keeps how the words of a line are read, for all tracks of this recording. What was put right by hand goes for every line with this text. */
+    saveReadings(mediaId: string, line: Pick<Cue, 'text' | 'start' | 'readings' | 'heard'>): Promise<void>
     remove(mediaId: string, trackId: string): Promise<MediaItem>
     /** asks where to save a track as .srt, with its offset; the path, or null when nothing was chosen */
     saveFile(mediaId: string, trackId: string): Promise<string | null>
@@ -1252,13 +1272,17 @@ export interface EngineApi {
   /** plays clicks and listens for them; null when it can't hear them */
   calibrateLatency(deviceId?: string): Promise<number | null>
   /** aside: something on the side, after which the dictionary needn't stay long */
-  analyzeText(text: string, aside?: boolean): Promise<LineText>
+  analyzeText(text: string, aside?: boolean, readings?: Reading[]): Promise<LineText>
+  /** The ways in which the word at this character can be read, the one in use first; [] when there is only one. */
+  readingsAt(text: string, at: number, readings?: Reading[]): Promise<string[]>
+  /** Listens which readings are said. kept: those that are settled. track: the pitch around the line, if it is known; without it the pitch model isn't needed. */
+  hearReadings(line: { text: string; start: number; end: number; words?: CueWord[]; kept?: Reading[] }, samples: Float32Array, track?: PitchTrack): Promise<Reading[]>
   /** the pitch accent dictionary */
   searchWords(q: WordQuery): Promise<DictWord[]>
   /** the entry of a word as it stands in a text; null when the dictionary doesn't have it */
   wordEntry(w: { surface: string; /** dictionary form */ lemma?: string; reading?: string; pos?: string }): Promise<WordEntry | null>
   /** the words at one character of a text */
-  scanText(text: string, at: number): Promise<ScanWord[]>
+  scanText(text: string, at: number, readings?: Reading[]): Promise<ScanWord[]>
   /** when each mora is spoken, from acoustics plus word timings if present.
    *  Pass `samples` (what loadSamples(url, start, end) returned) when at hand: clearly more exact, above all over music */
   alignMorae(line: LineText, track: PitchTrack, start: number, end: number, words?: CueWord[], samples?: Float32Array): MoraTiming[]

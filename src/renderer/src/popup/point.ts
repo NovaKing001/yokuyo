@@ -16,14 +16,16 @@ export interface Pointed {
   pieces: Piece[]
 }
 
-const inline = (el: Element): boolean => /^(inline|ruby|contents)/.test(getComputedStyle(el).display)
+const inline = (display: string): boolean => /^(inline|ruby|contents)/.test(display)
+/** A box in the row, like a word in Practice: whatever is in it, the row goes on. */
+const inRow = (display: string): boolean => /^(inline-|ruby)/.test(display)
 
 /** All text of an element as one string. A new row or paragraph is a line break, and readings above kanji are left out. */
 export function readText(root: HTMLElement): { text: string; pieces: Piece[] } {
   const pieces: Piece[] = []
   let text = ''
   const cut = () => { if (text && !text.endsWith('\n')) text += '\n' }
-  const walk = (n: Node) => {
+  const walk = (n: Node, boxed: boolean) => {
     if (n instanceof Text) {
       if (!n.data) return
       pieces.push({ node: n, at: text.length })
@@ -31,13 +33,14 @@ export function readText(root: HTMLElement): { text: string; pieces: Piece[] } {
     } else if (n instanceof HTMLBRElement) cut()
     else if (n instanceof Element && !n.matches(SKIP)) {
       // What a book leaves for the next page is hidden, and still part of its text.
-      const block = n !== root && !(n as HTMLElement).hidden && !inline(n)
+      const { display } = getComputedStyle(n)
+      const block = n !== root && !boxed && !(n as HTMLElement).hidden && !inline(display)
       if (block) cut()
-      n.childNodes.forEach(walk)
+      n.childNodes.forEach((x) => walk(x, boxed || (n !== root && inRow(display))))
       if (block) cut()
     }
   }
-  walk(root)
+  walk(root, false)
   return { text, pieces }
 }
 

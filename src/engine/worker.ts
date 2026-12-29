@@ -2,6 +2,7 @@
 import * as ort from 'onnxruntime-web/wasm'
 import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url'
 import { alignMorae } from './core/align'
+import { hearReadings } from './core/hear'
 import { judgeOnset, onsetFeatures } from './core/onset'
 import { phoneMap } from './core/phones'
 import { measureInLine, measureMelody } from './core/accent'
@@ -15,7 +16,7 @@ import { FMAX_SONG, FMAX_SPEECH, FMIN, makeTrack } from './core/track'
 import { WavReader } from './core/wav'
 import type { PitchTrack } from '@shared/types'
 import type { JobName, Jobs, Reply, Request } from './protocol'
-import { analyzeLine } from './text/analyze'
+import { analyze, analyzeLine } from './text/analyze'
 import { WordIndex } from './text/lookup'
 import { scanLine } from './text/scan'
 import { gunzip, loadTextTools, type TextTools } from './text/dict'
@@ -65,7 +66,13 @@ const jobs: { [K in JobName]: (a: Jobs[K]['args']) => Promise<Jobs[K]['result']>
     return detectFrames(run, (from, to) => wav.read(from, Math.min(to, (a.total + 1) * 256)), a.start, a.end, a.total, a.fmin, a.fmax)
   },
   async samples({ samples, sampleRate }) { return makeTrack(await detect(run, resample(samples, sampleRate, SR), FMIN, FMAX_SONG)) },
-  async text(a) { return analyzeLine(a.text, await text()) },
+  async text(a) { return analyzeLine(a.text, await text(), a.readings) },
+  async readings(a) {
+    const { line, options, starts } = analyze(a.text, await text(), { chosen: a.readings, options: true })
+    const i = line.tokens.findIndex((t, k) => a.at >= starts[k] && a.at < starts[k] + t.surface.length)
+    return i < 0 ? [] : [...options[i]].sort((x, y) => x.cost - y.cost).map((o) => o.kana).sort((x, y) => Number(y === line.tokens[i].reading) - Number(x === line.tokens[i].reading))
+  },
+  async hear(a) { return hearReadings(a.text, a.samples, await text(), a) },
   /** An inflected word is found under its dictionary form. */
   async search(a) {
     const index = await words(), found = index.search(a)
@@ -75,7 +82,7 @@ const jobs: { [K in JobName]: (a: Jobs[K]['args']) => Promise<Jobs[K]['result']>
   },
   async scan(a) {
     const [index, tools] = await Promise.all([words(), text()])
-    return scanLine(analyzeLine(a.text, tools), a.at, index)
+    return scanLine(analyzeLine(a.text, tools, a.readings), a.at, index)
   },
   async entry(a) { return (await words()).entry(a) },
   async pair({ take, short, long, kind }) {

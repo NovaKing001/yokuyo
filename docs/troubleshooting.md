@@ -299,6 +299,10 @@ Open the video, then drop the subtitle file on the window.
 
 Open **Subtitles** and check **Practice with**. If none of them is in Japanese, use Whisper or add a file.
 
+### A word has the wrong reading
+
+In Practice, click the word, press the kana with a small arrow in the bar below, and pick the right one. Yokuyo listens for the reading that is said, but music, noise or a very short word can hide it.
+
 ## Whisper
 
 ### Whisper is slow

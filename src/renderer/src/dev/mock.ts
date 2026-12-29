@@ -188,6 +188,7 @@ export function createMockApi(): YokuyoApi {
         return (cues.get(trackId) ?? []).map((c) => ({ ...c, start: c.start + off, end: c.end + off }))
       },
       addFiles: async (id, paths) => { const n = track(`f${Date.now()}`, 'ja', paths[0].split('/').pop()!, 'local'); cues.set(n.id, cues.get('ja')!); return change(id, { subtitles: [...items.find((i) => i.id === id)!.subtitles, n] }) },
+      saveReadings: async () => {},
       saveCues: async (id, label, lang, list, replace) => {
         const trackId = replace ?? `g${Date.now()}`
         cues.set(trackId, list)

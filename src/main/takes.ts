@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { rm } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Grading, TakeMeta, VoiceMatch } from '@shared/types'
+import { fitting, flat } from '@shared/readings'
+import type { Grading, Reading, TakeMeta, VoiceMatch } from '@shared/types'
 import { UserError } from './errors'
 import { parseWav } from './media/wav'
 import { JsonLines, atomicWrite } from './store'
@@ -16,11 +17,13 @@ function voiceOf(v: Partial<VoiceMatch> | undefined): VoiceMatch | undefined {
 }
 const gradingOf = (g: Partial<Grading> | undefined): Grading | undefined => (Number.isFinite(g?.strictness) && typeof g?.song === 'boolean' ? { strictness: g.strictness!, song: g.song } : undefined)
 /** The newer details of a take; anything malformed is left out rather than kept. */
-function details({ part, rate, offset, span, voice, alone }: Partial<Stored>): Pick<Stored, 'part' | 'rate' | 'offset' | 'span' | 'voice' | 'alone'> {
+function details({ part, rate, offset, span, voice, alone, readings, cueText }: Partial<Stored>): Pick<Stored, 'part' | 'rate' | 'offset' | 'span' | 'voice' | 'alone' | 'readings'> {
   const index = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0
   const match = voiceOf(voice)
   const grading = gradingOf(alone)
+  const read = fitting((Array.isArray(readings) ? readings : []).filter((r: Partial<Reading> | null) => index(r?.at) && typeof r?.text === 'string' && typeof r.kana === 'string'), flat(cueText ?? ''))
   return {
+    ...(read.length ? { readings: read } : {}),
     ...(match ? { voice: match } : {}),
     ...(grading ? { alone: grading } : {}),
     ...(part && index(part.from) && index(part.to) && part.from <= part.to ? { part: { from: part.from, to: part.to } } : {}),
@@ -31,9 +34,9 @@ function details({ part, rate, offset, span, voice, alone }: Partial<Stored>): P
 }
 
 function stored(raw: unknown): Stored | null {
-  const { part, rate, offset, span, voice, alone, ...t } = raw as Stored
+  const { part, rate, offset, span, voice, alone, readings, ...t } = raw as Stored
   if (!ID.test(t.id) || typeof t.mediaId !== 'string' || typeof t.cueText !== 'string' || !Number.isFinite(t.total) || !Number.isFinite(t.createdAt) || !Array.isArray(t.morae) || !t.parts) return null
-  return { ...t, ...details({ part, rate, offset, span, voice, alone }) }
+  return { ...t, ...details({ part, rate, offset, span, voice, alone, readings, cueText: t.cueText }) }
 }
 
 export class Takes {

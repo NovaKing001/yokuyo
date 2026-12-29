@@ -1,8 +1,9 @@
-import type { LineText, Mora, TextToken } from '@shared/types'
+import type { LineText, Mora, Reading, TextToken } from '@shared/types'
 import { accentPhrases, type AccentDict, type Word } from './accent'
 import type { TextTools } from './dict'
 import { furigana } from './furigana'
 import { isKana, latinToKana, splitMorae, toHira } from './kana'
+import { KANJI, otherWords, withAccents, type Option } from './readings'
 import { fullWidthDigits, isNumberText, kanjiNumber, numberToKana, parseNumber, withCounter } from './numbers'
 
 interface Piece {
@@ -13,6 +14,12 @@ interface Piece {
   said: string
   accent?: number
   kind?: TextToken['kind']
+  /** where it starts in the text */
+  at: number
+  /** other ways to read it, only when they were asked for */
+  options?: Option[]
+  /** its reading was chosen by ear or by hand, and no rule may change it */
+  chosen?: boolean
 }
 /** Words that only go with others: こと, さん, the られる of 見られる. */
 const GRAMMAR = /^(非自立|接尾|特殊)$/
@@ -32,16 +39,27 @@ function said(surface: string, reading: string, pron: string | undefined, pos: s
   return [...base].map((c, i) => { const h = toHira(c); return (h === 'は' && p[i] === 'わ') || (h === 'へ' && p[i] === 'え') || (h === 'を' && p[i] === 'お') || (h === 'い' && p[i] === 'ゆ') ? p[i] : c }).join('')
 }
 
-function pieces(text: string, { tokenizer }: TextTools): Piece[] {
+/** What to do about words with several readings: use these, and list the others. */
+interface Ask { chosen?: Reading[]; options?: boolean }
+
+function pieces(text: string, { tokenizer, accents }: TextTools, { chosen, options }: Ask): Piece[] {
   const out: Piece[] = []
+  let at = 0
   for (const chunk of text.split(/(\s+)/)) {
     if (!chunk) continue
-    if (/^\s+$/.test(chunk)) { out.push({ surface: chunk, pos: '記号', sub1: '空白', sub2: '*', ctype: '*', cform: '*', lemma: chunk, reading: '', said: '' }); continue }
-    for (const t of tokenizer.tokenize(chunk)) {
+    if (/^\s+$/.test(chunk)) { out.push({ surface: chunk, pos: '記号', sub1: '空白', sub2: '*', ctype: '*', cform: '*', lemma: chunk, reading: '', said: '', at }); at += chunk.length; continue }
+    const start = at
+    const others = options || chosen?.some((c) => c.at >= start && c.at < start + chunk.length) ? otherWords(chunk, tokenizer) : undefined
+    for (let t of tokenizer.tokenize(chunk)) {
       const s = t.surface_form
+      const pick = chosen?.find((c) => c.at === at && c.text === s)
+      const known = others?.get(at - start)
+      const word = pick && known?.find((o) => o.kana === pick.kana)?.token
+      if (word) t = word
       let reading = '', pron = t.pronunciation, pos = t.pos, sub1 = t.pos_detail_1
       if (SPEAKABLE.test(s) || /^ー+$/.test(s)) {
-        if (/^日本/.test(s) && /^ニッポン/.test(t.reading ?? '')) { reading = toHira(t.reading!).replace(/^にっぽん/, 'にほん'); pron = undefined }
+        if (pick) { reading = pick.kana; if (!word) pron = undefined }
+        else if (/^日本/.test(s) && /^ニッポン/.test(t.reading ?? '')) { reading = toHira(t.reading!).replace(/^にっぽん/, 'にほん'); pron = undefined }
         else if (READINGS[s] && pos === '名詞') { reading = READINGS[s]; pron = undefined }
         else if (t.reading && t.reading !== '*' && isKana(t.reading)) reading = toHira(t.reading)
         else if (isKana(s)) reading = toHira(s)
@@ -49,7 +67,8 @@ function pieces(text: string, { tokenizer }: TextTools): Piece[] {
         else if (/[A-Za-zＡ-Ｚａ-ｚ]/.test(s)) reading = toHira(latinToKana(s))
       } else { pos = '記号'; sub1 = '一般' }
       const latin = /^[A-Za-zＡ-Ｚａ-ｚ]+$/.test(s)
-      out.push({ surface: s, pos, sub1, sub2: t.pos_detail_2, ctype: t.conjugated_type, cform: t.conjugated_form, lemma: t.basic_form === '*' ? s : t.basic_form, reading, said: latin ? latinToKana(s) : reading && said(s, reading, pron, pos), kind: kindOf(pos, sub1) })
+      out.push({ surface: s, pos, sub1, sub2: t.pos_detail_2, ctype: t.conjugated_type, cform: t.conjugated_form, lemma: t.basic_form === '*' ? s : t.basic_form, reading, said: latin ? latinToKana(s) : reading && said(s, reading, pron, pos), kind: kindOf(pos, sub1), at, ...(options && KANJI.test(s) && reading ? { options: withAccents(known ?? [], s, accents) } : {}), ...(pick ? { chosen: true } : {}) })
+      at += s.length
     }
   }
   return out
@@ -58,7 +77,7 @@ function pieces(text: string, { tokenizer }: TextTools): Piece[] {
 /** 何 is なん before t, d, n sounds and counters, なに otherwise. */
 function fixNani(ps: Piece[]) {
   ps.forEach((p, i) => {
-    if (p.surface !== '何' || p.pos !== '名詞') return
+    if (p.surface !== '何' || p.pos !== '名詞' || p.chosen) return
     const nx = ps[i + 1]
     const nan = nx && (nx.sub1 === '接尾' || nx.sub1 === '数' || /^(で|だ|です|でし|でしょ|だろ|だっ|の|と|という|て|って|なん|なの|なら)/.test(nx.surface))
     p.reading = p.said = nan ? 'なん' : 'なに'
@@ -74,7 +93,9 @@ function fixDare(ps: Piece[]) {
 }
 
 /** Joins digits with their counter, and neighbours that the accent dictionary lists as one word. */
-function joinWords(ps: Piece[], dict: AccentDict): Piece[] {
+function joinWords(ps: Piece[], dict: AccentDict, { chosen, options }: Ask): Piece[] {
+  const picked = (at: number, surface: string) => chosen?.find((c) => c.at === at && c.text === surface)
+  const others = (surface: string, more: Option[] = []) => (options ? { options: withAccents(more, surface, dict) } : {})
   const out: Piece[] = []
   for (let i = 0; i < ps.length;) {
     const p = ps[i]
@@ -86,28 +107,30 @@ function joinWords(ps: Piece[], dict: AccentDict): Piece[] {
       const c = ps[j], hasCounter = c && c.pos === '名詞' && (c.sub1 === '接尾' || /^[月日年時分]$/.test(c.surface)) && c.reading
       if (v !== null || j > i + 1) {
         const surface = num + (hasCounter ? c.surface : '')
-        const reading = READINGS[surface] ?? (hasCounter ? withCounter(num, c.surface, c.reading) : numberToKana(num))
+        const pick = picked(p.at, surface)
+        const reading = pick?.kana ?? READINGS[surface] ?? (hasCounter ? withCounter(num, c.surface, c.reading) : numberToKana(num))
         const alt = [surface, fullWidthDigits(num) + (hasCounter ? c.surface : ''), kanjiNumber(v ?? 0) + (hasCounter ? c.surface : '')]
         const accent = alt.flatMap((s) => dict.entries(s)).find((e) => e.kana === reading)?.accent
         // 一人 and 十分 are words of their own; 三十七人 is only a number.
         const word = hasCounter && !/^[0-9０-９]/.test(num) && dict.entries(surface).some((e) => e.kana === reading)
-        out.push({ ...p, surface, lemma: surface, reading, said: reading, sub1: '一般', accent, kind: word ? undefined : 'number' })
+        out.push({ ...p, surface, lemma: surface, reading, said: reading, sub1: '一般', accent, kind: word ? undefined : 'number', ...others(surface, sevens(reading)) })
         i = hasCounter ? j + 1 : j
         continue
       }
     }
     let joined = false
-    if (/^(名詞|接頭詞)$/.test(p.pos) && !/^(代名詞|非自立|接尾|特殊)$/.test(p.sub1) && p.reading) {
+    if (!p.chosen && /^(名詞|接頭詞)$/.test(p.pos) && !/^(代名詞|非自立|接尾|特殊)$/.test(p.sub1) && p.reading) {
       for (let j = Math.min(ps.length, i + 5); j > i + 1; j--) {
         const run = ps.slice(i, j), last = run[run.length - 1]
-        if (!run.every((x) => (x.reading || x.surface === '々') && (/^(名詞|接頭詞)$/.test(x.pos) || x.surface === '々') && !/^(代名詞|非自立|特殊)$/.test(x.sub1)) || !(last.pos === '名詞' || last.surface === '々')) continue
+        if (!run.every((x) => !x.chosen && (x.reading || x.surface === '々') && (/^(名詞|接頭詞)$/.test(x.pos) || x.surface === '々') && !/^(代名詞|非自立|特殊)$/.test(x.sub1)) || !(last.pos === '名詞' || last.surface === '々')) continue
         const surface = run.map((x) => x.surface).join(''), reading = run.map((x) => x.reading).join('')
         const found = dict.entries(surface), want = READINGS[surface] ?? reading
         // Sound changes at the join (にほん+ひと, て+かみ) make the dictionary reading the better one.
-        const hit = found.find((e) => e.kana === want) ?? (found.length === 1 && (last.surface === '々' || similar(found[0].kana, want)) ? found[0] : undefined)
+        const pick = picked(p.at, surface)
+        const hit = pick ? { kana: pick.kana, accent: found.find((e) => e.kana === pick.kana)?.accent } : found.find((e) => e.kana === want) ?? (found.length === 1 && (last.surface === '々' || similar(found[0].kana, want)) ? found[0] : undefined)
         if (!hit) continue
         const kana = isKana(surface) ? surface : hit.kana
-        out.push({ ...last, pos: '名詞', surface, lemma: surface, reading: hit.kana, said: kana, sub1: last.sub1 === '接尾' ? '一般' : last.sub1, accent: hit.accent, kind: last.sub1 === '固有名詞' ? 'name' : undefined })
+        out.push({ ...last, at: p.at, ...(KANJI.test(surface) ? others(surface) : {}), pos: '名詞', surface, lemma: surface, reading: hit.kana, said: kana, sub1: last.sub1 === '接尾' ? '一般' : last.sub1, accent: hit.accent, kind: last.sub1 === '固有名詞' ? 'name' : undefined })
         i = j; joined = true
         break
       }
@@ -116,6 +139,8 @@ function joinWords(ps: Piece[], dict: AccentDict): Piece[] {
   }
   return out
 }
+/** 七 is なな as well as しち next to most counters. */
+const sevens = (reading: string): Option[] => [['なな', 'しち'], ['しち', 'なな']].filter(([a]) => reading.includes(a)).map(([a, b]) => ({ kana: reading.replace(a, b), cost: 1500 }))
 function similar(a: string, b: string): boolean {
   let k = 0
   while (k < a.length && a[k] === b[k]) k++
@@ -145,13 +170,17 @@ const BY_HAND = new Map([...Object.entries(VERBS), ...Object.entries(FIXED).map(
 /** Verbs and adjectives, which stand in the dictionary under another form. */
 export const inflecting = (pos?: string): boolean => pos === '動詞' || pos === '形容詞'
 
-export function analyzeLine(text: string, tools: TextTools): LineText {
-  const raw = pieces(text, tools)
+/** chosen: readings that go before those of the dictionary */
+export function analyzeLine(text: string, tools: TextTools, chosen?: Reading[]): LineText { return analyze(text, tools, { chosen }).line }
+
+/** The same, with the ways in which each word could be read as well; the first is always the one in use. */
+export function analyze(text: string, tools: TextTools, ask: Ask): { line: LineText; options: Option[][]; starts: number[] } {
+  const raw = pieces(text, tools, ask)
   fixNani(raw)
   fixDare(raw)
   // (笑) is a stage direction, not a word
   raw.forEach((p, i) => { if (/^[笑泣汗拍手]+$/.test(p.surface) && /[(（【]$/.test(raw[i - 1]?.surface ?? '') && /^[)）】]/.test(raw[i + 1]?.surface ?? '')) p.reading = p.said = '' })
-  const ps = joinWords(raw, tools.accents)
+  const ps = joinWords(raw, tools.accents, ask)
   for (const p of ps) p.accent = lemmaAccent(p, tools.accents)
   const tokens: TextToken[] = [], morae: Mora[] = [], words: Word[] = []
   ps.forEach((p, i) => {
@@ -170,5 +199,6 @@ export function analyzeLine(text: string, tools: TextTools): LineText {
       if (k === T) m.dropAfter = true
     }
   }
-  return { text, tokens, morae }
+  const options = ps.map((p) => (p.options && p.reading ? [{ kana: p.reading, cost: 0 }, ...p.options.filter((o) => o.kana !== p.reading)] : []))
+  return { line: { text, tokens, morae }, options, starts: ps.map((p) => p.at) }
 }

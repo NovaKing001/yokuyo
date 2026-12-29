@@ -1,4 +1,4 @@
-import type { CueWord, LineText, MoraTiming, PitchTrack, Recording, ScoreInput, TakeResult } from '@shared/types'
+import type { CueWord, LineText, MoraTiming, PitchTrack, Reading, Recording, ScoreInput, TakeResult } from '@shared/types'
 import type { DictWord, ScanWord, WordEntry, WordQuery } from '@shared/types'
 import type { Melody } from './core/correct'
 import type { PairKind, PairMeasure, SpokenMelody } from '@shared/types'
@@ -9,10 +9,14 @@ import type { RawPitch } from './core/swiftf0'
 export interface Jobs {
   /** text tools, the pitch model, or both */
   init: { args: { base: string; text: boolean; pitch: boolean }; result: void }
-  scan: { args: { text: string; at: number }; result: ScanWord[] }
+  scan: { args: { text: string; at: number; readings?: Reading[] }; result: ScanWord[] }
   chunk: { args: { url: string; start: number; end: number; total: number; fmin: number; fmax: number }; result: RawPitch }
   samples: { args: { samples: Float32Array; sampleRate: number }; result: PitchTrack }
-  text: { args: { text: string }; result: LineText }
+  text: { args: { text: string; readings?: Reading[] }; result: LineText }
+  /** how the word at a character can be read, the way in use first */
+  readings: { args: { text: string; at: number; readings?: Reading[] }; result: string[] }
+  /** samples and track begin and end with the line */
+  hear: { args: { text: string; samples: Float32Array; track?: PitchTrack; words?: CueWord[]; kept?: Reading[] }; result: Reading[] }
   search: { args: WordQuery; result: DictWord[] }
   entry: { args: { surface: string; lemma?: string; reading?: string; pos?: string }; result: WordEntry | null }
   pair: { args: { take: Recording; short: string[]; long: string[]; kind: PairKind }; result: PairMeasure | null }

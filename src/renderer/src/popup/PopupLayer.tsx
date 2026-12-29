@@ -14,6 +14,7 @@ import { hearSynthetic, recordingOf, wordKey, wordPattern } from '@/dictionary/w
 import { play } from '@/lessons/sound'
 import { engine, useAwake } from '@/lib/engine'
 import { isTyping } from '@/lib/hooks'
+import { lineReadings } from '@/lib/readings'
 import { isShortcut, holds, modifierOf, useShortcutName } from '@/lib/shortcuts'
 import { saveWord, unsaveWord, useSaved } from '@/review/due'
 import { usePart } from '@/lib/parts'
@@ -96,7 +97,7 @@ export const levelKeys = {
 }
 
 /** The word as the daily review keeps it: where it was found, with its endings. The line for that has a space for each line break, just as long. */
-const reviewCard = async (open: Open, cue: Line) => reviewWord(await engine.analyzeText(cue.text.replace(/\s*\n\s*/g, ' ')), placeIn(open, cue))
+const reviewCard = async (open: Open, cue: Line) => reviewWord(await engine.analyzeText(cue.text.replace(/\s*\n\s*/g, ' '), false, lineReadings(cue)), placeIn(open, cue))
 
 function Actions({ open }: { open: Open }) {
   const { fail, toast, settings, voice, refreshVoice } = useApp()

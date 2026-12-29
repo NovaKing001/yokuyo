@@ -1,3 +1,4 @@
+import { shifted } from '@shared/readings'
 import type { Cue, LineText, MoraResult, MoraTiming, Recording, TakeMeta, WordRange } from '@shared/types'
 import type { LineData, TakeView } from '@/studio/controller'
 import { median, stRange } from './geometry'
@@ -56,7 +57,9 @@ export function sliceLine(line: LineData, wanted: WordRange): LineData | null {
   const shift = heard.length ? median(heard) : 0
   const points = cut.map((p) => ({ t: p.t, st: p.st === null ? null : p.st - shift }))
   const words = line.cue.words?.filter((w) => w.start >= start - 0.1 && w.start < end)
-  const cue: Cue = { ...line.cue, start, end, text: text.text, words: words?.length ? words : undefined }
+  const from = line.text.tokens.slice(0, range.from).reduce((n, t) => n + t.surface.length, 0)
+  const readings = shifted(line.cue.readings, from, text.text)
+  const cue: Cue = { ...line.cue, start, end, text: text.text, words: words?.length ? words : undefined, readings: readings.length ? readings : undefined }
   return {
     cue, text, kana: line.kana.slice(m0, m1), timings, points, heights: line.heights.slice(m0, m1).map((h) => h - shift),
     centreHz: line.centreHz * 2 ** (shift / 12), voiced: heard.length > 0, range: stRange([points]), settled: line.settled,

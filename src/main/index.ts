@@ -305,6 +305,7 @@ async function start(): Promise<void> {
       },
       saveCues: (mediaId, label, lang, cues, replace) => library.saveCues(mediaId, label, lang, cues, replace),
       setOffset: (mediaId, trackId, ms) => library.setOffset(mediaId, trackId, ms),
+      saveReadings: (mediaId, line) => library.readings.save(mediaId, line),
       remove: (mediaId, trackId) => library.removeTrack(mediaId, trackId),
       restore: (mediaId, trackId) => library.restoreTrack(mediaId, trackId),
       saveFile: async (mediaId, trackId) => {

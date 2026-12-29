@@ -1,8 +1,9 @@
 import { useEffect, useMemo } from 'react'
 import { create } from 'zustand'
 import type { LineText, ReviewEntry, SavedPlace, TakeMeta } from '@shared/types'
+import { flat } from '@shared/readings'
 import { engine } from '@/lib/engine'
-import { allWords, savedPlaces, today, withSaved, type Due, type Word } from '@/lib/review'
+import { allWords, savedPlaces, textKey, today, withSaved, type Due, type Word } from '@/lib/review'
 import { partOn } from '@shared/parts'
 import { useApp } from '@/store/app'
 
@@ -17,6 +18,7 @@ export const useReview = create<ReviewState>(() => ({ ready: false, words: new M
 
 /** Older practice says little about today. */
 const REACH = 60 * 86_400_000
+/** by the line's text and how its words were read */
 const texts = new Map<string, LineText | null>()
 let running: Promise<void> | null = null
 let again = false
@@ -32,7 +34,7 @@ export function refreshReview(): Promise<void> {
       const here = new Set(useApp.getState().items.filter((i) => !i.watchOnly).map((i) => i.id))
       const usable = takes.filter((t) => here.has(t.mediaId) && t.cueText)
       for (const t of usable) {
-        if (!texts.has(t.cueText)) texts.set(t.cueText, await engine.analyzeText(t.cueText.replace(/\s*\n\s*/g, ' '), true).catch(() => null))
+        if (!texts.has(textKey(t))) texts.set(textKey(t), await engine.analyzeText(flat(t.cueText), true, t.readings).catch(() => null))
       }
       const words = withSaved(allWords(usable, texts), log, (id) => here.has(id))
       if (partOn(useApp.getState().settings, 'review')) useReview.setState({ ready: true, words, log: [...log], takes, list: today(words, log) })

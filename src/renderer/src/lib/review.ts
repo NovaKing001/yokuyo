@@ -60,13 +60,16 @@ function slipOf(own: TakeMeta['morae']): string | undefined {
   return `${worst.kana} was ${Math.abs(worst.deltaSt).toFixed(1)} semitones too ${worst.deltaSt > 0 ? 'high' : 'low'}`
 }
 
-/** Every word ever said, by card. `texts`: the analysed text of each take's own line or words. */
+/** Two takes of the same text can be of different readings of it. */
+export const textKey = (t: Pick<TakeMeta, 'cueText' | 'readings'>): string => (t.readings?.length ? `${t.cueText}\n${JSON.stringify(t.readings.map((r) => [r.at, r.kana]))}` : t.cueText)
+
+/** Every word ever said, by card. `texts`: the analysed text of each take's own line or words, by textKey. */
 export function allWords(takes: TakeMeta[], texts: Map<string, LineText | null>): Map<string, Word> {
   // A take of a word, as from the review itself, has only that word as its text. Other takes know the line it is from.
   const whole = new Map(takes.flatMap((t) => (t.part ? [] : [[`${t.mediaId}/${t.cueId}`, t.cueText] as const])))
   const seen = new Map<string, ReturnType<typeof wordsInTake>>()
   for (const take of [...takes].sort((a, b) => b.createdAt - a.createdAt)) {
-    const text = texts.get(take.cueText)
+    const text = texts.get(textKey(take))
     if (!text) continue
     for (const w of wordsInTake(take, text)) {
       const list = seen.get(w.card)

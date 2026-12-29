@@ -4,7 +4,9 @@ import { sameSound, asSaid } from '@engine/text/said'
 import { saidPhrase, voiceStyle } from '@shared/voices'
 import { recordingOf, spoken, takesGa, wordKey } from '@/dictionary/words'
 import { play, playBytes, playTake } from '@/lessons/sound'
+import { shifted } from '@shared/readings'
 import { engine } from '@/lib/engine'
+import { lineReadings } from '@/lib/readings'
 import { frames, judged, needles, placeAt, withWordAccent, type WordPlace } from '@/lib/inlines'
 import type { Clip } from '@/lib/lessons'
 import { decodeWav } from '@/lib/words'
@@ -120,7 +122,8 @@ async function fromLibrary(w: DictWord, signal: AbortSignal): Promise<{ readable
       if (looked >= LOOK || seen.has(text) || cue.end - cue.start < 0.5 || cue.end - cue.start > LONGEST_SEC || !wanted.some((n) => text.includes(n))) continue
       looked++
       seen.add(text)
-      const read = await engine.analyzeText(text)
+      const own = lineReadings(cue)
+      const read = await engine.analyzeText(text, false, own && shifted(own, cue.text.length - cue.text.trimStart().length, text))
       const line = cue.said ? asSaid(read, cue.said) : read
       if (line.morae.length > LONGEST_LINE) continue
       const place = await wordIn(line, w)

@@ -1,6 +1,7 @@
 import type { Cue, MediaItem } from '@shared/types'
 import { checkAccent, heardWords, LONGEST_LINE, type AccentCheck, type SpokenLine } from '@engine/core/accentcheck'
 import { engine } from '@/lib/engine'
+import { lineReadings } from '@/lib/readings'
 import { moraHeights } from '@/lib/geometry'
 
 /** Enough to be sure, and still done in well under a minute. */
@@ -49,7 +50,7 @@ export async function measureAccent(media: MediaItem[], onProgress: (fraction: n
     const all = spoken(cues)
     for (const [i, cue] of all.entries()) {
       signal.throwIfAborted()
-      const text = await engine.analyzeText(cue.text.replace(/\s*\n\s*/g, ' '))
+      const text = await engine.analyzeText(cue.text.replace(/\s*\n\s*/g, ' '), false, lineReadings(cue))
       if (!text.tokens.some((t, j) => t.pos === '名詞' && t.accent !== undefined && text.tokens[j + 1]?.pos === '助詞')) continue
       const samples = await engine.loadSamples(item.analysisUrl, cue.start, cue.end).catch(() => undefined)
       const { points } = engine.toSemitones(pitch, cue.start, cue.end)

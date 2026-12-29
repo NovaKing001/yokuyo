@@ -4,6 +4,7 @@ import { basename, dirname, extname, join, resolve, sep } from 'node:path'
 import type { Cue, MediaItem, MediaKind, MediaPatch, MediaSource, SubtitleOrigin, SubtitleTrack } from '@shared/types'
 import { UserError } from './errors'
 import { ANALYSIS_FILE } from './media/prepare'
+import { Readings } from './readings'
 import { SUBTITLE_EXTENSIONS, guessLang, langFromFilename, langLabel, readSubtitles } from './subtitles'
 import { readJson, writeJson } from './store'
 
@@ -54,6 +55,7 @@ export class Library {
   /** folders from the index that can't be read now, such as those on a drive that isn't plugged in */
   private away = new Set<string>()
   /** subtitles that were removed since the start, for whoever wants them back */
+  readonly readings = new Readings((id) => this.entry(id).dir)
   private removed = new Map<string, { media: string; at: number; track: SubtitleTrack; cues: unknown; active: boolean; translation: boolean }>()
   constructor(
     private readonly indexFile: string,
@@ -395,11 +397,11 @@ export class Library {
     const cues = await readJson<Cue[]>(join(e.dir, 'subtitles', `${track.id}.json`))
     if (!Array.isArray(cues)) throw new UserError('This subtitle track is damaged. Remove it and add it again.')
     const by = track.offsetMs / 1000
-    if (!by) return cues
+    if (!by) return this.readings.add(id, cues)
     const move = (t: number): number => Math.max(0, Math.round((t + by) * 1000) / 1000)
-    return cues
+    return this.readings.add(id, cues
       .map((c) => ({ ...c, start: move(c.start), end: move(c.end), ...(c.words ? { words: c.words.map((w) => ({ ...w, start: move(w.start), end: move(w.end) })) } : {}) }))
-      .filter((c) => c.end > c.start)
+      .filter((c) => c.end > c.start))
   }
 
   async addTracks(id: string, subs: NewSubtitle[], replaceAuto = false, toPhrase = false): Promise<MediaItem> {
@@ -449,6 +451,7 @@ export class Library {
       e.item.activeSubtitleId ??= track.id
     }
     await writeJson(join(e.dir, 'subtitles', `${track.id}.json`), clean)
+    await this.readings.carry(id, clean)
     await this.saveItem(e)
     this.changed()
     return { item: this.view(e), trackId: track.id }

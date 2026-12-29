@@ -1,6 +1,7 @@
 import { createStore } from 'zustand/vanilla'
 import type { AnkiRequest, AnkiWord, Cue, LineText, MediaItem } from '@shared/types'
 import { engine } from '@/lib/engine'
+import { hearLine, lineReadings } from '@/lib/readings'
 import { message } from '@/lib/format'
 import { clamp } from '@/lib/geometry'
 import { mine } from '@/anki/mine'
@@ -80,7 +81,7 @@ export class WatchController {
         const next = now.items.find((i) => i.id === this.mediaId)
         if (next && next !== old.items.find((i) => i.id === this.mediaId)) this.useItem(next)
         if (now.settings.playbackRate !== old.settings.playbackRate) this.media.playbackRate = now.settings.playbackRate
-        if (now.settings.showFurigana !== old.settings.showFurigana || now.settings.showAccent !== old.settings.showAccent || now.settings.knownWords !== old.settings.knownWords) void this.read()
+        if (now.settings.showFurigana !== old.settings.showFurigana || now.settings.showAccent !== old.settings.showAccent || now.settings.knownWords !== old.settings.knownWords || now.settings.hearReadings !== old.settings.hearReadings) void this.read()
         if (now.settings.volume !== old.settings.volume || now.settings.muted !== old.settings.muted) this.sound()
       }))
       window.yokuyo.library.update(this.mediaId, { lastOpenedAt: Date.now() }).then((i) => this.useItem(i), () => {})
@@ -199,16 +200,31 @@ export class WatchController {
     if (!showFurigana && !showAccent && !knownWords && popupDictionary) return
     const { cues, index } = this.s
     const cue = cues[index]
-    void this.textOf(cues[index + 1])
-    const text = await this.textOf(cue)
-    if (this.s.cues[this.s.index] === cue) this.set({ text })
+    const next = cues[index + 1]
+    void this.textOf(next)
+    const show = async () => {
+      const text = await this.textOf(cue)
+      if (this.s.cues[this.s.index] === cue) this.set({ text })
+    }
+    await show()
+    // Nearly always it was heard while the line before was on, so that nothing changes in front of the learner.
+    if (await this.hear(cue)) await show()
+    if (await this.hear(next)) void this.textOf(next)
+  }
+  /** Listens which readings are said, unless the video has gone on or its sound isn't here. */
+  private async hear(cue?: Cue): Promise<boolean> {
+    const { item, cues, index } = this.s
+    if (!cue || !item || item.watchOnly || this.disposed || (cue !== cues[index] && cue !== cues[index + 1])) return false
+    return hearLine(item, cue).catch((e: unknown) => { console.error('The line could not be listened to', e); return false })
   }
   textOf(cue?: Cue): Promise<LineText | null> {
     if (!cue?.text.trim()) return Promise.resolve(null)
-    let p = this.texts.get(cue.text)
+    const readings = lineReadings(cue)
+    const key = readings ? `${cue.text}\n${JSON.stringify(readings)}` : cue.text
+    let p = this.texts.get(key)
     if (!p) {
-      p = engine.analyzeText(cue.text.replace(/\s*\n\s*/g, ' ')).catch(() => null)
-      this.texts.set(cue.text, p)
+      p = engine.analyzeText(cue.text.replace(/\s*\n\s*/g, ' '), false, readings).catch(() => null)
+      this.texts.set(key, p)
       if (this.texts.size > 60) this.texts.delete(this.texts.keys().next().value!)
     }
     return p
