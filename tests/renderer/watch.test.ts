@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Cue, WatchPlay } from '../../src/shared/types'
 import { nextMove, stopAfter, textDuring } from '../../src/renderer/src/lib/lineTimes'
+import { Holds } from '../../src/renderer/src/watch/play'
 import { furiganaOf } from '../../src/renderer/src/popup/word'
 
 const cue = (id: string, start: number, end: number, text = id): Cue => ({ id, start, end, text })
@@ -43,5 +44,22 @@ describe('furigana in Anki’s way', () => {
   it('stands only at the kanji', () => {
     const f = (word: string, kana: string) => furiganaOf({ word, kana })
     expect([f('食べる', 'たべる'), f('お茶', 'おちゃ'), f('天気', 'てんき'), f('これ', 'これ'), f('コーヒー', 'こーひー')]).toEqual(['食[た]べる', 'お 茶[ちゃ]', '天気[てんき]', 'これ', 'コーヒー'])
+  })
+})
+
+describe('what keeps the video waiting', () => {
+  it('goes on when the last one lets go', () => {
+    const h = new Holds()
+    expect(h.add('hover', true)).toBe(true)
+    expect(h.add('popup', false)).toBe(false)
+    expect(h.drop('hover')).toBe(false)
+    expect(h.drop('popup')).toBe(true)
+  })
+  it('leaves a video alone that was stopped by hand', () => {
+    const h = new Holds()
+    h.add('hover', false)
+    expect(h.drop('hover')).toBe(false)
+    h.add('hover', true); h.clear()
+    expect(h.drop('hover')).toBe(false)
   })
 })

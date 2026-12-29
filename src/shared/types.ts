@@ -495,6 +495,8 @@ export interface Settings {
   watchPlay: WatchPlay
   /** the translation is out of focus until the pointer is on it */
   watchBlur: boolean
+  /** the video waits while the pointer is on the subtitles */
+  watchHoverPause: boolean
   /** size of the subtitles, 1 = normal */
   watchSize: number
   /** the list of lines beside the video */

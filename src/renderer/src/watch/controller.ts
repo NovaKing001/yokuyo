@@ -11,6 +11,7 @@ import { cueAt, nextMove, stopAfter, textDuring } from '@/lib/lineTimes'
 import { attach, whyNot } from '@/lib/player'
 import { useApp } from '@/store/app'
 import { pickTrack } from '@/studio/controller'
+import { Holds } from './play'
 import { SignLayer, pickSigns } from './signs'
 import { handTimed, Sound, SpokenLines } from './spoken'
 
@@ -65,7 +66,7 @@ export class WatchController {
   private savedPos = -1
   private started = false
   /** plays on once the pop-up dictionary is closed */
-  private held = false
+  private readonly holds = new Holds()
 
   constructor(readonly mediaId: string, private readonly startAt?: number) {
     this.media.preload = 'auto'
@@ -353,11 +354,11 @@ export class WatchController {
   translationLeft(cue: Cue): string { return textDuring(this.restOfTranslations, cue) }
 
   // ───────── playing ─────────
-  play() { this.held = false; this.media.play().catch((e: Error) => { if (e.name !== 'AbortError' && e.name !== 'NotSupportedError') app().fail(e) }) }
-  toggle() { if (this.media.paused) this.play(); else { this.held = false; this.media.pause() } }
+  play() { this.holds.clear(); this.media.play().catch((e: Error) => { if (e.name !== 'AbortError' && e.name !== 'NotSupportedError') app().fail(e) }) }
+  toggle() { if (this.media.paused) this.play(); else { this.holds.clear(); this.media.pause() } }
   /** The video waits while somebody reads. */
-  hold() { if (!this.media.paused) { this.media.pause(); this.held = true } }
-  release() { if (this.held && !this.disposed) this.play() }
+  hold(who: string) { if (this.holds.add(who, !this.media.paused)) this.media.pause() }
+  release(who: string) { if (this.holds.drop(who) && !this.disposed) this.play() }
   seek(t: number) {
     this.stopped = null
     this.before = t

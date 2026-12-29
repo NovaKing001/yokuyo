@@ -13,6 +13,7 @@ import { useApp } from '@/store/app'
 import { RATES, Volume, stepRate, stepVolume, toggleMute } from '@/studio/Controls'
 import { WatchContext, useWatch, useWatcher } from './context'
 import { WatchController } from './controller'
+import { pauseOnHover } from './hover'
 import { Lines } from './Lines'
 import { PLAY, SIGNS } from './play'
 import { Subtitle } from './Subtitle'
@@ -67,6 +68,7 @@ function View() {
           <Switch label="Light up words as they’re spoken" hint="Each word fills with color while it is said" checked={s.watchSpoken} onChange={(v) => set({ watchSpoken: v })} />
           <Switch label="Translation" checked={s.showTranslation} onChange={(v) => set({ showTranslation: v })} />
           {s.showTranslation && <Switch label="Blur the translation" hint="Until you point at it" checked={s.watchBlur} onChange={(v) => set({ watchBlur: v })} />}
+          <Switch label="Pause while I point at the subtitles" checked={s.watchHoverPause} onChange={(v) => set({ watchHoverPause: v })} />
           <Select label="Signs and songs in the video" value={s.watchSigns} options={SIGNS} onChange={(v) => set({ watchSigns: v as typeof s.watchSigns })} />
           <Switch label="List of lines" checked={s.watchList} onChange={(v) => set({ watchList: v })} />
         </div>
@@ -129,15 +131,17 @@ function WatchView() {
     return () => { c.media.remove(); c.signs.box.remove() }
   }, [c, ready])
   useEffect(() => setHost({
-    mediaId: c.mediaId, cue: (id) => c.s.cues.find((x) => x.id === id), hold: () => c.hold(), release: () => c.release(), card: (o) => c.card(o),
+    mediaId: c.mediaId, cue: (id) => c.s.cues.find((x) => x.id === id), hold: () => c.hold('popup'), release: () => c.release('popup'), card: (o) => c.card(o),
   }), [c])
   const settingsOpen = useApp((x) => !!x.settingsOver)
   useEffect(() => {
     if (!settingsOpen) return
     usePopup.getState().close()
-    c.hold()
-    return () => c.release()
+    c.hold('settings')
+    return () => c.release('settings')
   }, [c, settingsOpen])
+  const hoverPause = s.watchHoverPause
+  useEffect(() => (hoverPause ? pauseOnHover({ hold: () => c.hold('hover'), release: () => c.release('hover'), playing: () => !c.media.paused }) : undefined), [c, hoverPause])
   const openSettings = () => go({ name: 'settings', section: 'watching' })
   const now = () => useApp.getState().settings
   useShortcuts('watch', {

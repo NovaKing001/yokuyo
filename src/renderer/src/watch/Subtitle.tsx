@@ -95,7 +95,7 @@ export function Subtitle({ off, both }: { off: boolean; both: boolean }) {
   const [looking, setLooking] = useState<{ cue: Cue; text: LineText; pick: WordRange } | null>(null)
   const translation = cue && both ? c.translationLeft(cue) : ''
   // Without the pop-up, a word opens the whole entry.
-  const onWord = popupDictionary || !cue || !text ? undefined : (i: number) => { c.hold(); setLooking({ cue, text, pick: { from: i, to: i } }) }
+  const onWord = popupDictionary || !cue || !text ? undefined : (i: number) => { c.hold('word'); setLooking({ cue, text, pick: { from: i, to: i } }) }
   return (
     <div className="watch-subs" style={{ '--subs': Math.min(2, Math.max(0.6, watchSize)) } as React.CSSProperties}>
       {cue?.text.trim() && !off && !hidden.has(cue.id) && (
@@ -104,7 +104,7 @@ export function Subtitle({ off, both }: { off: boolean; both: boolean }) {
         </p>
       )}
       {translation && <p key={cue!.id} className={`watch-translation ${watchBlur ? 'is-blurred' : ''}`} tabIndex={watchBlur ? 0 : undefined}>{translation}</p>}
-      {looking && <WordDialog mediaId={c.mediaId} {...looking} onClose={() => { setLooking(null); c.release() }} />}
+      {looking && <WordDialog mediaId={c.mediaId} {...looking} onClose={() => { setLooking(null); c.release('word') }} />}
     </div>
   )
 }
