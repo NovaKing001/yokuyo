@@ -11,7 +11,7 @@ export interface Shortcut {
   screens: ShortcutScreen[]
   label: string
   hint?: string
-  /** written the way `keyOf` writes them: 'R', 'Space', '?', 'ArrowLeft', 'Ctrl+Shift+K'. May be empty */
+  /** written the way `keyOf` writes them: 'R', 'Space', '?', 'ArrowLeft', 'Ctrl+Shift+K', 'MouseBack' (see lib/mouse.ts). May be empty */
   keys: string[]
   /** goes on while the key is held down */
   repeat?: boolean

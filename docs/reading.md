@@ -73,4 +73,4 @@ The page of a book says how many of its words you know, counted as you read: a w
 | F | Full screen |
 | Ctrl+, | Settings, without leaving the book |
 
-All of them can be changed in **Settings, Shortcuts**.
+All of them can be changed in **Settings, Shortcuts**. The side buttons and the middle button of a mouse can be shortcuts too.

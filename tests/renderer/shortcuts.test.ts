@@ -53,6 +53,12 @@ describe('pressed keys', () => {
     expect(press('a', { isComposing: true })).toBeNull()
     expect(press('Shift', { shiftKey: true })).toBeNull()
   })
+  it('can be mouse buttons', () => {
+    expect(press('MouseBack')).toBe('MouseBack')
+    expect(press('MouseForward', { ctrlKey: true, shiftKey: true })).toBe('Ctrl+Shift+MouseForward')
+    expect(keyName('Ctrl+MouseBack')).toBe('Ctrl + Mouse back')
+    expect(shortcutKeys(setShortcut({}, 'back', ['ArrowLeft', 'MouseBack'])).back).toEqual(['ArrowLeft', 'MouseBack'])
+  })
   it('have readable names', () => {
     expect([keyName('Escape'), keyName('Ctrl+Plus'), keyName('Shift+ArrowLeft')]).toEqual(['Esc', 'Ctrl + +', 'Shift + ←'])
   })

@@ -287,7 +287,8 @@ export function PopupLayer() {
       const target = e.target instanceof Element ? e.target : null
       settle(target)
       clearTimeout(rest)
-      if (e.buttons) return
+      // Dragging picks text. The other buttons can be what looks words up.
+      if (e.buttons & 3) return
       const area = target?.closest<HTMLElement>('[data-scan]')
       const held = holds('pointWord', e)
       if (!area || !(held || (trigger() === 'hover' && area.dataset.scan === 'hover'))) return
@@ -300,7 +301,8 @@ export function PopupLayer() {
         token++
         return state().close(state().stack.length - 1)
       }
-      if (modifierOf(e) && holds('pointWord', { shiftKey: e.key === 'Shift', ctrlKey: e.key === 'Control', altKey: e.key === 'Alt' }) && !e.repeat && !isTyping(e.target)) void look(document.elementFromPoint(x, y), 'point')
+      const points = modifierOf(e) ? holds('pointWord', { shiftKey: e.key === 'Shift', ctrlKey: e.key === 'Control', altKey: e.key === 'Alt' }) : isShortcut('pointWord', e)
+      if (points && !e.repeat && !isTyping(e.target)) void look(document.elementFromPoint(x, y), 'point')
     }
     const click = (e: MouseEvent) => {
       const target = e.target instanceof Element ? e.target : null

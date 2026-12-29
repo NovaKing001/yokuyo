@@ -21,7 +21,7 @@ export function keyOf(e: KeyboardEvent): string | null {
 /** Shift, Ctrl or Alt pressed alone, for shortcuts that allow it. */
 export const modifierOf = (e: KeyboardEvent): string | null => ({ Shift: 'Shift', Control: 'Ctrl', Alt: 'Alt' })[e.key] ?? null
 
-const NAMES: Record<string, string> = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Escape: 'Esc', Plus: '+', PageUp: 'Page Up', PageDown: 'Page Down', Delete: 'Del', Meta: 'Super' }
+const NAMES: Record<string, string> = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Escape: 'Esc', Plus: '+', PageUp: 'Page Up', PageDown: 'Page Down', Delete: 'Del', Meta: 'Super', MouseBack: 'Mouse back', MouseForward: 'Mouse forward', MouseMiddle: 'Middle button' }
 export const keyName = (key: string) => key.split('+').map((k) => NAMES[k] ?? k).join(' + ')
 
 let last: { custom: CustomShortcuts; keys: Record<ShortcutId, string[]> } | undefined
@@ -45,9 +45,22 @@ export function shortcutOf(e: KeyboardEvent, screen: ShortcutScreen): ShortcutId
 /** Whether a pressed key belongs to this shortcut, for what listens outside of a screen. */
 export const isShortcut = (id: ShortcutId, e: KeyboardEvent) => { const key = keyOf(e); return !!key && current(useApp.getState().settings.shortcuts)[id].includes(key) }
 
-/** For something that happens while Shift, Ctrl or Alt is held, in pointer events too. */
+/** Whether any shortcut has this key, alone or with Ctrl, Alt or Shift. */
+export const usesKey = (key: string) => Object.values(current(useApp.getState().settings.shortcuts)).some((keys) => keys.some((k) => k === key || k.endsWith(`+${key}`)))
+
+/** The mouse buttons that are down, see lib/mouse.ts. */
+let heldKeys: ReadonlySet<string> = new Set()
+export const setHeldKeys = (keys: ReadonlySet<string>) => { heldKeys = keys }
+
+/** For something that happens while Shift, Ctrl, Alt or a mouse button is held, in pointer events too. */
 export const holds = (id: ShortcutId, e: { shiftKey: boolean; ctrlKey: boolean; altKey: boolean }) =>
-  current(useApp.getState().settings.shortcuts)[id].some((k) => (k === 'Shift' && e.shiftKey) || (k === 'Ctrl' && e.ctrlKey) || (k === 'Alt' && e.altKey))
+  current(useApp.getState().settings.shortcuts)[id].some((k) => {
+    if (k === 'Shift') return e.shiftKey
+    if (k === 'Ctrl') return e.ctrlKey
+    if (k === 'Alt') return e.altKey
+    const others = k.split('+')
+    return heldKeys.has(others.pop()!) && e.shiftKey === others.includes('Shift') && e.ctrlKey === others.includes('Ctrl') && e.altKey === others.includes('Alt')
+  })
 
 /** Return false from an action to leave the key to the browser. */
 export type ShortcutActions = Partial<Record<ShortcutId, (e: KeyboardEvent) => unknown>>

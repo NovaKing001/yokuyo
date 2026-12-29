@@ -4,6 +4,7 @@ import { Plus, RotateCcw, X } from 'lucide-react'
 import { SHORTCUTS, setShortcut, shortcutUsing, type ShortcutId, type ShortcutScreen } from '@shared/shortcuts'
 import { Button, Dialog, IconButton } from '@/components/ui'
 import { isModifier, keyName, keyOf, modifierOf, useScreenShortcuts, useShortcutKeys } from '@/lib/shortcuts'
+import { waitForButtons } from '@/lib/mouse'
 import { useLiveShortcuts } from '@/lib/parts'
 import { useApp } from '@/store/app'
 
@@ -59,10 +60,11 @@ function Rows({ ids }: { ids: ShortcutId[] }) {
       modifier = null
     }
     const away = (e: PointerEvent) => { if (!(e.target as Element).closest?.('.is-editing')) setEditing(null) }
+    waitForButtons(true)
     addEventListener('keydown', down, true)
     addEventListener('keyup', up, true)
     addEventListener('pointerdown', away)
-    return () => { removeEventListener('keydown', down, true); removeEventListener('keyup', up, true); removeEventListener('pointerdown', away) }
+    return () => { waitForButtons(false); removeEventListener('keydown', down, true); removeEventListener('keyup', up, true); removeEventListener('pointerdown', away) }
   }, [waiting, alone])
 
   return (
@@ -89,7 +91,7 @@ function Rows({ ids }: { ids: ShortcutId[] }) {
             </span>
             {edit && (
               <div className="shortcut-edit">
-                <p role="status">{taken ? <>{keyName(edit.key!)} is used for “{SHORTCUTS[taken].label}”.</> : edit.problem ?? 'Press the new key, alone or with Ctrl, Alt or Shift.'}</p>
+                <p role="status">{taken ? <>{keyName(edit.key!)} is used for “{SHORTCUTS[taken].label}”.</> : edit.problem ?? 'Press the new key or mouse button, alone or with Ctrl, Alt or Shift.'}</p>
                 {taken && <Button variant="solid" autoFocus onClick={() => save(id, withKey(id, edit.at, edit.key!))}>Use it here instead</Button>}
                 {!taken && edit.at < keys.length && <Button onClick={() => save(id, keys.filter((_, i) => i !== edit.at))}><X size={15} aria-hidden />Remove {keyName(keys[edit.at])}</Button>}
                 <Button variant="plain" onClick={() => setEditing(null)}>Cancel</Button>
@@ -113,7 +115,7 @@ export function ShortcutSettings({ Section }: { Section: ComponentType<{ id: str
   const ids = useLiveShortcuts()
   return (
     <Section id="shortcuts" title="Shortcuts">
-      <p>Click a key to change it. A shortcut can have several keys, or none. The same key can do different things on different screens.</p>
+      <p>Click a key to change it. The side buttons and the middle button of a mouse work too. A shortcut can have several keys, or none. The same key can do different things on different screens.</p>
       {[...new Set(ids.map((id) => SHORTCUTS[id].group))].map((group) => (
         <div key={group}><h3>{group}</h3><Rows ids={ids.filter((id) => SHORTCUTS[id].group === group)} /></div>
       ))}
@@ -127,7 +129,7 @@ export function ShortcutsDialog({ screen, onClose }: { screen: ShortcutScreen; o
   const live = useLiveShortcuts()
   return (
     <Dialog title="Keyboard shortcuts" onClose={onClose} className="dialog-shortcuts">
-      <p className="quiet">Click a key to change it.</p>
+      <p className="quiet">Click a key to change it. Mouse side buttons work too.</p>
       <Rows ids={useScreenShortcuts(screen).filter((id) => live.includes(id))} />
       <ResetAll />
     </Dialog>

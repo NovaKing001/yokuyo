@@ -20,6 +20,7 @@ import { findYoutubeUrl } from './lib/youtube'
 import { later } from './lib/lazy'
 import { dialogOpen, isTyping } from './lib/hooks'
 import { message, plural } from './lib/format'
+import { listenToMouse } from './lib/mouse'
 
 const MEDIA = /\.(mp4|m4v|mkv|webm|mov|avi|ts|m2ts|mts|wmv|flv|mpg|mpeg|ogv|3gp|vob|divx|mp3|m4a|m4b|aac|ogg|oga|opus|flac|wav|wma|aif|aiff|mka|ac3|ape|wv)$/i
 const DICTIONARY = /\.zip$/i
@@ -204,6 +205,7 @@ export function App() {
   useEffect(() => engine.rest(freeMemory), [freeMemory])
   useAwake(route.name === 'studio' || route.name === 'watch')
   useKnownSync()
+  useEffect(listenToMouse, [])
   useMiningSync()
   return (
     <div className={`app route-${route.name}`}>

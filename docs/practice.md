@@ -109,4 +109,4 @@ The Progress page has your daily goal, your scores and old recordings. **Habits*
 | ? | List of shortcuts |
 | Ctrl+, | Settings, without leaving the video |
 
-The gear at the top right opens all settings beside the video, and closing them brings you back to the same moment. All shortcuts can be changed in **Settings, Shortcuts**. The keys for Watch are under [Watching](watching.md#shortcuts).
+The gear at the top right opens all settings beside the video, and closing them brings you back to the same moment. All shortcuts can be changed in **Settings, Shortcuts**. The side buttons and the middle button of a mouse can be shortcuts too. The keys for Watch are under [Watching](watching.md#shortcuts).
