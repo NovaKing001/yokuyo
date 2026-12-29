@@ -220,9 +220,17 @@ export class Library {
     this.changed()
   }
 
-  /** A sentence that the same voice has already said in the same way. */
+  /** A sentence of a book that the same voice has already said. */
+  findFromBook(text: string, style: number, book: string): MediaItem | undefined {
+    for (const e of this.entries.values()) {
+      const s = e.item.source
+      if (s.type === 'voice' && s.book?.id === book && s.text === text && s.style === style && !e.missing) return this.view(e)
+    }
+    return undefined
+  }
+  /** A sentence that the same voice has already said in the same way. Those of books are listed nowhere, so they are kept apart. */
   findSaid(source: Extract<MediaSource, { type: 'voice' }>): MediaItem | undefined {
-    const key = (s: typeof source): string => JSON.stringify([s.text, s.style, s.accents])
+    const key = (s: typeof source): string => JSON.stringify([s.text, s.style, s.accents, s.book?.id])
     for (const e of this.entries.values()) if (e.item.source.type === 'voice' && !e.missing && key(e.item.source) === key(source)) return this.view(e)
     return undefined
   }

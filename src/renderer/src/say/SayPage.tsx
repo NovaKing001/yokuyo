@@ -135,7 +135,7 @@ export function SayPage() {
 
   const current = heard?.text === clean ? heard : null
   const changed = !!current && JSON.stringify(accents) !== JSON.stringify(own(current.sentences))
-  const said = useMemo(() => items.filter((m) => m.source.type === 'voice').sort((a, b) => (b.lastOpenedAt ?? b.addedAt) - (a.lastOpenedAt ?? a.addedAt)), [items])
+  const said = useMemo(() => items.filter((m) => m.source.type === 'voice' && !m.source.book).sort((a, b) => (b.lastOpenedAt ?? b.addedAt) - (a.lastOpenedAt ?? a.addedAt)), [items])
 
   const practice = async () => {
     if (!clean || busy) return

@@ -5,7 +5,7 @@ export type FailureKind =
   | 'private' | 'members' | 'age' | 'bot' | 'removed' | 'geo' | 'live' | 'upcoming' | 'drm' | 'network' | 'rate'
   | 'outdated' | 'disk' | 'unsupported' | 'cookies' | 'format' | 'other'
 
-const COOKIES = 'choose the browser you use for YouTube under Settings → YouTube cookies'
+const COOKIES = 'choose the browser you use for YouTube under Settings, Downloads'
 
 /** First match wins, so the more specific ones come first. */
 const RULES: [FailureKind, RegExp, string][] = [

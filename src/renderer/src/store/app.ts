@@ -2,11 +2,13 @@ import { create } from 'zustand'
 import { DEFAULT_SETTINGS } from '@shared/defaults'
 import { pageOn } from '@shared/parts'
 import { phraseWaiting } from '@/lib/rephrase'
+import type { BookPlace } from '@shared/books'
 import type { Dictionary, DictWord, Job, MediaItem, Settings, Speaker, ToolStatus, VoiceStatus, WhisperModelId, WhisperStatus } from '@shared/types'
 import { message } from '@/lib/format'
+import { helpWith } from '@/help/open'
 import { applyTheme } from '@/lib/theme'
 
-export type Route = { name: 'library' } | { name: 'review' } | { name: 'playlist' } | { name: 'dictionary'; /** open at this word */ word?: DictWord } | { name: 'sentences'; word: DictWord; back: Route } | { name: 'lessons' } | { name: 'say' } | { name: 'speakers' } | { name: 'progress' } | { name: 'settings'; section?: string } | { name: 'asbplayer' } | { name: 'studio'; mediaId: string; at?: number; /** starts to loop the line at `at` */ loop?: boolean; from?: 'asbplayer' } | { name: 'watch'; mediaId: string; at?: number } | { name: 'jellyfin'; /** opened from here before, the last one first */ path?: { id: string; title: string }[] }
+export type Route = { name: 'library' } | { name: 'review' } | { name: 'playlist' } | { name: 'dictionary'; /** open at this word */ word?: DictWord } | { name: 'sentences'; word: DictWord; back: Route } | { name: 'lessons' } | { name: 'say' } | { name: 'speakers' } | { name: 'progress' } | { name: 'books' } | { name: 'book'; id: string } | { name: 'read'; id: string; place?: BookPlace } | { name: 'help'; /** a file in docs/ */ page?: string; /** a heading on it */ at?: string; /** where Help was asked for */ back?: Route } | { name: 'settings'; section?: string } | { name: 'asbplayer' } | { name: 'studio'; mediaId: string; at?: number; /** starts to loop the line at `at` */ loop?: boolean; from?: 'asbplayer' | { name: 'read'; id: string; place?: BookPlace } } | { name: 'watch'; mediaId: string; at?: number } | { name: 'jellyfin'; /** opened from here before, the last one first */ path?: { id: string; title: string }[] }
 interface ToastAction { label: string; run: () => void }
 export interface Toast { id: number; text: string; tone: 'info' | 'good' | 'error'; action?: ToastAction; /** a second thing to do */ also?: ToastAction }
 
@@ -77,7 +79,7 @@ export const useApp = create<AppState>((set, get) => ({
   // An old message may still lead to a part that is off by now.
   go(route) {
     const now = get().route.name
-    if (route.name === 'settings' && (now === 'studio' || now === 'watch')) return set({ settingsOver: { section: route.section } })
+    if (route.name === 'settings' && (now === 'studio' || now === 'watch' || now === 'read')) return set({ settingsOver: { section: route.section } })
     set({ route: pageOn(get().settings, route.name) ? route : { name: 'library' }, settingsOver: null })
   },
   closeSettings: () => set({ settingsOver: null, ...(pageOn(get().settings, get().route.name) ? {} : { route: { name: 'library' } }) }),
@@ -145,7 +147,12 @@ export const useApp = create<AppState>((set, get) => ({
     setTimeout(() => get().dismissToast(id), tone === 'error' || action || also ? 12000 : 6000)
   },
   dismissToast: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
-  fail: (e) => get().toast(message(e), 'error'),
+  fail(e) {
+    const text = message(e)
+    get().toast(text, 'error')
+    // Said at once; the way to the help follows when there is some.
+    helpWith(text).then((run) => { if (run) set({ toasts: get().toasts.map((t) => (t.text === text && t.tone === 'error' && !t.action ? { ...t, action: { label: 'Help', run } } : t)) }) }, () => {})
+  },
   putItem: (item) => set({ items: get().items.map((i) => (i.id === item.id ? item : i)) }),
   async addDictionaries(paths) {
     try {

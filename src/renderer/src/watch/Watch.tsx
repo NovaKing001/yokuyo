@@ -3,8 +3,9 @@ import { ArrowLeft, Captions, ChevronLeft, ChevronRight, Eye, Keyboard, ListVide
 import { Button, IconButton, Popover, Segmented, Slider, Switch } from '@/components/ui'
 import { engine } from '@/lib/engine'
 import { clock } from '@/lib/format'
+import { useFullscreen } from '@/lib/fullscreen'
 import { useShortcutName, useShortcuts } from '@/lib/shortcuts'
-import { markOpenWord, sendOpenWord } from '@/popup/PopupLayer'
+import { levelKeys, markOpenWord, sendOpenWord } from '@/popup/PopupLayer'
 import { setHost, usePopup } from '@/popup/store'
 import { ShortcutsDialog } from '@/settings/Shortcuts'
 import { useApp } from '@/store/app'
@@ -69,17 +70,6 @@ function View() {
       )}
     </Popover>
   )
-}
-
-function useFullscreen(): [boolean, () => void] {
-  const [full, setFull] = useState(!!document.fullscreenElement)
-  useEffect(() => {
-    const f = () => setFull(!!document.fullscreenElement)
-    document.addEventListener('fullscreenchange', f)
-    return () => { document.removeEventListener('fullscreenchange', f); if (document.fullscreenElement) void document.exitFullscreen() }
-  }, [])
-  // The whole page, so that the dictionary and messages are seen there too.
-  return [full, () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(useApp.getState().fail) }]
 }
 
 /** In the full screen the controls go away while nobody moves the pointer. */
@@ -151,7 +141,7 @@ function WatchView() {
     play: () => { usePopup.getState().close(); c.toggle() }, original: () => c.replay(), back: () => c.step(-1), forward: () => c.step(1),
     louder: () => stepVolume(1), quieter: () => stepVolume(-1), mute: toggleMute, slower: () => stepRate(-1), faster: () => stepRate(1),
     watchPlay: () => void set({ watchPlay: PLAY[(PLAY.findIndex((p) => p.value === now().watchPlay) + 1) % PLAY.length].value }),
-    ankiCard: () => { if (!sendOpenWord()) void c.card() }, ankiCheck: () => { if (!sendOpenWord(true)) void c.card({ check: true }) }, known: markOpenWord, ankiAdd: () => void c.card({ last: true }), practiceLine: () => c.practice(), loopLine: () => c.practice(true),
+    ankiCard: () => { if (!sendOpenWord()) void c.card() }, ankiCheck: () => { if (!sendOpenWord(true)) void c.card({ check: true }) }, known: markOpenWord, ...levelKeys, ankiAdd: () => void c.card({ last: true }), practiceLine: () => c.practice(), loopLine: () => c.practice(true),
     subtitles: () => setOff((v) => !v), translation: () => void set({ showTranslation: !now().showTranslation }), lines: () => void set({ watchList: !now().watchList }),
     earlier: () => void c.nudge(-100).catch(fail), later: () => void c.nudge(100).catch(fail), beginsHere: () => void c.startsNow().catch(fail),
     stop: () => (full ? toggleFull() : false), fullScreen: toggleFull, list: () => setKeys(true), settings: openSettings,

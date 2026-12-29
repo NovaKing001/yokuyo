@@ -8,6 +8,7 @@ Everything Yokuyo saves is in `~/.config/Yokuyo`.
 |---|---|
 | `settings.json` | Your settings and shortcuts |
 | `library`, `library.json` | Downloaded videos, subtitles and the sound used for practice |
+| `books` | Books you added, with your place and bookmarks |
 | `takes` | Your recordings and grades |
 | `review.jsonl`, `looped.jsonl`, `lessons.jsonl`, `word-tries.jsonl` | Review, loops, lessons and words tried in sentences |
 | `speakers.json`, `playlist.json` | Speakers you follow, and the loop playlist |

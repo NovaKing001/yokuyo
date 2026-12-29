@@ -50,6 +50,9 @@ describe('themes', () => {
     const color = (n: string) => new RegExp(`--known-${n}: light-dark\\((#\\w+), (#\\w+)\\)`).exec(known)![t.light ? 1 : 2]
     const { c } = block(id)
     for (const n of ['0', '1', '2', '3', '4', '5']) for (const g of ['ground', 'raised', 'stage']) expect(contrast(color(n), c[g]), `${n} on ${g}`).toBeGreaterThan(4.5)
+    // The number on a button that is filled with the color of its level, and the sign for ignored words.
+    for (const n of ['0', '1', '2', '3', '4', '5']) expect(contrast(c.ground, color(n)), `on a filled ${n}`).toBeGreaterThan(4.5)
+    expect(contrast(c.ground, c.muted), 'on a filled Ignored').toBeGreaterThan(4.5)
     for (const a of '01234') for (const b of '01234') if (a < b) expect(apart(color(a), color(b)), `${a} and ${b}`).toBeGreaterThan(8)
   })
   it('falls back to Yokuyo’s own colors', () => {

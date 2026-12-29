@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { copyFile, mkdir, readFile, rm } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { AnkiDuplicates, AnkiFieldSource, AnkiRequest, AnkiResult, AnkiSettings, AnkiWaiting, AnkiWord, AnkiWordSource } from '@shared/types'
+import type { AnkiBookRequest, AnkiDuplicates, AnkiFieldSource, AnkiRequest, AnkiResult, AnkiSettings, AnkiWaiting, AnkiWord, AnkiWordSource } from '@shared/types'
 import { AnkiAway, ankiConnect, searchTerm, type AnkiCall } from './anki-connect'
 import { WORD_SOURCES, guessFieldMap, guessWordFields, isWordField } from './anki-fields'
 import { OWN_DECK, OWN_FIELDS, OWN_TYPE, ownNoteType } from './anki-note-type'
@@ -51,6 +51,8 @@ interface Draft {
   clips?: Clips
   /** Anki was asked to add it and didn't answer, so it may be there already */
   asked?: boolean
+  /** Notes that looked the same before that. Only for a card without files, which has no other sign of its own */
+  before?: number[]
   problem?: string
   duplicate?: boolean
 }
@@ -76,6 +78,8 @@ export class Anki {
       dictionaries: Pick<Dictionaries, 'list' | 'lookup'>
       /** an address from which ffmpeg can read something that isn't on this computer */
       remote: (mediaId: string) => Promise<string>
+      /** a sentence of a book as the synthetic voice says it, as a WAV file; null when there is no voice */
+      say?: (text: string) => Promise<Buffer | null>
       /** a folder for cards that wait for Anki */
       dir: string
       changed?: (e: { waiting: AnkiWaiting[]; sent: number }) => void
@@ -138,7 +142,26 @@ export class Anki {
   }
 
   // ───────── sound and picture ─────────
+  /** The synthetic voice, for a sentence nobody has recorded. A card without sound is still a card. */
+  private async speech(id: string, { sentence, book }: AnkiBookRequest, dir: string): Promise<Clips> {
+    const said = await this.more.say?.(book.spoken || sentence).catch((e) => { if (isCancelled(e)) throw e; return null })
+    if (!said) return {}
+    const wav = join(dir, `yokuyo_${id}.wav`)
+    const out: Clips = { sentenceAudio: join(dir, `yokuyo_${id}.${EXTENSION.sentenceAudio}`) }
+    try {
+      await mkdir(dir, { recursive: true })
+      await writeFile(wav, said)
+      await this.ff.exec(['-i', wav, '-map_metadata', '-1', '-c:a', 'libmp3lame', '-q:a', '3', '-ar', '44100', out.sentenceAudio!])
+      return out
+    } catch (e) {
+      await this.discard(out)
+      throw e
+    } finally {
+      await rm(wav, { force: true }).catch(() => undefined)
+    }
+  }
   private async clip(id: string, req: AnkiRequest, wanted: (s: Clip) => boolean, dir = this.tmpDir): Promise<Clips> {
+    if (req.book) return wanted('sentenceAudio') ? this.speech(id, req, dir) : {}
     const media = this.library.playable(req.mediaId)
     const own = await this.library.shotOf(req.mediaId, req.start, req.end)
     const input = media.path ? ['-i', media.path] : ['-http_proxy', '', '-i', await this.more.remote(req.mediaId)]
@@ -184,7 +207,8 @@ export class Anki {
 
   // ───────── making cards ─────────
   private sane(req: AnkiRequest): void {
-    if (!(req.end > req.start) || !req.sentence.trim()) throw new UserError('There is no line to send.')
+    if (!req.sentence.trim() || (!req.book && !(req.end > req.start))) throw new UserError('There is no line to send.')
+    if (req.book) return
     if (this.library.get(req.mediaId)?.missing) throw new UserError("The original file can't be found, so there is no audio to clip.")
   }
   /** One after another, so that two quick presses can't both find the word missing. */
@@ -216,17 +240,21 @@ export class Anki {
   })
 
   private async draft(req: AnkiRequest): Promise<Draft> {
-    const item = this.library.get(req.mediaId)
-    const own = await this.library.shotOf(req.mediaId, req.start, req.end)
-    const at = own ? own.at : req.start
+    const from = async (): Promise<{ id: string; source: string }> => {
+      if (req.book) return { id: 'book', source: `${req.book.title}${req.book.chapter ? ` (${req.book.chapter})` : ''}` }
+      const own = await this.library.shotOf(req.mediaId, req.start, req.end)
+      const at = own ? own.at : req.start
+      return { id: `${req.mediaId}_${Math.round(req.start * 1000)}`, source: `${this.library.get(req.mediaId)?.title ?? ''}${at === undefined ? '' : ` (${clock(at)})`}` }
+    }
+    const { id, source } = await from()
     return {
-      id: `${req.mediaId}_${Math.round(req.start * 1000)}_${randomUUID().slice(0, 8)}`, at: Date.now(), req,
+      id: `${id}_${randomUUID().slice(0, 8)}`, at: Date.now(), req,
       text: {
         none: '',
         sentence: req.word ? boldWord(req.sentence, req.word) : escapeHtml(req.sentence),
         sentenceFurigana: escapeHtml((req.sentenceFurigana ?? '').replace(/ {2,}/g, ' ').trim()),
         translation: escapeHtml(req.translation ?? ''),
-        source: escapeHtml(`${item?.title ?? ''}${at === undefined ? '' : ` (${clock(at)})`}`.trim()),
+        source: escapeHtml(source.trim()),
         ...this.wordValues(req.word),
       },
     }
@@ -270,21 +298,26 @@ export class Anki {
     }
     const title = plain(text.word) || plain(text.sentence)
 
+    const alike = (): Promise<number[]> => this.call<number[]>('findNotes', { query: `${searchTerm('note', cfg.noteType)} ${searchTerm(fields[0], fill({})[fields[0]])}` })
+
     // The last try may have worked although no answer came.
     if (d.asked) {
       const [had] = await this.call<number[]>('findNotes', { query: `"*yokuyo\\_${d.id.replace(/_/g, '\\_')}*"` })
       if (had) return { noteId: had, status: 'added', title }
+      const same = d.before && (await alike()).find((id) => !d.before!.includes(id))
+      if (same) return { noteId: same, status: 'added', title }
     }
     // Before anything is cut or stored: is it there already?
     if (duplicates !== 'allow') {
-      const first = fill({})[fields[0]]
-      const [had] = await this.call<number[]>('findNotes', { query: `${searchTerm('note', cfg.noteType)} ${searchTerm(fields[0], first)}` })
+      const [had] = await alike()
       if (had) return duplicates === 'update' ? this.update(d, await this.note(had)) : { noteId: had, status: 'duplicate', title }
     }
 
     const wants = new Set<AnkiFieldSource>(twoSided ? CLIPS : map.map(([, s]) => s))
     d.clips ??= await this.clip(d.id, req, (s) => wants.has(s))
     const files = await this.store(d, (s) => wants.has(s))
+    // Asked again only when the last answer is known, or its card would count as one from before.
+    if (!Object.keys(files).length) d.before = await alike()
     let noteId: number | null
     try {
       noteId = await this.call<number | null>('addNote', { note: { deckName: cfg.deck, modelName: cfg.noteType, fields: fill(files), tags: cfg.tags, options: { allowDuplicate: duplicates === 'allow', duplicateScope: 'collection' } } })

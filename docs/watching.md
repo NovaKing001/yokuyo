@@ -25,6 +25,7 @@ P takes the line you just heard to Practice, and L loops it there.
 | P, L | Practice or loop this line |
 | C | Anki card |
 | X | Add this line to the last Anki card |
+| 0 to 5, I | Status of the word under the pointer, or ignore it |
 | Shift (hold) | Look up the word under the pointer |
 | F | Full screen |
 | ? | List of shortcuts |

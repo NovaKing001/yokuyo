@@ -1,0 +1,34 @@
+.help-page { display: grid; grid-template-columns: 14rem minmax(0, 46rem); gap: 0 3.5rem; align-items: start; }
+.help-page aside { position: sticky; top: 0; display: grid; gap: 0.9rem; justify-items: start; max-height: calc(100vh - 7rem); overflow: auto; margin: -5px; padding: 5px; }
+.help-page aside .search, .help-page aside nav { width: 100%; }
+.help-page aside nav { position: static; margin-top: 0; }
+.help-page aside nav div { display: grid; }
+.settings-nav .help-sub { padding-left: 1.9rem; font-size: var(--size-2); font-weight: 500; line-height: 1.4; }
+.help-text { overflow-wrap: anywhere; }
+.help-text > * + * { margin-top: 0.9rem; }
+.help-text > h2 { margin-top: 2.6rem; }
+.help-text > h3 { margin-top: 2rem; font-size: 1.1rem; }
+.help-text > h2 + h3 { margin-top: 1rem; }
+.help-text :is(h1, h2, h3) { scroll-margin-top: 1rem; }
+.help-text > :is(ul, ol):not(.help-results) { display: grid; gap: 0.4rem; padding-left: 1.4rem; }
+.help-text > ul:not(.help-results) { list-style: disc; }
+.help-text > ol { list-style: decimal; }
+.help-text li::marker { color: var(--muted); }
+.help-text blockquote { margin-inline: 0; padding: 0.35rem 0.9rem; border-left: 3px solid var(--voice); background: var(--raised); font-weight: 700; }
+.help-text blockquote + blockquote { margin-top: 0; }
+.help-text code, .help-page pre { font-family: ui-monospace, 'JetBrains Mono', monospace; }
+.help-text code { padding: 0.1rem 0.35rem; border-radius: 5px; background: var(--sunken); font-size: 0.9em; }
+.help-text .text-link { text-align: left; }
+.help-code { position: relative; }
+.help-page pre { margin: 0; padding: 0.8rem 3.4rem 0.8rem 1rem; border-radius: var(--round-s); background: var(--sunken); line-height: 1.6; }
+.help-code .icon-btn { position: absolute; top: 0.25rem; right: 0.35rem; }
+.help-text table { width: 100%; border-collapse: collapse; }
+.help-text :is(th, td) { padding: 0.5rem 1.2rem 0.5rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.help-text th { color: var(--muted); font-size: var(--size-2); }
+.help-text td:first-child { min-width: 7rem; }
+.help-report { display: grid; gap: 0.5rem; justify-items: start; }
+.help-report pre { width: 100%; }
+.help-results button { display: grid; width: 100%; padding: 0.7rem 0; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; }
+.help-results button:hover strong { text-decoration: underline; text-underline-offset: 0.25em; }
+.help-results small { color: var(--original-text); font-weight: 700; }
+@media (max-width: 1180px) { .help-page { column-gap: 2rem; } }

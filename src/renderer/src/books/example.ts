@@ -1,0 +1,50 @@
+import type { Book } from '@shared/books'
+import type { LineText } from '@shared/types'
+import { engine } from '@/lib/engine'
+import { wordHeads } from '@/lib/known'
+import { sentencesOf } from './card'
+import type { NewWord } from './count'
+import { trimmed, type Said } from './speak'
+
+/** Chapters that are looked through, and sentences in each that are taken apart. */
+const CHAPTERS = 3
+const TRIES = 6
+/** Characters of a sentence that says enough and is still quick to read. */
+const GOOD = [12, 60]
+const off = (n: number) => Math.max(0, GOOD[0] - n, n - GOOD[1])
+
+/** Where a word stands in a text with its endings, by its dictionary form. */
+export function findForm(line: LineText, form: string): [number, number] | null {
+  const heads = wordHeads(line)
+  let at = 0
+  let from = -1
+  let head = -1
+  for (let i = 0; i < line.tokens.length; i++) {
+    const t = line.tokens[i]
+    if (from >= 0 && heads[i] !== head) return [from, at]
+    if (from < 0 && heads[i] === i && (t.dictionaryForm || t.surface) === form) { from = at; head = i }
+    at += t.surface.length
+  }
+  return from < 0 ? null : [from, at]
+}
+export interface Example { said: Said; line: LineText; /** the word, by its place in `said.text` */ at: [number, number] }
+/** A sentence of the book with this word, if possible one of a good length. */
+export async function exampleOf(book: Pick<Book, 'id'>, { form, surface }: NewWord): Promise<Example | null> {
+  const places = await window.yokuyo.books.search(book.id, surface)
+  let best: Example | null = null
+  for (const chapter of [...new Set(places.map((p) => p.place.chapter))].slice(0, CHAPTERS)) {
+    const { blocks } = await window.yokuyo.books.chapter(book.id, chapter)
+    const found = [...new Set(places.filter((p) => p.place.chapter === chapter).map((p) => p.place.block))].flatMap((b) => (blocks[b] ? sentencesOf(blocks[b], { chapter, block: b }) : []))
+      .filter((s) => s.text.includes(surface)).sort((a, b) => off(a.text.trim().length) - off(b.text.trim().length))
+    for (const said of found.slice(0, TRIES)) {
+      if (best && off(best.said.text.trim().length) <= off(said.text.trim().length)) break
+      const { text, lead } = trimmed(said)
+      const line = await engine.analyzeText(text)
+      // The same characters may be part of another word.
+      const at = findForm(line, form)
+      if (at) best = { said, line, at: [at[0] + lead, at[1] + lead] }
+    }
+    if (best && !off(best.said.text.trim().length)) break
+  }
+  return best
+}

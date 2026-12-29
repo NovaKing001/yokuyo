@@ -160,11 +160,14 @@ kbd { display: inline-block; min-width: 1.6em; padding: 0 0.4em; border-radius: 
 .logo-up { transform: translateY(-0.12em); color: var(--voice-text); }
 .top-nav nav { flex: 1; display: flex; gap: 0.4rem; }
 .top-nav nav button:last-child { margin-left: auto; margin-right: -1rem; }
-.top-nav nav button { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 1rem; border: 0; border-radius: 99px; background: none; color: var(--muted); font-weight: 700; }
+.top-nav nav .nav-help { margin-left: auto; padding-inline: 0.6rem; }
+.top-nav nav .nav-help + button { margin-left: 0; }
+.top-nav nav button { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 1rem; border: 0; border-radius: 99px; background: none; color: var(--muted); font-weight: 700; white-space: nowrap; }
 .top-nav nav button:hover { color: var(--text); }
 .top-nav nav [aria-current] { background: var(--raised); color: var(--text); }
 .nav-count { display: grid; place-items: center; min-width: 1.35rem; height: 1.35rem; border-radius: 99px; background: var(--original); color: var(--on-original); font-size: var(--size-1); }
-@media (max-width: 1050px) { .top-nav { gap: 1.25rem; } .top-nav nav button { padding-inline: 0.75rem; } .top-nav nav button:last-child { margin-right: -0.75rem; } }
+@media (max-width: 1350px) { .top-nav { gap: 1.25rem; } .top-nav nav { gap: 0.2rem; } .top-nav nav button { padding-inline: 0.75rem; } .top-nav nav button:last-child { margin-right: -0.75rem; } }
+@media (max-width: 1180px) { .top-nav { gap: 0.6rem; } .top-nav nav { gap: 0; } .top-nav nav button { padding-inline: 0.55rem; gap: 0.3rem; font-size: var(--size-2); } .top-nav nav .nav-help { padding-inline: 0.4rem; } .top-nav nav button:last-child { margin-right: -0.55rem; } }
 /* Rows that open something answer the pointer the same way on every page. */
 .shelf-item:hover, .speaker-media li:hover, .lesson-open:hover, .hard-list button:hover, .said-list li:hover, .dict-list li button:hover, .takes li:hover { background: color-mix(in srgb, var(--raised) 60%, transparent); }
 .crash { margin: auto; max-width: 34rem; padding: 2rem; display: grid; gap: 1rem; justify-items: start; }

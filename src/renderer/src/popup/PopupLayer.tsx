@@ -1,54 +1,51 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { BookmarkCheck, BookmarkPlus, BookOpen, SquareStack, Volume2 } from 'lucide-react'
-import type { AnkiWord, Cue, DictWord, WordEntry } from '@shared/types'
-import { Dialog, IconButton, useTopDialog } from '@/components/ui'
+import { BookmarkCheck, BookmarkPlus, BookOpen, Mic, Square, SquareStack, Volume2 } from 'lucide-react'
+import type { AnkiWord, Cue, DictWord, KnownLevel, WordEntry, WordRange } from '@shared/types'
+import { useSpeaking } from '@/books/speak'
+import { Button, Dialog, IconButton, useTopDialog } from '@/components/ui'
 import { PatternName } from '@/components/PatternName'
 import { Definitions } from '@/dictionary/Definitions'
 import { KanaMarks } from '@/dictionary/KanaMarks'
-import { englishPlace, hasAccent, openOwn, spellingsOf, useOwn } from '@/dictionary/own'
+import { englishPlace, hasAccent, openOwn, useOwn } from '@/dictionary/own'
 import { WordCard } from '@/dictionary/WordCard'
 import { findExactly } from '@/dictionary/WordDialog'
-import { hearSynthetic, recordingOf, wholeWord, wordKey, wordPattern } from '@/dictionary/words'
+import { hearSynthetic, recordingOf, wordKey, wordPattern } from '@/dictionary/words'
 import { play } from '@/lessons/sound'
 import { engine, useAwake } from '@/lib/engine'
 import { isTyping } from '@/lib/hooks'
-import { cardOf } from '@/lib/review'
-import { isShortcut, holds, modifierOf } from '@/lib/shortcuts'
-import { pickText } from '@/lib/wordgraph'
+import { isShortcut, holds, modifierOf, useShortcutName } from '@/lib/shortcuts'
 import { saveWord, unsaveWord, useSaved } from '@/review/due'
 import { usePart } from '@/lib/parts'
 import { useApp } from '@/store/app'
 import { KnownPicker } from '@/known/KnownPicker'
-import { toggleKnown } from '@/known/marks'
-import { pointAt, rangesOf, rowsOf } from './point'
-import { getHost, lookUpAt, usePopup, type Open } from './store'
+import { setLevel, toggleKnown } from '@/known/marks'
+import { placeAt } from './place'
+import { isVertical, pointAt, rangesOf, reach, rowsOf } from './point'
+import { pointer, underPointer } from './pointer'
+import { getHost, lookUpAt, usePopup, type Line, type Open } from './store'
+import { ankiWordOf, reviewWord } from './word'
 
 /** Time to get from the word into its explanation. */
 const GRACE = 350
 /** The pointer has to rest this long, so that passing over a line opens nothing. */
 const REST = 70
 
-/** In Anki's way: 食[た]べる. Kana at both ends stay outside. */
-export function furiganaOf({ word, kana }: Pick<DictWord, 'word' | 'kana'>): string {
-  if (!kana || word === kana || !/[\p{Script=Han}々]/u.test(word)) return word
-  let a = 0
-  while (a < word.length && word[a] === kana[a]) a++
-  let b = 0
-  while (b < word.length - a && b < kana.length - a && word[word.length - 1 - b] === kana[kana.length - 1 - b]) b++
-  return `${word.slice(0, a)}${a ? ' ' : ''}${word.slice(a, word.length - b)}[${kana.slice(a, kana.length - b)}]${word.slice(word.length - b)}`
+/** Where the word that is open stands in the line it was found in, in characters. */
+const placeIn = ({ found, pick, where }: Open, cue: Line): WordRange => {
+  const { scan } = found[pick]
+  const from = where.from - (cue.from ?? 0)
+  return { from: from + scan.from, to: from + scan.to }
 }
-
 /** What a card about this word holds. */
-function ankiWord({ found, pick, where, cue }: Open): AnkiWord {
-  const { scan, entry: { word } } = found[pick]
-  const before = (n: number) => where.from + n
+function ankiWord(open: Open): AnkiWord {
+  const { found, pick, cue } = open
+  const { word } = found[pick].entry
+  if (!cue) return ankiWordOf(word)
+  const { from, to } = placeIn(open, cue)
   // Line breaks are left out of the sentence on the card.
-  const breaks = (n: number) => (cue?.text.slice(0, n).match(/\n/g) ?? []).length
-  const at: [number, number] | undefined = cue ? [before(scan.from) - breaks(before(scan.from)), before(scan.to) - breaks(before(scan.to))] : undefined
-  return {
-    word: word.word, kana: word.kana, furigana: furiganaOf(word), accents: word.accents, patterns: word.accents.map((a) => wordPattern(word, a)), meaning: word.meaning, spellings: spellingsOf(word), at,
-  }
+  const breaks = (n: number) => (cue.text.slice(0, n).match(/\n/g) ?? []).length
+  return ankiWordOf(word, from < 0 || to > cue.text.length ? undefined : [from - breaks(from), to - breaks(to)])
 }
 /** Makes a card for the word that is open; false when there is none. */
 export function sendOpenWord(check?: boolean): boolean {
@@ -58,31 +55,47 @@ export function sendOpenWord(check?: boolean): boolean {
   const cue = stack.find((o) => o.cue)?.cue
   const card = getHost()?.card
   if (!top || !cue || !card) return false
-  void card({ word: { ...ankiWord(top), ...(top.cue ? {} : { at: undefined }) }, cue, check })
+  void card({ word: ankiWord(top), cue, check })
   return true
 }
 
 /** The word as its entry has it, and as it stands in the text. */
-const knownForms = ({ found, pick }: Open): string[] => { const { scan, entry: { word } } = found[pick]; return [...new Set([word.word, scan.word, ...(word.also ?? [])])] }
-/** The word that is open counts as known, or not any more; false when there is none. */
-export function markOpenWord(): boolean {
+const knownForms = ({ found, pick }: Pick<Open, 'found' | 'pick'>): string[] => { const { scan, entry: { word } } = found[pick]; return [...new Set([word.word, scan.word, ...(word.also ?? [])])] }
+/** Does something with the word under the pointer, else with the one that is open; false when there is neither. A word needn't be open:
+ *  whoever goes from word to word is faster than the pop-up, which may still show the one before. `open`: its pop-up is there and shows what was done */
+function withWord(act: (name: string, forms: string[], open: boolean) => void): boolean {
   const top = usePopup.getState().stack.at(-1)
-  if (!top) return false
-  void toggleKnown(top.found[top.pick].entry.word.word, knownForms(top))
+  const run = (o: Open) => act(o.found[o.pick].entry.word.word, knownForms(o), true)
+  const target = underPointer()
+  const where = pointAt(pointer.x, pointer.y, target)
+  if (!where) { if (top) run(top); return !!top }
+  if (top?.where.root === where.root) {
+    const { scan } = top.found[top.pick]
+    const at = where.from + where.at - top.where.from
+    if (at >= scan.from && at < scan.to) { run(top); return true }
+  }
+  // Text inside a pop-up is only read, unless a word in it was opened.
+  if (top && target?.closest('.word-pop')) { run(top); return true }
+  lookUpAt(where).then((found) => {
+    const [first] = found
+    if (first) act(first.entry.word.word, knownForms({ found, pick: 0 }), false)
+    else useApp.getState().toast('The dictionaries don’t have this word, so it can’t be marked.')
+  }, useApp.getState().fail)
   return true
 }
+/** The word under the pointer, or the one that is open, counts as known, or not any more; false when there is none. */
+export const markOpenWord = (): boolean => withWord((name, forms) => void toggleKnown(name, forms))
+/** Gives the word under the pointer, or the one that is open, this level; false when there is none. For the shortcuts level0..level5 and levelIgnored, on every screen that has them. */
+export const markOpenWordAs = (level: KnownLevel): boolean => withWord((name, forms, open) => void setLevel(forms, level, open ? undefined : name))
 
-/** The word as the daily review keeps it: where it was found, with its endings. */
-async function reviewCard({ found, pick, where }: Open, cue: Cue) {
-  const text = await engine.analyzeText(cue.text.replace(/\s*\n\s*/g, ' '))
-  const { scan } = found[pick]
-  // The line for the review has a space for each line break, just as long.
-  let at = 0
-  const inside = text.tokens.flatMap((t, i) => { const a = at; at += t.surface.length; return a < where.from + scan.to && at > where.from + scan.from ? [i] : [] })
-  if (!inside.length) return null
-  const range = wholeWord(text, { from: inside[0], to: inside[inside.length - 1] })
-  return { range, card: cardOf(pickText(text, range), text.tokens.slice(range.from, range.to + 1).map((t) => t.reading).join('')) }
+/** For every screen where a word with a level can be open. */
+export const levelKeys = {
+  level0: () => void markOpenWordAs(0), level1: () => void markOpenWordAs(1), level2: () => void markOpenWordAs(2), level3: () => void markOpenWordAs(3),
+  level4: () => void markOpenWordAs(4), level5: () => void markOpenWordAs(5), levelIgnored: () => void markOpenWordAs(-1),
 }
+
+/** The word as the daily review keeps it: where it was found, with its endings. The line for that has a space for each line break, just as long. */
+const reviewCard = async (open: Open, cue: Line) => reviewWord(await engine.analyzeText(cue.text.replace(/\s*\n\s*/g, ' ')), placeIn(open, cue))
 
 function Actions({ open }: { open: Open }) {
   const { fail, toast, settings, voice, refreshVoice } = useApp()
@@ -112,7 +125,11 @@ function Actions({ open }: { open: Open }) {
     if (!card || !open.cue || !host) return
     try {
       if (saved) { await unsaveWord(card.card); return toast('Taken out of your review') }
-      const { cue } = open
+      if (!host.mediaId) {
+        if (await host.save?.({ card: card.card, cue: open.cue, at: placeIn(open, open.cue) })) toast(`${word.word} is in your daily review`, 'good')
+        return
+      }
+      const cue = open.cue as Cue // a recording has no other lines
       await saveWord(card.card, { mediaId: host.mediaId, cueId: cue.id, cueText: cue.text, cueStart: cue.start, cueEnd: cue.end, range: card.range })
       const far = useApp.getState().items.find((i) => i.id === host.mediaId)?.watchOnly
       if (far) await window.yokuyo.jellyfin.prepare(host.mediaId)
@@ -122,8 +139,8 @@ function Actions({ open }: { open: Open }) {
   return (
     <div className="word-pop-actions" data-no-scan>
       {hasAccent(word) && <IconButton label="Hear it" onClick={hear}><Volume2 size={18} /></IconButton>}
-      {card && review && <IconButton label={saved ? 'Take it out of your review' : 'Save to review'} pressed={saved} onClick={keep}>{saved ? <BookmarkCheck size={18} /> : <BookmarkPlus size={18} />}</IconButton>}
-      {lined && host?.card && settings.anki.enabled && settings.anki.wordCards && <IconButton label="Make an Anki card" shortcut={route === 'watch' ? 'ankiCard' : 'ankiLine'} onClick={() => sendOpenWord()}><SquareStack size={18} /></IconButton>}
+      {card && review && (host?.mediaId || host?.save) && <IconButton label={saved ? 'Take it out of your review' : 'Save to review'} pressed={saved} onClick={keep}>{saved ? <BookmarkCheck size={18} /> : <BookmarkPlus size={18} />}</IconButton>}
+      {lined && host?.card && settings.anki.enabled && settings.anki.wordCards && <IconButton label="Make an Anki card" shortcut={route === 'studio' ? 'ankiLine' : 'ankiCard'} onClick={() => sendOpenWord()}><SquareStack size={18} /></IconButton>}
       <IconButton label="Whole entry" onClick={() => { usePopup.setState({ entry: open.found[open.pick].entry }); usePopup.getState().close() }}><BookOpen size={18} /></IconButton>
     </div>
   )
@@ -149,7 +166,7 @@ function Card({ open, depth }: { open: Open; depth: number }) {
           {open.found.map((f, i) => <button key={wordKey(f.entry.word) + i} type="button" lang="ja" aria-pressed={i === open.pick} onClick={() => usePopup.getState().choose(depth, i)}>{f.entry.word.word}</button>)}
         </div>
       )}
-      <KnownPicker forms={knownForms(open)} />
+      <KnownPicker forms={knownForms(open)} keys />
       {!sure && <p className="quiet">Several words sound like this. This is the most common one.</p>}
       {word.meaning && englishPlace(dictionaries) === 'head' && <p>{word.meaning}</p>}
       <Definitions key={wordKey(word)} word={word} found={own} look={look} />
@@ -166,18 +183,7 @@ function Panel({ open, depth, dialog }: { open: Open; depth: number; dialog: HTM
     const el = box.current!
     const place = () => {
       const rows = rowsOf(rangesOf(open.where.pieces, open.where.from + scan.from, open.where.from + scan.to))
-      if (!rows.length) return
-      const top = Math.min(...rows.map((r) => r.top))
-      const bottom = Math.max(...rows.map((r) => r.bottom))
-      const h = el.scrollHeight + 2
-      const limit = Math.min(innerHeight * 0.55, 480)
-      const above = top - 14
-      const below = innerHeight - bottom - 14
-      const want = Math.min(h, limit)
-      // Above a subtitle, below a word in a text: wherever it fits.
-      const up = below < want && above > below
-      const maxHeight = Math.max(120, Math.min(limit, up ? above : below))
-      setPos({ left: Math.max(8, Math.min(rows[0].left - 12, innerWidth - el.offsetWidth - 8)), top: up ? top - Math.min(h, maxHeight) - 8 : bottom + 8, maxHeight })
+      if (rows.length) setPos(placeAt(rows, el.offsetWidth, el.scrollHeight + 2, { width: innerWidth, height: innerHeight }, isVertical(open.where.root)))
     }
     place()
     const ro = new ResizeObserver(place)
@@ -186,7 +192,21 @@ function Panel({ open, depth, dialog }: { open: Open; depth: number; dialog: HTM
   }, [open, scan])
   return (
     <div ref={box} popover="manual" className="word-pop" role="dialog" aria-label={open.found[open.pick].entry.word.word} data-depth={depth} style={pos ?? { visibility: 'hidden' }}>
-      <div className="word-pop-in"><Card open={open} depth={depth} /></div>
+      <div className="word-pop-in"><Card open={open} depth={depth} />{open.cue && <Sentence cue={open.cue} />}</div>
+    </div>
+  )
+}
+
+/** What can be done with the sentence of a book. */
+function Sentence({ cue }: { cue: Line }) {
+  const host = getHost()
+  const busy = useSpeaking((s) => (s.key ? s.state : null))
+  const [hear, practice] = [useShortcutName('hearSentence'), useShortcutName('practiceSentence')]
+  if (!host?.hear && !host?.practice) return null
+  return (
+    <div className="word-pop-say" data-no-scan>
+      {host.hear && <Button disabled={busy === 'practice'} onClick={() => void host.hear?.(cue)}>{busy === 'say' ? <Square size={16} aria-hidden /> : <Volume2 size={17} aria-hidden />}{busy === 'say' ? 'Stop' : busy === 'wait' ? 'Getting ready' : 'Hear the sentence'}{hear && <kbd>{hear}</kbd>}</Button>}
+      {host.practice && <Button variant="voice" disabled={busy === 'practice'} onClick={() => void host.practice?.(cue)}><Mic size={17} aria-hidden />{busy === 'practice' ? 'Getting ready' : 'Practice it'}{practice && <kbd>{practice}</kbd>}</Button>}
     </div>
   )
 }
@@ -245,7 +265,7 @@ export function PopupLayer() {
           return
         }
         const cueId = where.root.dataset.scanCue
-        state().show(depth, { found, pick: 0, where, cue: cueId === undefined ? undefined : getHost()?.cue(cueId) }, how === 'click')
+        state().show(depth, { found, pick: 0, where, cue: cueId === undefined ? undefined : getHost()?.cue(cueId, where.from + where.at) }, how === 'click')
       } catch (e) { fail(e) }
     }
     /** Closes what the pointer has left: everything deeper than the panel it is in. */
@@ -255,7 +275,7 @@ export function PopupLayer() {
       if (!open.length) return
       const panel = target?.closest<HTMLElement>('.word-pop')
       const keep = panel ? +panel.dataset.depth! + 1 : 0
-      const onWord = open.findIndex((o) => rowsOf(rangesOf(o.where.pieces, o.where.from + o.found[o.pick].scan.from, o.where.from + o.found[o.pick].scan.to)).some((r) => x >= r.left && x <= r.right && y >= r.top - 10 && y <= r.bottom + 10))
+      const onWord = open.findIndex((o) => rowsOf(rangesOf(o.where.pieces, o.where.from + o.found[o.pick].scan.from, o.where.from + o.found[o.pick].scan.to)).some((r) => { const [dx, dy] = reach(o.where.root, 0, 10); return x >= r.left - dx && x <= r.right + dx && y >= r.top - dy && y <= r.bottom + dy }))
       const stay = Math.max(keep, onWord + 1)
       if (stay >= open.length || (pinned && stay === 0)) return
       leave = window.setTimeout(() => state().close(stay), GRACE)
@@ -314,17 +334,17 @@ export function PopupLayer() {
   return (
     <>
       {dialog ? createPortal(panels, dialog) : panels}
-      {entry && <EntryDialog entry={entry} />}
+      {entry && <EntryDialog entry={entry} onClose={() => { usePopup.setState({ entry: null }); getHost()?.release?.() }} />}
     </>
   )
 }
 
-function EntryDialog({ entry: first }: { entry: WordEntry }) {
+/** The whole entry of a word. */
+export function EntryDialog({ entry: first, onClose }: { entry: WordEntry; onClose: () => void }) {
   const fail = useApp((s) => s.fail)
   const toast = useApp((s) => s.toast)
   const [entry, setEntry] = useState(first)
-  const close = () => { usePopup.setState({ entry: null }); getHost()?.release?.() }
   const open = (w: DictWord) => { engine.wordEntry({ surface: w.word, reading: w.kana }).then(async (e) => setEntry(e ?? { word: await openOwn(w), others: [], sure: true }), fail) }
   const look = (word: string) => { findExactly(word).then((e) => { if (e) setEntry(e); else toast(`None of the dictionaries has “${word}”.`) }, fail) }
-  return <Dialog title="Dictionary" onClose={close} className="word-dialog"><WordCard word={entry.word} others={entry.others} sure={entry.sure} onOpen={open} onLook={look} /></Dialog>
+  return <Dialog title="Dictionary" onClose={onClose} className="word-dialog"><WordCard word={entry.word} others={entry.others} sure={entry.sure} onOpen={open} onLook={look} /></Dialog>
 }

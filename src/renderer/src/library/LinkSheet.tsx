@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { PhraseSwitch } from '@/settings/Whisper'
 import type { MediaKind, ProbeResult, RemoteSubtitle, WhisperModelId, WhisperStatus } from '@shared/types'
 import { Button, Progress, Segmented, Select } from '@/components/ui'
+import { useHelpWith } from '@/help/open'
 import { useApp } from '@/store/app'
 import { clock, fileSize, message, plural } from '@/lib/format'
 import { slowNote } from '@/lib/whisper'
@@ -43,6 +44,7 @@ export function LinkSheet({ url, onClose }: { url: string; onClose: () => void }
   const { fail, tools, toast, whisper, settings } = useApp()
   const [probe, setProbe] = useState<ProbeResult | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const help = useHelpWith(error ?? undefined)
   const [attempt, setAttempt] = useState(0)
   const [kind, setKind] = useState<MediaKind>('video')
   const [height, setHeight] = useState('720')
@@ -78,7 +80,7 @@ export function LinkSheet({ url, onClose }: { url: string; onClose: () => void }
     return (
       <div className="link-sheet link-sheet-note" role="alert">
         <p><strong>This link could not be read</strong>{error}</p>
-        <div className="row"><Button variant="solid" onClick={() => setAttempt(attempt + 1)}>Try again</Button><Button variant="plain" onClick={onClose}>Close</Button></div>
+        <div className="row"><Button variant="solid" onClick={() => setAttempt(attempt + 1)}>Try again</Button>{help && <Button onClick={help}>Help</Button>}<Button variant="plain" onClick={onClose}>Close</Button></div>
       </div>
     )
   }

@@ -1,11 +1,14 @@
-import { BrowserWindow, app, dialog, ipcMain, net, safeStorage, session, shell, type OpenDialogOptions } from 'electron'
+import { BrowserWindow, app, dialog, ipcMain, nativeImage, net, safeStorage, session, shell, type OpenDialogOptions } from 'electron'
 import { existsSync } from 'node:fs'
 import { mkdir, stat } from 'node:fs/promises'
 import { basename, extname, isAbsolute, join, resolve } from 'node:path'
 import { partOn } from '@shared/parts'
 import type { DownloadRequest, Job } from '@shared/types'
+import { about } from './about'
 import { Anki } from './anki'
 import { Asbplayer } from './asbplayer'
+import { BookSpeech } from './book-speech'
+import { Books } from './books'
 import { Collector } from './asbplayer/collect'
 import { Dictionaries } from './dictionaries'
 import { convertInWorker } from './dictionaries/convert'
@@ -99,6 +102,10 @@ async function start(): Promise<void> {
   await playlist.load()
   const speakers = new Speakers(at('speakers.json'), (all) => send('speakers:change', all))
   await speakers.load()
+  const books = new Books(at('books'), (all) => send('books:change', all), smallCover)
+  await books.load()
+  const bookSpeech = new BookSpeech({ library, importer, voice, review: review.log, reviewFile: at('review.jsonl'), files: ['takes/takes.jsonl', 'looped.jsonl', 'playlist.json', 'speakers.json'].map((f) => at(f)) })
+  await bookSpeech.tidy().catch((e) => console.error('Old sentences could not be removed', e))
   const dictionaries = new Dictionaries(at('dictionaries'), convertInWorker, (all) => send('dictionaries:change', all), (p) => send('dictionaries:progress', p))
   await dictionaries.load()
   const whisper = new Whisper(
@@ -163,7 +170,9 @@ async function start(): Promise<void> {
   await jellyfin.load()
   void jellyfin.checkSounds()
   const anki = new Anki(() => settings.get().anki, library, ffmpeg, app.getPath('temp'), {
-    dictionaries, remote: (id) => jellyfin.localUrl(id), dir: at('anki-waiting'), changed: (e) => send('anki:change', e), touched: () => known.touched(),
+    dictionaries, remote: (id) => jellyfin.localUrl(id),
+    say: async (text) => { const s = await voice.status(); return s.ok && s.installed ? (await voice.say(text, voiceStyle(settings.get().voiceStyle))).wav : null },
+    dir: at('anki-waiting'), changed: (e) => send('anki:change', e), touched: () => known.touched(),
   })
   const known = new Known({
     dir: at('known'), call: anki.call, changed: (e) => send('known:change', e),
@@ -179,7 +188,7 @@ async function start(): Promise<void> {
   await followSettings()
   await seedSample(importer, library, at('state.json'))
 
-  serveMedia({ item: (id, name) => library.filePath(id, name), take: (id) => takes.audioPath(id), picture: (id, path) => dictionaries.image(id, path), jellyfin: (...a) => jellyfin.serve(...a) })
+  serveMedia({ item: (id, name) => library.filePath(id, name), take: (id) => takes.audioPath(id), picture: (id, path) => dictionaries.image(id, path), book: (id, name) => books.image(id, name), jellyfin: (...a) => jellyfin.serve(...a) })
   if (DEV_URL) devPolicy(session.defaultSession, DEV_URL)
   else serveApp(join(import.meta.dirname, '../renderer'))
   lockPermissions()
@@ -356,7 +365,7 @@ async function start(): Promise<void> {
       },
       word: async (word, style) => { const { wav } = await voice.sayWord(cleanWord(word), voiceStyle(style)); return wav.buffer.slice(wav.byteOffset, wav.byteOffset + wav.byteLength) as ArrayBuffer },
       sayWord: async (word, style) => { const w = cleanWord(word); return importer.addSpeech(wordText(w), voiceStyle(style), await voice.sayWord(w, voiceStyle(style))) },
-      say: async (text, style, accents) => importer.addSpeech(String(text).trim(), voiceStyle(style), await voice.say(String(text), voiceStyle(style), accents)),
+      say: async (text, style, accents, book) => book ? bookSpeech.say(String(text).trim(), voiceStyle(style), book) : importer.addSpeech(String(text).trim(), voiceStyle(style), await voice.say(String(text), voiceStyle(style), accents)),
     },
     asbplayer: {
       status: async () => asbplayer.status(),
@@ -394,6 +403,22 @@ async function start(): Promise<void> {
     },
     playlist: { list: async () => playlist.list(), save: (lines) => playlist.save(lines) },
     wordTries: { list: async () => wordTries.list(), save: (t) => wordTries.save(t) },
+    books: {
+      list: () => books.list(),
+      read: async (paths) => {
+        const files = paths ?? (await pick({ title: 'Add books', properties: ['openFile', 'multiSelections'], filters: [{ name: 'Books and texts', extensions: ['epub', 'html', 'htm', 'xhtml', 'txt'] }, { name: 'All files', extensions: ['*'] }] }))
+        return books.read(files.map(checkPath))
+      },
+      save: (book, sourceId) => books.save(book, sourceId),
+      decode: (id, encoding) => books.decode(id, encoding),
+      forget: (id) => books.forget(id),
+      chapter: (id, index) => books.chapter(id, index),
+      update: (id, patch) => books.update(id, patch),
+      remove: (id) => books.remove(id),
+      search: (id, text) => books.search(id, text),
+      words: (id) => books.words(id),
+      saveWords: (id, words) => books.saveWords(id, words),
+    },
     review: {
       log: async () => review.log(),
       save: (entry) => review.save(entry),
@@ -446,7 +471,7 @@ async function start(): Promise<void> {
       },
       report: (mediaId, r) => jellyfin.report(mediaId, r),
     },
-    app: { openExternal },
+    app: { openExternal, about: () => about(app.getVersion()) },
   }
 
   const table = new Map<string, (...args: never[]) => Promise<unknown>>()
@@ -499,6 +524,12 @@ async function start(): Promise<void> {
 function checkPath(p: unknown): string {
   if (typeof p !== 'string' || !isAbsolute(p) || p.includes('\0')) throw new UserError("That isn't a file on this computer.")
   return resolve(p)
+}
+
+/** Big enough for the page of one book on a sharp screen. */
+function smallCover(bytes: Buffer): Buffer | null {
+  const image = nativeImage.createFromBuffer(bytes)
+  return image.isEmpty() || image.getSize().height <= 900 ? null : image.resize({ height: 900, quality: 'best' }).toJPEG(86)
 }
 
 /** Once, on the first start: deleting the lesson is final. */

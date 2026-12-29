@@ -1,6 +1,7 @@
 /** window.yokuyo for a plain browser. Everything lives in memory; nothing is downloaded or saved. */
 import { DEFAULT_SETTINGS } from '@shared/defaults'
-import type { Cue, Dictionary, JellyfinStatus, Job, LessonAnswer, LoopedEntry, ReviewEntry, MediaItem, PlaylistLine, ProbeResult, Settings, Speaker, SubtitleTrack, TakeMeta, WhisperModelId, WordTry, YokuyoApi } from '@shared/types'
+import { blockText, chapterChars, type Book, type BookChapter, type BookWords } from '@shared/books'
+import type { Cue, Dictionary, JellyfinStatus, Job, KnownWords, LessonAnswer, LoopedEntry, ReviewEntry, MediaItem, PlaylistLine, ProbeResult, Settings, Speaker, SubtitleTrack, TakeMeta, WhisperModelId, WordTry, YokuyoApi } from '@shared/types'
 import { splitMorae } from '@/lib/kana'
 
 const WAV = '/sample/first-lines.wav'
@@ -98,6 +99,15 @@ export function createMockApi(): YokuyoApi {
   let speakers: Speaker[] = q.has('fresh') || q.has('nospeakers') ? [] : [
     { id: 'p1', name: 'まちあるきチャンネル', mediaIds: ['video', 'sample'], emulate: true, voices: { video: { hz: 214, range: 8.6, pace: 7.9, voiced: 96 }, sample: { hz: 221, range: 9.4, pace: 7.1, voiced: 18 } }, createdAt: now - 6 * DAY },
   ]
+  const novel = import('./book.json').then((m) => m.default as unknown as ({ title: string } & BookChapter)[])
+  const bookText = new Map<string, BookChapter[]>()
+  const bookWords = new Map<string, BookWords>()
+  const textOf = async (id: string) => bookText.get(id) ?? (await novel)
+  const shelf = (id: string, title: string, author: string, progress: number, days?: number): Book => ({ id, title, author, kind: 'epub', addedAt: now - 9 * DAY, ...(days === undefined ? {} : { openedAt: now - days * DAY }), progress, marks: [], contents: [], chars: [] })
+  let books: Book[] = q.has('fresh') ? [] : [shelf('kokoro', 'こころ', '夏目漱石', 0.02, 0), shelf('ginga', '銀河鉄道の夜', '宮沢賢治', 0.64, 1), shelf('neko', '吾輩は猫である', '夏目漱石', 0.08, 3), { ...shelf('rasho', '羅生門', '芥川龍之介', 1, 8), finished: true }, shelf('melos', '走れメロス', '太宰治', 0)]
+  void novel.then((n) => { books = books.map((b) => ({ ...b, chars: n.map(chapterChars), contents: n.map((c, chapter) => ({ title: c.title, level: 1, place: { chapter, block: 0, at: 0 } })) })) })
+  const bookCbs = new Set<(b: Book[]) => void>()
+  const tellBooks = () => bookCbs.forEach((f) => f(books))
   const speakerCbs = new Set<(s: Speaker[]) => void>()
   const putSpeaker = (s: Speaker) => {
     const rest = speakers.map((x) => (x.id === s.id ? s : { ...x, mediaIds: x.mediaIds.filter((id) => !s.mediaIds.includes(id)) }))
@@ -116,6 +126,8 @@ export function createMockApi(): YokuyoApi {
   const putDicts = (d: Dictionary[]) => { dictionaries = d; dictCbs.forEach((f) => f(d)); return d }
   const lessonAnswers: LessonAnswer[] = q.has('fresh') ? [] : Array.from({ length: 17 }, (_, i) => ({ lesson: i % 3 ? 'pairs' : 'two', clip: 'w000', right: i % 4 > 0, at: now - i * 1000 }))
 
+  const ownKnown: KnownWords['own'] = {}
+  const knownCbs = new Set<Parameters<YokuyoApi['known']['onChange']>[0]>()
   let jelly: JellyfinStatus = { signedIn: q.has('jellyfin') }
 
   return {
@@ -254,8 +266,8 @@ export function createMockApi(): YokuyoApi {
       word: async () => (await fetch(WAV)).arrayBuffer(),
       sentence: async (text) => ({ wav: await (await fetch(WAV)).arrayBuffer(), cue: { id: 'v0', start: 0, end: 2, text } }),
       sayWord: async (w, style) => window.yokuyo.voice.say(w.word, style),
-      say: async (text, style, accents) => {
-        const item: MediaItem = { ...base, id: `say${Date.now()}`, title: text, kind: 'audio', source: { type: 'voice', text, style, accents: accents ?? [[1, 1, 1]] }, subtitles: [track('ja', 'ja', 'Japanese', 'voice')], activeSubtitleId: 'ja', addedAt: Date.now() }
+      say: async (text, style, accents, book) => {
+        const item: MediaItem = { ...base, id: `say${Date.now()}`, title: text, kind: 'audio', source: { type: 'voice', text, style, accents: accents ?? [[1, 1, 1]], ...(book && { book: { id: book.id, title: book.title, place: book.place } }) }, subtitles: [track('ja', 'ja', 'Japanese', 'voice')], activeSubtitleId: 'ja', addedAt: Date.now() }
         items = [item, ...items]
         tell()
         return item
@@ -298,6 +310,16 @@ export function createMockApi(): YokuyoApi {
     },
     playlist: { list: async () => playlist, save: async (lines) => (playlist = lines) },
     wordTries: { list: async () => tries, save: async (t) => { const made = { ...t, at: Date.now() }; tries.push(made); return made } },
+    books: {
+      list: async () => { await novel; return books }, read: async () => [], decode: async () => '', forget: async () => {},
+      save: async (b) => { const { chapters, ...rest } = b; const made: Book = { ...rest, id: `b${Date.now()}`, addedAt: Date.now(), progress: 0, marks: [], chars: chapters.map(chapterChars) }; bookText.set(made.id, chapters); books = [made, ...books]; tellBooks(); return made },
+      chapter: async (id, i) => (await textOf(id))[i],
+      update: async (id, patch) => { books = books.map((b) => (b.id === id ? { ...b, ...patch } : b)); tellBooks(); return books.find((b) => b.id === id)! },
+      remove: async (id) => { books = books.filter((b) => b.id !== id); tellBooks() },
+      search: async (id, text) => (await textOf(id)).flatMap((c, chapter) => c.blocks.flatMap((b, block) => { const t = blockText(b); const at = t.indexOf(text); return at < 0 ? [] : [{ place: { chapter, block, at }, before: t.slice(Math.max(0, at - 12), at), hit: text, after: t.slice(at + text.length, at + text.length + 20) }] })),
+      words: async (id) => bookWords.get(id) ?? null, saveWords: async (id, w) => void bookWords.set(id, w),
+      onChange: (cb) => { bookCbs.add(cb); return () => void bookCbs.delete(cb) },
+    },
     review: {
       log: async () => reviewLog,
       save: async (e) => { const made = { ...e, at: Date.now() }; reviewLog.push(made); return made },
@@ -317,8 +339,8 @@ export function createMockApi(): YokuyoApi {
       show: async () => {},
     },
     known: {
-      words: async () => ({ own: {}, asb: { 雨: 5 }, asbBase: { 降る: 2 }, anki: { 今日: 4 } }), status: async () => ({ own: 0, asb: { words: 10412, at: now - DAY }, anki: { words: 3120, at: now - 6e4, fields: [['Kiku', 'Expression']] }, busy: false }),
-      mark: async () => {}, importAsb: async () => ({ words: 10412, fresh: 10412 }), forgetAsb: async () => {}, refreshAnki: async () => {}, onChange: () => () => {},
+      words: async () => ({ own: { ...ownKnown }, asb: { 雨: 5 }, asbBase: { 降る: 2 }, anki: { 今日: 4 } }), status: async () => ({ own: 0, asb: { words: 10412, at: now - DAY }, anki: { words: 3120, at: now - 6e4, fields: [['Kiku', 'Expression']] }, busy: false }),
+      mark: async (word, level) => { if (level === null) delete ownKnown[word]; else ownKnown[word] = level; knownCbs.forEach((f) => f({ status: { own: Object.keys(ownKnown).length, asb: null, anki: null, busy: false }, mark: { word, level } })) }, importAsb: async () => ({ words: 10412, fresh: 10412 }), forgetAsb: async () => {}, refreshAnki: async () => {}, onChange: (cb) => { knownCbs.add(cb); return () => void knownCbs.delete(cb) },
     },
     jellyfin: {
       status: async () => jelly, signIn: async () => (jelly = { signedIn: true, server: 'Home', url: 'http://home:8096', user: 'me', locked: true }),
@@ -328,6 +350,7 @@ export function createMockApi(): YokuyoApi {
       browse: async ({ start = 0 }) => ({ title: 'Anime', total: 80, start, entries: Array.from({ length: 40 }, (_, i) => ({ id: `s${start + i}`, title: `作品 ${start + i + 1}`, about: '2019', kind: 'media' as const, wide: false, watched: i % 7 === 0 })) }),
       open: async () => items[0], prepare: async () => jobs[0], report: async () => {}, onChange: () => () => {},
     },
+    about: async () => ({ version: '0.0.0', system: 'Browser', kernel: 'none' }),
     openExternal: async (u) => void open(u, '_blank', 'noopener'),
   }
 }

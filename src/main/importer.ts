@@ -1,6 +1,6 @@
 import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, extname, join } from 'node:path'
-import type { Cue, DownloadRequest, MediaItem } from '@shared/types'
+import type { Cue, DownloadRequest, MediaItem, SpokenBook } from '@shared/types'
 import { UserError, isCancelled, plainMessage } from './errors'
 import { findSidecars } from './files'
 import { Library, readSubtitleFile, type NewSubtitle } from './library'
@@ -117,9 +117,9 @@ export class Importer {
     })
   }
 
-  /** A typed sentence, said by the synthetic voice. */
-  async addSpeech(text: string, style: number, speech: { wav: Buffer; cues: Cue[]; durationSec: number; accents: number[][] }): Promise<MediaItem> {
-    const source = { type: 'voice' as const, text, style, accents: speech.accents }
+  /** A typed sentence, or one of a book, said by the synthetic voice. */
+  async addSpeech(text: string, style: number, speech: { wav: Buffer; cues: Cue[]; durationSec: number; accents: number[][] }, book?: Omit<SpokenBook, 'spoken'>): Promise<MediaItem> {
+    const source = { type: 'voice' as const, text, style, accents: speech.accents, ...(book ? { book } : {}) }
     const known = this.library.findSaid(source)
     if (known) return known
     return this.withWorkDir(async (dir) => {

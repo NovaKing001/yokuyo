@@ -54,7 +54,11 @@ export function rangesOf(pieces: Piece[], from: number, to: number): Range[] {
   }
   return out
 }
-export const rowsOf = (ranges: Range[]): DOMRect[] => ranges.flatMap((r) => [...r.getClientRects()]).filter((r) => r.width > 0)
+export const rowsOf = (ranges: Range[]): DOMRect[] => ranges.flatMap((r) => [...r.getClientRects()]).filter((r) => r.width > 0 && r.height > 0)
+/** Whether lines go from top to bottom, as in many novels. */
+export const isVertical = (el: Element): boolean => getComputedStyle(el).writingMode.startsWith('vertical')
+/** How far beside a line the pointer still counts as on it: x and y. */
+export const reach = (root: Element, near: number, beside: number): [number, number] => (isVertical(root) ? [beside, near] : [near, beside])
 
 /** Slices out the sentence: a phrase never goes across its end. */
 export function sentenceAt(text: string, at: number): { from: number; to: number } {
@@ -66,7 +70,8 @@ export function sentenceAt(text: string, at: number): { from: number; to: number
   return { from, to }
 }
 
-export function pointAt(x: number, y: number, target: Element | null): Pointed | null {
+/** The character next to the pointer, also when the pointer is only near it. `at`: in all the text of the root. */
+function caretAt(x: number, y: number, target: Element | null): { root: HTMLElement; text: string; pieces: Piece[]; piece: Piece; offset: number; reading: boolean } | null {
   const root = target?.closest<HTMLElement>('[data-scan]')
   if (!root || !target || target.closest('[data-no-scan]')) return null
   const caret = document.caretPositionFromPoint(x, y)
@@ -83,9 +88,22 @@ export function pointAt(x: number, y: number, target: Element | null): Pointed |
   if (!(node instanceof Text) || !root.contains(node)) return null
   const { text, pieces } = readText(root)
   const piece = pieces.find((p) => p.node === node)
-  if (!piece) return null
+  return piece ? { root, text, pieces, piece, offset, reading: !!reading } : null
+}
+/** The place in the text of a line that the pointer is nearest to, for what is done with a whole sentence. */
+export function lineAt(x: number, y: number, target: Element | null): { id: string; at: number } | null {
+  const c = caretAt(x, y, target)
+  const id = c?.root.dataset.scanCue
+  return c && id !== undefined ? { id, at: Math.min(c.piece.at + c.offset, c.text.length - 1) } : null
+}
+
+export function pointAt(x: number, y: number, target: Element | null): Pointed | null {
+  const c = caretAt(x, y, target)
+  if (!c) return null
+  const { root, text, pieces, piece, offset, reading } = c
+  const [dx, dy] = reach(root, 1, 4)
   // The caret goes between two characters; the pointer is on one of them, or beside the text.
-  const hit = [offset, offset - 1].find((o) => o >= 0 && o < piece.node.data.length && (reading || rowsOf(rangesOf(pieces, piece.at + o, piece.at + o + 1)).some((r) => x >= r.left - 1 && x <= r.right + 1 && y >= r.top - 4 && y <= r.bottom + 4)))
+  const hit = [offset, offset - 1].find((o) => o >= 0 && o < piece.node.data.length && (reading || rowsOf(rangesOf(pieces, piece.at + o, piece.at + o + 1)).some((r) => x >= r.left - dx && x <= r.right + dx && y >= r.top - dy && y <= r.bottom + dy)))
   if (hit === undefined) return null
   const all = piece.at + hit
   if (!/[\p{L}\p{N}々〆ー]/u.test(text[all])) return null

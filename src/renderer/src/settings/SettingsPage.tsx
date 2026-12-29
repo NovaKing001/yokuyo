@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Button, Dialog, Progress, Segmented, Select, Slider, Switch } from '@/components/ui'
 import { Calibrate } from '@/components/Calibrate'
@@ -9,8 +9,10 @@ import { usePart } from '@/lib/parts'
 import { loadCustomCss, saveCustomCss } from '@/lib/theme'
 import { useApp } from '@/store/app'
 import { AnkiSettings, KnownSettings } from './Anki'
+import { BooksSettings } from './Books'
 import { DictionarySettings } from './Dictionaries'
 import { PartsSettings } from './Parts'
+import { SETTINGS_SECTIONS } from './sections'
 import { ShortcutSettings } from './Shortcuts'
 import { ThemePicker } from './Themes'
 import { WhisperSettings } from './Whisper'
@@ -21,7 +23,6 @@ import { HeightSetting } from '@/studio/Emulate'
 import { ByEarSwitch } from '@/studio/ByEar'
 import { BackingSetting, CountdownSetting, GuideVolume, LiveFeedbackSetting, LivePitchSetting, LoopSetting, MetronomeSetting, PlaylistRounds } from '@/studio/Controls'
 
-const SECTIONS = [['microphone', 'Microphone'], ['grading', 'Grading'], ['practice', 'Practice'], ['look', 'Look'], ['parts', 'Parts of Yokuyo'], ['shortcuts', 'Shortcuts'], ['watching', 'Watching'], ['popup', 'Pop-up dictionary'], ['known', 'Known words'], ['dictionaries', 'Dictionaries'], ['jellyfin', 'Jellyfin'], ['whisper', 'Whisper'], ['voice', 'Voice'], ['downloads', 'Downloads'], ['anki', 'Anki'], ['memory', 'Memory'], ['css', 'Custom CSS']] as const
 
 export function strictnessText(v: number): string {
   if (v < 0.2) return 'Relaxed. Getting the general melody right is enough. Good for fast speech and brand new lines.'
@@ -201,6 +202,8 @@ export function SettingsOver({ section, request }: { section?: string; /** a new
 }
 
 export function SettingsPage({ section, over }: { section?: string; over?: boolean }) {
+  const books = usePart('books')
+  const SECTIONS = useMemo(() => SETTINGS_SECTIONS.filter(([id]) => id !== 'books' || books), [books])
   const [current, setCurrent] = useState<string>(section ?? SECTIONS[0][0])
   const page = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -216,9 +219,9 @@ export function SettingsPage({ section, over }: { section?: string; over?: boole
     }
     el.addEventListener('scroll', onScroll)
     return () => el.removeEventListener('scroll', onScroll)
-  }, [])
+  }, [SECTIONS])
   const goTo = (id: string) => { show(id); setCurrent(id) }
-  const sections = <><Microphone /><Grading /><Practice /><Look /><PartsSettings Section={Section} /><ShortcutSettings Section={Section} /><WatchSettings Section={Section} /><PopupSettings Section={Section} /><KnownSettings Section={Section} /><DictionarySettings Section={Section} /><JellyfinSettings Section={Section} /><WhisperSettings Section={Section} /><Voice /><Downloads /><AnkiSettings Section={Section} /><Memory /><CustomCss /></>
+  const sections = <><Microphone /><Grading /><Practice /><Look /><PartsSettings Section={Section} /><ShortcutSettings Section={Section} /><WatchSettings Section={Section} />{books && <BooksSettings Section={Section} />}<PopupSettings Section={Section} /><KnownSettings Section={Section} /><DictionarySettings Section={Section} /><JellyfinSettings Section={Section} /><WhisperSettings Section={Section} /><Voice /><Downloads /><AnkiSettings Section={Section} /><Memory /><CustomCss /></>
   if (over) {
     return (
       <>

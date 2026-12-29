@@ -1,7 +1,7 @@
 import { Component, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { ErrorInfo, ReactNode } from 'react'
-import { CircleAlert, CircleCheck, Info, X } from 'lucide-react'
+import { CircleAlert, CircleCheck, CircleHelp, Info, X } from 'lucide-react'
 import { Button, IconButton, TooltipLayer, useTopDialog } from './components/ui'
 import { Logo } from './components/Logo'
 import { Library } from './library/Library'
@@ -23,6 +23,7 @@ import { message, plural } from './lib/format'
 
 const MEDIA = /\.(mp4|m4v|mkv|webm|mov|avi|ts|m2ts|mts|wmv|flv|mpg|mpeg|ogv|3gp|vob|divx|mp3|m4a|m4b|aac|ogg|oga|opus|flac|wav|wma|aif|aiff|mka|ac3|ape|wv)$/i
 const DICTIONARY = /\.zip$/i
+const BOOK = /\.(epub|x?html?|xht|txt)$/i
 const SUBS = /\.(srt|vtt|ass|ssa)$/i
 
 // What can be switched off is only loaded when it is opened.
@@ -36,6 +37,10 @@ const SpeakersPage = later(() => import('./speakers/SpeakersPage'), 'SpeakersPag
 const ProgressPage = later(() => import('./progress/ProgressPage'), 'ProgressPage')
 const AsbplayerPage = later(() => import('./asbplayer/AsbplayerPage'), 'AsbplayerPage')
 const JellyfinPage = later(() => import('./jellyfin/JellyfinPage'), 'JellyfinPage')
+const HelpPage = later(() => import('./help/HelpPage'), 'HelpPage')
+const BooksPage = later(() => import('./books/BooksPage'), 'BooksPage')
+const BookPage = later(() => import('./books/BookPage'), 'BookPage')
+const Reader = later(() => import('./reader/Reader'), 'Reader')
 const Watch = later(() => import('./watch/Watch'), 'Watch')
 
 class Boundary extends Component<{ children: ReactNode; reset: string }, { error: unknown }> {
@@ -69,9 +74,9 @@ function TopNav() {
     <header className="top-nav">
       <button type="button" className="brand" onClick={() => go({ name: 'library' })} aria-label="Yokuyo, library"><Logo /><span>Yokuyo</span></button>
       <nav aria-label="Main">
-        {(['library', 'review', 'playlist', 'dictionary', 'lessons', 'say', 'speakers', 'progress', 'settings'] as const).filter((name) => pageOn(settings, name)).map((name) => (
-          <button key={name} type="button" aria-current={route.name === name || ((route.name === 'asbplayer' || route.name === 'jellyfin') && name === 'library') ? 'page' : undefined} onClick={() => go({ name })}>
-            {name === 'library' ? 'Library' : name === 'settings' ? 'Settings' : PARTS[name === 'lessons' && !partOn(settings, 'lessons') ? 'sounds' : name].name}
+        {(['library', 'books', 'review', 'playlist', 'dictionary', 'lessons', 'say', 'speakers', 'progress', 'help', 'settings'] as const).filter((name) => pageOn(settings, name)).map((name) => (
+          <button key={name} type="button" className={name === 'help' ? 'nav-help' : undefined} aria-label={name === 'help' ? 'Help' : undefined} data-tip={name === 'help' ? 'Help' : undefined} aria-current={route.name === name || ((route.name === 'asbplayer' || route.name === 'jellyfin') && name === 'library') || (route.name === 'book' && name === 'books') ? 'page' : undefined} onClick={() => go({ name })}>
+            {name === 'help' ? <CircleHelp size={20} aria-hidden /> : name === 'library' ? 'Library' : name === 'settings' ? 'Settings' : PARTS[name === 'lessons' && !partOn(settings, 'lessons') ? 'sounds' : name].name}
             {name === 'review' && due > 0 && <span className="nav-count" aria-label={`${due} due today`}>{due}</span>}
             {name === 'library' && running > 0 && <span className="nav-count" aria-label={`${running} running`}>{running}</span>}
           </button>
@@ -113,6 +118,13 @@ function useDropAndPaste() {
     const enter = (e: DragEvent) => { if (wants(e)) { depth++; setOver(true) } }
     const leave = () => { if (depth > 0 && --depth === 0) setOver(false) }
     const move = (e: DragEvent) => { if (wants(e)) e.preventDefault() }
+    const books = () => import('./books/store')
+    /** On the page with the books, text is there to be read. */
+    const takeText = (text: string) => {
+      if (app().route.name !== 'books' || !text.trim() || (findYoutubeUrl(text) && !/\s/.test(text.trim()))) return false
+      void books().then((b) => b.useBooks.setState({ pasting: text }))
+      return true
+    }
     const takeLink = (text: string) => {
       const url = findYoutubeUrl(text)
       if (!url) return false
@@ -128,11 +140,17 @@ function useDropAndPaste() {
       e.preventDefault()
       const files = [...e.dataTransfer.files]
       if (!files.length) {
-        if (!takeLink(e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain'))) app().toast('That is not a YouTube link. Drop a link, or video, audio and subtitle files.', 'info')
+        const plain = e.dataTransfer.getData('text/plain')
+        if (!takeText(plain) && !takeLink(e.dataTransfer.getData('text/uri-list') || plain)) app().toast('That is not a YouTube link. Drop a link, or video, audio and subtitle files.', 'info')
         return
       }
       try {
         const paths = files.map((f) => window.yokuyo.pathForFile(f)).filter(Boolean)
+        const texts = partOn(app().settings, 'books') ? paths.filter((p) => BOOK.test(p)) : []
+        if (texts.length) {
+          void books().then((b) => b.addBooks(texts))
+          if (texts.length === paths.length) return
+        }
         const media = paths.filter((p) => MEDIA.test(p))
         const subs = paths.filter((p) => SUBS.test(p))
         const route = app().route
@@ -147,7 +165,8 @@ function useDropAndPaste() {
           return
         }
         if (!media.length) {
-          app().toast(subs.length ? 'To add subtitles, open the video first and drop the file there.' : 'Yokuyo can’t open that kind of file. Try a video or audio file, or a dictionary for Yomitan (.zip).', 'info')
+          if (texts.length) return
+          app().toast(subs.length ? 'To add subtitles, open the video first and drop the file there.' : 'Yokuyo can’t open that kind of file. Try a video or audio file, ' + (partOn(app().settings, 'books') ? 'a book (EPUB, HTML or text), ' : '') + 'or a dictionary for Yomitan (.zip).', 'info')
           return
         }
         await window.yokuyo.library.importLocal(media)
@@ -157,7 +176,9 @@ function useDropAndPaste() {
     const paste = (e: ClipboardEvent) => {
       if (isTyping(e.target) || dialogOpen()) return
       const text = e.clipboardData?.getData('text') ?? ''
-      if (text.trim() && !takeLink(text)) app().toast('The clipboard has no YouTube link.', 'info')
+      const files = partOn(app().settings, 'books') ? [...(e.clipboardData?.files ?? [])].map((f) => window.yokuyo.pathForFile(f)).filter((p) => BOOK.test(p)) : []
+      if (files.length) return void books().then((b) => b.addBooks(files))
+      if (text.trim() && !takeText(text) && !takeLink(text)) app().toast('The clipboard has no YouTube link.', 'info')
     }
     addEventListener('dragenter', enter)
     addEventListener('dragleave', leave)
@@ -178,6 +199,7 @@ export function App() {
   const popup = useApp((s) => s.settings.popupDictionary)
   const settingsOver = useApp((s) => s.settingsOver)
   const over = useDropAndPaste()
+  const books = useApp((s) => partOn(s.settings, 'books'))
   const freeMemory = useApp((s) => s.settings.freeMemory)
   useEffect(() => engine.rest(freeMemory), [freeMemory])
   useAwake(route.name === 'studio' || route.name === 'watch')
@@ -187,9 +209,12 @@ export function App() {
     <div className={`app route-${route.name}`}>
       {onboarding ? <Boundary reset="onboarding"><Onboarding /></Boundary> : (
         <>
-          {route.name !== 'studio' && route.name !== 'watch' && <TopNav />}
+          {route.name !== 'studio' && route.name !== 'watch' && route.name !== 'read' && <TopNav />}
           <Boundary reset={route.name}><Suspense fallback={null}>
             {route.name === 'library' && <Library />}
+            {route.name === 'books' && <BooksPage />}
+            {route.name === 'book' && <BookPage key={route.id} id={route.id} />}
+            {route.name === 'read' && <Reader key={route.id} id={route.id} place={route.place} />}
             {route.name === 'review' && <ReviewPage />}
             {route.name === 'playlist' && <PlaylistPage />}
             {route.name === 'dictionary' && <DictionaryPage word={route.word} />}
@@ -199,6 +224,7 @@ export function App() {
             {route.name === 'asbplayer' && <AsbplayerPage />}
             {route.name === 'speakers' && <SpeakersPage />}
             {route.name === 'progress' && <ProgressPage />}
+            {route.name === 'help' && <HelpPage page={route.page} at={route.at} back={route.back} />}
             {route.name === 'settings' && <SettingsPage section={route.section} />}
             {route.name === 'studio' && <Studio key={route.mediaId} mediaId={route.mediaId} at={route.at} loop={route.loop} from={route.from} />}
             {route.name === 'watch' && <Watch key={route.mediaId} mediaId={route.mediaId} at={route.at} />}
@@ -206,7 +232,7 @@ export function App() {
           </Suspense></Boundary>
         </>
       )}
-      {over && <div className="drop-veil" aria-hidden><p>Drop it here<small>{route.name === 'studio' || route.name === 'watch' ? 'Subtitles go to this video. Other files and links go to your library.' : 'A YouTube link, or video and audio files.'}</small></p></div>}
+      {over && <div className="drop-veil" aria-hidden><p>Drop it here<small>{route.name === 'studio' || route.name === 'watch' ? 'Subtitles go to this video. Other files and links go to your library.' : books ? 'A YouTube link, video and audio files, or books and texts.' : 'A YouTube link, or video and audio files.'}</small></p></div>}
       {popup && !onboarding && <PopupLayer />}
       {settingsOver && <SettingsOver section={settingsOver.section} request={settingsOver} />}
       <CheckCard />

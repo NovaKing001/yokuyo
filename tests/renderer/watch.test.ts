@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Cue, WatchPlay } from '../../src/shared/types'
 import { nextMove, stopAfter, textDuring } from '../../src/renderer/src/lib/lineTimes'
-import { furiganaOf } from '../../src/renderer/src/popup/PopupLayer'
+import { furiganaOf } from '../../src/renderer/src/popup/word'
 
 const cue = (id: string, start: number, end: number, text = id): Cue => ({ id, start, end, text })
 const cues = [cue('a', 1, 2), cue('b', 2.05, 4), cue('c', 10, 12)]

@@ -19,6 +19,7 @@ const all = <T extends Record<string, Part>>(list: T): { [K in keyof T]: Part } 
 
 export const PARTS = all({
   review: { name: 'Review', about: 'Brings back the words that went badly, and the ones you saved, after a few days.', screens: ['review'] },
+  books: { name: 'Books', about: 'Read books and other texts, with your word statuses and the pop-up dictionary.', screens: ['read'] },
   playlist: { name: 'Loops', about: 'A list of lines that loop one after the other.', setting: 'playlist', screens: ['playlist'], shortcuts: ['addToList'] },
   dictionary: { name: 'Dictionary', about: 'The page for looking up any word. You can still look up the words of a line in Practice.', screens: ['dictionary'] },
   lessons: { name: 'Lessons', about: 'Ear training for pitch and for long and short sounds.', screens: ['listen'] },
@@ -30,6 +31,7 @@ export const PARTS = all({
   popup: { name: 'Pop-up dictionary', about: 'A small window with the meaning and pitch of the word you point at.', setting: 'popupDictionary', shortcuts: ['pointWord'] },
   jellyfin: { name: 'Jellyfin', about: 'Watch from your own Jellyfin server.', setting: 'jellyfin' },
   asbplayer: { name: 'asbplayer', about: 'Practice lines from the video you are watching in your browser. Off also ends the connection.' },
+  help: { name: 'Help', about: 'The help pages, and the Help button on error messages.' },
 })
 export type PartId = keyof typeof PARTS
 export const PART_IDS = Object.keys(PARTS) as PartId[]
@@ -45,7 +47,7 @@ export const switchPart = (s: Settings, id: PartId, on: boolean): Partial<Settin
 }
 /** Whether there is a way to a page. The sounds are a tab of the lessons and do without the rest of them. */
 export const pageOn = (s: Settings, route: string): boolean =>
-  route === 'lessons' ? partOn(s, 'lessons') || partOn(s, 'sounds') : !Object.hasOwn(PARTS, route) || partOn(s, route as PartId)
+  route === 'book' || route === 'read' ? partOn(s, 'books') : route === 'lessons' ? partOn(s, 'lessons') || partOn(s, 'sounds') : !Object.hasOwn(PARTS, route) || partOn(s, route as PartId)
 
 /** Whatever a settings file holds, made safe. Only what is off is kept, so a part that a later version brings is on.
  *  Names this version doesn't know are kept for the one that does. */

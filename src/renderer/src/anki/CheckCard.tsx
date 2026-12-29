@@ -6,7 +6,7 @@ import { engine } from '@/lib/engine'
 import { message } from '@/lib/format'
 import { ankiFurigana } from '@/lib/kana'
 import { findAgain, joinLines } from '@/lib/mining'
-import { getHost } from '@/popup/store'
+import { getHost, type Line } from '@/popup/store'
 import { useApp } from '@/store/app'
 import { deliver, useMining, type Mined } from './mine'
 
@@ -26,13 +26,17 @@ function Nudge({ label, value, from, change }: { label: string; value: number; f
 }
 
 function Check({ mined }: { mined: Mined }) {
-  const { request, cues, index, translationFor } = mined
-  const video = useApp((s) => s.items.find((i) => i.id === request.mediaId)?.kind === 'video')
+  const { request, index } = mined
+  const cues: Line[] = mined.cues
+  /** null for a sentence of a book, which has no times and no picture */
+  const media = mined.translationFor ? mined : null
+  const video = useApp((s) => !!media && s.items.find((i) => i.id === media.request.mediaId)?.kind === 'video')
   const [lines, setLines] = useState<[number, number]>([index, index])
-  const [times, setTimes] = useState<[number, number]>([request.start, request.end])
+  const whole: [number, number] = media ? [media.request.start, media.request.end] : [0, 0]
+  const [times, setTimes] = useState<[number, number]>(whole)
   const [sentence, setSentence] = useState(request.sentence)
   const [translation, setTranslation] = useState(request.translation ?? '')
-  const [shot, setShot] = useState<number | undefined>(request.shotAt)
+  const [shot, setShot] = useState<number | undefined>(media?.request.shotAt)
   const [look, setLook] = useState<{ audio?: string; picture?: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [playing, setPlaying] = useState(false)
@@ -43,24 +47,34 @@ function Check({ mined }: { mined: Mined }) {
   useEffect(() => { const host = getHost(); host?.hold?.(); return () => host?.release?.() }, [])
   const [start, end] = times
   const at = shot ?? (start + end) / 2
+  /** The card as it is now. `text`: its sentence, which the voice has to say again when it was changed. */
+  const made = (text: string): AnkiRequest => {
+    if (media) return { ...media.request, start, end, ...(video ? { shotAt: at } : {}) }
+    const r = mined.request as Extract<AnkiRequest, { book: object }>
+    return { ...r, sentence: text, book: text === r.sentence.trim() ? r.book : { ...r.book, spoken: undefined } }
+  }
+  const said = sentence.trim()
   useEffect(() => {
+    if (!media && !said) return
     let live = true
     // Several presses in a row are one change.
     const timer = setTimeout(() => {
-      window.yokuyo.anki.preview({ ...request, start, end, shotAt: at }).then((r) => { if (live) { setLook(r); setError(null) } }, (e: unknown) => { if (live) { setLook({}); setError(message(e)) } })
-    }, look ? 300 : 0)
+      window.yokuyo.anki.preview(media ? { ...media.request, start, end, shotAt: at } : made(said)).then((r) => { if (live) { setLook(r); setError(null) } }, (e: unknown) => { if (live) { setLook({}); setError(message(e)) } })
+    }, !look ? 0 : media ? 300 : 700)
     return () => { live = false; clearTimeout(timer) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [request, start, end, at])
+  }, [request, start, end, at, media ? '' : said])
 
   const take = (side: -1 | 1) => {
     const i = side < 0 ? lines[0] - 1 : lines[1] + 1
     const cue = cues[i]
     if (!cue) return
     const text = oneLine(cue.text)
-    const more = translationFor(cue)
     setLines(side < 0 ? [i, lines[1]] : [lines[0], i])
-    setTimes(side < 0 ? [Math.min(start, cue.start), end] : [start, Math.max(end, cue.end)])
+    if (!media) return setSentence((s) => (side < 0 ? text + s : s + text)) // nothing is missing between them
+    const timed = media.cues[i]
+    const more = media.translationFor(timed)
+    setTimes(side < 0 ? [Math.min(start, timed.start), end] : [start, Math.max(end, timed.end)])
     setShot(at) // the picture stays with the line it was for
     setSentence((s) => (side < 0 ? joinLines(text, s) : joinLines(s, text)))
     // A translation that spans both lines is there already.
@@ -78,17 +92,16 @@ function Check({ mined }: { mined: Mined }) {
     // Text taken in before the word moves it along.
     return findAgain(sentence, word, w.at[0] + Math.max(0, sentence.indexOf(request.sentence)))
   }, [request, sentence])
-  const changed = sentence !== request.sentence || translation !== (request.translation ?? '') || start !== request.start || end !== request.end || shot !== request.shotAt
+  const changed = sentence !== request.sentence || translation !== (request.translation ?? '') || start !== whole[0] || end !== whole[1] || shot !== media?.request.shotAt
 
   const send = async (mode: AnkiRequest['mode']) => {
     setBusy(true)
     try {
-      const said = sentence.trim()
       const same = said === request.sentence.trim()
       const furigana = same ? request.sentenceFurigana : await engine.analyzeText(said).then(ankiFurigana, () => undefined)
       const lead = sentence.length - sentence.trimStart().length
       await deliver({
-        ...request, mode, start, end, sentence: said, sentenceFurigana: furigana, translation: translation.trim() || undefined, ...(video ? { shotAt: at } : {}),
+        ...made(said), mode, sentence: said, sentenceFurigana: furigana, translation: translation.trim() || undefined,
         ...(request.word ? { word: { ...request.word, at: bold && [bold[0] - lead, bold[1] - lead] } } : {}),
       })
       close()
@@ -99,19 +112,23 @@ function Check({ mined }: { mined: Mined }) {
   return (
     <Dialog title="Check the card" className="card-check" onClose={close} footer={
       <>
-        {changed && <Button variant="plain" className="card-reset" disabled={busy} onClick={() => { setLines([index, index]); setTimes([request.start, request.end]); setSentence(request.sentence); setTranslation(request.translation ?? ''); setShot(request.shotAt) }}>Start over</Button>}
-        <Button disabled={busy || !sentence.trim()} tip="Puts the line, its sound and its picture on the card you added last" onClick={() => send('update-last')}>Add to my last card</Button>
+        {changed && <Button variant="plain" className="card-reset" disabled={busy} onClick={() => { setLines([index, index]); setTimes(whole); setSentence(request.sentence); setTranslation(request.translation ?? ''); setShot(media?.request.shotAt) }}>Start over</Button>}
+        <Button disabled={busy || !sentence.trim()} tip={media ? 'Puts the line, its sound and its picture on the card you added last' : 'Puts the sentence and its sound on the card you added last'} onClick={() => send('update-last')}>Add to my last card</Button>
         <Button variant="solid" data-autofocus disabled={busy || !sentence.trim()} onClick={() => send('new')}>{busy ? 'Sending' : 'Add the card'}</Button>
       </>
     }>
       {w && <p className="card-word"><strong lang="ja">{w.word}</strong>{w.kana !== w.word && <span lang="ja">{w.kana}</span>}{w.meaning && <span className="quiet">{w.meaning}</span>}</p>}
       <div className="card-media">
-        {look?.picture ? <img src={look.picture} alt="Picture for the card" /> : <div className="card-blank">{look ? 'No picture' : 'Loading'}</div>}
+        {media && (look?.picture ? <img src={look.picture} alt="Picture for the card" /> : <div className="card-blank">{look ? 'No picture' : 'Loading'}</div>)}
         <div className="card-sound">
           <Button disabled={!look?.audio} onClick={listen}>{playing ? <Pause size={17} aria-hidden /> : <Play size={17} aria-hidden />}{playing ? 'Stop' : 'Hear it'}</Button>
           <audio ref={sound} src={look?.audio} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />
-          <Nudge label="Begins" value={start} from={cues[lines[0]]?.start ?? request.start} change={(by) => move(0, by)} />
-          <Nudge label="Ends" value={end} from={cues[lines[1]]?.end ?? request.end} change={(by) => move(1, by)} />
+          {media ? (
+            <>
+              <Nudge label="Begins" value={start} from={media.cues[lines[0]]?.start ?? whole[0]} change={(by) => move(0, by)} />
+              <Nudge label="Ends" value={end} from={media.cues[lines[1]]?.end ?? whole[1]} change={(by) => move(1, by)} />
+            </>
+          ) : <p className="quiet">{!look ? 'The synthetic voice is getting ready.' : look.audio ? 'Said by the synthetic voice.' : 'This card has no sound. For sound, set up the synthetic voice and give it a field in Settings.'}</p>}
           {video && look?.picture && (
             <div className="card-nudge" role="group" aria-label="Picture">
               <span>Picture</span>
@@ -127,8 +144,8 @@ function Check({ mined }: { mined: Mined }) {
         <textarea id="card-sentence" lang="ja" rows={2} value={sentence} onChange={(e) => setSentence(e.target.value.replace(/\n/g, ''))} />
         {w?.at && !bold && <p className="quiet">The word is no longer in the sentence, so it won’t be in bold.</p>}
         <div className="row">
-          <Button disabled={lines[0] <= 0} onClick={() => take(-1)}><Plus size={16} aria-hidden />Line before</Button>
-          <Button disabled={lines[1] >= cues.length - 1} onClick={() => take(1)}><Plus size={16} aria-hidden />Line after</Button>
+          <Button disabled={lines[0] <= 0} onClick={() => take(-1)}><Plus size={16} aria-hidden />{media ? 'Line' : 'Sentence'} before</Button>
+          <Button disabled={lines[1] >= cues.length - 1} onClick={() => take(1)}><Plus size={16} aria-hidden />{media ? 'Line' : 'Sentence'} after</Button>
         </div>
       </div>
       <label className="field"><span className="field-label">Translation</span>
@@ -140,5 +157,5 @@ function Check({ mined }: { mined: Mined }) {
 /** The card as it will be, to be put right before it goes to Anki. */
 export function CheckCard() {
   const mined = useMining((s) => s.open)
-  return mined && <Check key={`${mined.request.mediaId} ${mined.request.start} ${mined.request.word?.word ?? ''}`} mined={mined} />
+  return mined && <Check key={`${mined.translationFor ? `${mined.request.mediaId} ${mined.request.start}` : mined.request.sentence} ${mined.request.word?.word ?? ''}`} mined={mined} />
 }

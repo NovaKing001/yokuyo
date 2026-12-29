@@ -232,6 +232,22 @@ Give yourself permission to read it, with your own path:
 chmod u+r "/path/to/the video.mkv"
 ```
 
+### A book can't be added
+
+> This book is copy-protected, so only the program of the shop can open it
+
+Yokuyo can't open books with copy protection. Look for a shop that sells the book without it, or read one from Aozora Bunko, where old books are free.
+
+> This book is made of pictures only
+
+Manga and scanned books have no text that could be looked up.
+
+> This EPUB file is damaged
+
+Download it again. If it opens in other programs, please [report it](#reporting-a-problem).
+
+**The text of a book is full of strange letters.** Remove the book, add the file again, and choose another way to read the letters if Yokuyo asks.
+
 ### A video is in the library but its file is gone
 
 > The original file can't be found
@@ -512,7 +528,7 @@ In asbplayer, open the settings, go to Annotation and press **Export Words**. Th
 
 Open an [issue on GitHub](https://github.com/NovaKing001/yokuyo/issues). You need a free GitHub account. These help a lot:
 
-- your version of Yokuyo and your system
+- your version of Yokuyo and your system. From version 1.11 on, Help in Yokuyo has a button that copies them
 - what you did, what you expected and what happened
 - the exact error message, with its Details if there are any
 - a screenshot

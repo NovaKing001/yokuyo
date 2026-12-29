@@ -13,6 +13,9 @@ const OPTIONAL_STRINGS = ['micDeviceId', 'libraryDir', 'ytdlpPath', 'ffmpegPath'
 /** Shares of the full volume; the player refuses anything outside 0 to 1. */
 const UNIT = ['volume', 'guideVolume', 'metronomeVolume']
 
+const CHOICES: Record<string, string[]> = { bookDirection: ['vertical', 'horizontal'], bookFlow: ['pages', 'scroll'], bookFurigana: ['printed', 'all', 'unknown', 'point', 'none'] }
+const RANGES: Record<string, [number, number]> = { bookSize: [14, 48], bookSpacing: [1.5, 3], bookMargin: [0, 1] }
+
 /** Defaults filled in, wrong types replaced by the default, empty optional strings dropped. */
 export function mergeSettings(...layers: unknown[]): Settings {
   const out = structuredClone(DEFAULT_SETTINGS) as unknown as Dict
@@ -32,6 +35,10 @@ export function mergeSettings(...layers: unknown[]): Settings {
         out[k] = cleanParts(v)
       } else if (k === 'knownLook') {
         if (['line', 'text', 'both'].includes(v as string)) out[k] = v
+      } else if (k in CHOICES) {
+        if (CHOICES[k].includes(v as string)) out[k] = v
+      } else if (k in RANGES) {
+        if (typeof v === 'number' && Number.isFinite(v)) out[k] = Math.min(RANGES[k][1], Math.max(RANGES[k][0], v))
       } else if (k === 'knownNames') {
         out[k] = cleanKnownNames(v)
       } else if (k === 'anki') {

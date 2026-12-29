@@ -29,19 +29,21 @@ The words you scored lowest on come back as cards, at most five new ones a day. 
 
 ## Known words
 
-Turn this on in **Settings, Known words** to mark the words of a subtitle by how well you know them: with a line under the word, a colored word, or both.
+Turn this on in **Settings, Known words** to mark the words of subtitles and [books](reading.md) by how well you know them: with a line under the word, a colored word, or both.
 
-| Level | When a word gets there by itself |
-|---|---|
-| Not seen | It is not marked anywhere and on none of your cards |
-| New | A new card in Anki |
-| Learning | Still in the learning steps in Anki |
-| Familiar | Comes back within 10 days in Anki |
-| Comfortable | Comes back after 11 to 20 days in Anki |
-| Known | Comes back after 21 days or more in Anki |
-| Ignored | Never by itself. For names and the like |
+| Key | Level | When a word gets there by itself |
+|---|---|---|
+| 0 | Not seen | It is not marked anywhere and on none of your cards |
+| 1 | New | A new card in Anki |
+| 2 | Learning | Still in the learning steps in Anki |
+| 3 | Familiar | Comes back within 10 days in Anki |
+| 4 | Comfortable | Comes back after 11 to 20 days in Anki |
+| 5 | Known | Comes back after 21 days or more in Anki |
+| I | Ignored | Never by itself. For names and the like |
 
-You can rename every level. If a word is in several places, what you marked in Yokuyo counts first, then asbplayer, then Anki. Open a word and press K to mark it as known.
+You can rename every level. If a word is in several places, what you marked in Yokuyo counts first, then asbplayer, then Anki.
+
+To mark a word yourself, point at it in Watch, Practice or a book and press its key. K marks it as known, or takes that back. In the pop-up dictionary you can click the numbers.
 
 **From asbplayer**: in its settings, go to Annotation and press **Export Words**, then choose that file in **Settings, Known words**. Do the same again later to bring it up to date.
 

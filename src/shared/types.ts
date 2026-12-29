@@ -7,6 +7,7 @@
  */
 
 import type { OnsetTarget, OnsetVerdict } from '../engine/core/onset'
+import type { Book, BookChapter, BookDirection, BookFlow, BookFurigana, BookPatch, BookPlace, BookWords, NewBook } from './books'
 import type { ThemeChoice } from './themes'
 import type { CustomShortcuts } from './shortcuts'
 
@@ -17,7 +18,7 @@ export type MediaSource =
   | { type: 'local'; path: string }
   | { type: 'sample' }
   /** said by the synthetic voice; accents: where the pitch falls in each accent phrase of each sentence */
-  | { type: 'voice'; text: string; style: number; accents: number[][] }
+  | { type: 'voice'; text: string; style: number; accents: number[][]; /** a sentence practiced from a book; not listed anywhere */ book?: { id: string; title: string; place: BookPlace } }
   /** lines recorded by asbplayer in the browser, one after the other; key: which video they are from */
   | { type: 'asbplayer'; key: string }
   /** on the learner's own server. hls: the server has to convert it while it plays. audio: the Japanese sound, as a stream of
@@ -181,6 +182,8 @@ export interface VoicePhrase { morae: string[]; accent: number; pause?: boolean 
 /** A single word to say, with が after it or without. The accent is that of the dictionary: 0 never falls. */
 export interface VoiceWord { word: string; kana: string; accent: number; particle: boolean }
 export interface VoiceSentence { text: string; phrases: VoicePhrase[] }
+/** Where a sentence to practice is from. spoken: the same sentence with words in kana that the voice would misread */
+export interface SpokenBook { id: string; title: string; place: BookPlace; spoken?: string }
 
 // ───────────── asbplayer ─────────────
 export interface AsbStatus {
@@ -280,23 +283,32 @@ export interface AnkiWord {
   /** where it stands in the sentence, in characters */
   at?: [from: number, to: number]
 }
-export interface AnkiRequest {
+interface AnkiCard {
   /** update: fills the note in `noteId` */
   mode: 'new' | 'update-last' | 'update'
   noteId?: number
-  mediaId: string
-  start: number
-  end: number
   sentence: string
   sentenceFurigana?: string
   translation?: string
   /** makes it a card for this word */
   word?: AnkiWord
-  /** the moment for the picture; without it the middle of the line */
-  shotAt?: number
   /** in place of the setting */
   duplicates?: AnkiDuplicates
 }
+/** A line of a recording. */
+export interface AnkiMediaRequest extends AnkiCard {
+  book?: undefined
+  mediaId: string
+  start: number
+  end: number
+  /** the moment for the picture; without it the middle of the line */
+  shotAt?: number
+}
+/** A sentence of a book: no picture, and its sound is the synthetic voice if that is installed. */
+export interface AnkiBookRequest extends AnkiCard {
+  book: { title: string; chapter?: string; /** the sentence with words in kana that the voice would misread */ spoken?: string }
+}
+export type AnkiRequest = AnkiMediaRequest | AnkiBookRequest
 export interface AnkiResult {
   /** 0 while the card is waiting for Anki */
   noteId: number
@@ -458,6 +470,20 @@ export interface Settings {
   /** the video waits while a word is open */
   popupPause: boolean
   jellyfin: boolean
+  /** reading books */
+  bookDirection: BookDirection
+  bookFlow: BookFlow
+  /** size of the text in pixels, 14..48 */
+  bookSize: number
+  /** height of a line, 1.5..3 times the text */
+  bookSpacing: number
+  /** 0 narrow .. 1 wide */
+  bookMargin: number
+  bookFurigana: BookFurigana
+  /** word statuses in books. They also need `knownWords` */
+  bookStatuses: boolean
+  /** marks words of the best level in books too; `knownAll` is for everywhere else */
+  bookKnownAll: boolean
   anki: AnkiSettings
   /** marks the words of a subtitle that aren't well known yet */
   knownWords: boolean
@@ -520,6 +546,8 @@ export interface TextToken {
   dictionaryForm?: string
   /** downstep position (0 = heiban) of the word */
   accent?: number
+  /** what isn't a word to learn: こと, さん and other words that only go with others, names, numbers */
+  kind?: 'grammar' | 'name' | 'number'
   moraStart: number
   moraCount: number
 }
@@ -828,7 +856,19 @@ export interface JellyfinHome { libraries: JellyfinEntry[]; resume: JellyfinEntr
 export interface JellyfinPage { title: string; entries: JellyfinEntry[]; total: number; start: number }
 export interface JellyfinReport { event: 'start' | 'progress' | 'stop'; at: number; paused: boolean }
 
+// ───────────── Books ─────────────
+/** A file that is about to become a book. The page parses it, because only the page has a safe HTML parser. */
+export type BookSource = { id: string; name: string } & (
+  /** the text files of the EPUB by their path in it; the pictures stay behind and are named by their path. sizes: of the pictures, in pixels */
+  | { kind: 'epub'; files: Record<string, string>; images: Record<string, { width: number; height: number }> }
+  /** guess: the encoding it was read with; a file can be read again with another one */
+  | { kind: 'html' | 'text'; text: string; encoding: string }
+  | { kind: 'error'; error: string }
+)
+
 // ───────────── window.yokuyo ─────────────
+/** What a report about a problem says about the app and the computer. */
+export interface AboutApp { version: string; system: string; kernel: string; desktop?: string }
 export interface YokuyoApi {
   platform: string
   /** real path for a File dropped on the window */
@@ -917,8 +957,9 @@ export interface YokuyoApi {
     onProgress(cb: (p: { progress?: number; done?: boolean }) => void): () => void
     /** how the voice would read a text, sentence by sentence */
     read(text: string, style: number): Promise<VoiceSentence[]>
-    /** says it and puts it in the library; the same sentence again gives the same item. Without accents the voice decides */
-    say(text: string, style: number, accents?: number[][]): Promise<MediaItem>
+    /** says it and puts it in the library; the same sentence again gives the same item. Without accents the voice decides.
+     *  With a book it is listed nowhere, and goes again by itself unless it is practiced or saved */
+    say(text: string, style: number, accents?: number[][], book?: SpokenBook): Promise<MediaItem>
     /** just the sound of a word, as WAV file bytes */
     word(word: VoiceWord, style: number): Promise<ArrayBuffer>
     /** one sentence, without putting it in the library: the sound as WAV file bytes, and where and how it is said in there */
@@ -976,6 +1017,25 @@ export interface YokuyoApi {
   playlist: { list(): Promise<PlaylistLine[]>; save(lines: PlaylistLine[]): Promise<PlaylistLine[]> }
   /** how words went alone, with が and in sentences; oldest first */
   wordTries: { list(): Promise<WordTry[]>; save(t: Omit<WordTry, 'at'>): Promise<WordTry> }
+  books: {
+    list(): Promise<Book[]>
+    /** Reads files and hands back what the page needs to turn them into books; asks for files when it isn't given any. See src/main/books */
+    read(paths?: string[]): Promise<BookSource[]>
+    /** the text of an HTML or text file that was read, in another encoding */
+    decode(sourceId: string, encoding: string): Promise<string>
+    /** stores a book that was read, or pasted text, which has no source */
+    save(book: NewBook, sourceId?: string): Promise<Book>
+    /** throws away a source that didn't become a book */
+    forget(sourceId: string): Promise<void>
+    chapter(id: string, index: number): Promise<BookChapter>
+    update(id: string, patch: BookPatch): Promise<Book>
+    remove(id: string): Promise<void>
+    /** every place with this text, at most 200 */
+    search(id: string, text: string): Promise<{ place: BookPlace; before: string; hit: string; after: string }[]>
+    words(id: string): Promise<BookWords | null>
+    saveWords(id: string, words: BookWords): Promise<void>
+    onChange(cb: (books: Book[]) => void): () => void
+  }
   review: {
     log(): Promise<ReviewEntry[]>
     save(entry: Omit<ReviewEntry, 'at'>): Promise<ReviewEntry>
@@ -1044,6 +1104,8 @@ export interface YokuyoApi {
     onChange(cb: (e: { status: KnownStatus; words?: KnownWords; mark?: { word: string; level: KnownLevel | null } }) => void): () => void
   }
   openExternal(url: string): Promise<void>
+  /** for a report about a problem */
+  about(): Promise<AboutApp>
 }
 
 /** The melody of one word, see engine/core/accent.ts. */

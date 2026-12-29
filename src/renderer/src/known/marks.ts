@@ -49,14 +49,30 @@ export function useLevel(forms: string[]): Found | null {
 export async function markWord(forms: string[], level: KnownLevel | null): Promise<void> {
   try { for (const f of new Set(forms)) await window.yokuyo.known.mark(f, level) } catch (e) { useApp.getState().fail(e) }
 }
+const off = () => useApp.getState().toast('Switch on Known words in Settings to mark words.', 'info', { label: 'Settings', run: () => useApp.getState().go({ name: 'settings', section: 'known' }) })
+let said: number | undefined
+/** One message at a time: whoever marks word after word would cover the page with them. */
+function say(name: string, level: KnownLevel): void {
+  const app = useApp.getState()
+  if (said !== undefined) app.dismissToast(said)
+  app.toast(`${name} is now “${knownName(app.settings.knownNames, level)}”`)
+  said = useApp.getState().toasts.at(-1)?.id
+}
+/** For the keys of the levels. `name`: says what was done, for when no picker is there to show it. */
+export async function setLevel(forms: string[], level: KnownLevel, name?: string): Promise<void> {
+  const { words } = useKnownWords.getState()
+  if (!words) return off()
+  await markWord(forms, level)
+  if (name) say(name, level)
+}
 /** For one key: known, or not any more. */
 export async function toggleKnown(name: string, forms: string[]): Promise<void> {
   const { words } = useKnownWords.getState()
-  if (!words) return useApp.getState().toast('Switch on Known words in Settings to mark words.', 'info', { label: 'Settings', run: () => useApp.getState().go({ name: 'settings', section: 'known' }) })
+  if (!words) return off()
   const now = findLevel(words, forms)
   const known = now?.level === 5
   if (known && now.source === 'own') await markWord(forms, null)
   else await markWord(forms, known ? 1 : 5)
   const after = findLevel(useKnownWords.getState().words ?? words, forms)
-  useApp.getState().toast(`${name} is now “${knownName(useApp.getState().settings.knownNames, after?.level ?? 0)}”`)
+  say(name, after?.level ?? 0)
 }

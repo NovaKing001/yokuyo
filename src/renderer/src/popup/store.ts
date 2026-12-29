@@ -1,23 +1,34 @@
 import { create } from 'zustand'
-import type { Cue, DictWord, ScanWord, WordEntry } from '@shared/types'
+import type { AnkiWord, DictWord, ScanWord, WordEntry, WordRange } from '@shared/types'
 import { engine } from '@/lib/engine'
 import { ownInUse, ownWord } from '@/dictionary/own'
 import { useApp } from '@/store/app'
 import type { Pointed } from './point'
 
+/** What a word stands in: a subtitle, or a sentence of a book. */
+export interface Line { id: string; text: string; /** where it begins in the text of its element, when that has more than this line */ from?: number }
 /** The page whose lines are looked up, for what can be done with a word besides reading about it. */
-export interface Host {
-  mediaId: string
-  cue(id: string): Cue | undefined
+export interface Host<L extends Line = Line> {
+  /** the recording its lines are from; a book has none */
+  mediaId?: string
+  /** the line around a character of the element with this data-scan-cue */
+  cue(id: string, at: number): L | undefined
   /** the video waits while a word is open */
   hold?(): void
   release?(): void
-  card?(o: { word: import('@shared/types').AnkiWord; cue: Cue; /** look at it first */ check?: boolean }): Promise<void>
+  card?(o: { word: AnkiWord; cue: L; /** look at it first */ check?: boolean }): Promise<void>
+  /** Saves a word for the review, where there is no recording that could be used. `at`: where it stands in the line. False when nothing was saved */
+  save?(o: { card: string; cue: L; at: WordRange }): Promise<boolean>
+  /** says the line, or stops saying it */
+  hear?(cue: L): Promise<void>
+  practice?(cue: L): Promise<void>
 }
 let host: Host | null = null
 export const getHost = () => host
 /** Returns what takes it away again. */
-export function setHost(next: Host): () => void {
+export function setHost<L extends Line>(own: Host<L>): () => void {
+  // It only ever gets back the lines that came from itself.
+  const next = own as unknown as Host
   host = next
   return () => { if (host === next) { host = null; usePopup.getState().close() } }
 }
@@ -30,7 +41,7 @@ export interface Open {
   pick: number
   where: Pointed
   /** the line it stands in, when it is one of the host's */
-  cue?: Cue
+  cue?: Line
 }
 interface PopupState {
   /** one for each word that was opened inside the one before */

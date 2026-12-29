@@ -1,7 +1,7 @@
 /** Every keyboard shortcut of the app, in one list. A new one goes here, gets its action from `useShortcuts`,
  *  and then shows up by itself in Settings, in the list of its screen, and in tooltips (`shortcut="…"` on a button). */
 
-export const SHORTCUT_SCREENS = ['studio', 'review', 'listen', 'speak', 'sounds', 'dictionary', 'playlist', 'watch'] as const
+export const SHORTCUT_SCREENS = ['studio', 'review', 'listen', 'speak', 'sounds', 'dictionary', 'playlist', 'watch', 'read'] as const
 export type ShortcutScreen = (typeof SHORTCUT_SCREENS)[number]
 
 export interface Shortcut {
@@ -22,6 +22,9 @@ export interface Shortcut {
 const PRACTICE: ShortcutScreen[] = ['studio', 'review', 'speak', 'sounds']
 const all = <T extends Record<string, Shortcut>>(list: T): { [K in keyof T]: Shortcut } => list
 
+/** Where a word can be open that has a level. */
+const LEVELS: ShortcutScreen[] = ['read', 'watch', 'studio']
+
 export const SHORTCUTS = all({
   play: { group: 'Everywhere you practice', screens: [...PRACTICE, 'listen', 'playlist', 'watch'], label: 'Play or pause', hint: 'In the review, lessons and sounds: say or hear the word', keys: ['Space'] },
   main: { group: 'Everywhere you practice', screens: [...PRACTICE, 'listen', 'playlist'], label: 'Practice or loop, stop, or try again', keys: ['R'] },
@@ -33,7 +36,7 @@ export const SHORTCUTS = all({
   goOn: { group: 'Everywhere you practice', screens: ['review', 'listen', 'speak'], label: 'Go on, once you have answered', keys: ['Enter'] },
   back: { group: 'Everywhere you practice', screens: ['studio', 'sounds', 'playlist', 'watch'], label: 'Previous line or sound', keys: ['ArrowLeft'], repeat: true },
   forward: { group: 'Everywhere you practice', screens: ['studio', 'sounds', 'playlist', 'watch'], label: 'Next line or sound', keys: ['ArrowRight'], repeat: true },
-  stop: { group: 'Everywhere you practice', screens: [...PRACTICE, 'listen', 'playlist', 'watch'], label: 'Stop, let go of the picked words, or go back', keys: ['Escape'] },
+  stop: { group: 'Everywhere you practice', screens: [...PRACTICE, 'listen', 'playlist', 'watch', 'read'], label: 'Stop, let go of the picked words, or go back', keys: ['Escape'] },
 
   loop: { group: 'Studio', screens: ['studio'], label: 'Loop this line or the picked words', keys: ['L'] },
   addToList: { group: 'Studio', screens: ['studio'], label: 'Put this line or the picked words into the loop playlist, or take them out', keys: ['P'] },
@@ -50,14 +53,14 @@ export const SHORTCUTS = all({
   edit: { group: 'Studio', screens: ['studio'], label: 'Edit this line', keys: ['E'] },
   split: { group: 'Studio', screens: ['studio'], label: 'Split this line, or split off the picked words', keys: ['X'] },
   focus: { group: 'Studio', screens: ['studio'], label: 'Only the stage', keys: ['F'] },
-  list: { group: 'Everywhere you practice', screens: ['studio', 'watch'], label: 'List of shortcuts', keys: ['?'] },
-  settings: { group: 'Everywhere you practice', screens: ['studio', 'watch'], label: 'Settings, without leaving the video', keys: ['Ctrl+,'] },
+  list: { group: 'Everywhere you practice', screens: ['studio', 'watch', 'read'], label: 'List of shortcuts', keys: ['?'] },
+  settings: { group: 'Everywhere you practice', screens: ['studio', 'watch', 'read'], label: 'Settings, without leaving the video or book', keys: ['Ctrl+,'] },
 
   watchPlay: { group: 'Watching', screens: ['watch'], label: 'Straight through, stop after each line, or skip the gaps', keys: ['O'] },
-  ankiCard: { group: 'Watching', screens: ['watch'], label: 'Anki card for this line, or for the word that is open', keys: ['C'] },
-  ankiCheck: { group: 'Anki and known words', screens: ['watch', 'studio'], label: 'Look at the Anki card before it is added', keys: ['Alt+C'] },
+  ankiCard: { group: 'Watching', screens: ['watch', 'read'], label: 'Anki card for this line, or for the word that is open', keys: ['C'] },
+  ankiCheck: { group: 'Anki and known words', screens: ['watch', 'studio', 'read'], label: 'Look at the Anki card before it is added', keys: ['Alt+C'] },
   ankiLine: { group: 'Anki and known words', screens: ['studio'], label: 'Anki card for this line, or for the word that is open', keys: ['Shift+C'] },
-  known: { group: 'Anki and known words', screens: ['watch', 'studio'], label: 'I know the open word, or not anymore', keys: ['K'] },
+  known: { group: 'Anki and known words', screens: ['watch', 'studio', 'read'], label: 'I know the word under the pointer, or not anymore', keys: ['K'] },
   ankiAdd: { group: 'Watching', screens: ['watch'], label: 'Add this line to the last Anki card', keys: ['X'] },
   practiceLine: { group: 'Watching', screens: ['watch'], label: 'Practice this line', keys: ['P'] },
   loopLine: { group: 'Watching', screens: ['watch'], label: 'Loop this line in Practice', keys: ['L'] },
@@ -67,8 +70,30 @@ export const SHORTCUTS = all({
   later: { group: 'Watching', screens: ['watch'], label: 'Subtitles a little later', keys: ['.'], repeat: true },
   beginsHere: { group: 'Watching', screens: ['watch'], label: 'The nearest line begins right now', keys: ['B'] },
   lines: { group: 'Watching', screens: ['watch'], label: 'List of lines', keys: ['V'] },
-  fullScreen: { group: 'Watching', screens: ['watch'], label: 'Full screen', keys: ['F'] },
-  pointWord: { group: 'Pop-up dictionary', screens: ['watch', 'studio', 'review', 'dictionary'], label: 'Look up the word under the pointer', hint: 'While it is held, pointing at words opens them', keys: ['Shift'], modifier: true },
+  fullScreen: { group: 'Watching', screens: ['watch', 'read'], label: 'Full screen', keys: ['F'] },
+  pointWord: { group: 'Pop-up dictionary', screens: ['watch', 'studio', 'review', 'dictionary', 'read'], label: 'Look up the word under the pointer', hint: 'While it is held, pointing at words opens them', keys: ['Shift'], modifier: true },
+
+  level0: { group: 'Anki and known words', screens: LEVELS, label: 'Word under the pointer: not seen', keys: ['0'] },
+  level1: { group: 'Anki and known words', screens: LEVELS, label: 'Word under the pointer: new', keys: ['1'] },
+  level2: { group: 'Anki and known words', screens: LEVELS, label: 'Word under the pointer: learning', keys: ['2'] },
+  level3: { group: 'Anki and known words', screens: LEVELS, label: 'Word under the pointer: familiar', keys: ['3'] },
+  level4: { group: 'Anki and known words', screens: LEVELS, label: 'Word under the pointer: comfortable', keys: ['4'] },
+  level5: { group: 'Anki and known words', screens: LEVELS, label: 'Word under the pointer: known', keys: ['5'] },
+  levelIgnored: { group: 'Anki and known words', screens: LEVELS, label: 'Word under the pointer: ignored', keys: ['I'] },
+
+  pageLeft: { group: 'Reading', screens: ['read'], label: 'Turn the page to the left', hint: 'In vertical text that is the next page', keys: ['ArrowLeft'], repeat: true },
+  pageRight: { group: 'Reading', screens: ['read'], label: 'Turn the page to the right', keys: ['ArrowRight'], repeat: true },
+  pageNext: { group: 'Reading', screens: ['read'], label: 'Next page', keys: ['PageDown', 'ArrowDown'], repeat: true },
+  pageBefore: { group: 'Reading', screens: ['read'], label: 'Previous page', keys: ['PageUp', 'ArrowUp'], repeat: true },
+  hearSentence: { group: 'Reading', screens: ['read'], label: 'Hear the sentence', hint: 'The one with the open word, or the one under the pointer', keys: ['Space'] },
+  practiceSentence: { group: 'Reading', screens: ['read'], label: 'Practice the sentence', keys: ['P'] },
+  furigana: { group: 'Reading', screens: ['read'], label: 'Furigana on or off', keys: ['H'] },
+  statuses: { group: 'Reading', screens: ['read'], label: 'Word statuses on or off', keys: ['G'] },
+  bookmark: { group: 'Reading', screens: ['read'], label: 'Bookmark this page, or take the bookmark away', keys: ['B'] },
+  contents: { group: 'Reading', screens: ['read'], label: 'Contents and bookmarks', keys: ['V'] },
+  findInBook: { group: 'Reading', screens: ['read'], label: 'Search in the book', keys: ['/', 'Ctrl+F'] },
+  markRest: { group: 'Reading', screens: ['read'], label: 'Mark the rest of this page', keys: ['Shift+K'] },
+  undoMarks: { group: 'Reading', screens: ['read'], label: 'Undo the last marks', keys: ['Ctrl+Z'] },
 
   answer1: { group: 'Lessons and sounds', screens: ['listen'], label: 'First answer', keys: ['1'] },
   answer2: { group: 'Lessons and sounds', screens: ['listen'], label: 'Second answer', keys: ['2'] },

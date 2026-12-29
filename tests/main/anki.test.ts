@@ -8,7 +8,7 @@ import { Anki } from '../../src/main/anki'
 import { ankiConnect } from '../../src/main/anki-connect'
 import { Known, readAsb, wordField, wordsIn } from '../../src/main/known'
 import { DEFAULT_SETTINGS } from '../../src/shared/defaults'
-import type { AnkiRequest } from '../../src/shared/types'
+import type { AnkiBookRequest, AnkiMediaRequest } from '../../src/shared/types'
 
 /** As much of AnkiConnect as is needed; its answers were taken from the real one. */
 interface Note { noteId: number; mod: number; modelName: string; tags: string[]; fields: Record<string, string> }
@@ -57,15 +57,51 @@ beforeAll(async () => {
 afterAll(() => void server.close())
 beforeEach(() => { notes = []; files = []; calls = []; silent = false })
 
-const maker = (over = {}, dir = mkdtempSync(join(tmpdir(), 'yokuyo-anki-'))) => {
+const maker = (over = {}, dir = mkdtempSync(join(tmpdir(), 'yokuyo-anki-')), say?: (text: string) => Promise<Buffer | null>) => {
   const cfg = { ...DEFAULT_SETTINGS.anki, enabled: true, url: `http://127.0.0.1:${port}`, deck: 'Mining', noteType: 'Kiku', fieldMap: { Expression: 'word', Sentence: 'sentence', SentenceAudio: 'sentenceAudio', Picture: 'picture' } as const, ...over }
   const library = { get: () => ({ title: 'Film' }), playable: () => ({ path: '/film.mp4', kind: 'video' }), shotOf: async () => null }
   const ffmpeg = { exec: async (args: string[]) => { await writeFile(args.at(-1)!, 'x') } }
   const said: { sent: number; waiting: unknown[] }[] = []
-  const anki = new Anki(() => cfg as never, library as never, ffmpeg as never, dir, { dictionaries: { list: () => [], lookup: () => [] } as never, remote: async () => '', dir: join(dir, 'waiting'), changed: (e) => said.push(e) })
+  const anki = new Anki(() => cfg as never, library as never, ffmpeg as never, dir, { dictionaries: { list: () => [], lookup: () => [] } as never, remote: async () => '', say, dir: join(dir, 'waiting'), changed: (e) => said.push(e) })
   return { anki, cfg, dir, said }
 }
-const line = (word: string, over: Partial<AnkiRequest> = {}): AnkiRequest => ({ mode: 'new', mediaId: 'm', start: 1, end: 2, sentence: `${word}だ`, word: { word, kana: word, furigana: word, accents: [], patterns: [], meaning: '', spellings: [word], at: [0, word.length] }, ...over })
+const line = (word: string, over: Partial<AnkiMediaRequest> = {}): AnkiMediaRequest => ({ mode: 'new', mediaId: 'm', start: 1, end: 2, sentence: `${word}だ`, word: { word, kana: word, furigana: word, accents: [], patterns: [], meaning: '', spellings: [word], at: [0, word.length] }, ...over })
+const sentence = (word: string, over: Partial<AnkiBookRequest> = {}): AnkiBookRequest => ({ ...line(word), mediaId: undefined, start: undefined, end: undefined, book: { title: 'こころ', chapter: '上' }, ...over } as AnkiBookRequest)
+
+describe('cards from books', () => {
+  const map = { fieldMap: { Expression: 'word', Sentence: 'sentence', SentenceAudio: 'sentenceAudio', Picture: 'source' } }
+  it('have the book and chapter as their source, and the synthetic voice as their sound', async () => {
+    const said: string[] = []
+    const { anki } = maker(map, undefined, async (t) => { said.push(t); return Buffer.from('wav') })
+    expect(await anki.send(sentence('雨', { book: { title: 'こころ', chapter: '上', spoken: 'あめだ' } }))).toMatchObject({ status: 'added', title: '雨' })
+    expect(notes[0].fields).toMatchObject({ Expression: '雨', Sentence: '<b>雨</b>だ', Picture: 'こころ (上)' })
+    expect(notes[0].fields.SentenceAudio).toMatch(/^\[sound:yokuyo_book_.*\.mp3\]$/)
+    expect([said, files.length]).toEqual([['あめだ'], 1])
+    expect(Object.keys(await anki.preview(sentence('雨'))).length).toBeGreaterThan(0)
+  })
+  it('are made without sound when there is no voice, and without a picture', async () => {
+    for (const say of [undefined, async () => null, async () => { throw new Error('broken') }]) {
+      notes = []
+      const { anki } = maker({}, undefined, say)
+      expect((await anki.send(sentence('雨'))).status).toBe('added')
+      expect(notes[0].fields).toMatchObject({ SentenceAudio: '', Picture: '' })
+      expect(await anki.preview(sentence('雨'))).toEqual({ audio: undefined, picture: undefined })
+    }
+    expect(files).toEqual([])
+    await expect(maker().anki.send(sentence('雨', { sentence: ' ' }))).rejects.toThrow('no line')
+  })
+  it('aren’t added twice without files either, when Anki added them but never answered', async () => {
+    const { anki } = maker({ duplicates: 'allow' })
+    await anki.send(sentence('雨'))
+    silent = true
+    expect((await anki.send(sentence('雨'))).status).toBe('waiting')
+    silent = false
+    await anki.sendWaiting()
+    expect(notes).toHaveLength(2)
+    expect(anki.waiting()).toEqual([])
+    anki.close()
+  })
+})
 
 describe('cards', () => {
   it('adds one, and takes it back with its files', async () => {

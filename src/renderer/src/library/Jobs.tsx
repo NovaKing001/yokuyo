@@ -1,6 +1,7 @@
 import { RotateCcw, X } from 'lucide-react'
 import type { Job } from '@shared/types'
 import { Button, IconButton, Progress } from '@/components/ui'
+import { useHelpWith } from '@/help/open'
 import { useApp } from '@/store/app'
 
 export function jobText(j: Job): string {
@@ -16,6 +17,11 @@ export function jobText(j: Job): string {
     case 'cancelled': return 'Cancelled'
     case 'error': return j.error ?? 'Something went wrong. Try again.'
   }
+}
+
+function JobHelp({ error }: { error?: string }) {
+  const open = useHelpWith(error)
+  return open ? <Button variant="plain" onClick={open}>Help</Button> : null
 }
 
 export function Jobs({ jobs }: { jobs: Job[] }) {
@@ -41,6 +47,7 @@ export function Jobs({ jobs }: { jobs: Job[] }) {
               <div className="job-actions">
                 {watch && j.stage === 'done' && items.some((i) => i.id === j.mediaId && i.kind === 'video') && <Button onClick={() => go({ name: 'watch', mediaId: j.mediaId! })}>Watch</Button>}
                 {j.stage === 'done' && j.mediaId && <Button variant="solid" onClick={() => go({ name: 'studio', mediaId: j.mediaId! })}>Practice</Button>}
+                {j.stage === 'error' && <JobHelp error={j.error} />}
                 {(j.stage === 'error' || j.stage === 'cancelled') && <Button onClick={() => api.retry(j.id).catch(fail)}><RotateCcw size={16} aria-hidden />Try again</Button>}
                 {active
                   ? <Button variant="plain" onClick={() => api.cancel(j.id).catch(fail)}>Cancel</Button>

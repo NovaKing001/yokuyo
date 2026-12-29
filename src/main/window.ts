@@ -31,14 +31,14 @@ export async function openExternal(url: string): Promise<void> {
   await shell.openExternal(u.href)
 }
 
-/** The microphone and the full screen, from our own page, and nothing else. */
+/** The microphone, the full screen and copying text, from our own page, and nothing else. */
 export function lockPermissions(): void {
   const s = session.defaultSession
   s.setPermissionRequestHandler((_wc, permission, allow, details) => {
     const types = (details as { mediaTypes?: string[] }).mediaTypes ?? []
-    allow((permission === 'fullscreen' && isOurs(details.requestingUrl)) || (permission === 'media' && types.length > 0 && types.every((t) => t === 'audio') && isOurs(details.requestingUrl)))
+    allow(((permission === 'fullscreen' || permission === 'clipboard-sanitized-write') && isOurs(details.requestingUrl)) || (permission === 'media' && types.length > 0 && types.every((t) => t === 'audio') && isOurs(details.requestingUrl)))
   })
-  s.setPermissionCheckHandler((_wc, permission, origin, details) => permission === 'media' && details.mediaType === 'audio' && isOurs(origin || details.requestingUrl))
+  s.setPermissionCheckHandler((_wc, permission, origin, details) => ((permission === 'media' && details.mediaType === 'audio') || (permission as string) === 'clipboard-sanitized-write') && isOurs(origin || details.requestingUrl))
 }
 
 export function lockNavigation(contents: WebContents): void {

@@ -42,6 +42,7 @@ const api: YokuyoApi = {
   lessons: remote('lessons', ['answers', 'save']),
   speakers: { ...remote('speakers', ['list', 'add', 'update', 'remove']), onChange: on('speakers:change') },
   dictionaries: { ...remote('dictionaries', ['list', 'add', 'cancelAdd', 'enable', 'move', 'remove', 'lookup', 'search', 'known', 'glosses']), onChange: on('dictionaries:change'), onProgress: on('dictionaries:progress') },
+  books: { ...remote('books', ['list', 'read', 'decode', 'save', 'forget', 'chapter', 'update', 'remove', 'search', 'words', 'saveWords']), onChange: on('books:change') },
   review: remote('review', ['log', 'save']),
   looped: remote('looped', ['log', 'save']),
   wordTries: remote('wordTries', ['list', 'save']),
@@ -49,7 +50,7 @@ const api: YokuyoApi = {
   anki: { ...remote('anki', ['ping', 'decks', 'noteTypes', 'fields', 'guessFieldMap', 'send', 'preview', 'undo', 'setUp', 'check', 'waiting', 'sendWaiting', 'dropWaiting', 'show']), onChange: on('anki:change') },
   known: { ...remote('known', ['words', 'status', 'mark', 'importAsb', 'forgetAsb', 'refreshAnki']), onChange: on('known:change') },
   jellyfin: { ...remote('jellyfin', ['status', 'signIn', 'quickStart', 'quickWait', 'quickStop', 'signOut', 'home', 'browse', 'open', 'prepare', 'report']), onChange: on('jellyfin:change') },
-  openExternal: remote('app', ['openExternal']).openExternal,
+  ...remote('app', ['openExternal', 'about']),
 }
 
 contextBridge.exposeInMainWorld('yokuyo', api)

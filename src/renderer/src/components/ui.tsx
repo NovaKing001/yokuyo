@@ -110,8 +110,9 @@ export function Dialog({ title, onClose, children, className = '', footer }: { t
 }
 
 /** A button that opens a small panel next to it. */
-export function Popover({ button, label, children, align = 'start', className = '', shortcut }: {
+export function Popover({ button, label, children, align = 'start', className = '', shortcut, letGo }: {
   button: ReactNode; label: string; children: (close: () => void) => ReactNode; align?: 'start' | 'end'; className?: string; shortcut?: ShortcutId
+  /** Once it is closed, the keys belong to the page again and not to its button, which Space would press */ letGo?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const anchor = useRef<HTMLButtonElement>(null)
@@ -142,15 +143,15 @@ export function Popover({ button, label, children, align = 'start', className = 
       if (e.key !== 'Escape') return
       e.stopPropagation()
       setOpen(false)
-      anchor.current?.focus()
+      if (!letGo) anchor.current?.focus()
     }
     addEventListener('pointerdown', away)
     addEventListener('keydown', esc, true)
     return () => { ro.disconnect(); removeEventListener('resize', place); removeEventListener('pointerdown', away); removeEventListener('keydown', esc, true) }
-  }, [open, align])
+  }, [open, align, letGo])
   const placed = !!pos
   useEffect(() => { if (open && placed) panel.current?.focus({ preventScroll: true }) }, [open, placed])
-  const close = () => { setOpen(false); anchor.current?.focus() }
+  const close = () => { setOpen(false); if (!letGo) anchor.current?.focus() }
   return (
     <>
       <button ref={anchor} type="button" className={`popover-btn ${className}`} aria-expanded={open} aria-label={label} data-tip={open ? undefined : label} data-shortcut={shortcut} onClick={() => { setPos(null); setOpen(!open) }}>{button}</button>

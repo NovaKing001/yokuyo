@@ -12,7 +12,12 @@ interface Piece {
   /** as pronounced, long vowels in their usual spelling; keeps katakana for katakana words */
   said: string
   accent?: number
+  kind?: TextToken['kind']
 }
+/** Words that only go with others: こと, さん, the られる of 見られる. */
+const GRAMMAR = /^(非自立|接尾|特殊)$/
+const kindOf = (pos: string, sub1: string): Piece['kind'] =>
+  /^(助詞|助動詞|接頭詞|フィラー|その他)$/.test(pos) || (GRAMMAR.test(sub1) && pos !== '記号') ? 'grammar' : sub1 === '固有名詞' ? 'name' : sub1 === '数' ? 'number' : undefined
 const SPEAKABLE = /[\p{L}\p{N}]/u
 /** Words IPADIC reads in an unusual way for everyday speech. */
 const READINGS: Record<string, string> = { 日本: 'にほん', 一人: 'ひとり', 二人: 'ふたり', 一日: 'いちにち', 今日: 'きょう', 昨日: 'きのう', 明日: 'あした', 大人: 'おとな', 今年: 'ことし', 一昨日: 'おととい', 上手: 'じょうず', 下手: 'へた', 今朝: 'けさ', 七夕: 'たなばた', 他人: 'たにん', 何人: 'なんにん', 何時: 'なんじ', 何日: 'なんにち', 何年: 'なんねん', 何月: 'なんがつ', 何回: 'なんかい', 何度: 'なんど', 何分: 'なんぷん', 何本: 'なんぼん', 何個: 'なんこ', 何歳: 'なんさい', 一番: 'いちばん', 一緒: 'いっしょ', 一度: 'いちど', 一回: 'いっかい', 端: 'はし' }
@@ -44,7 +49,7 @@ function pieces(text: string, { tokenizer }: TextTools): Piece[] {
         else if (/[A-Za-zＡ-Ｚａ-ｚ]/.test(s)) reading = toHira(latinToKana(s))
       } else { pos = '記号'; sub1 = '一般' }
       const latin = /^[A-Za-zＡ-Ｚａ-ｚ]+$/.test(s)
-      out.push({ surface: s, pos, sub1, sub2: t.pos_detail_2, ctype: t.conjugated_type, cform: t.conjugated_form, lemma: t.basic_form === '*' ? s : t.basic_form, reading, said: latin ? latinToKana(s) : reading && said(s, reading, pron, pos) })
+      out.push({ surface: s, pos, sub1, sub2: t.pos_detail_2, ctype: t.conjugated_type, cform: t.conjugated_form, lemma: t.basic_form === '*' ? s : t.basic_form, reading, said: latin ? latinToKana(s) : reading && said(s, reading, pron, pos), kind: kindOf(pos, sub1) })
     }
   }
   return out
@@ -76,7 +81,9 @@ function joinWords(ps: Piece[], dict: AccentDict): Piece[] {
         const reading = READINGS[surface] ?? (hasCounter ? withCounter(num, c.surface, c.reading) : numberToKana(num))
         const alt = [surface, fullWidthDigits(num) + (hasCounter ? c.surface : ''), kanjiNumber(v ?? 0) + (hasCounter ? c.surface : '')]
         const accent = alt.flatMap((s) => dict.entries(s)).find((e) => e.kana === reading)?.accent
-        out.push({ ...p, surface, lemma: surface, reading, said: reading, sub1: '一般', accent })
+        // 一人 and 十分 are words of their own; 三十七人 is only a number.
+        const word = hasCounter && !/^[0-9０-９]/.test(num) && dict.entries(surface).some((e) => e.kana === reading)
+        out.push({ ...p, surface, lemma: surface, reading, said: reading, sub1: '一般', accent, kind: word ? undefined : 'number' })
         i = hasCounter ? j + 1 : j
         continue
       }
@@ -92,7 +99,7 @@ function joinWords(ps: Piece[], dict: AccentDict): Piece[] {
         const hit = found.find((e) => e.kana === want) ?? (found.length === 1 && (last.surface === '々' || similar(found[0].kana, want)) ? found[0] : undefined)
         if (!hit) continue
         const kana = isKana(surface) ? surface : hit.kana
-        out.push({ ...last, pos: '名詞', surface, lemma: surface, reading: hit.kana, said: kana, sub1: last.sub1 === '接尾' ? '一般' : last.sub1, accent: hit.accent })
+        out.push({ ...last, pos: '名詞', surface, lemma: surface, reading: hit.kana, said: kana, sub1: last.sub1 === '接尾' ? '一般' : last.sub1, accent: hit.accent, kind: last.sub1 === '固有名詞' ? 'name' : undefined })
         i = j; joined = true
         break
       }
@@ -142,7 +149,7 @@ export function analyzeLine(text: string, tools: TextTools): LineText {
     const m = splitMorae(p.said)
     words.push({ surface: p.surface, pos: p.pos, sub1: p.sub1, sub2: p.sub2, ctype: p.ctype, cform: p.cform, lemma: p.lemma, morae: m.map(toHira), accent: p.accent, adverbAccent: p.pos === '形容詞' && p.surface !== p.lemma ? tools.accents.entries(p.surface).find((e) => e.kana === p.reading)?.accent : undefined })
     const content = /^(名詞|動詞|形容詞|副詞|連体詞|接続詞|感動詞)$/.test(p.pos)
-    tokens.push({ surface: p.surface, reading: p.reading, furigana: furigana(p.surface, p.reading), pos: p.pos, ...(p.lemma !== p.surface ? { dictionaryForm: p.lemma } : {}), ...(content && p.accent !== undefined ? { accent: p.accent } : {}), moraStart: morae.length, moraCount: m.length })
+    tokens.push({ surface: p.surface, reading: p.reading, furigana: furigana(p.surface, p.reading), pos: p.pos, ...(p.lemma !== p.surface ? { dictionaryForm: p.lemma } : {}), ...(content && p.accent !== undefined ? { accent: p.accent } : {}), ...(p.kind && m.length ? { kind: p.kind } : {}), moraStart: morae.length, moraCount: m.length })
     for (const kana of m) morae.push({ kana, tokenIndex: i })
   })
   for (const ph of accentPhrases(words)) {

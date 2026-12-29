@@ -32,16 +32,40 @@
 :root[data-known-look='text'] :is(.lyric .word, .watch-line *)[data-known]::after { content: none; }
 :root[data-known-look='text'] .known-key [data-known] { border-bottom-color: transparent; }
 
-.known-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.8rem; font-size: var(--size-2); }
-.known-picker > div { display: flex; flex-wrap: wrap; gap: 0.3rem; }
-.known-picker button { padding: 0.1rem 0.7rem; border: 1.5px solid var(--line); border-radius: 99px; background: none; font-weight: 700; }
-.known-picker button[data-known] { text-decoration: underline var(--known-style) var(--known) calc(3px * var(--known-thin, 1)); text-underline-offset: 0.25em; }
-.known-picker button[data-known='l2'] { text-decoration-thickness: 1px; }
-.known-picker button:hover { border-color: var(--control); }
-.known-picker button[aria-pressed='true'] { border-color: var(--known, var(--text)); background: var(--ground); }
+.known-picker { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.known-picker button { display: grid; place-items: center; width: 2rem; height: 1.85rem; padding: 0; border: 1.5px solid color-mix(in srgb, var(--known, var(--control)) 55%, transparent); border-radius: 8px; background: none; color: var(--known, var(--muted)); font-size: var(--size-2); font-weight: 700; line-height: 1; }
+.known-picker button:hover { border-color: var(--known, var(--control)); }
+.known-picker button[aria-pressed='true'] { border-color: var(--known, var(--muted)); background: var(--known, var(--muted)); color: var(--ground); }
 .known-key { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; margin: 0; padding: 0; list-style: none; }
 .known-key span { position: relative; padding-bottom: 0.25rem; border-bottom: calc(3px * var(--known-thin, 1)) var(--known-style) var(--known); font-weight: 700; }
 .known-names { display: grid; grid-template-columns: minmax(9rem, 13rem) 1fr; gap: 0.6rem 1rem; align-items: center; }
 .known-names label { display: contents; }
 .known-names + .btn { margin-top: 1rem; }
 .known-names input { border-bottom: calc(3px * var(--known-thin, 1)) var(--known-style, solid) var(--known, var(--control)); }
+
+/* How much of a book is known */
+.cover-bar { display: flex; height: 6px; border-radius: 9px; background: var(--line); overflow: hidden; }
+.cover-bar i { background: var(--gold); }
+.cover-bar i + i { background: color-mix(in srgb, var(--gold) 45%, transparent); }
+.book-known { display: grid; gap: 0.35rem; font-size: var(--size-2); }
+.book-known-full { display: grid; margin-top: 1.1rem; gap: 0.6rem; padding: 1rem 1.3rem 1.1rem; border-radius: var(--round-m); background: var(--raised); }
+.book-known-full > strong { font-size: var(--size-3); }
+.book-known-full .cover-bar { height: 9px; }
+.book-known-full p { font-size: var(--size-1); }
+.book-known-full .row { justify-content: space-between; }
+.book-known-nums { display: flex; flex-wrap: wrap; gap: 0.3rem 2.2rem; margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: var(--size-2); }
+.book-known-nums b { margin-right: 0.4rem; color: var(--text); font-size: 1.05rem; }
+.new-words > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 0.6rem; }
+.new-words > ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(26rem, 100%), 1fr)); column-gap: 3rem; margin: 0; padding: 0; list-style: none; }
+.new-words li > button { display: grid; grid-template-columns: 5.5rem 6.5rem 1fr auto; align-items: baseline; gap: 0.5rem; width: 100%; padding: 0.4rem 0.2rem; border: 0; border-top: 1px solid var(--line); background: none; color: inherit; font-size: var(--size-2); text-align: left; }
+.new-words li > button:hover { background: var(--raised); }
+.new-words b { font-size: 1.05rem; }
+.new-words b, .new-words [lang='ja'] { overflow-wrap: anywhere; }
+.new-word-mean { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.new-cards { display: grid; gap: 0.1rem; max-height: min(24rem, 45vh); margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+
+/* The words of a page that are marked in one step */
+.rest-words { display: flex; flex-wrap: wrap; gap: 0.45rem; max-height: min(20rem, 45vh); margin: 0; padding: 2px; overflow-y: auto; list-style: none; }
+.rest-words button { padding: 0.15rem 0.8rem; border: 1.5px solid var(--line); border-radius: 99px; background: none; color: var(--muted); font-weight: 700; text-decoration: line-through; }
+.rest-words button[aria-pressed='true'] { border-color: var(--original); color: var(--text); text-decoration: none; }
+.rest-words button:hover { border-color: var(--control); }

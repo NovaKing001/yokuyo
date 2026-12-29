@@ -1,0 +1,95 @@
+/* The reader: only text and margins. The writing direction is on the text alone, and everything about lines is said in block and inline,
+   so that the same rules do for both directions. */
+.rd { position: relative; flex: 1; min-height: 0; background: var(--ground); overflow: clip; }
+.rd-room { position: absolute; inset: 0; }
+.rd-bar { position: absolute; inset: 0 0 auto; z-index: 3; min-height: 3.5rem; background: var(--raised); border-bottom: 1px solid var(--line); opacity: 0; pointer-events: none; transition: opacity 0.15s; }
+.rd-bar.is-near, .rd-bar:has(:focus-visible, [aria-expanded='true']) { opacity: 1; pointer-events: auto; }
+.rd-bar h1 { font-size: 1.05rem; padding-left: 0.4rem; }
+.rd-bar h1 .quiet { margin-left: 1rem; font-size: var(--size-2); font-weight: 500; }
+.rd-bar .icon-btn:hover:not(:disabled, [aria-pressed='true'], [aria-expanded='true']) { background: var(--ground); }
+.rd-bar .icon-btn[aria-expanded='true'] { background: var(--original); color: var(--on-original); }
+.rd-foot { position: absolute; inset: auto 0 0; z-index: 1; display: flex; justify-content: center; align-items: center; height: 2.2rem; color: var(--muted); font-size: var(--size-1); font-variant-numeric: tabular-nums; pointer-events: none; }
+.rd-foot .btn { position: absolute; right: 1rem; min-height: 2rem; font-size: var(--size-1); pointer-events: auto; background: var(--ground); }
+
+.rd-page { position: absolute; overflow: hidden; }
+.rd-strip { position: absolute; inset: 0 0 2.2rem; overflow: auto; overflow-anchor: none; outline: none; }
+.is-vertical .rd-strip { overflow: auto hidden; writing-mode: vertical-rl; }
+.is-vertical .rd-flow { writing-mode: vertical-rl; }
+.rd-page > .rd-flow { column-fill: auto; }
+.rd-strip > .rd-flow { margin-inline: auto; padding-block: 5rem; }
+.is-vertical .rd-strip > .rd-flow { margin-inline: 0; }
+.rd-strip section + section { margin-block-start: 3lh; }
+
+.rd-flow { widows: 1; orphans: 1; line-break: strict; overflow-wrap: anywhere; }
+.rd-flow :is(p, h2, h3, h4) { white-space: pre-wrap; text-wrap: wrap; font-size: inherit; line-height: inherit; }
+/* An empty paragraph is an empty line. */
+.rd-flow :is(p, h2, h3, h4):empty { min-block-size: 1lh; }
+.rd-first { text-indent: 1em; }
+.rd-center { text-align: center; }
+.rd-end { text-align: end; }
+.rd-flow :is(h2, h3, h4) { break-after: avoid; break-inside: avoid; margin-block: 1lh; font-weight: 700; }
+.rd-flow h2 { font-size: 1.35em; font-weight: 900; }
+.rd-flow h3 { font-size: 1.15em; }
+.rd-flow :is(h2, h3, h4) + :is(h2, h3, h4) { margin-block-start: 0; }
+.rd-page > .rd-flow > div:first-child + *, .rd-strip section > :first-child { margin-block-start: 0; }
+.rd-flow hr { inline-size: 30%; block-size: 0; margin-block: 1lh; margin-inline: auto; border: 0; border-block-start: 1.5px solid var(--line); }
+.rd-break { break-after: column; }
+.rd-flow figure { display: flex; flex-direction: column; align-items: center; justify-content: center; break-inside: avoid; margin-block: 0.5lh; }
+.rd-page .rd-full { break-before: column; break-after: column; block-size: 100%; margin-block: 0; }
+.rd-picture { display: block; padding: 0; border: 0; border-radius: 4px; background: none; line-height: 0; cursor: zoom-in; }
+/* Drawings are often black on nothing. */
+.is-dark .rd-picture img, .is-dark ~ .rd-large img { background: #fff; }
+.rd-flow figcaption { padding-block-start: 0.4lh; font-size: 0.8em; line-height: 1.8; color: var(--muted); }
+.rd-gone { font-size: 0.8em; }
+
+.rd-flow rt { font-size: 0.48em; font-weight: 500; color: var(--muted); user-select: none; -webkit-user-select: none; }
+.rd-tcy { text-combine-upright: all; }
+.rd-dots { text-emphasis: '•'; text-emphasis-position: over right; }
+.rd-bold { font-weight: 900; }
+.rd-sign { position: relative; color: transparent; }
+.rd-sign img { position: absolute; inset: 0; width: 1em; height: 1em; margin: auto; object-fit: contain; mix-blend-mode: multiply; pointer-events: none; }
+.is-dark .rd-sign img { filter: invert(1); mix-blend-mode: screen; }
+.rd-sign.is-gone { color: inherit; }
+.rd-sign.is-gone img { display: none; }
+.rd-flow a { color: var(--original-text); text-decoration: none; }
+.rd-flow a:hover { text-decoration: underline; text-underline-offset: 0.3em; }
+/* The reading of the word under the pointer lies over the space between the lines. */
+.rd-point { position: relative; white-space: nowrap; }
+.rd-point::after { content: attr(data-ruby); position: absolute; inset-block-end: calc(100% - 0.1em); inset-inline-start: 50%; translate: -50% 0; font-size: 0.48em; line-height: 1.1; color: var(--muted); visibility: hidden; pointer-events: none; }
+.is-vertical .rd-point::after { translate: 0 -50%; }
+.rd-word:hover .rd-point::after { visibility: visible; }
+
+/* How well words are known, see known.css. The end of the line box is below the word, or on its left in vertical text. */
+.rd-flow [data-known] { padding-block-end: 1px; border-block-end: max(1px, calc(max(3px, 0.12em) * var(--known-thin, 1))) var(--known-style) var(--known); }
+:root:is([data-known-look='text'], [data-known-look='both']) .rd-flow [data-known] { color: var(--known); }
+:root[data-known-look='text'] .rd-flow [data-known] { border: 0; padding: 0; }
+.rd-flow [data-known] .rd-sign:not(.is-gone) { color: transparent; }
+
+.rd-turn { position: absolute; inset-block: 3.5rem 2.2rem; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--muted); }
+.rd-turn.is-left { left: 0; }
+.rd-turn.is-right { right: 0; }
+.rd-turn svg { opacity: 0; transition: opacity 0.15s; }
+.rd-turn:hover:not(:disabled) svg { opacity: 0.7; }
+
+.rd-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; width: 18.8rem; padding: 0.4rem; }
+.rd-panel > .segmented { justify-self: start; }
+.rd-panel > p { padding: 0.2rem 0.4rem; font-size: var(--size-2); }
+.rd-panel .menu button { width: 100%; padding-block: 0.45rem; font-weight: 500; }
+.rd-panel [aria-current] { background: var(--ground); font-weight: 700; }
+.rd-panel .menu { grid-template-columns: minmax(0, 1fr); }
+.rd-mark { display: flex; align-items: center; }
+.rd-mark > button:first-child { flex: 1; min-width: 0; }
+.rd-mark span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rd-panel .rd-mark .icon-btn { width: 2rem; padding: 0; text-align: center; }
+.rd-hits mark { background: color-mix(in srgb, var(--gold) 45%, transparent); color: inherit; border-radius: 3px; }
+.rd-hits button { font-size: var(--size-2); }
+.rd-look { gap: 0.7rem; padding: 0.5rem 0.7rem; }
+.rd-look .segmented, #set-books .segmented { justify-self: start; }
+.rd-themes .theme-cards { grid-template-columns: repeat(2, 1fr); }
+.rd-large { width: fit-content; max-width: calc(100vw - 3rem); }
+.rd-large img { display: block; max-width: 100%; max-height: calc(100vh - 10rem); margin: auto; object-fit: contain; }
+::highlight(book-hit) { background-color: color-mix(in srgb, var(--gold) 55%, transparent); }
+
+.radios input { appearance: none; flex: none; width: 1.15rem; height: 1.15rem; margin: 0; border: 1.5px solid var(--control); border-radius: 50%; cursor: pointer; }
+.radios input:checked { border: 0.33rem solid var(--original-text); }
+.radios .check { padding: 0.18rem 0; }

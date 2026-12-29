@@ -76,6 +76,8 @@
 .word-pop-more button { padding: 0.1rem 0.7rem; border: 1.5px solid var(--line); border-radius: 99px; background: none; font-weight: 700; }
 .word-pop-more button:hover { border-color: var(--control); }
 .word-pop-more [aria-pressed='true'] { border-color: var(--text); background: var(--ground); }
+.word-pop-say { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 -0.9rem -0.9rem -1.1rem; padding: 0.5rem 0.9rem 0.8rem 1.1rem; background: var(--raised); }
+.word-pop-say .btn { flex: 1 1 auto; gap: 0.45rem; padding: 0.3rem 0.6rem; font-size: var(--size-2); white-space: nowrap; }
 .word-pop .definitions { gap: 0.8rem; }
 .word-pop .def-source { padding-top: 0.65rem; }
 .word-pop .definitions > .def-source:first-child { padding-top: 0; border-top: 0; }

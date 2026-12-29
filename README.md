@@ -41,6 +41,11 @@ lines from [asbplayer](https://github.com/asbplayer/asbplayer). [More about watc
 
 <img src="docs/images/watch.png" alt="Watching a video with Japanese and English subtitles. The word 発音 is looked up, with its reading, its flat pitch pattern and its meaning." width="100%">
 
+### Read books, and see which words you know
+
+Add EPUB books, saved web pages or plain text. Read them from top to bottom or left to right, with furigana as you like it.
+Words show the same statuses as in your videos, and you can hear any sentence and practice it. [More about reading](docs/reading.md)
+
 ### Learn the words and the sounds
 
 <table>

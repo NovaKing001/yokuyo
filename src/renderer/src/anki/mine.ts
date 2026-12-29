@@ -1,11 +1,15 @@
 import { useEffect } from 'react'
 import { create } from 'zustand'
-import type { AnkiRequest, AnkiResult, AnkiWaiting, Cue } from '@shared/types'
+import type { AnkiBookRequest, AnkiMediaRequest, AnkiRequest, AnkiResult, AnkiWaiting, Cue } from '@shared/types'
 import { plural } from '@/lib/format'
+import type { Line } from '@/popup/store'
 import { useApp } from '@/store/app'
 
 /** What a card is made of, with the lines around it so that they can be taken in too. */
-export interface Mined { request: AnkiRequest; cues: Cue[]; index: number; translationFor: (cue: Cue) => string }
+export type Mined =
+  | { request: AnkiMediaRequest; cues: Cue[]; index: number; translationFor: (cue: Cue) => string }
+  /** the sentences of a paragraph in a book */
+  | { request: AnkiBookRequest; cues: Line[]; index: number; translationFor?: undefined }
 
 /** The card that is being looked at before it is sent, and those that wait for Anki. */
 export const useMining = create<{ open: Mined | null; waiting: AnkiWaiting[] }>(() => ({ open: null, waiting: [] }))
@@ -23,12 +27,12 @@ const say = (...a: Parameters<ReturnType<typeof app>['toast']>) => { clear(); ap
 function tell(request: AnkiRequest, r: AnkiResult) {
   const name = r.title ? `“${r.title.length > 24 ? `${r.title.slice(0, 24)}…` : r.title}”` : 'the card'
   const back = r.undo ? undo(r.undo) : undefined
-  if (r.status === 'added') return say(request.word ? `Added ${name} to Anki` : 'Added a card for this line to Anki', 'good', show(r.noteId), back)
-  if (r.status === 'updated') return say(`Put this line on your card ${name}`, 'good', show(r.noteId), back)
+  if (r.status === 'added') return say(request.word ? `Added ${name} to Anki` : `Added a card for this ${request.book ? 'sentence' : 'line'} to Anki`, 'good', show(r.noteId), back)
+  if (r.status === 'updated') return say(`Put this ${request.book ? 'sentence' : 'line'} on your card ${name}`, 'good', show(r.noteId), back)
   if (r.status === 'waiting') return say('Anki isn’t open. This card waits and is added once it is.', 'info', { label: 'See the list', run: openAnkiSettings })
   const again = (more: Partial<AnkiRequest>) => () => void deliver({ ...request, ...more }).catch(app().fail)
   say(`${name === 'the card' ? 'This card' : name} is in Anki already`, 'info',
-    r.noteId ? { label: 'Put this line on it', run: again({ mode: 'update', noteId: r.noteId }) } : undefined, { label: 'Add a second card', run: again({ duplicates: 'allow' }) })
+    r.noteId ? { label: `Put this ${request.book ? 'sentence' : 'line'} on it`, run: again({ mode: 'update', noteId: r.noteId }) } : undefined, { label: 'Add a second card', run: again({ duplicates: 'allow' }) })
 }
 
 /** Sends it and says what became of it. Fails when Anki refuses it. */
@@ -36,14 +40,49 @@ export async function deliver(request: AnkiRequest): Promise<void> {
   tell(request, await window.yokuyo.anki.send(request))
 }
 
+/** Says what is missing before a card can be made. */
+export function ankiReady(mode: AnkiRequest['mode'] = 'new'): boolean {
+  const { anki } = app().settings
+  if (!anki.enabled) app().toast('Cards need Anki. Switch it on in Settings.', 'info', { label: 'Settings', run: openAnkiSettings })
+  else if (!anki.noteType || (mode === 'new' && !anki.deck)) app().toast('Choose a deck and a note type for your cards first.', 'info', { label: 'Settings', run: openAnkiSettings })
+  else return true
+  return false
+}
 /** Every card of the app is made here. `check`: look at it first, also when the setting is off. */
 export async function mine(mined: Mined, check = false): Promise<void> {
   const { anki } = app().settings
   const { request } = mined
-  if (!anki.enabled) return app().toast('Cards need Anki. Switch it on in Settings.', 'info', { label: 'Settings', run: openAnkiSettings })
-  if (!anki.noteType || (request.mode === 'new' && !anki.deck)) return app().toast('Choose a deck and a note type for your cards first.', 'info', { label: 'Settings', run: openAnkiSettings })
+  if (!ankiReady(request.mode)) return
   if (check || (anki.checkFirst && request.mode === 'new')) { clear(); return useMining.setState({ open: mined }) }
   try { await deliver(request) } catch (e) { app().fail(e) }
+}
+
+/** The most cards that are made in one go, because one Undo has to take all of them back. */
+export const MOST_CARDS = 20
+/** Several cards one after the other, with one message at the end. Stops at the first that Anki refuses. */
+export async function mineAll(count: number, request: (i: number) => Promise<AnkiRequest | null>, step?: (done: number) => boolean): Promise<void> {
+  const undos: string[] = []
+  const n = { added: 0, waiting: 0, had: 0, none: 0 }
+  let failed: unknown
+  try {
+    for (let i = 0; i < Math.min(count, MOST_CARDS); i++) {
+      if (step && !step(i)) break
+      const r = await request(i)
+      if (!r) { n.none++; continue }
+      const { status, undo: token } = await window.yokuyo.anki.send(r)
+      if (token) undos.push(token)
+      if (status === 'waiting') n.waiting++
+      else if (status === 'duplicate') n.had++
+      else n.added++
+    }
+  } catch (e) { failed = e }
+  const text = [
+    n.added && `Added ${plural(n.added, 'card')} to Anki`, n.waiting && `${plural(n.waiting, 'card')} ${n.waiting === 1 ? 'waits' : 'wait'} until Anki is open`,
+    n.had && `${plural(n.had, 'word')} ${n.had === 1 ? 'is' : 'are'} in Anki already`, n.none && `no sentence was found for ${plural(n.none, 'word')}`,
+  ].filter(Boolean).join('. ')
+  const back = async () => { for (const t of undos.reverse()) await window.yokuyo.anki.undo(t); app().toast('Undone in Anki') }
+  if (text) say(`${text[0].toUpperCase()}${text.slice(1)}.`, n.added ? 'good' : 'info', undos.length ? { label: 'Undo', run: () => void back().catch(app().fail) } : n.waiting ? { label: 'See the list', run: openAnkiSettings } : undefined)
+  if (failed) app().fail(failed)
 }
 
 /** Follows the cards that wait, for as long as the app is open. */
