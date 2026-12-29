@@ -60,6 +60,9 @@ export function planStream(source: JfSource): { streaming: 'direct' | 'hls'; aud
   return { streaming: direct ? 'direct' : 'hls', ...(audio ? { audio: { index: audio.Index, nth } } : {}) }
 }
 
+/** How many sounds there are to choose from. A file that is not known any more counts as several, which is the careful way. */
+export const soundsIn = (source?: JfSource): number => source?.MediaStreams?.filter((s) => s.Type === 'Audio').length ?? 2
+
 /** What Yokuyo's player takes when the file can't be played as it is. */
 export const PROFILE = {
   MaxStreamingBitrate: 40_000_000,

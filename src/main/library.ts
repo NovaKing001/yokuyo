@@ -26,6 +26,8 @@ interface StoredItem {
   translationSubtitleId?: string
   /** the sound isn't here yet, so it can be watched but not practiced */
   watchOnly?: boolean
+  /** the sound that is here is surely the one that is heard while watching; missing on what 1.10.1 and older fetched from Jellyfin */
+  soundChecked?: boolean
 }
 interface Entry { dir: string; item: StoredItem; missing: boolean; /** how often its file came back; the player remembers that an address failed, so it needs a new one */ back?: number }
 export interface NewSubtitle { label: string; lang: string; origin: SubtitleOrigin; cues: Cue[] }
@@ -119,7 +121,7 @@ export class Library {
   }
 
   private view(e: Entry): MediaItem {
-    const { version: _v, mediaFile: _m, thumbFile, source, ...rest } = e.item
+    const { version: _v, mediaFile: _m, soundChecked: _c, thumbFile, source, ...rest } = e.item
     const { sizeBytes: _s, ...plainSource } = source
     const path = this.playablePath(e)
     return {
@@ -188,6 +190,32 @@ export class Library {
     // the library may have moved to another disk since this item was made
     await rename(wav, join(e.dir, ANALYSIS_FILE)).catch(() => copyFile(wav, join(e.dir, ANALYSIS_FILE)))
     delete e.item.watchOnly
+    e.item.soundChecked = true
+    await this.saveItem(e)
+    this.changed()
+  }
+  /** Sounds from this server that may be the wrong one of several. */
+  uncheckedSounds(serverId: string): { id: string; source: Extract<MediaSource, { type: 'jellyfin' }> }[] {
+    return [...this.entries.values()].flatMap(({ item: { id, source, watchOnly, soundChecked } }) => (source.type === 'jellyfin' && source.serverId === serverId && !watchOnly && !soundChecked ? [{ id, source }] : []))
+  }
+  async soundIsRight(id: string): Promise<void> {
+    const e = this.entry(id)
+    e.item.soundChecked = true
+    await this.saveItem(e)
+  }
+  /** Forgets the sound and all that was measured in it, so that it is fetched anew. Takes and subtitle lines stay. */
+  async dropSound(id: string): Promise<void> {
+    const e = this.entry(id)
+    for (const name of await readdir(e.dir)) if (name === ANALYSIS_FILE || name === 'pitch.json' || /^whisper-.*\.json$/.test(name)) await rm(join(e.dir, name), { force: true })
+    for (const track of e.item.subtitles) {
+      // when each word is said was heard in that sound
+      if (!track.timed && track.origin !== 'generated' && track.origin !== 'whisper') continue
+      const file = join(e.dir, 'subtitles', `${track.id}.json`)
+      const cues = await readJson<Cue[]>(file)
+      if (Array.isArray(cues)) await writeJson(file, cues.map(({ words: _w, ...c }) => c))
+      track.timed = undefined
+    }
+    e.item.watchOnly = true
     await this.saveItem(e)
     this.changed()
   }

@@ -461,6 +461,8 @@ Your account may not convert videos. The owner of the server can allow it in Jel
 
 Whisper needs the sound of the video on your computer. Practice fetches it once.
 
+**Words play in another language than the video.** Up to 1.10.1, practice could use the wrong sound of a video that has several. Since 1.10.2 Yokuyo notices such videos and fetches the right sound the next time you practice them. If Whisper wrote subtitles from the wrong sound, remove them and let it write them again.
+
 Jellyfin doesn't remember the position in videos that are shorter than five minutes. That is a setting of the server.
 
 ## Dictionaries

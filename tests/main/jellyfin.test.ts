@@ -1,5 +1,9 @@
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { JellyfinClient, authHeader, entryOf, planStream, serverAddresses, titleOf, withoutKey, type JfSource } from '../../src/main/jellyfin/client'
+import { Library } from '../../src/main/library'
+import { JellyfinClient, authHeader, entryOf, planStream, serverAddresses, soundsIn, titleOf, withoutKey, type JfSource } from '../../src/main/jellyfin/client'
 
 const source = (Container: string, video: object, ...audio: object[]): JfSource => ({ Id: 'x', Container, MediaStreams: [{ Index: 0, Type: 'Video', ...video }, ...audio.map((a, i) => ({ Index: i + 1, Type: 'Audio', ...a }))] })
 
@@ -57,5 +61,50 @@ describe('what the page shows', () => {
     expect(entryOf(episode)).toMatchObject({ kind: 'media', title: 'Morning Walk', about: 'S01E02, 10 min', progress: 0.25, wide: true })
     expect(entryOf(episode, true)).toMatchObject({ title: 'The Station', about: 'Episode 2, 10 min' })
     expect(entryOf({ Id: 's', Type: 'Series', Name: 'Morning Walk', IsFolder: true, UserData: { UnplayedItemCount: 3 } })).toMatchObject({ kind: 'folder', about: '3 not watched' })
+  })
+})
+
+describe('the sound for practicing', () => {
+  it('is known to be one of several', () => {
+    expect(soundsIn(source('mkv', {}, { Language: 'jpn' }))).toBe(1)
+    expect(soundsIn(source('mkv', {}, { Language: 'eng' }, { Language: 'jpn' }))).toBe(2)
+    expect(soundsIn(undefined)).toBe(2)
+  })
+  it('is fetched again when it may be the wrong one, once, with all that was heard in it', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'yokuyo-jf-'))
+    try {
+      const lib = new Library(join(root, 'index.json'), join(root, 'lib'), () => undefined, () => ({ takeCount: 0 }), () => undefined)
+      await lib.load()
+      const work = await lib.workDir()
+      const cue = { id: 'c1', start: 1, end: 2, text: '海辺', words: [{ text: '海辺', start: 1.1, end: 1.9 }] }
+      const { id } = await lib.add(work, { title: 'Film', kind: 'video', durationSec: 9, source: { type: 'jellyfin', serverId: 's', itemId: 'i', sourceId: 'x', streaming: 'hls', audio: { index: 2, nth: 1 } }, subtitles: [{ label: 'Japanese', lang: 'ja', origin: 'jellyfin', cues: [cue] }] })
+      expect(lib.uncheckedSounds('s')).toEqual([]) // nothing here yet
+      const wav = join(root, 'a.wav')
+      await writeFile(wav, 'english')
+      await lib.putAnalysis(id, wav)
+      expect(lib.uncheckedSounds('s')).toEqual([])
+      // as 1.10.1 left it
+      const file = join(root, 'lib', id, 'item.json')
+      const { soundChecked: _s, ...old } = JSON.parse(await readFile(file, 'utf8'))
+      old.subtitles[0].timed = true
+      await writeFile(file, JSON.stringify(old))
+      const next = new Library(join(root, 'index.json'), join(root, 'lib'), () => undefined, () => ({ takeCount: 0 }), () => undefined)
+      await next.load()
+      await next.saveAnalysis(id, { pitch: 1 })
+      await next.saveTranscript(id, 'small', { version: 1 })
+      expect(next.uncheckedSounds('other')).toEqual([])
+      expect(next.uncheckedSounds('s').map((x) => x.id)).toEqual([id])
+      await next.dropSound(id)
+      expect(next.get(id)?.watchOnly).toBe(true)
+      expect(await next.loadAnalysis(id)).toBeNull()
+      expect(await next.loadTranscript(id, 'small')).toBeNull()
+      const [line] = await next.cues(id, old.subtitles[0].id)
+      expect(line).toEqual({ id: 'c1', start: 1, end: 2, text: '海辺' })
+      expect(next.uncheckedSounds('s')).toEqual([])
+      await writeFile(wav, 'japanese')
+      await next.putAnalysis(id, wav)
+      expect(next.get(id)?.watchOnly).toBeUndefined()
+      expect(next.uncheckedSounds('s')).toEqual([])
+    } finally { await rm(root, { recursive: true, force: true }) }
   })
 })

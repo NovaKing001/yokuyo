@@ -161,6 +161,7 @@ async function start(): Promise<void> {
     },
   })
   await jellyfin.load()
+  void jellyfin.checkSounds()
   const anki = new Anki(() => settings.get().anki, library, ffmpeg, app.getPath('temp'), {
     dictionaries, remote: (id) => jellyfin.localUrl(id), dir: at('anki-waiting'), changed: (e) => send('anki:change', e), touched: () => known.touched(),
   })

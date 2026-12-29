@@ -14,7 +14,7 @@ import { parseRange } from '../range'
 import { atomicWrite, readJson } from '../store'
 import { guessLang, langLabel, readSubtitles } from '../subtitles'
 import { normaliseLang } from '../subtitles/clean'
-import { JellyfinClient, PROFILE, TICKS, authHeader, entryOf, isJfId, planStream, serverAddresses, titleOf, withoutKey, type Fetch, type JfItem, type JfSource, type Login } from './client'
+import { JellyfinClient, PROFILE, TICKS, authHeader, entryOf, isJfId, planStream, serverAddresses, soundsIn, titleOf, withoutKey, type Fetch, type JfItem, type JfSource, type Login } from './client'
 
 /** Locks the sign-in away with the password store of the desktop, where there is one. */
 export interface Vault { available(): boolean; lock(text: string): string; open(locked: string): string }
@@ -86,6 +86,7 @@ export class Jellyfin {
   private async finish(client: JellyfinClient, server: { id: string; name: string }, res: { AccessToken?: string; User?: { Id: string; Name: string } }): Promise<JellyfinStatus> {
     if (!res.AccessToken || !res.User) throw new UserError('Jellyfin did not let Yokuyo in. Try again.')
     await this.save({ url: client.url, token: res.AccessToken, userId: res.User.Id, user: res.User.Name, serverId: server.id, server: server.name })
+    void this.checkSounds()
     return this.status()
   }
   async signIn(o: { url: string; user: string; password: string }): Promise<JellyfinStatus> {
@@ -131,6 +132,7 @@ export class Jellyfin {
   // ───────── looking around ─────────
   async home(): Promise<JellyfinHome> {
     const c = this.client()
+    void this.checkSounds()
     const user = `userId=${this.login!.userId}`
     type List = { Items?: JfItem[] }
     const [views, resume, next] = await Promise.all([
@@ -232,35 +234,63 @@ export class Jellyfin {
     } finally { this.busy.delete(mediaId) }
   }
 
-  /** Fetches just the sound, small, and turns it into what the pitch graph and Whisper read. */
+  /** Fetches the sound that is heard while watching and turns it into what the pitch graph and Whisper read. */
   async prepare(mediaId: string, ctx: Pick<JobContext, 'signal' | 'update'>): Promise<JobOutcome> {
     const { item, source } = this.item(mediaId)
     if (!item.watchOnly) return { mediaId }
     const c = this.client()
-    const res = await c.ok(`/Audio/${source.itemId}/stream.ogg?static=false&audioCodec=opus&audioBitRate=128000&maxAudioChannels=2&mediaSourceId=${encodeURIComponent(source.sourceId)}${source.audio ? `&audioStreamIndex=${source.audio.index}` : ''}`, { signal: ctx.signal, timeoutMs: 0 })
+    const several = source.audio && (await this.sounds(c, source)) > 1
     const dir = await this.o.library.workDir()
     try {
-      const file = join(dir, 'sound.ogg')
-      const parts: Uint8Array[] = []
-      let size = 0
-      const expected = Math.max(1, item.durationSec) * 16_000
-      await writeFile(file, '')
-      const flush = async (): Promise<void> => { await writeFile(file, Buffer.concat(parts.splice(0)), { flag: 'a' }) }
-      for await (const part of res.body as unknown as AsyncIterable<Uint8Array>) {
-        if (ctx.signal.aborted) throw new CancelledError()
-        parts.push(part)
-        size += part.length
-        if (parts.reduce((n, p) => n + p.length, 0) > 1e6) { await flush(); ctx.update({ progress: Math.min(0.9, (size / expected) * 0.9) }) }
-      }
-      await flush()
       const wav = join(dir, ANALYSIS_FILE)
-      await this.o.ffmpeg.exec(['-i', file, '-map', '0:a:0', '-af', 'aresample=16000:async=1:min_hard_comp=0.02:first_pts=0', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', '-bitexact', '-rf64', 'never', '-f', 'wav', wav], { signal: ctx.signal })
+      const convert = (from: string[], nth: number, onProgress?: (f: number) => void): Promise<void> => this.o.ffmpeg.exec([...from, '-map', `0:a:${nth}`, '-vn', '-sn', '-dn', '-af', 'aresample=16000:async=1:min_hard_comp=0.02:first_pts=0', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', '-map_metadata', '-1', '-map_chapters', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', '-bitexact', '-rf64', 'never', '-f', 'wav', wav], { signal: ctx.signal, durationSec: item.durationSec, onProgress })
+      // Asked for sound alone, Jellyfin ignores which one is wanted and picks for itself. Out of several, the right one is taken from the file here.
+      if (several) await convert(['-http_proxy', '', '-i', await this.localUrl(mediaId)], source.audio!.nth, (f) => ctx.update({ progress: f }))
+      else await convert(['-i', await this.onlySound(c, source, item.durationSec, dir, ctx)], 0)
       const sec = await ensureCanonicalWav(wav)
       // A connection that broke half way also ends the stream.
       if (sec < item.durationSec * 0.98 - 2) throw new UserError('The sound from Jellyfin stopped half way. Check the connection to the server and try again.')
       await this.o.library.putAnalysis(mediaId, wav)
       return { mediaId }
     } finally { await rm(dir, { recursive: true, force: true }) }
+  }
+
+  /** The one sound of a file, made small by the server. */
+  private async onlySound(c: JellyfinClient, source: Source, durationSec: number, dir: string, ctx: Pick<JobContext, 'signal' | 'update'>): Promise<string> {
+    const res = await c.ok(`/Audio/${source.itemId}/stream.ogg?static=false&audioCodec=opus&audioBitRate=128000&maxAudioChannels=2&mediaSourceId=${encodeURIComponent(source.sourceId)}`, { signal: ctx.signal, timeoutMs: 0 })
+    const file = join(dir, 'sound.ogg')
+    const parts: Uint8Array[] = []
+    let size = 0
+    const expected = Math.max(1, durationSec) * 16_000
+    await writeFile(file, '')
+    const flush = async (): Promise<void> => { await writeFile(file, Buffer.concat(parts.splice(0)), { flag: 'a' }) }
+    for await (const part of res.body as unknown as AsyncIterable<Uint8Array>) {
+      if (ctx.signal.aborted) throw new CancelledError()
+      parts.push(part)
+      size += part.length
+      if (parts.reduce((n, p) => n + p.length, 0) > 1e6) { await flush(); ctx.update({ progress: Math.min(0.9, (size / expected) * 0.9) }) }
+    }
+    await flush()
+    return file
+  }
+  private async sounds(c: JellyfinClient, source: Source): Promise<number> {
+    const jf = await c.json<JfItem>(`/Items/${source.itemId}?userId=${this.login!.userId}`)
+    return soundsIn(jf.MediaSources?.find((s) => s.Id === source.sourceId))
+  }
+  private checking = false
+  /** Up to 1.10.1 the sound of a video with several could be the wrong one. What was fetched then is fetched again at the next practice. */
+  async checkSounds(): Promise<void> {
+    if (this.checking || !this.login || !this.o.enabled()) return
+    this.checking = true
+    try {
+      const c = this.client()
+      for (const { id, source } of this.o.library.uncheckedSounds(this.login.serverId)) {
+        try {
+          if (source.audio && (await this.sounds(c, source)) > 1) await this.o.library.dropSound(id)
+          else await this.o.library.soundIsRight(id)
+        } catch (e) { console.warn('The sound of a Jellyfin video could not be checked', (e as Error).message) }
+      }
+    } finally { this.checking = false }
   }
 
   /** Keeps "Continue watching" on the server right, and lets it stop converting when nobody watches. */
