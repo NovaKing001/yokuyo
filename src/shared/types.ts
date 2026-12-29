@@ -465,10 +465,31 @@ export interface Settings {
   watchSize: number
   /** the list of lines beside the video */
   watchList: boolean
+  /** highlights the word under the pointer, also without the pop-up */
+  hoverWord: boolean
   popupDictionary: boolean
   popupTrigger: PopupTrigger
   /** the video waits while a word is open */
   popupPause: boolean
+  /** closes the pop-up some time after the pointer has left it, also one that was clicked */
+  popupAutoClose: boolean
+  popupCloseSec: number
+  /** size of what is in the pop-up, 1 = normal */
+  popupText: number
+  /** in rem */
+  popupWidth: number
+  /** the most it takes, in pixels; it is never higher than the window allows */
+  popupHeight: number
+  /** 1 = nothing shows through */
+  popupSolid: number
+  /** '' for the font of the app, see shared/popup.ts */
+  popupFont: string
+  /** less space between everything */
+  popupCompact: boolean
+  /** the word stays at the top while the rest scrolls */
+  popupStick: boolean
+  /** the parts that are left out, see shared/popup.ts */
+  popupHide: string[]
   jellyfin: boolean
   /** reading books */
   bookDirection: BookDirection

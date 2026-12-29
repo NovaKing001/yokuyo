@@ -1,3 +1,4 @@
+import { POPUP_LOOK } from './popup'
 import type { Settings } from './types'
 export const DEFAULT_SETTINGS: Settings = {
   theme: 'system', latencyMs: 0, strictness: 0.5, songMode: false, emulate: false, emulateHeight: 'auto', mode: 'shadow', hideText: false, playbackRate: 1, volume: 1, muted: false,
@@ -6,7 +7,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showFurigana: true, showRomaji: false, showIpa: false, showAccent: true, showTranslation: true,
   saveTakes: true, dailyGoalLines: 20, wordSentences: true, asbplayer: false, asbplayerPort: 8766, onboarded: false, freeMemory: true, partsOff: [], whisperModel: 'small', whisperGpu: true, whisperPhrases: true, checkWords: true, voiceStyle: 10005,
   shortcuts: {},
-  watchMode: true, watchPlay: 'through', watchBlur: false, watchSize: 1, watchList: true, popupDictionary: true, popupTrigger: 'hover', popupPause: true, jellyfin: false,
+  watchMode: true, watchPlay: 'through', watchBlur: false, watchSize: 1, watchList: true, hoverWord: false, popupDictionary: true, popupTrigger: 'hover', popupPause: true, popupAutoClose: false, popupCloseSec: 2, ...POPUP_LOOK, jellyfin: false,
   bookDirection: 'vertical', bookFlow: 'pages', bookSize: 22, bookSpacing: 2.1, bookMargin: 0.5, bookFurigana: 'printed', bookStatuses: true, bookKnownAll: false,
   bookPage: 'full', bookWords: 100, bookPhrases: 5, bookSentences: 3, bookParagraphs: 1, bookWhole: true,
   bookFont: 'round', bookFontName: '', bookBold: false, bookLetters: 0, bookRuby: 0.48, bookParaSpace: 0, bookIndent: true, bookLine: 46, bookTheme: '', bookFoot: 'book', bookFade: true, bookCss: '',

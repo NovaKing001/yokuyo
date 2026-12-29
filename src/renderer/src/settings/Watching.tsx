@@ -4,6 +4,7 @@ import type { JellyfinStatus, PopupTrigger, WatchPlay } from '@shared/types'
 import { Button, Select, Slider, Switch } from '@/components/ui'
 import { message } from '@/lib/format'
 import { useShortcutName } from '@/lib/shortcuts'
+import { PopupLook } from './PopupLook'
 import { useApp } from '@/store/app'
 import { PLAY } from '@/watch/play'
 
@@ -35,8 +36,11 @@ export function PopupSettings({ Section }: { Section: SectionType }) {
         <>
           <Select label="Opens when I" value={s.popupTrigger} onChange={(v) => set({ popupTrigger: v as PopupTrigger })}
             options={[{ value: 'hover', label: 'Point at a word' }, { value: 'shift', label: held ? `Hold ${held} and point at a word` : 'Hold a key and point at a word' }, { value: 'click', label: 'Click a word' }]} />
-          <p className="quiet">{s.popupTrigger === 'hover' ? `Works over the subtitles in Watch and over definitions.${held ? ` In Practice, hold ${held}.` : ''}` : held ? `${held} also works over the lines in Practice.` : 'Choose the key under Shortcuts.'} A click keeps the window open.</p>
+          <p className="quiet">{s.popupTrigger === 'hover' ? `Works over the subtitles in Watch and over definitions.${held ? ` In Practice, hold ${held}.` : ''}` : held ? `${held} also works over the lines in Practice.` : 'Choose the key under Shortcuts.'}{s.popupAutoClose ? '' : ' A click keeps the window open.'}</p>
           <Switch label="Pause the video meanwhile" checked={s.popupPause} onChange={(v) => set({ popupPause: v })} />
+          <Switch label="Close it by itself when I leave it" hint="Also after a click. Going back to it, or to its word, keeps it open." checked={s.popupAutoClose} onChange={(v) => set({ popupAutoClose: v })} />
+          {s.popupAutoClose && <Slider label="Closes after" min={0.5} max={10} step={0.5} value={s.popupCloseSec} format={(v) => (v === 1 ? '1 second' : `${v} seconds`)} onChange={(v) => set({ popupCloseSec: v })} />}
+          <PopupLook />
         </>
       )}
     </Section>

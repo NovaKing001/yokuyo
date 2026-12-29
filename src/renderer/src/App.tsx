@@ -9,6 +9,7 @@ import { Studio } from './studio/Studio'
 import { CheckCard } from './anki/CheckCard'
 import { useMiningSync } from './anki/mine'
 import { useKnownSync } from './known/marks'
+import { HoverWord } from './popup/HoverWord'
 import { PopupLayer } from './popup/PopupLayer'
 import { SettingsOver, SettingsPage } from './settings/SettingsPage'
 import { useReviewCount } from './review/due'
@@ -198,6 +199,7 @@ export function App() {
   const route = useApp((s) => s.route)
   const onboarding = useApp((s) => s.onboarding)
   const popup = useApp((s) => s.settings.popupDictionary)
+  const hoverWord = useApp((s) => s.settings.hoverWord)
   const settingsOver = useApp((s) => s.settingsOver)
   const over = useDropAndPaste()
   const books = useApp((s) => partOn(s.settings, 'books'))
@@ -236,6 +238,7 @@ export function App() {
       )}
       {over && <div className="drop-veil" aria-hidden><p>Drop it here<small>{route.name === 'studio' || route.name === 'watch' ? 'Subtitles go to this video. Other files and links go to your library.' : books ? 'A YouTube link, video and audio files, or books and texts.' : 'A YouTube link, or video and audio files.'}</small></p></div>}
       {popup && !onboarding && <PopupLayer />}
+      {hoverWord && !onboarding && <HoverWord />}
       {settingsOver && <SettingsOver section={settingsOver.section} request={settingsOver} />}
       <CheckCard />
       <Toasts />

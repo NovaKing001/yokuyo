@@ -1,6 +1,7 @@
 import { DEFAULT_SETTINGS } from '@shared/defaults'
 import { cleanKnownColors, cleanKnownNames } from '@shared/known'
 import { cleanParts } from '@shared/parts'
+import { POPUP_RANGES, isPopupFont } from '@shared/popup'
 import { cleanShortcuts } from '@shared/shortcuts'
 import { isThemeChoice } from '@shared/themes'
 import type { Settings } from '@shared/types'
@@ -14,7 +15,7 @@ const OPTIONAL_STRINGS = ['micDeviceId', 'libraryDir', 'ytdlpPath', 'ffmpegPath'
 const UNIT = ['volume', 'guideVolume', 'metronomeVolume']
 
 const CHOICES: Record<string, string[]> = { bookDirection: ['vertical', 'horizontal'], bookFlow: ['pages', 'scroll'], bookFurigana: ['printed', 'all', 'unknown', 'point', 'none'], bookPage: ['full', 'words', 'phrases', 'sentences', 'paragraphs'], bookFont: ['round', 'mincho', 'gothic', 'own'], bookFoot: ['book', 'chapter', 'none'] }
-const RANGES: Record<string, [number, number]> = { bookSize: [14, 48], bookSpacing: [1.5, 3], bookMargin: [0, 1], bookLetters: [0, 0.3], bookRuby: [0.35, 0.7], bookParaSpace: [0, 2], bookLine: [10, 80] }
+const RANGES: Record<string, [number, number]> = { bookSize: [14, 48], bookSpacing: [1.5, 3], bookMargin: [0, 1], bookLetters: [0, 0.3], bookRuby: [0.35, 0.7], bookParaSpace: [0, 2], bookLine: [10, 80], ...POPUP_RANGES }
 /** Whole numbers: how much of something a page holds. */
 const COUNTS: Record<string, [number, number]> = { bookWords: [1, 1000], bookPhrases: [1, 100], bookSentences: [1, 50], bookParagraphs: [1, 20] }
 const LONGEST: Record<string, number> = { bookFontName: 100, bookCss: 100_000 }
@@ -34,7 +35,9 @@ export function mergeSettings(...layers: unknown[]): Settings {
       } else if (k === 'shortcuts') {
         // replaced whole, or a shortcut that went back to its default would keep the old key
         out[k] = cleanShortcuts(v)
-      } else if (k === 'partsOff') {
+      } else if (k === 'popupFont') {
+        if (isPopupFont(v)) out[k] = v
+      } else if (k === 'partsOff' || k === 'popupHide') {
         out[k] = cleanParts(v)
       } else if (k === 'knownLook') {
         if (['line', 'text', 'both'].includes(v as string)) out[k] = v

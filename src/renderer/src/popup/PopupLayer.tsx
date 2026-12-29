@@ -21,6 +21,7 @@ import { useApp } from '@/store/app'
 import { KnownPicker } from '@/known/KnownPicker'
 import { setLevel, toggleKnown } from '@/known/marks'
 import { placeAt } from './place'
+import { usePopupLook } from './look'
 import { isVertical, pointAt, rangesOf, reach, rowsOf } from './point'
 import { pointer, underPointer } from './pointer'
 import { getHost, lookUpAt, usePopup, type Line, type Open } from './store'
@@ -146,7 +147,8 @@ function Actions({ open }: { open: Open }) {
   )
 }
 
-function Card({ open, depth }: { open: Open; depth: number }) {
+/** What a pop-up shows about a word. */
+export function Card({ open, depth }: { open: Open; depth: number }) {
   const { entry } = open.found[open.pick]
   const { word, sure } = entry
   const dictionaries = useApp((s) => s.dictionaries)
@@ -176,6 +178,7 @@ function Card({ open, depth }: { open: Open; depth: number }) {
 
 function Panel({ open, depth, dialog }: { open: Open; depth: number; dialog: HTMLElement | null }) {
   const box = useRef<HTMLDivElement>(null)
+  const look = usePopupLook()
   const [pos, setPos] = useState<{ left: number; top: number; maxHeight: number } | null>(null)
   const { scan } = open.found[open.pick]
   useLayoutEffect(() => { if (!box.current?.matches(':popover-open')) box.current?.showPopover() }, [dialog])
@@ -183,7 +186,7 @@ function Panel({ open, depth, dialog }: { open: Open; depth: number; dialog: HTM
     const el = box.current!
     const place = () => {
       const rows = rowsOf(rangesOf(open.where.pieces, open.where.from + scan.from, open.where.from + scan.to))
-      if (rows.length) setPos(placeAt(rows, el.offsetWidth, el.scrollHeight + 2, { width: innerWidth, height: innerHeight }, isVertical(open.where.root)))
+      if (rows.length) setPos(placeAt(rows, el.offsetWidth, el.scrollHeight + 2, { width: innerWidth, height: innerHeight }, isVertical(open.where.root), useApp.getState().settings.popupHeight))
     }
     place()
     const ro = new ResizeObserver(place)
@@ -191,7 +194,7 @@ function Panel({ open, depth, dialog }: { open: Open; depth: number; dialog: HTM
     return () => ro.disconnect()
   }, [open, scan])
   return (
-    <div ref={box} popover="manual" className="word-pop" role="dialog" aria-label={open.found[open.pick].entry.word.word} data-depth={depth} style={pos ?? { visibility: 'hidden' }}>
+    <div ref={box} popover="manual" className="word-pop" {...look} role="dialog" aria-label={open.found[open.pick].entry.word.word} data-depth={depth} style={{ ...look.style, ...(pos ?? { visibility: 'hidden' }) }}>
       <div className="word-pop-in"><Card open={open} depth={depth} />{open.cue && <Sentence cue={open.cue} />}</div>
     </div>
   )
@@ -234,6 +237,7 @@ export function PopupLayer() {
   useEffect(() => {
     let rest = 0
     let leave = 0
+    let left = 0
     let token = 0
     let x = -1
     let y = -1
@@ -268,17 +272,31 @@ export function PopupLayer() {
         state().show(depth, { found, pick: 0, where, cue: cueId === undefined ? undefined : getHost()?.cue(cueId, where.from + where.at) }, how === 'click')
       } catch (e) { fail(e) }
     }
-    /** Closes what the pointer has left: everything deeper than the panel it is in. */
-    const settle = (target: Element | null) => {
-      clearTimeout(leave)
-      const { stack: open, pinned } = state()
-      if (!open.length) return
+    /** How many of the open pop-ups the pointer is still at: in one of them, or on the word of one. */
+    const staying = (target: Element | null): number => {
+      const { stack: open } = state()
       const panel = target?.closest<HTMLElement>('.word-pop')
       const keep = panel ? +panel.dataset.depth! + 1 : 0
       const onWord = open.findIndex((o) => rowsOf(rangesOf(o.where.pieces, o.where.from + o.found[o.pick].scan.from, o.where.from + o.found[o.pick].scan.to)).some((r) => { const [dx, dy] = reach(o.where.root, 0, 10); return x >= r.left - dx && x <= r.right + dx && y >= r.top - dy && y <= r.bottom + dy }))
-      const stay = Math.max(keep, onWord + 1)
-      if (stay >= open.length || (pinned && stay === 0)) return
-      leave = window.setTimeout(() => state().close(stay), GRACE)
+      return Math.max(keep, onWord + 1)
+    }
+    /** Closes what the pointer has left: everything deeper than the panel it is in. */
+    const settle = (target: Element | null) => {
+      const { popupAutoClose: auto, popupCloseSec } = useApp.getState().settings
+      const goes = (stay: number) => stay < state().stack.length && (auto || !state().pinned || stay > 0)
+      const stay = staying(target)
+      // The time the user chose counts from leaving, and not from the last move after that.
+      if (auto && leave && goes(stay) && stay === left) return
+      clearTimeout(leave)
+      leave = 0
+      if (!goes(stay)) return
+      left = stay
+      leave = window.setTimeout(() => {
+        leave = 0
+        // Another word may have opened meanwhile, with the pointer resting on it.
+        const now = staying(x < 0 ? null : document.elementFromPoint(x, y))
+        if (goes(now)) state().close(now)
+      }, auto ? popupCloseSec * 1000 : GRACE)
     }
     const move = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse' || (e.clientX === x && e.clientY === y)) return
@@ -318,7 +336,7 @@ export function PopupLayer() {
     }
     // A page that scrolls takes the word away from under its explanation.
     const scroll = (e: Event) => { const [first] = state().stack; if (first && e.target instanceof Node && e.target.contains(first.where.root)) state().close() }
-    const out = () => { clearTimeout(rest); settle(null) }
+    const out = () => { clearTimeout(rest); x = y = -1; settle(null) }
     addEventListener('pointermove', move, { passive: true })
     addEventListener('keydown', key, true)
     addEventListener('click', click)

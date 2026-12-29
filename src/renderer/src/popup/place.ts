@@ -7,10 +7,14 @@ const GAP = 12
 const RUBY = 18
 const LEAST = 120
 
-/** `width` and `height`: what the pop-up would like to have. */
-export function placeAt(rows: Box[], width: number, height: number, view: { width: number; height: number }, vertical: boolean): Place {
+/** The height that is usual, and how much of the window that may be. */
+const USUAL = 480
+const SHARE = 0.55
+
+/** `width` and `height`: what the pop-up would like to have. `most`: the height the user allows it. */
+export function placeAt(rows: Box[], width: number, height: number, view: { width: number; height: number }, vertical: boolean, most = USUAL): Place {
   const word: Box = { left: Math.min(...rows.map((r) => r.left)), top: Math.min(...rows.map((r) => r.top)), right: Math.max(...rows.map((r) => r.right)), bottom: Math.max(...rows.map((r) => r.bottom)) }
-  const limit = Math.min(view.height * 0.55, 480)
+  const limit = Math.min(view.height * Math.min(0.9, SHARE * Math.max(1, most / USUAL)), most)
   const inside = (v: number, most: number) => Math.max(EDGE, Math.min(v, most - EDGE))
   if (vertical) {
     // Beside the column, on the left if it fits there.

@@ -100,6 +100,7 @@ function Look() {
   return (
     <Section id="look" title="Look">
       <ThemePicker />
+      <Switch label="Highlight the word I point at" hint="In books, Watch and Practice, also without the pop-up. It is the word that the number keys mark" checked={s.hoverWord} onChange={(v) => set({ hoverWord: v })} />
       <Switch label="Furigana" checked={s.showFurigana} onChange={(v) => set({ showFurigana: v })} />
       <Switch label="Dictionary accent" hint="A line over the high kana, with a hook where the pitch drops, in the color of its pattern" checked={s.showAccent} onChange={(v) => set({ showAccent: v })} />
       <Switch label="Romaji" checked={s.showRomaji} onChange={(v) => set({ showRomaji: v })} />
