@@ -22,11 +22,14 @@ export function textDuring(list: Cue[], cue: Cue): string {
   return out.join(' ').replace(/\s*\n\s*/g, ' ')
 }
 
-/** Where to stop after a line: a breath after it, but never inside the next one. */
+/** This long before the next line, so that the one that was said is still there. More than what go() in the player goes back before a line, or it would stop there at once. */
+const LEAD = 0.07
+/** Two lines that begin together: the first is never seen. */
+const together = (cues: Cue[], i: number): boolean => !!cues[i + 1] && cues[i + 1].start - cues[i].start <= LEAD
+/** Where to stop after a line: a breath after it, but always before the next one begins. */
 export const stopAfter = (cues: Cue[], i: number): number => {
   const { end } = cues[i]
-  const next = cues[i + 1]?.start ?? Infinity
-  return next > end ? Math.min(end + 0.15, Math.max(end, next - 0.05)) : end
+  return together(cues, i) ? end : Math.min(end + 0.15, (cues[i + 1]?.start ?? Infinity) - LEAD)
 }
 
 /** Silence shorter than this is watched, not jumped over. */
@@ -38,7 +41,7 @@ export function nextMove(play: WatchPlay, cues: Cue[], t: number, before: number
     // Asked about 25 times a second, so the end of a line lies between the last look and this one.
     for (let k = Math.max(0, cueAt(cues, before)); k <= i; k++) {
       const at = stopAfter(cues, k)
-      if (cues[k].id !== stopped && before < at && t >= at && t - before < 1 && (play === 'pause' || stops!(cues[k]))) return { pause: k }
+      if (cues[k].id !== stopped && !together(cues, k) && before < at && t >= at && t - before < 1 && (play === 'pause' || stops!(cues[k]))) return { pause: k }
     }
   }
   if (play === 'skip') {

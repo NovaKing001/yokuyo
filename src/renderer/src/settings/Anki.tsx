@@ -240,6 +240,7 @@ export function KnownSettings({ Section }: { Section: SectionType }) {
             {KNOWN_LEVELS.map(({ level }) => { const mark = markOf(level, s.knownAll); return <li key={level}><span data-known={mark} className={mark ? undefined : 'quiet'}>{knownName(s.knownNames, level)}{mark ? '' : s.knownLook === 'text' ? ' (no color)' : ' (no line)'}</span></li> })}
           </ul>
           <KnownNames />
+          <Switch label="Also in the list of lines" hint="Beside the video in Watch and Practice" checked={s.knownInList} onChange={(v) => set({ knownInList: v })} />
           <Switch label={`Also mark “${knownName(s.knownNames, 5)}”`} checked={s.knownAll} onChange={(v) => set({ knownAll: v })} />
           <Switch label="Ignore words without a dictionary entry" hint="They get no mark and don’t count in books. They come back when you turn this off or a dictionary has them. Statuses you gave stay" checked={s.knownSkipMissing} onChange={(v) => set({ knownSkipMissing: v })} />
           <p className="quiet">Open a word to say how well you know it.{key ? ` ${key} marks the open word as “${knownName(s.knownNames, 5)}”.` : ''} What you mark in Yokuyo comes first, then asbplayer, then Anki.{status?.own ? ` You have marked ${plural(status.own, 'word')}.` : ''}</p>

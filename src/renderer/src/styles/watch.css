@@ -67,7 +67,7 @@
 
 /* The pop-up dictionary */
 ::highlight(pointed) { background-color: color-mix(in srgb, var(--gold) 32%, transparent); }
-::highlight(looked-up) { background-color: color-mix(in srgb, var(--gold) 55%, transparent); }
+::highlight(looked-up), ::highlight(aimed) { background-color: color-mix(in srgb, var(--gold) 55%, transparent); }
 .word-pop { position: fixed; inset: auto; margin: 0; padding: 0; width: min(var(--pop-width, 26rem), calc(100vw - 1rem)); border: 1px solid var(--line); border-radius: var(--round-m); background: color-mix(in srgb, var(--raised) var(--pop-solid, 100%), transparent); color: var(--text); box-shadow: var(--lift); overflow: auto; overscroll-behavior: contain; font-family: var(--pop-font, inherit); font-size: var(--size-2); }
 .word-pop-in { --t: 0.8rem; --r: 0.9rem; --b: 0.9rem; --l: 1.1rem; display: grid; gap: 0.65rem; padding: var(--t) var(--r) var(--b) var(--l); zoom: var(--pop-text, 1); }
 .word-pop header { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; padding: 0; }

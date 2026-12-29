@@ -92,3 +92,8 @@
 .spoken-color label { flex: 1 1 18rem; display: flex; align-items: center; gap: 0.9rem; cursor: pointer; }
 .spoken-color label input { flex: none; }
 .spoken-color small { display: block; color: var(--muted); font-size: var(--size-1); }
+
+/* In the lists of lines. A word can go on in the next row, so the line is drawn with the text. */
+:is(.watch-lines, .cue-text) [data-known] { text-decoration: underline var(--known-style) var(--known) calc(2px * var(--known-thin, 1)); text-underline-offset: 0.28em; text-decoration-skip-ink: none; }
+:root:is([data-known-look='text'], [data-known-look='both']) :is(.watch-lines, .cue-text) [data-known] { color: var(--known); }
+:root[data-known-look='text'] :is(.watch-lines, .cue-text) [data-known] { text-decoration: none; }

@@ -2,10 +2,11 @@ import { expect, it } from 'vitest'
 import type { KnownLevel, KnownWords } from '../../src/shared/types'
 import { mergeSettings } from '../../src/main/settings'
 import { analyzeLine } from '../../src/engine/text/analyze'
-import { countWords } from '../../src/renderer/src/lib/knownStop'
+import { wordsWith } from '../../src/renderer/src/lib/knownStop'
 import { textTools } from '../engine/helpers'
 
-const count = async (line: string, own: KnownWords['own'], levels: KnownLevel[]) => countWords(analyzeLine(line, await textTools()), { own, asb: {}, asbBase: {}, anki: {} }, levels)
+const hits = async (line: string, own: KnownWords['own'], levels: KnownLevel[]) => wordsWith(analyzeLine(line, await textTools()), { own, asb: {}, asbBase: {}, anki: {} }, levels)
+const count = async (...a: Parameters<typeof hits>) => (await hits(...a)).length
 
 it('counts the different words of a line that have a status', async () => {
   const own = { 雨: 5, 降る: 5, 持つ: 2 } as const
@@ -29,4 +30,10 @@ it('counts a phrase that was marked as one once', async () => {
 it('keeps the choice, and only what makes sense', () => {
   expect(mergeSettings({ watchStopLevels: [2, 9, 'x', -1], watchStopWords: 0 })).toMatchObject({ watchStop: false, watchStopLevels: [2, -1], watchStopWords: 0 })
   expect(mergeSettings({ watchStopWords: 'all', watchStopLevels: 3 })).toMatchObject({ watchStopLevels: [0, 1], watchStopWords: 1 })
+})
+it('says where they are, the first one first', async () => {
+  const line = '雨が降っているから、傘を持っていきます。'
+  const found = await hits(line, { 雨: 5, 降る: 5 }, [0])
+  expect(found.map((h) => line.slice(h.at)[0])).toEqual(['傘', '持'])
+  expect(found[1].names).toEqual(['持つ', '持っ'])
 })

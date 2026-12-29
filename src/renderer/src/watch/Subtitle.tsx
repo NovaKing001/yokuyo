@@ -7,6 +7,7 @@ import { useApp } from '@/store/app'
 import { useFurigana } from '@/known/furigana'
 import { useKnown } from '@/known/marks'
 import { wordGroups } from '@/studio/Lyric'
+import { aimAt, useAimMark } from '@/popup/open'
 import { useWatch, useWatcher } from './context'
 import { saidOf } from './spoken'
 
@@ -90,10 +91,18 @@ export function Subtitle({ off, both }: { off: boolean; both: boolean }) {
   const text = useWatch((s) => s.text)
   useWatch((s) => s.translations)
   const hidden = useWatch((s) => s.hidden)
-  const { popupDictionary, watchBlur, watchSize } = useApp((s) => s.settings)
+  const { popupDictionary, watchStopOpen, watchBlur, watchSize } = useApp((s) => s.settings)
   const said = useSaid(text)
   const [looking, setLooking] = useState<{ cue: Cue; text: LineText; pick: WordRange } | null>(null)
   const translation = cue && both ? c.translationLeft(cue) : ''
+  const stoppedFor = useWatch((s) => s.stoppedFor)
+  useEffect(() => {
+    const line = said.current
+    if (stoppedFor && line) return aimAt(line, stoppedFor.at, stoppedFor.names, watchStopOpen && popupDictionary)
+    // Only what was set when it stopped counts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stoppedFor])
+  useAimMark()
   // Without the pop-up, a word opens the whole entry.
   const onWord = popupDictionary || !cue || !text ? undefined : (i: number) => { c.hold('word'); setLooking({ cue, text, pick: { from: i, to: i } }) }
   return (

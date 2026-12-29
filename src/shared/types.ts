@@ -504,6 +504,8 @@ export interface Settings {
   watchStopLevels: KnownLevel[]
   /** how many of them a line may have, 1..5; 1 is i+1, 0 is any number */
   watchStopWords: number
+  /** the pop-up dictionary opens then, at the first of these words */
+  watchStopOpen: boolean
   /** size of the subtitles, 1 = normal */
   watchSize: number
   /** the list of lines beside the video */
@@ -595,6 +597,8 @@ export interface Settings {
   knownLook: KnownLook
   /** words of the best level are marked too */
   knownAll: boolean
+  /** marks the words in the lists of lines too */
+  knownInList: boolean
   /** reads from Anki how well words are known */
   knownFromAnki: boolean
   /** only cards of this deck; empty means all */

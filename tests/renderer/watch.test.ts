@@ -15,7 +15,7 @@ function run(play: WatchPlay, from: number, to: number, stopped: string | null =
 
 describe('stopping after each line', () => {
   it('leaves a breath, but nothing of the next line', () => {
-    expect(stopAfter(cues, 0)).toBe(2)
+    expect(stopAfter(cues, 0)).toBeCloseTo(1.98)
     expect(stopAfter(cues, 1)).toBeCloseTo(4.15)
   })
   it('stops once at every line and goes on when asked', () => {
@@ -82,4 +82,17 @@ describe('stopping after chosen lines', () => {
     expect([0, 1, 2, 3].map((n) => stopsFor(n, 2))).toEqual([false, true, true, false])
     expect([0, 1, 9].map((n) => stopsFor(n, 0))).toEqual([false, true, true])
   })
+})
+
+it('stops before the next line shows, also when one follows the other at once or begins before the end', () => {
+  for (const start of [2, 1.9]) {
+    const close = [cue('a', 1, 2), cue('b', start, 4)]
+    const m = (() => { for (let before = 1.2, t = 1.24; t < 3; before = t, t += 0.04) { const x = nextMove('pause', close, t, before, null); if (x) return { ...x, t } } })()
+    expect(m).toMatchObject({ pause: 0 })
+    expect(m!.t + 0.03).toBeLessThan(start)
+    // going to the next line doesn't stop at once
+    expect(nextMove('pause', close, start - 0.01, start - 0.05, null)).toBeNull()
+  }
+  // two at once are one
+  expect(nextMove('pause', [cue('a', 1, 2), cue('b', 1, 3)], 2.01, 1.97, null)).toBeNull()
 })

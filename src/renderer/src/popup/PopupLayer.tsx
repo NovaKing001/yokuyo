@@ -29,7 +29,7 @@ import { placeAt, type Place } from './place'
 import { usePopupLook } from './look'
 import { isVertical, pointAt, rangesAt, reach, rowsOf } from './point'
 import { pointer, underPointer } from './pointer'
-import { getHost, lookUpAt, usePopup, type Line, type Open } from './store'
+import { getHost, lookUpAt, usePopup, type Aim, type Line, type Open } from './store'
 import { ankiWordOf, reviewWord } from './word'
 
 /** Time to get from the word into its explanation. */
@@ -76,11 +76,14 @@ const hasRuby = (ranges: Range[]): boolean => ranges.some((r) => {
 /** Does something with the word under the pointer, else with the one that is open; false when there is neither. A word needn't be open:
  *  whoever goes from word to word is faster than the pop-up, which may still show the one before. `open`: its pop-up is there and shows what was done */
 function withWord(act: (name: string, forms: string[], open: boolean, word: Pick<Open, 'found' | 'pick'>, /** it has furigana now */ ruby: () => boolean) => void): boolean {
-  const top = usePopup.getState().stack.at(-1)
-  const run = (o: Open) => { const { scan, entry } = o.found[o.pick]; act(entry.word.word, knownForms(o), true, o, () => hasRuby(rangesAt(o.where, scan.from, scan.to))) }
+  const { stack, aim } = usePopup.getState()
+  const top = stack.at(-1)
+  const run = (o: Omit<Open, 'id'>, open = true) => { const { scan, entry } = o.found[o.pick]; act(entry.word.word, knownForms(o), open, o, () => hasRuby(rangesAt(o.where, scan.from, scan.to))) }
+  const runAim = ({ word }: Aim) => { word.then((o) => { if (o) run(o, usePopup.getState().stack.length > 0) }, useApp.getState().fail) }
+  if (aim && stack.length < 2 && aim.x === pointer.x && aim.y === pointer.y) { runAim(aim); return true }
   const target = underPointer()
   const where = pointAt(pointer.x, pointer.y, target)
-  if (!where) { if (top) run(top); return !!top }
+  if (!where) { if (top) run(top); else if (aim) runAim(aim); return !!(top ?? aim) }
   if (top?.where.root === where.root) {
     const { scan } = top.found[top.pick]
     const at = where.from + where.at - top.where.from

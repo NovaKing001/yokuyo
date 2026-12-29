@@ -20,6 +20,8 @@ export function WatchStop() {
               {KNOWN_LEVELS.map(({ level }) => <label key={level} className="check"><input type="checkbox" checked={s.watchStopLevels.includes(level)} onChange={(e) => pick(level, e.target.checked)} />{knownName(s.knownNames, level)}</label>)}
             </div>
             <Select label="How many of them in a line" value={String(s.watchStopWords)} options={MOST} onChange={(v) => set({ watchStopWords: +v })} />
+            <Switch label="Open the dictionary by itself" hint="At the first of these words, when the video pauses" checked={s.watchStopOpen} onChange={(v) => set({ watchStopOpen: v })} />
+            {s.watchStopOpen && !s.popupDictionary && <><p className="quiet">This needs the pop-up dictionary.</p><Button onClick={() => set({ popupDictionary: true })}>Turn on the pop-up dictionary</Button></>}
             <p className="quiet">{!s.watchStopLevels.length ? 'Choose at least one status, or no line pauses.' : s.watchPlay === 'pause' ? 'Now every line pauses, because “Stop after each line” is on.' : 'It pauses when the line is over. Words with other statuses don’t count, and a word that comes twice counts once.'}</p>
           </div>
         ))}

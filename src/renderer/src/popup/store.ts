@@ -47,11 +47,21 @@ export interface Open {
   /** the line it stands in, when it is one of the host's */
   cue?: Line
 }
+/** A word that keys are for without being pointed at: the one Watch has stopped for. */
+export interface Aim {
+  word: Promise<Omit<Open, 'id'> | null>
+  /** the same, once it is found */
+  now: Omit<Open, 'id'> | null
+  /** where the pointer was then. One that only rests somewhere takes no key away from the word */
+  x: number
+  y: number
+}
 interface PopupState {
   /** one for each word that was opened inside the one before */
   stack: Open[]
   /** stays until it is closed by hand */
   pinned: boolean
+  aim: Aim | null
   /** a word with its whole entry */
   entry: WordEntry | null
   /** a word whose definition is being written */
@@ -65,6 +75,7 @@ let id = 0
 export const usePopup = create<PopupState>((set, get) => ({
   stack: [],
   pinned: false,
+  aim: null,
   entry: null,
   writing: null,
   show(depth, o, pinned) {

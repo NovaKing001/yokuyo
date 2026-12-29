@@ -13,7 +13,7 @@ import { useApp } from '@/store/app'
 import { pickTrack } from '@/studio/controller'
 import { missingIn, missingNow } from '@/known/missing'
 import { useKnownWords } from '@/known/marks'
-import { countWords, stopsFor } from '@/lib/knownStop'
+import { stopsFor, wordsWith, type Hit } from '@/lib/knownStop'
 import { Holds } from './play'
 import { SignLayer, pickSigns } from './signs'
 import { handTimed, Sound, SpokenLines } from './spoken'
@@ -36,6 +36,8 @@ export interface WatchState {
   text: LineText | null
   /** when its words are said, if they light up */
   times: SpokenTimes | null
+  /** the word that made the video stop after this line, until it goes on */
+  stoppedFor: Hit | null
   playing: boolean
   waiting: boolean
   /** a card is being made */
@@ -48,7 +50,7 @@ const app = () => useApp.getState()
 export class WatchController {
   readonly media = document.createElement('video')
   readonly store = createStore<WatchState>(() => ({
-    item: null, loadError: null, mediaError: null, cues: [], cuesState: 'loading', translations: [], signs: null, hidden: new Set(), index: -1, shown: false, text: null, times: null, playing: false, waiting: false, sending: false,
+    item: null, loadError: null, mediaError: null, cues: [], cuesState: 'loading', translations: [], signs: null, hidden: new Set(), index: -1, shown: false, text: null, times: null, stoppedFor: null, playing: false, waiting: false, sending: false,
   }))
   private disposed = false
   private detach = () => {}
@@ -66,6 +68,8 @@ export class WatchController {
   private cueKey = ''
   private before = 0
   private stopped: string | null = null
+  /** it stands still after a line by itself */
+  private resting = false
   private savedPos = -1
   private started = false
   /** plays on once the pop-up dictionary is closed */
@@ -142,7 +146,8 @@ export class WatchController {
       this.media.addEventListener(type, f)
       this.cleanup.push(() => this.media.removeEventListener(type, f))
     }
-    on('play', () => { this.set({ playing: true }); this.report(this.started ? 'progress' : 'start'); this.started = true })
+    on('seeking', () => this.goOn())
+    on('play', () => { this.goOn(); this.set({ playing: true }); this.report(this.started ? 'progress' : 'start'); this.started = true })
     on('pause', () => { this.set({ playing: false }); this.savePosition(); this.report('progress') })
     on('waiting', () => this.set({ waiting: true }))
     on('playing', () => this.set({ waiting: false }))
@@ -194,6 +199,7 @@ export class WatchController {
     try {
       const [cues, translations] = await Promise.all([read(track?.id), read(tr?.id).catch(() => [])])
       if (token !== this.token) return
+      this.goOn()
       this.set({ cues, translations, cuesState: cues.length ? 'ready' : 'none', index: -1, shown: false, text: null, times: null })
       this.spoken = null
       this.sift()
@@ -271,27 +277,36 @@ export class WatchController {
     if (cues.length && !this.media.paused && !this.media.seeking) {
       const move = nextMove(settings().watchPlay, cues, t, this.before, this.stopped, settings().watchStop ? this.stops : undefined)
       if (move && 'pause' in move) {
-        this.stopped = cues[move.pause].id
+        const cue = cues[move.pause]
+        this.stopped = cue.id
+        this.resting = move.pause === index
         this.media.pause()
+        if (this.resting) { const [first] = this.stopWords(cue); if (first) this.set({ stoppedFor: first }) }
       } else if (move) this.media.currentTime = move.seek
     }
     if (Math.abs(t - this.before) > 1) this.stopped = null
     this.before = t
-    const i = cueAt(cues, t + 0.03)
+    // However exactly the video stops, the line that was just said stays.
+    const i = this.resting ? index : cueAt(cues, t + 0.03)
     // A line stays until the breath after it is over, also while the video stands still there.
-    const on = i >= 0 && t < stopAfter(cues, i) + 0.1
+    const on = this.resting || i >= 0 && t < stopAfter(cues, i) + 0.1
     if (i !== index) {
       this.set({ index: i, shown: on, text: null, times: null })
       void this.read()
     } else if (on !== shown) this.set({ shown: on })
   }
-  /** Whether the words of a line make the video stop after it, by the statuses they have at that moment. */
-  private readonly stops = (cue: Cue): boolean => {
-    const { knownWords, watchStopLevels, watchStopWords } = settings()
+  /** The words that make the video stop after a line, by the statuses they have at that moment. Empty when it plays on. */
+  private stopWords(cue: Cue): Hit[] {
+    const { knownWords, watchStop, watchStopLevels, watchStopWords } = settings()
     const { words } = useKnownWords.getState()
     const text = this.parsed.get(cue)
-    return knownWords && !!words && !!text && watchStopLevels.length > 0 && !this.s.hidden.has(cue.id) && stopsFor(countWords(text, words, watchStopLevels, missingNow()), watchStopWords)
+    if (!watchStop || !knownWords || !words || !text || !watchStopLevels.length || this.s.hidden.has(cue.id)) return []
+    const hits = wordsWith(text, words, watchStopLevels, missingNow())
+    return stopsFor(hits.length, watchStopWords) ? hits : []
   }
+  private readonly stops = (cue: Cue): boolean => this.stopWords(cue).length > 0
+  /** Lets go of the line it stopped after. */
+  private goOn() { this.resting = false; if (this.s.stoppedFor) this.set({ stoppedFor: null }) }
   /** Takes the line apart, for the readings and the marks. Without them the text tools don't even have to be loaded. */
   private async read() {
     const { watchFurigana, showAccent, popupDictionary, knownWords, watchSpoken } = settings()
