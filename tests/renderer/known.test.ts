@@ -41,6 +41,20 @@ describe('known words', () => {
     // here いる is the word itself
     expect((await levels('猫がいる', { anki: { 猫: 5 } })).いる).toBe(0)
   })
+  it('gives a phrase that was marked as one its own level, over the words in it', async () => {
+    const own = { お疲れさま: 1, お疲れさまでした: 4 } as const
+    expect(new Set(Object.values(await levels('お疲れさまでした', { own })))).toEqual(new Set([4]))
+    // without a mark of the phrase the word keeps its own, and です none
+    expect(await levels('お疲れさまでした', { own: { お疲れさま: 1 } })).toMatchObject({ お疲れさま: 1, でし: null, た: null })
+    // です shows what it was given by hand, but nothing from a word list
+    expect(await levels('お疲れさまでした', { own: { お疲れさま: 1, です: 3 } })).toMatchObject({ お疲れさま: 1, でし: 3, た: 3 })
+    expect(await levels('お疲れさまでした', { own: { お疲れさま: 1 }, asb: { です: 3 } })).toMatchObject({ でし: null, た: null })
+    // with its endings, and not one step further
+    expect(await levels('気がしたから帰る', { own: { 気がする: 3, 帰る: 2 } })).toEqual({ 気: 3, が: 3, し: 3, た: 3, から: null, 帰る: 2 })
+    expect(await levels('勉強しました', { own: { 勉強: 1, 勉強する: 5 } })).toEqual({ 勉強: 5, し: 5, まし: 5, た: 5 })
+    // short kana that only meet by chance
+    expect(await levels('これはいい', { own: { これは: 4 } })).toMatchObject({ これ: 0, は: null })
+  })
   it('draws nothing under words that are known well, unless asked to', () => {
     expect([0, 1, 2, 3, 4, 5, -1, null].map((l) => markOf(l as never, false))).toEqual(['l0', 'l1', 'l2', 'l3', 'l4', undefined, undefined, undefined])
     expect(markOf(5, true)).toBe('l5')
