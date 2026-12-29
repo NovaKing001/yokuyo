@@ -220,7 +220,7 @@ export class WatchController {
   toggle() { if (this.media.paused) this.play(); else { this.held = false; this.media.pause() } }
   /** The video waits while somebody reads. */
   hold() { if (!this.media.paused) { this.media.pause(); this.held = true } }
-  release() { if (this.held) this.play() }
+  release() { if (this.held && !this.disposed) this.play() }
   seek(t: number) {
     this.stopped = null
     this.before = t

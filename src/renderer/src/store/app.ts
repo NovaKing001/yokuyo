@@ -12,6 +12,8 @@ export interface Toast { id: number; text: string; tone: 'info' | 'good' | 'erro
 
 interface AppState {
   route: Route
+  /** Settings on top of the video that is open, so that nobody has to leave it; null while they aren't */
+  settingsOver: { section?: string } | null
   settings: Settings
   items: MediaItem[]
   jobs: Job[]
@@ -34,7 +36,9 @@ interface AppState {
   onboarding: boolean
   /** link pasted or dropped anywhere, picked up by the library */
   pendingLink: string | null
+  /** with a video open, Settings come up on top of it */
   go(route: Route): void
+  closeSettings(): void
   start(): Promise<void>
   set(patch: Partial<Settings>): Promise<void>
   toast(text: string, tone?: Toast['tone'], action?: ToastAction, also?: ToastAction): void
@@ -52,6 +56,7 @@ let toastId = 0
 
 export const useApp = create<AppState>((set, get) => ({
   route: { name: 'library' },
+  settingsOver: null,
   settings: DEFAULT_SETTINGS,
   items: [],
   jobs: [],
@@ -70,7 +75,12 @@ export const useApp = create<AppState>((set, get) => ({
   pendingLink: null,
 
   // An old message may still lead to a part that is off by now.
-  go: (route) => set({ route: pageOn(get().settings, route.name) ? route : { name: 'library' } }),
+  go(route) {
+    const now = get().route.name
+    if (route.name === 'settings' && (now === 'studio' || now === 'watch')) return set({ settingsOver: { section: route.section } })
+    set({ route: pageOn(get().settings, route.name) ? route : { name: 'library' }, settingsOver: null })
+  },
+  closeSettings: () => set({ settingsOver: null, ...(pageOn(get().settings, get().route.name) ? {} : { route: { name: 'library' } }) }),
 
   async start() {
     const api = window.yokuyo
@@ -108,7 +118,8 @@ export const useApp = create<AppState>((set, get) => ({
     const before = get().settings
     // Show the change at once; the main process has the last word.
     set({ settings: { ...before, ...patch } })
-    if (!pageOn(get().settings, get().route.name)) set({ route: { name: 'library' } })
+    // With Settings on top, the page behind them stays until they are closed: the switch may be turned back on.
+    if (!get().settingsOver && !pageOn(get().settings, get().route.name)) set({ route: { name: 'library' } })
     if (patch.theme) applyTheme(patch.theme)
     try {
       const saved = await window.yokuyo.settings.set(patch)

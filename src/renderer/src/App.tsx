@@ -10,7 +10,7 @@ import { CheckCard } from './anki/CheckCard'
 import { useMiningSync } from './anki/mine'
 import { useKnownSync } from './known/marks'
 import { PopupLayer } from './popup/PopupLayer'
-import { SettingsPage } from './settings/SettingsPage'
+import { SettingsOver, SettingsPage } from './settings/SettingsPage'
 import { useReviewCount } from './review/due'
 import { Onboarding } from './onboarding/Onboarding'
 import { pageOn, PARTS, partOn } from '@shared/parts'
@@ -176,6 +176,7 @@ export function App() {
   const route = useApp((s) => s.route)
   const onboarding = useApp((s) => s.onboarding)
   const popup = useApp((s) => s.settings.popupDictionary)
+  const settingsOver = useApp((s) => s.settingsOver)
   const over = useDropAndPaste()
   const freeMemory = useApp((s) => s.settings.freeMemory)
   useEffect(() => engine.rest(freeMemory), [freeMemory])
@@ -207,6 +208,7 @@ export function App() {
       )}
       {over && <div className="drop-veil" aria-hidden><p>Drop it here<small>{route.name === 'studio' || route.name === 'watch' ? 'Subtitles go to this video. Other files and links go to your library.' : 'A YouTube link, or video and audio files.'}</small></p></div>}
       {popup && !onboarding && <PopupLayer />}
+      {settingsOver && <SettingsOver section={settingsOver.section} request={settingsOver} />}
       <CheckCard />
       <Toasts />
       <TooltipLayer />

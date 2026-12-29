@@ -54,7 +54,7 @@ export function useMiningSync(): void {
       useMining.setState({ waiting })
       if (sent) app().toast(`${plural(sent, 'card')} that waited ${sent === 1 ? 'is' : 'are'} in Anki now`, 'good')
       const stuck = waiting.filter((w) => w.problem).length
-      if (stuck && !sent && app().route.name !== 'settings') app().toast(`${plural(stuck, 'waiting card')} couldn’t be added to Anki`, 'info', { label: 'See why', run: openAnkiSettings })
+      if (stuck && !sent && app().route.name !== 'settings' && !app().settingsOver) app().toast(`${plural(stuck, 'waiting card')} couldn’t be added to Anki`, 'info', { label: 'See why', run: openAnkiSettings })
     })
   }, [])
 }

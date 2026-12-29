@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Captions, Clapperboard } from 'lucide-react'
+import { ArrowLeft, Captions, Clapperboard, Settings } from 'lucide-react'
 import { Button, IconButton, Progress } from '@/components/ui'
 import { useLocal } from '@/lib/hooks'
 import { useShortcuts } from '@/lib/shortcuts'
@@ -78,6 +78,14 @@ function StudioView({ from }: { from?: 'asbplayer' }) {
     setSheet(how)
   }, [c])
 
+  const settingsOpen = useApp((s) => !!s.settingsOver)
+  useEffect(() => {
+    if (!settingsOpen) return
+    c.hold()
+    return () => c.release()
+  }, [c, settingsOpen])
+  const openSettings = () => go({ name: 'settings', section: 'practice' })
+
   useEffect(() => setHost({ mediaId: c.mediaId, cue: (id) => c.s.cues.find((x) => x.id === id), card: (o) => c.card(o).catch(useApp.getState().fail) }), [c])
   useShortcuts('studio', {
     stop: () => (c.s.phase === 'loop' ? c.stopLoop() : c.s.pick && isStill(c.s.phase) ? letGo(c) : c.cancel()),
@@ -90,7 +98,7 @@ function StudioView({ from }: { from?: 'asbplayer' }) {
       c.setEmulating(on).then(() => useApp.getState().toast(on ? 'Emulating this voice: height, range and pace count too' : 'Only the melody counts now, whatever the height of your voice'), useApp.getState().fail)
     },
     byEar: toggleByEar, lookUp: () => c.lookUp(), addToList: () => toggleInList(c), graph: () => setView(view === 'words' ? 'curve' : 'words'),
-    edit: () => openLine('edit'), split: () => openLine('split'), focus: () => setFocus(!focus), list: () => setSheet('keys'),
+    edit: () => openLine('edit'), split: () => openLine('split'), focus: () => setFocus(!focus), list: () => setSheet('keys'), settings: openSettings,
     ankiLine: () => { if (!sendOpenWord()) void c.card().catch(useApp.getState().fail) }, ankiCheck: () => { if (!sendOpenWord(true)) void c.card({ check: true }).catch(useApp.getState().fail) }, known: markOpenWord,
   })
 
@@ -121,6 +129,7 @@ function StudioView({ from }: { from?: 'asbplayer' }) {
         <EmulateMenu />
         <Button variant="plain" onClick={() => setSheet('subs')}><Captions size={18} aria-hidden />Subtitles</Button>
         <ViewMenu />
+        <IconButton label="Settings" shortcut="settings" onClick={openSettings}><Settings size={19} /></IconButton>
         <KeysButton open={() => setSheet('keys')} />
         <FocusButton on={focus} toggle={() => setFocus(!focus)} />
       </header>

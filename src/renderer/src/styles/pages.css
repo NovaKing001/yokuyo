@@ -55,6 +55,15 @@
 .settings-nav button:hover { color: var(--text); }
 .settings-nav [aria-current] { border-color: var(--original); color: var(--text); }
 @media (max-height: 720px) { .settings-nav button { padding-block: 0.25rem; } }
+/* On top of a video: a column at the right, without a veil, so that what a change does is seen. */
+.settings-over { width: min(33rem, 60vw); height: 100vh; max-height: none; margin: 0 0 0 auto; border-radius: var(--round-m) 0 0 var(--round-m); overflow: clip; }
+.settings-over::backdrop { background: none; }
+.settings-over .dialog-inner { height: 100%; max-height: none; }
+.settings-over .dialog-body { flex: 1; grid-template-rows: auto minmax(0, 1fr); padding: 0.25rem 0 0; overflow: clip; }
+.settings-over .dialog-body > .select { margin: 0 calc(1.5rem + 10px) 0 1.5rem; } /* as wide as what is below, beside its scrollbar */
+.settings-over .dialog-body > .select select { border-radius: var(--round-s); }
+.settings-over .settings-main { position: relative; padding-inline: 1.5rem; overflow: auto; }
+.settings-over .set-section:first-child { padding-top: 0.5rem; }
 .set-section { display: grid; gap: 1.1rem; justify-items: stretch; padding-block: 1.75rem; scroll-margin-top: 0; }
 .set-section + .set-section { border-top: 1px solid var(--line); }
 .set-section > .btn, .set-section > .segmented, .set-section > .field > .segmented { justify-self: start; }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Captions, ChevronLeft, ChevronRight, Eye, Keyboard, ListVideo, Maximize, Mic, Minimize, Minus, Pause, Play, Plus, RotateCcw, SquareStack } from 'lucide-react'
+import { ArrowLeft, Captions, ChevronLeft, ChevronRight, Eye, Keyboard, ListVideo, Maximize, Mic, Minimize, Minus, Pause, Play, Plus, RotateCcw, Settings, SquareStack } from 'lucide-react'
 import { Button, IconButton, Popover, Segmented, Slider, Switch } from '@/components/ui'
 import { engine } from '@/lib/engine'
 import { clock } from '@/lib/format'
@@ -138,6 +138,14 @@ function WatchView() {
   useEffect(() => setHost({
     mediaId: c.mediaId, cue: (id) => c.s.cues.find((x) => x.id === id), hold: () => c.hold(), release: () => c.release(), card: (o) => c.card(o),
   }), [c])
+  const settingsOpen = useApp((x) => !!x.settingsOver)
+  useEffect(() => {
+    if (!settingsOpen) return
+    usePopup.getState().close()
+    c.hold()
+    return () => c.release()
+  }, [c, settingsOpen])
+  const openSettings = () => go({ name: 'settings', section: 'watching' })
   const now = () => useApp.getState().settings
   useShortcuts('watch', {
     play: () => { usePopup.getState().close(); c.toggle() }, original: () => c.replay(), back: () => c.step(-1), forward: () => c.step(1),
@@ -146,7 +154,7 @@ function WatchView() {
     ankiCard: () => { if (!sendOpenWord()) void c.card() }, ankiCheck: () => { if (!sendOpenWord(true)) void c.card({ check: true }) }, known: markOpenWord, ankiAdd: () => void c.card({ last: true }), practiceLine: () => c.practice(), loopLine: () => c.practice(true),
     subtitles: () => setOff((v) => !v), translation: () => void set({ showTranslation: !now().showTranslation }), lines: () => void set({ watchList: !now().watchList }),
     earlier: () => void c.nudge(-100).catch(fail), later: () => void c.nudge(100).catch(fail), beginsHere: () => void c.startsNow().catch(fail),
-    stop: () => (full ? toggleFull() : false), fullScreen: toggleFull, list: () => setKeys(true),
+    stop: () => (full ? toggleFull() : false), fullScreen: toggleFull, list: () => setKeys(true), settings: openSettings,
   })
   const loopKey = useShortcutName('loopLine')
 
@@ -161,6 +169,7 @@ function WatchView() {
         <h1 lang="ja" title={item.title}>{item.title}</h1>
         <Popover label="Subtitles" button={<><Captions size={18} aria-hidden /><span>Subtitles</span></>} className="btn btn-plain" align="end">{() => <SubtitlesPanel />}</Popover>
         <View />
+        <IconButton label="Settings" shortcut="settings" onClick={openSettings}><Settings size={19} /></IconButton>
         <IconButton label="Keyboard shortcuts" shortcut="list" onClick={() => setKeys(true)}><Keyboard size={19} /></IconButton>
       </header>
       <div className="watch-video" ref={video} onClick={(e) => { if (e.target === c.media || e.target === e.currentTarget) { if (usePopup.getState().stack.length) return; c.toggle() } }} onDoubleClick={(e) => { if (e.target === c.media) toggleFull() }}>

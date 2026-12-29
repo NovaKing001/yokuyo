@@ -107,5 +107,6 @@ The Progress page has your daily goal, your scores and old recordings. **Habits*
 | Alt+C | Look at the Anki card first |
 | F | Only the stage |
 | ? | List of shortcuts |
+| Ctrl+, | Settings, without leaving the video |
 
-All of them can be changed in **Settings, Shortcuts**. The keys for Watch are under [Watching](watching.md#shortcuts).
+The gear at the top right opens all settings beside the video, and closing them brings you back to the same moment. All shortcuts can be changed in **Settings, Shortcuts**. The keys for Watch are under [Watching](watching.md#shortcuts).

@@ -155,6 +155,8 @@ export class StudioController {
   track: PitchTrack | null = null
 
   private disposed = false
+  /** plays on once Settings are closed */
+  private held = false
   private detach = () => {}
   private run = 0
   private abort = new AbortController()
@@ -1006,6 +1008,18 @@ export class StudioController {
     this.showWhole()
     this.set({ hearing: null, countIn: 0, advancing: false, rounds: null, graph: null, check: null, comparing: false, ...(FLOW.includes(this.s.phase) ? { phase: 'idle' as const } : {}) })
     return this.run
+  }
+
+  /** Settings are open on top: what plays waits, and what is being recorded or looped ends. A take that is over still gets its grade. */
+  hold() {
+    const { phase, playing } = this.s
+    if (phase === 'scoring' || phase === 'finishing') return
+    this.held = playing && phase === 'idle' && !this.takeClock
+    this.cancel()
+  }
+  release() {
+    if (this.held && !this.disposed) this.play().catch((e) => app().fail(e))
+    this.held = false
   }
 
   /** The stage goes back from the practised words to the line they are from. */

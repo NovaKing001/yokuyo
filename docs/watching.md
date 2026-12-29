@@ -28,6 +28,7 @@ P takes the line you just heard to Practice, and L loops it there.
 | Shift (hold) | Look up the word under the pointer |
 | F | Full screen |
 | ? | List of shortcuts |
+| Ctrl+, | Settings, without leaving the video |
 
 ## Pop-up dictionary
 

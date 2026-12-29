@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Button, Progress, Segmented, Select, Slider, Switch } from '@/components/ui'
+import { Button, Dialog, Progress, Segmented, Select, Slider, Switch } from '@/components/ui'
 import { Calibrate } from '@/components/Calibrate'
 import { MicTest } from '@/components/MicTest'
 import { engine } from '@/lib/engine'
@@ -190,11 +190,21 @@ function CustomCss() {
   )
 }
 
-export function SettingsPage({ section }: { section?: string }) {
+const show = (section: string) => document.getElementById(`set-${section}`)?.scrollIntoView()
+
+/** Settings beside the video that is open. It waits meanwhile and shows at once what a change does to it. */
+export function SettingsOver({ section, request }: { section?: string; /** a new one goes to its section again */ request: object }) {
+  const close = useApp((s) => s.closeSettings)
+  // After the dialog has opened: before that there is nothing to scroll.
+  useEffect(() => { if (section) show(section) }, [section, request])
+  return <Dialog title="Settings" onClose={close} className="settings-over"><SettingsPage over /></Dialog>
+}
+
+export function SettingsPage({ section, over }: { section?: string; over?: boolean }) {
   const [current, setCurrent] = useState<string>(section ?? SECTIONS[0][0])
-  const page = useRef<HTMLElement>(null)
+  const page = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (section) document.getElementById(`set-${section}`)?.scrollIntoView()
+    if (section) show(section)
   }, [section])
   useEffect(() => {
     const el = page.current!
@@ -207,15 +217,23 @@ export function SettingsPage({ section }: { section?: string }) {
     el.addEventListener('scroll', onScroll)
     return () => el.removeEventListener('scroll', onScroll)
   }, [])
+  const goTo = (id: string) => { show(id); setCurrent(id) }
+  const sections = <><Microphone /><Grading /><Practice /><Look /><PartsSettings Section={Section} /><ShortcutSettings Section={Section} /><WatchSettings Section={Section} /><PopupSettings Section={Section} /><KnownSettings Section={Section} /><DictionarySettings Section={Section} /><JellyfinSettings Section={Section} /><WhisperSettings Section={Section} /><Voice /><Downloads /><AnkiSettings Section={Section} /><Memory /><CustomCss /></>
+  if (over) {
+    return (
+      <>
+        <Select hideLabel label="Section" value={current} options={SECTIONS.map(([value, label]) => ({ value, label }))} onChange={goTo} />
+        <div className="settings-main" ref={page}>{sections}</div>
+      </>
+    )
+  }
   return (
     <main className="page settings-page" ref={page}>
       <h1>Settings</h1>
       <nav aria-label="Settings sections" className="settings-nav">
-        {SECTIONS.map(([id, name]) => <button key={id} type="button" aria-current={current === id || undefined} onClick={() => { document.getElementById(`set-${id}`)?.scrollIntoView(); setCurrent(id) }}>{name}</button>)}
+        {SECTIONS.map(([id, name]) => <button key={id} type="button" aria-current={current === id || undefined} onClick={() => goTo(id)}>{name}</button>)}
       </nav>
-      <div className="settings-main">
-        <Microphone /><Grading /><Practice /><Look /><PartsSettings Section={Section} /><ShortcutSettings Section={Section} /><WatchSettings Section={Section} /><PopupSettings Section={Section} /><KnownSettings Section={Section} /><DictionarySettings Section={Section} /><JellyfinSettings Section={Section} /><WhisperSettings Section={Section} /><Voice /><Downloads /><AnkiSettings Section={Section} /><Memory /><CustomCss />
-      </div>
+      <div className="settings-main">{sections}</div>
     </main>
   )
 }

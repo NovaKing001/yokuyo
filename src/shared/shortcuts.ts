@@ -51,6 +51,7 @@ export const SHORTCUTS = all({
   split: { group: 'Studio', screens: ['studio'], label: 'Split this line, or split off the picked words', keys: ['X'] },
   focus: { group: 'Studio', screens: ['studio'], label: 'Only the stage', keys: ['F'] },
   list: { group: 'Everywhere you practice', screens: ['studio', 'watch'], label: 'List of shortcuts', keys: ['?'] },
+  settings: { group: 'Everywhere you practice', screens: ['studio', 'watch'], label: 'Settings, without leaving the video', keys: ['Ctrl+,'] },
 
   watchPlay: { group: 'Watching', screens: ['watch'], label: 'Straight through, stop after each line, or skip the gaps', keys: ['O'] },
   ankiCard: { group: 'Watching', screens: ['watch'], label: 'Anki card for this line, or for the word that is open', keys: ['C'] },
