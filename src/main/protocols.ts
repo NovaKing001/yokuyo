@@ -110,6 +110,8 @@ export interface MediaFiles {
   picture(id: string, path: string): { type: string; bytes: Uint8Array } | null
   /** a picture of a book */
   book(id: string, name: string): { type: string; path: string } | null
+  /** the picture of a word */
+  wordPicture(file: string): string | undefined
   /** a font for the signs in a video */
   font(id: string): string | undefined
   /** pictures and videos on the learner's Jellyfin server */
@@ -122,7 +124,7 @@ async function bookPicture(files: MediaFiles, id: string, name: string): Promise
   return bytes && { type: p.type, bytes }
 }
 
-/** media://item/<id>/<name>, media://take/<id>.wav, media://dict/<id>/<path>, media://book/<id>/<name> and media://font/<id>, for known ids only. */
+/** media://item/<id>/<name>, media://take/<id>.wav, media://dict/<id>/<path>, media://book/<id>/<name> media://picture/<file> and media://font/<id>, for known ids only. */
 export function serveMedia(files: MediaFiles): void {
   protocol.handle('media', async (req) => {
     // the player asks from app:// or, in development, from the dev server; web pages can't reach this scheme
@@ -154,6 +156,8 @@ export function serveMedia(files: MediaFiles): void {
         ? files.item(parts[0], parts[1])
         : url.hostname === 'take' && parts.length === 1 && parts[0].endsWith('.wav')
           ? files.take(parts[0].slice(0, -4))
+          : url.hostname === 'picture' && parts.length === 1
+            ? files.wordPicture(parts[0])
           : url.hostname === 'font' && parts.length === 1
             ? files.font(parts[0])
             : undefined

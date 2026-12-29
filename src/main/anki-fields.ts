@@ -49,6 +49,7 @@ const WORD_RULES: [AnkiWordSource, RegExp[]][] = [
   ['wordFurigana', [/^(expression|word|vocab(ulary)?|target(word)?|kanji|単語|言葉|表現)(furigana|ふりがな)$/, /^(furigana|ふりがな)$/]],
   ['wordReading', [/^(expression|word|vocab(ulary)?|target(word)?|kanji|単語|言葉|表現)(reading|kana|読み(方)?)$/, /^(reading|kana|hiragana|読み(方|がな)?)$/]],
   ['word', [/^(expression|word|vocab(ulary)?|target(word)?|term|headword|単語|言葉|表現|見出し語?)(plain)?$/, /^(kanji|japanese|漢字)$/]],
+  ['wordPicture', [/^(definition|word|vocab(ulary)?|expression|term)(picture|image)$/]],
   ['wordMeaning', [/^maindefinition$/, /^((expression|word|vocab(ulary)?|term|単語)(meaning|definition|の?意味)|meaning|definition|意味|定義)$/, /^(english|glossary)$/]],
   ['allMeanings', [/^(glossary|glossaries|definitions|辞書)$/]],
   ['accent', [/^pitch(accent)?(position|number)s?$/, /^(アクセント|accent)$/, /^pitch(accent)?$/]],

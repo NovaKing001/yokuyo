@@ -280,10 +280,21 @@ export interface AnkiSettings {
   padBefore: number
   padAfter: number
 }
+/** Where a picture came from, as far as that is known. */
+export interface PictureOrigin { title?: string; by?: string; license?: string; url?: string }
+export interface WordPicture { word: string; kana: string; /** at media://picture/ */ file: string; from?: PictureOrigin }
+export interface FoundPicture { /** a data: address */ thumb: string; small: string; large: string; from: PictureOrigin }
+export type PictureSite = 'google' | 'bing' | 'irasutoya'
+export type PictureWebEvent =
+  | { type: 'state'; loading: boolean; back: boolean }
+  | { type: 'taking' }
+  | { type: 'picked'; bytes: ArrayBuffer; mime: string; url: string }
+  | { type: 'error'; message: string }
+  | { type: 'close' }
 /** stop: say so and add nothing; update: put the line on the card that is there; allow: add a second card */
 export type AnkiDuplicates = 'stop' | 'update' | 'allow'
 /** What a card for a word can hold besides what a card for a line does. */
-export type AnkiWordSource = 'word' | 'wordReading' | 'wordFurigana' | 'wordMeaning' | 'allMeanings' | 'accent' | 'accentPattern'
+export type AnkiWordSource = 'word' | 'wordReading' | 'wordFurigana' | 'wordMeaning' | 'allMeanings' | 'accent' | 'accentPattern' | 'wordPicture'
 export type AnkiFieldSource = 'none' | 'sentence' | 'sentenceFurigana' | 'sentenceAudio' | 'picture' | 'translation' | 'source' | AnkiWordSource
 export interface AnkiWord {
   word: string
@@ -541,6 +552,12 @@ export interface Settings {
   popupStick: boolean
   /** the parts that are left out, see shared/popup.ts */
   popupHide: string[]
+  /** pictures for words, in the pop-up and in whole entries */
+  wordPictures: boolean
+  /** beside the definition, or across the pop-up */
+  pictureSize: 'small' | 'wide'
+  /** a card for a word gets its picture */
+  pictureOnCards: boolean
   jellyfin: boolean
   /** reading books */
   bookDirection: BookDirection
@@ -1168,6 +1185,26 @@ export interface YokuyoApi {
     words(id: string): Promise<BookWords | null>
     saveWords(id: string, words: BookWords): Promise<void>
     onChange(cb: (books: Book[]) => void): () => void
+  }
+  pictures: {
+    list(): Promise<WordPicture[]>
+    /** a JPEG file, already as small as it should be */
+    save(word: string, kana: string, jpeg: ArrayBuffer, from?: PictureOrigin): Promise<WordPicture>
+    remove(word: string, kana: string): Promise<void>
+    restore(picture: WordPicture): Promise<void>
+    /** null when no picture was copied */
+    clipboard(): Promise<{ bytes: ArrayBuffer; type: string } | null>
+    fetch(url: string): Promise<{ bytes: ArrayBuffer; type: string }>
+    /** meaning: searched as well */
+    search(text: string, meaning?: string): Promise<FoundPicture[]>
+    /** shows the picture search of a site over this part of the page */
+    openWeb(o: { site: PictureSite; text: string; word: string; at: { x: number; y: number; width: number; height: number } }): Promise<void>
+    placeWeb(at: { x: number; y: number; width: number; height: number }): Promise<void>
+    goWeb(site: PictureSite, text: string): Promise<void>
+    backWeb(): Promise<void>
+    closeWeb(): Promise<void>
+    onChange(cb: (all: WordPicture[]) => void): () => void
+    onWeb(cb: (e: PictureWebEvent) => void): () => void
   }
   review: {
     log(): Promise<ReviewEntry[]>

@@ -13,6 +13,7 @@ Everything Yokuyo saves is in `~/.config/Yokuyo`.
 | `review.jsonl`, `looped.jsonl`, `lessons.jsonl`, `word-tries.jsonl` | Review, loops, lessons and words tried in sentences |
 | `speakers.json`, `playlist.json` | Speakers you follow, and the loop playlist |
 | `known` | Words you marked, and the ones from asbplayer and Anki |
+| `pictures` | The pictures you gave to words |
 | `anki-waiting` | Cards that wait for Anki |
 | `dictionaries` | Dictionaries you added, and the definitions you wrote in `my-definitions.json` |
 | `models` | Whisper models |
@@ -69,6 +70,8 @@ It goes online only for these:
 | You install or update yt-dlp | GitHub |
 | You download a Whisper model | Hugging Face |
 | You download the synthetic voice | GitHub |
+| You search for a picture of a word | Wikimedia Commons, and Google, Bing or いらすとや if you open them |
+| You paste the address of a picture, or drop one from a browser | The site it is on |
 | You use Jellyfin | Your own server |
 
 Anki and asbplayer are reached on your own computer. If you choose a browser under **Use my YouTube login from** in **Settings, Downloads**, yt-dlp reads that browser's cookies and downloads as you.

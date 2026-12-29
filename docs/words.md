@@ -25,6 +25,29 @@ You can write a definition yourself, for a word that no dictionary has or as a n
 
 It then works like any other entry: in the pop-up dictionary, on the Dictionary page and on Anki cards. The pen changes or removes it. In **Settings, Dictionaries**, **Your definitions** can be moved, turned off, or removed all at once.
 
+## Pictures
+
+A word can have a picture of your own, which then shows whenever you look it up. Press **Add a picture** in the pop-up dictionary or in a whole entry, and take one from:
+
+- **The clipboard.** Copy a picture anywhere. Ctrl+V works while the pop-up is open, without opening the menu.
+- **A search.** Free pictures from Wikimedia Commons show right there. **Google**, **Bing** and **いらすとや** open in a window inside Yokuyo: right-click a picture and choose **Use for** your word.
+- **The video**, as it is at that moment.
+- **A file**, or a picture you drop on the pop-up.
+
+A click on the picture shows it large. The same button changes or removes it, and **Undo** brings back the one before.
+
+In **Settings, Pop-up dictionary** you can choose a small or a wide picture, or turn pictures off. Your pictures are kept while they are off. On [Anki cards](#anki-cards) the picture goes in the field you set to **Word: your picture of it**. If there is none, it goes below the meaning.
+
+> Wikimedia Commons is busy right now.
+
+Wikimedia allows only a few searches in a short time. Wait a minute, or use one of the other sites.
+
+> This site doesn’t hand out the picture.
+
+Right-click the picture again, choose **Copy the picture**, close the window and paste it with Ctrl+V.
+
+If Google asks whether you are a robot, answer it once in that window. It is remembered.
+
 ## Review
 
 The words you scored lowest on come back as cards, at most five new ones a day. You hear the word in its own line and say it. If it goes well (80 or more), it comes back after 1, 3, 7, 16 and 35 days, and then counts as learned. Under 65 it starts over. Only the first try of a day counts.

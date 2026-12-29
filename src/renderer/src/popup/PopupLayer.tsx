@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
-import { BookmarkCheck, BookmarkPlus, BookOpen, Mic, PenLine, Square, SquareStack, Volume2 } from 'lucide-react'
+import { ImagePlus, BookmarkCheck, BookmarkPlus, BookOpen, Mic, PenLine, Square, SquareStack, Volume2 } from 'lucide-react'
 import type { AnkiWord, Cue, DictWord, KnownLevel, OwnFound, WordEntry, WordRange } from '@shared/types'
 import { useSpeaking } from '@/books/speak'
 import { Button, Dialog, IconButton, useTopDialog } from '@/components/ui'
@@ -25,6 +25,10 @@ import { furiganaOff, setFurigana } from '@/known/furigana'
 import { canHaveFurigana, ruleOf } from '@/lib/furigana'
 import { KnownPicker } from '@/known/KnownPicker'
 import { setLevel, toggleKnown, useKnownWords } from '@/known/marks'
+import { PicturePanel, type PictureStep } from '@/pictures/PicturePanel'
+import { usePicture, useTakesPictures } from '@/pictures/store'
+import { WebPicker } from '@/pictures/WebPicker'
+import { WordImage, pictureUrl } from '@/pictures/WordImage'
 import { placeAt, type Place } from './place'
 import { usePopupLook } from './look'
 import { isVertical, pointAt, rangesAt, reach, rowsOf } from './point'
@@ -130,7 +134,7 @@ function write(open: Open, own: OwnFound[] | undefined): void {
   usePopup.getState().close()
 }
 
-function Actions({ open, own }: { open: Open; own: OwnFound[] | undefined }) {
+function Actions({ open, own, adding, onAdd }: { open: Open; own: OwnFound[] | undefined; adding: boolean; onAdd: () => void }) {
   const { fail, toast, settings, voice, refreshVoice } = useApp()
   const { entry: { word }, missing } = open.found[open.pick]
   const host = getHost()
@@ -139,6 +143,7 @@ function Actions({ open, own }: { open: Open; own: OwnFound[] | undefined }) {
   const [card, setCard] = useState<Awaited<ReturnType<typeof reviewCard>>>(null)
   const saved = useSaved(card?.card ?? null)
   const review = usePart('review')
+  const had = usePicture(word)
   useEffect(() => { if (!voice) void refreshVoice() }, [voice, refreshVoice])
   useEffect(() => {
     let live = true
@@ -175,6 +180,7 @@ function Actions({ open, own }: { open: Open; own: OwnFound[] | undefined }) {
       {card && review && (host?.mediaId || host?.save) && <IconButton label={saved ? 'Take it out of your review' : 'Save to review'} pressed={saved} onClick={keep}>{saved ? <BookmarkCheck size={18} /> : <BookmarkPlus size={18} />}</IconButton>}
       {lined && host?.card && settings.anki.enabled && settings.anki.wordCards && <IconButton label="Make an Anki card" shortcut={route === 'studio' ? 'ankiLine' : 'ankiCard'} onClick={() => sendOpenWord()}><SquareStack size={18} /></IconButton>}
       {!missing && <IconButton label={writtenOf(own, word.word) ? 'Change your definition' : 'Write your own definition'} onClick={() => write(open, own)}><PenLine size={17} /></IconButton>}
+      {settings.wordPictures && <IconButton label={had ? 'Change the picture' : 'Add a picture'} pressed={adding} onClick={onAdd}><ImagePlus size={18} /></IconButton>}
       {!missing && <IconButton label="Whole entry" onClick={() => { usePopup.setState({ entry: open.found[open.pick].entry }); usePopup.getState().close() }}><BookOpen size={18} /></IconButton>}
     </div>
   )
@@ -194,20 +200,34 @@ function Missing({ open, depth }: { open: Open; depth: number }) {
 }
 
 /** What a pop-up shows about a word. */
-export function Card({ open, own, depth }: { open: Open; /** what the added dictionaries say */ own: OwnFound[] | undefined; depth: number }) {
+export function Card({ open, own, depth, sample }: { open: Open; /** what the added dictionaries say */ own: OwnFound[] | undefined; depth: number; /** only to look at, with this picture */ sample?: string }) {
   const { entry, missing } = open.found[open.pick]
   const { word, sure } = entry
   const dictionaries = useApp((s) => s.dictionaries)
+  const pictures = useApp((s) => s.settings.wordPictures)
+  const had = usePicture(word)
+  const src = !pictures ? undefined : sample ?? (had && pictureUrl(had))
+  // Another word in the same pop-up starts without the panel.
+  const at = `${open.id}/${wordKey(word)}`
+  const [step, setStep] = useState<{ at: string; step: PictureStep } | null>(null)
+  const adding = pictures && step?.at === at ? step.step : null
+  const add = (s: PictureStep | null) => setStep(s && { at, step: s })
+  useEffect(() => { if (adding) { usePopup.setState({ adding: true, pinned: true }); return () => usePopup.setState({ adding: false }) } }, [adding])
+  const box = useRef<HTMLElement>(null)
+  useTakesPictures(pictures && !sample ? word : null, () => box.current?.closest('.word-pop') ?? null, () => add(null))
   const look = (name: string) => { findExactly(name).then((e) => { if (e) usePopup.getState().show(depth, { ...open, pick: 0, found: [{ scan: open.found[open.pick].scan, entry: e }] }, true); else useApp.getState().toast(`None of the dictionaries has “${name}”.`) }, useApp.getState().fail) }
   return (
     <>
-      <header>
+      <header ref={box}>
         <div className="word-pop-head">
           <strong lang="ja">{word.word}</strong>
           {word.kana && <span className="word-pop-kana">{hasAccent(word) ? word.accents.slice(0, 3).map((a) => <span key={a}><KanaMarks word={word} accent={a} /><PatternName id={wordPattern(word, a)} /></span>) : word.kana !== word.word && <span lang="ja">{word.kana}</span>}</span>}
         </div>
-        <Actions open={open} own={own} />
+        <Actions open={open} own={own} adding={!!adding} onAdd={() => add(adding ? null : 'menu')} />
       </header>
+      {adding && <PicturePanel key={at} word={word} meaning={word.meaning} had={had} step={adding} onStep={add} onDone={() => add(null)}
+        onWeb={(site, text) => { usePopup.setState({ picking: { word: { word: word.word, kana: word.kana }, site, text } }); usePopup.getState().close() }} />}
+      {adding !== 'search' && <>
       {open.found.length > 1 && !missing && (
         <div className="word-pop-more" role="group" aria-label="Words here" data-no-scan>
           {open.found.map((f, i) => <button key={wordKey(f.entry.word) + i} type="button" lang="ja" aria-pressed={i === open.pick} onClick={() => usePopup.getState().choose(depth, i)}>{f.entry.word.word}</button>)}
@@ -215,10 +235,16 @@ export function Card({ open, own, depth }: { open: Open; /** what the added dict
       )}
       <KnownPicker forms={knownForms(open)} keys missing={missing} />
       <FuriganaPicker forms={furiganaForms(open)} />
+      <div className="word-body">
+        <div className="word-body-text">
       {missing && <Missing open={open} depth={depth} />}
       {!sure && <p className="quiet">Several words sound like this. This is the most common one.</p>}
       {word.meaning && englishPlace(dictionaries) === 'head' && <p>{word.meaning}</p>}
       {!missing && <Definitions key={wordKey(word)} word={word} found={own} look={look} />}
+        </div>
+        {src && <WordImage key={src} word={word.word} src={src} from={had?.from} />}
+      </div>
+      </>}
     </>
   )
 }
@@ -290,10 +316,11 @@ export function PopupLayer() {
   const stack = usePopup((s) => s.stack)
   const entry = usePopup((s) => s.entry)
   const writing = usePopup((s) => s.writing)
+  const picking = usePopup((s) => s.picking)
   const dialog = useTopDialog()
   const fail = useApp((s) => s.fail)
   useMarks(stack)
-  useAwake(stack.length > 0 || !!entry || !!writing)
+  useAwake(stack.length > 0 || !!entry || !!writing || !!picking)
   // Whatever is open belongs to what was on top before.
   useEffect(() => usePopup.getState().close(), [dialog])
 
@@ -347,7 +374,7 @@ export function PopupLayer() {
     /** Closes what the pointer has left: everything deeper than the panel it is in. */
     const settle = (target: Element | null) => {
       const { popupAutoClose: auto, popupCloseSec } = useApp.getState().settings
-      const goes = (stay: number) => stay < state().stack.length && (auto || !state().pinned || stay > 0)
+      const goes = (stay: number) => !state().adding && stay < state().stack.length && (auto || !state().pinned || stay > 0)
       const stay = staying(target)
       // The time the user chose counts from leaving, and not from the last move after that.
       if (auto && leave && goes(stay) && stay === left) return
@@ -388,7 +415,9 @@ export function PopupLayer() {
     }
     const click = (e: MouseEvent) => {
       const target = e.target instanceof Element ? e.target : null
-      if (target?.closest('.word-pop') && !target.closest('[data-scan]')) return void usePopup.setState({ pinned: true })
+      // A button may be gone by now, because of this very click.
+      const within = (what: string) => e.composedPath().some((n) => n instanceof Element && n.matches(what))
+      if (within('.word-pop') && !target?.closest('[data-scan]')) return void usePopup.setState({ pinned: true })
       const area = target?.closest<HTMLElement>('[data-scan]')
       const own = target?.closest('.word-pop [data-scan] button')
       if (area?.dataset.scan === 'hover' && !own && getSelection()?.isCollapsed !== false) {
@@ -396,7 +425,7 @@ export function PopupLayer() {
         y = e.clientY
         if (pointAt(x, y, target)) return void look(target, 'click')
       }
-      if (!target?.closest('.word-pop') && !target?.closest('.toasts')) { token++; state().close() }
+      if (!within('.word-pop, .toasts')) { token++; state().close() }
     }
     // A page that scrolls takes the word away from under its explanation.
     const scroll = (e: Event) => { const [first] = state().stack; if (first && e.target instanceof Node && e.target.contains(first.where.root)) state().close() }
@@ -419,6 +448,7 @@ export function PopupLayer() {
     <>
       {dialog ? createPortal(panels, dialog) : panels}
       {writing && <DefineDialog {...writing} onClose={() => { usePopup.setState({ writing: null }); getHost()?.release?.() }} />}
+      {picking && <WebPicker {...picking} onClose={() => { usePopup.setState({ picking: null }); getHost()?.release?.() }} />}
       {entry && <EntryDialog entry={entry} onClose={() => { usePopup.setState({ entry: null }); getHost()?.release?.() }} />}
     </>
   )

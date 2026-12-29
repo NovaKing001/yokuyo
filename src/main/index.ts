@@ -1,4 +1,4 @@
-import { BrowserWindow, app, dialog, ipcMain, nativeImage, net, safeStorage, session, shell, type OpenDialogOptions, type SaveDialogOptions } from 'electron'
+import { BrowserWindow, app, clipboard, dialog, ipcMain, nativeImage, net, safeStorage, session, shell, type OpenDialogOptions, type SaveDialogOptions } from 'electron'
 import { existsSync } from 'node:fs'
 import { mkdir, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, join, resolve } from 'node:path'
@@ -20,6 +20,9 @@ import { Known } from './known'
 import { CALL, type Events, type MainApi, type Reply } from './ipc'
 import { Jobs, type JobContext, type JobOutcome, type JobSpec } from './jobs'
 import { Lessons } from './lessons'
+import { PictureWeb } from './picture-web'
+import { fetchPicture, searchPictures } from './picture-search'
+import { Pictures } from './pictures'
 import { Playlist } from './playlist'
 import { Looped } from './looped'
 import { Review } from './review'
@@ -109,6 +112,9 @@ async function start(): Promise<void> {
   await bookSpeech.tidy().catch((e) => console.error('Old sentences could not be removed', e))
   const dictionaries = new Dictionaries(at('dictionaries'), convertInWorker, (all) => send('dictionaries:change', all), (p) => send('dictionaries:progress', p))
   await dictionaries.load()
+  const pictures = new Pictures(at('pictures'), (all) => send('pictures:change', all))
+  await pictures.load()
+  const pictureWeb = new PictureWeb(() => win, (e) => send('pictures:web', e))
   const whisper = new Whisper(
     programs('whisper'),
     at('models'), app.getPath('temp'), () => settings.get(), (url, init) => net.fetch(url, init), (p) => send('whisper:progress', p),
@@ -174,6 +180,7 @@ async function start(): Promise<void> {
   const anki = new Anki(() => settings.get().anki, library, ffmpeg, app.getPath('temp'), {
     dictionaries, remote: (id) => jellyfin.localUrl(id),
     say: async (text) => { const s = await voice.status(); return s.ok && s.installed ? (await voice.say(text, voiceStyle(settings.get().voiceStyle))).wav : null },
+    picture: (word, kana) => { const s = settings.get(); return s.wordPictures && s.pictureOnCards ? pictures.pathFor(word, kana) : undefined },
     dir: at('anki-waiting'), changed: (e) => send('anki:change', e), touched: () => known.touched(),
   })
   const known = new Known({
@@ -190,7 +197,7 @@ async function start(): Promise<void> {
   await followSettings()
   await seedSample(importer, library, at('state.json'))
 
-  serveMedia({ item: (id, name) => library.filePath(id, name), take: (id) => takes.audioPath(id), picture: (id, path) => dictionaries.image(id, path), book: (id, name) => books.image(id, name), font: (id) => signs.font(id), jellyfin: (...a) => jellyfin.serve(...a) })
+  serveMedia({ item: (id, name) => library.filePath(id, name), take: (id) => takes.audioPath(id), picture: (id, path) => dictionaries.image(id, path), book: (id, name) => books.image(id, name), font: (id) => signs.font(id), wordPicture: (file) => pictures.path(file), jellyfin: (...a) => jellyfin.serve(...a) })
   if (DEV_URL) devPolicy(session.defaultSession, DEV_URL)
   else serveApp(join(import.meta.dirname, '../renderer'))
   lockPermissions()
@@ -452,6 +459,27 @@ async function start(): Promise<void> {
       words: (id) => books.words(id),
       saveWords: (id, words) => books.saveWords(id, words),
     },
+    pictures: {
+      list: async () => pictures.list(),
+      save: (word, kana, jpeg, from) => pictures.save(word, kana, jpeg, from),
+      remove: (word, kana) => pictures.remove(word, kana),
+      restore: (picture) => pictures.restore(picture),
+      clipboard: async () => {
+        for (const item of await clipboard.read()) {
+          const type = item.types.find((t) => t.startsWith('image/'))
+          if (type) return { bytes: await ((await item.getType(type)) as Blob).arrayBuffer(), type }
+        }
+        const url = (await clipboard.readText()).trim()
+        return /^https?:\/\/\S+$/i.test(url) ? fetchPicture((u, init) => net.fetch(u, init), url) : null
+      },
+      fetch: (url) => fetchPicture((u, init) => net.fetch(u, init), String(url)),
+      search: (text, meaning) => searchPictures((u, init) => net.fetch(u, init), inlineImage, String(text), String(meaning ?? '')),
+      openWeb: (o) => pictureWeb.open(o),
+      placeWeb: async (rect) => pictureWeb.place(rect),
+      goWeb: (site, text) => pictureWeb.go(site, text),
+      backWeb: async () => pictureWeb.back(),
+      closeWeb: async () => pictureWeb.close(),
+    },
     review: {
       log: async () => review.log(),
       save: (entry) => review.save(entry),
@@ -524,6 +552,7 @@ async function start(): Promise<void> {
   const open = async (): Promise<void> => {
     win = await createWindow(at('window.json'), settings.get().theme)
     win.on('closed', () => (win = undefined))
+    win.webContents.on('did-start-navigation', (e) => { if (e.isMainFrame && !e.isSameDocument) pictureWeb.close() })
     await win.loadURL(DEV_URL ?? APP_URL)
   }
   app.on('activate', () => {

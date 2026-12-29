@@ -5,6 +5,7 @@ import { engine } from '@/lib/engine'
 import { lineReadings } from '@/lib/readings'
 import { ownInUse, ownWord } from '@/dictionary/own'
 import type { Written } from '@/dictionary/Define'
+import type { Picking } from '@/pictures/WebPicker'
 import { isWord } from '@/lib/known'
 import { useApp } from '@/store/app'
 import type { Pointed } from './point'
@@ -66,6 +67,10 @@ interface PopupState {
   entry: WordEntry | null
   /** a word whose definition is being written */
   writing: Written | null
+  /** a word whose picture is being looked for on a site */
+  picking: Picking | null
+  /** a picture is being added in the pop-up, which stays open meanwhile */
+  adding: boolean
   show(depth: number, o: Omit<Open, 'id'>, pinned?: boolean): void
   choose(depth: number, pick: number): void
   /** leaves the first `keep` of them */
@@ -78,6 +83,8 @@ export const usePopup = create<PopupState>((set, get) => ({
   aim: null,
   entry: null,
   writing: null,
+  picking: null,
+  adding: false,
   show(depth, o, pinned) {
     if (!get().stack.length && useApp.getState().settings.popupPause) host?.hold?.()
     set({ stack: [...get().stack.slice(0, depth), { ...o, id: ++id }], pinned: pinned || (depth > 0 && get().pinned) })
@@ -87,7 +94,7 @@ export const usePopup = create<PopupState>((set, get) => ({
     const { stack } = get()
     if (stack.length <= keep) return
     set({ stack: stack.slice(0, keep), ...(keep ? {} : { pinned: false }) })
-    if (!keep && !get().entry && !get().writing) host?.release?.()
+    if (!keep && !get().entry && !get().writing && !get().picking) host?.release?.()
   },
 }))
 

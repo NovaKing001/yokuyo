@@ -44,6 +44,7 @@ const api: YokuyoApi = {
   speakers: { ...remote('speakers', ['list', 'add', 'update', 'remove']), onChange: on('speakers:change') },
   dictionaries: { ...remote('dictionaries', ['list', 'add', 'cancelAdd', 'enable', 'move', 'remove', 'define', 'lookup', 'search', 'known', 'glosses']), onChange: on('dictionaries:change'), onProgress: on('dictionaries:progress') },
   books: { ...remote('books', ['list', 'read', 'decode', 'save', 'forget', 'chapter', 'update', 'remove', 'search', 'words', 'saveWords']), onChange: on('books:change') },
+  pictures: { ...remote('pictures', ['list', 'save', 'remove', 'restore', 'clipboard', 'fetch', 'search', 'openWeb', 'placeWeb', 'goWeb', 'backWeb', 'closeWeb']), onChange: on('pictures:change'), onWeb: on('pictures:web') },
   review: remote('review', ['log', 'save']),
   looped: remote('looped', ['log', 'save']),
   wordTries: remote('wordTries', ['list', 'save']),

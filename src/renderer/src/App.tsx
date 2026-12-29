@@ -9,6 +9,7 @@ import { Studio } from './studio/Studio'
 import { CheckCard } from './anki/CheckCard'
 import { useMiningSync } from './anki/mine'
 import { useKnownSync } from './known/marks'
+import { takeDrop, takePaste, usePictureSync } from './pictures/store'
 import { HoverWord } from './popup/HoverWord'
 import { PopupLayer } from './popup/PopupLayer'
 import { SettingsOver, SettingsPage } from './settings/SettingsPage'
@@ -137,7 +138,7 @@ function useDropAndPaste() {
     const drop = async (e: DragEvent) => {
       depth = 0
       setOver(false)
-      if (!e.dataTransfer) return
+      if (!e.dataTransfer || takeDrop(e)) return
       if (isTyping(e.target) && !e.dataTransfer.files.length) return
       e.preventDefault()
       const files = [...e.dataTransfer.files]
@@ -176,7 +177,7 @@ function useDropAndPaste() {
       } catch (err) { app().fail(err) }
     }
     const paste = (e: ClipboardEvent) => {
-      if (isTyping(e.target) || dialogOpen()) return
+      if (takePaste(e) || isTyping(e.target) || dialogOpen()) return
       const text = e.clipboardData?.getData('text') ?? ''
       const files = partOn(app().settings, 'books') ? [...(e.clipboardData?.files ?? [])].map((f) => window.yokuyo.pathForFile(f)).filter((p) => BOOK.test(p)) : []
       if (files.length) return void books().then((b) => b.addBooks(files))
@@ -207,6 +208,7 @@ export function App() {
   useEffect(() => engine.rest(freeMemory), [freeMemory])
   useAwake(route.name === 'studio' || route.name === 'watch')
   useKnownSync()
+  usePictureSync()
   useEffect(listenToMouse, [])
   useMiningSync()
   return (

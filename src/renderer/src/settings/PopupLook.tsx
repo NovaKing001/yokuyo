@@ -20,6 +20,9 @@ const SAMPLE: Open = {
   where: { root: document.createElement('span'), text: '話す', at: 0, from: 0, pieces: [] },
 }
 
+// Two people talking
+const SAMPLE_PICTURE = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" width="640" height="480"><rect width="160" height="120" fill="#f6d9b8"/><path d="M14 18h58a8 8 0 0 1 8 8v20a8 8 0 0 1-8 8H42L30 66V54H14a8 8 0 0 1-8-8V26a8 8 0 0 1 8-8z" fill="#fff"/><path d="M96 34h48a8 8 0 0 1 8 8v14a8 8 0 0 1-8 8h-12v11l-11-11H96a8 8 0 0 1-8-8V42a8 8 0 0 1 8-8z" fill="#f29a8a"/><path d="M18 31h46M18 41h32" stroke="#d2a98a" stroke-width="4" stroke-linecap="round"/><circle cx="40" cy="86" r="13" fill="#5a4a42"/><circle cx="120" cy="90" r="13" fill="#8a5a3c"/><path d="M16 120q2-20 24-20t24 20zM96 120q2-16 24-16t24 16z" fill="#4f8f86"/></svg>')}`
+
 /** A pop-up as it will look. Nothing in it can be pressed. */
 function Sample({ books }: { books: boolean }) {
   const { style, ...look } = usePopupLook()
@@ -29,7 +32,7 @@ function Sample({ books }: { books: boolean }) {
     <div className="pop-sample" role="img" aria-label="How the pop-up will look">
       <div inert className="word-pop" {...look} style={{ ...style, maxHeight: `min(${height}px, 32vh)` }}>
         <div className="word-pop-in">
-          <Card open={SAMPLE} own={own} depth={0} />
+          <Card open={SAMPLE} own={own} depth={0} sample={SAMPLE_PICTURE} />
           {books && <div className="word-pop-say"><Button><Volume2 size={17} aria-hidden />Hear the sentence</Button><Button variant="voice"><Mic size={17} aria-hidden />Practice it</Button></div>}
         </div>
       </div>

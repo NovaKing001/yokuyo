@@ -326,6 +326,10 @@ export function createMockApi(): YokuyoApi {
       words: async (id) => bookWords.get(id) ?? null, saveWords: async (id, w) => void bookWords.set(id, w),
       onChange: (cb) => { bookCbs.add(cb); return () => void bookCbs.delete(cb) },
     },
+    pictures: {
+      list: async () => [], save: async (word, kana) => ({ word, kana, file: '' }), remove: async () => {}, restore: async () => {}, clipboard: async () => null, fetch: async () => { throw new Error('Only in the app') },
+      search: async () => [], openWeb: async () => {}, placeWeb: async () => {}, goWeb: async () => {}, backWeb: async () => {}, closeWeb: async () => {}, onChange: () => () => {}, onWeb: () => () => {},
+    },
     review: {
       log: async () => reviewLog,
       save: async (e) => { const made = { ...e, at: Date.now() }; reviewLog.push(made); return made },

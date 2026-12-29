@@ -215,6 +215,7 @@ export class StudioController {
     this.media.playsInline = true
     this.media.preservesPitch = true
     this.media.className = 'media-el'
+    this.media.crossOrigin = 'anonymous' // so that a moment of the video can be kept as a picture
     this.loudness()
   }
 

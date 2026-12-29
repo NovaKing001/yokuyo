@@ -16,7 +16,7 @@ const api = () => window.yokuyo
 
 const FIELD_SOURCES: Record<AnkiFieldSource, string> = {
   none: 'Leave alone', sentence: 'Sentence', sentenceFurigana: 'Sentence with furigana', sentenceAudio: 'Sound of the line', picture: 'Picture from the video', translation: 'Translation', source: 'Title and time',
-  word: 'Word', wordReading: 'Word: reading', wordFurigana: 'Word with furigana', wordMeaning: 'Word: meaning, first dictionary', allMeanings: 'Word: meanings, all dictionaries', accent: 'Word: where the pitch falls (number)', accentPattern: 'Word: name of the pitch pattern',
+  word: 'Word', wordReading: 'Word: reading', wordFurigana: 'Word with furigana', wordMeaning: 'Word: meaning, first dictionary', allMeanings: 'Word: meanings, all dictionaries', accent: 'Word: where the pitch falls (number)', accentPattern: 'Word: name of the pitch pattern', wordPicture: 'Word: your picture of it',
 }
 const withOwn = (list: string[], own: string) => (own && !list.includes(own) ? [own, ...list] : list)
 

@@ -55,7 +55,7 @@ Words show the same statuses as in your videos, and you can hear any sentence an
     <td width="50%"><img src="docs/images/sound.png" alt="The page for う: a drawing of the mouth, and a chart with a dot that follows your voice"></td>
   </tr>
   <tr>
-    <td valign="top">A dictionary of 124,000 words with Tokyo pitch accents. It works offline, takes your own Yomitan dictionaries, and makes Anki cards. <a href="docs/words.md">More about words</a></td>
+    <td valign="top">A dictionary of 124,000 words with Tokyo pitch accents. It works offline, takes your own Yomitan dictionaries and your own pictures for words, and makes Anki cards. <a href="docs/words.md">More about words</a></td>
     <td valign="top">Lessons that train your ear for pitch and length, and a page for each sound that shows where the tongue goes. <a href="docs/lessons.md">More about lessons</a></td>
   </tr>
 </table>

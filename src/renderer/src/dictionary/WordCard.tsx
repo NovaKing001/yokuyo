@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { AudioLines, BookmarkCheck, BookmarkPlus, MessagesSquare, PenLine, Volume2 } from 'lucide-react'
+import { ImagePlus, AudioLines, BookmarkCheck, BookmarkPlus, MessagesSquare, PenLine, Volume2 } from 'lucide-react'
 import type { DictWord } from '@shared/types'
 import { PatternName } from '@/components/PatternName'
 import { Button } from '@/components/ui'
@@ -16,6 +16,10 @@ import { tryWord } from '@/sentences/tries'
 import { useApp } from '@/store/app'
 import { KnownPicker } from '@/known/KnownPicker'
 import { voiceStyle } from '@shared/voices'
+import { PicturePanel, type PictureStep } from '@/pictures/PicturePanel'
+import { usePicture, useTakesPictures } from '@/pictures/store'
+import { WebPicker, type Picking } from '@/pictures/WebPicker'
+import { WordImage, pictureUrl } from '@/pictures/WordImage'
 import { DefineDialog } from './Define'
 import { Definitions } from './Definitions'
 import { KanaMarks } from './KanaMarks'
@@ -92,14 +96,25 @@ export function WordCard({ word, others, sure = true, onOpen, onLook, children, 
     } catch (e) { fail(e) } finally { setSaving(false) }
   }
   const missing = voice && !voice.ok
+  const pictures = settings.wordPictures
+  const had = usePicture(word)
+  const [step, setStep] = useState<{ key: string; step: PictureStep } | null>(null)
+  const adding = pictures && step?.key === key ? step.step : null
+  const add = (s: PictureStep | null) => setStep(s && { key, step: s })
+  const [picking, setPicking] = useState<Picking | null>(null)
+  const box = useRef<HTMLElement>(null)
+  useTakesPictures(pictures ? word : null, () => box.current, () => add(null))
 
   return (
-    <article className={`word-card ${pattern ? `pat-${pattern}` : ''}`} aria-label={word.word}>
-      <div className="entry-head">
+    <article ref={box} className={`word-card ${pattern ? `pat-${pattern}` : ''}`} aria-label={word.word}>
+      <div className="word-body">
+        <div className="entry-head word-body-text">
         <h2 lang="ja">{word.word}</h2>
         {word.kana && <p><span lang="ja">{word.kana !== word.word && word.kana}</span> {engine.toRomaji(word.kana)} <span className="word-ipa" data-tip="IPA, how it sounds">[{wordIpa(word)}]</span></p>}
         {word.meaning && englishPlace(dictionaries) === 'head' && <p className="word-meaning">{word.meaning}</p>}
         {word.also && <p className="quiet">Also written <span lang="ja">{word.also.slice(0, 5).join('、')}</span></p>}
+      </div>
+        {pictures && had && <WordImage key={had.file} word={word.word} src={pictureUrl(had)} from={had.from} />}
       </div>
       <KnownPicker forms={[...new Set([word.word, ...(form ? [form] : []), ...(word.also ?? [])])]} />
       {children}
@@ -126,7 +141,10 @@ export function WordCard({ word, others, sure = true, onOpen, onLook, children, 
       {sayable && settings.wordSentences && <LastTry word={word} />}
       {setup && !ready && <div className="word-setup"><p>The synthetic voice says the word with exactly this accent. It is downloaded once.</p><VoiceSetup /></div>}
       <Definitions key={key} word={word} found={own} look={onLook} />
-      <div><Button variant="plain" className="word-write" onClick={() => setWriting(true)}><PenLine size={16} aria-hidden />{written ? 'Change your definition' : 'Write your own definition'}</Button></div>
+      <div className="row"><Button variant="plain" className="word-write" onClick={() => setWriting(true)}><PenLine size={16} aria-hidden />{written ? 'Change your definition' : 'Write your own definition'}</Button>
+        {pictures && <Button variant="plain" className="word-write" aria-expanded={!!adding} onClick={() => add(adding ? null : 'menu')}><ImagePlus size={16} aria-hidden />{had ? 'Change the picture' : 'Add a picture'}</Button>}</div>
+      {adding && <PicturePanel key={key} word={word} meaning={word.meaning} had={had} step={adding} onStep={add} onDone={() => add(null)} onWeb={(site, text) => setPicking({ word: { word: word.word, kana: word.kana }, site, text })} />}
+      {picking && <WebPicker {...picking} onClose={() => { setPicking(null); add(null) }} />}
       {writing && <DefineDialog word={word.word} kana={word.kana} had={written} onClose={() => setWriting(false)} />}
       {others.length > 0 && (
         <section className="word-others">

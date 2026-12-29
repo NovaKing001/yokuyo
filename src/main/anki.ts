@@ -37,7 +37,7 @@ const clock = (seconds: number): string => {
   return `${at >= 3600 ? `${Math.floor(at / 3600)}:${two(Math.floor((at % 3600) / 60))}` : Math.floor(at / 60)}:${two(at % 60)}`
 }
 
-type Clip = 'sentenceAudio' | 'picture'
+type Clip = 'sentenceAudio' | 'picture' | 'wordPicture'
 type Clips = Partial<Record<Clip, string>>
 interface Note { noteId: number; tags: string[]; fields: Record<string, { value: string; order: number }> }
 /** All that a card needs, so that it can be made later without the video. */
@@ -58,7 +58,7 @@ interface Draft {
 }
 type Undo = { noteId: number; added: true; files: string[] } | { noteId: number; added: false; fields: Record<string, string>; tags: string[] }
 
-const EXTENSION: Record<Clip, string> = { sentenceAudio: 'mp3', picture: 'jpg' }
+const EXTENSION: Record<Clip, string> = { sentenceAudio: 'mp3', picture: 'jpg', wordPicture: 'jpg' }
 const CLIPS = Object.keys(EXTENSION) as Clip[]
 /** How often a waiting card is tried again, in ms. */
 const RETRY = 15_000
@@ -80,6 +80,8 @@ export class Anki {
       remote: (mediaId: string) => Promise<string>
       /** a sentence of a book as the synthetic voice says it, as a WAV file; null when there is no voice */
       say?: (text: string) => Promise<Buffer | null>
+      /** the picture the learner gave this word */
+      picture?: (word: string, kana: string) => string | undefined
       /** a folder for cards that wait for Anki */
       dir: string
       changed?: (e: { waiting: AnkiWaiting[]; sent: number }) => void
@@ -161,6 +163,15 @@ export class Anki {
     }
   }
   private async clip(id: string, req: AnkiRequest, wanted: (s: Clip) => boolean, dir = this.tmpDir): Promise<Clips> {
+    const out = await this.cut(id, req, wanted, dir)
+    const own = req.word && wanted('wordPicture') && this.more.picture?.(req.word.word, req.word.kana)
+    if (own) {
+      const file = join(dir, `yokuyo_${id}_word.${EXTENSION.wordPicture}`)
+      await copyFile(own, file).then(() => { out.wordPicture = file }, () => undefined) // a card without a picture is still a card
+    }
+    return out
+  }
+  private async cut(id: string, req: AnkiRequest, wanted: (s: Clip) => boolean, dir: string): Promise<Clips> {
     if (req.book) return wanted('sentenceAudio') ? this.speech(id, req, dir) : {}
     const media = this.library.playable(req.mediaId)
     const own = await this.library.shotOf(req.mediaId, req.start, req.end)
@@ -196,7 +207,7 @@ export class Anki {
 
   async preview(req: AnkiRequest): Promise<{ audio?: string; picture?: string }> {
     this.sane(req)
-    const clips = await this.clip(`look_${randomUUID().slice(0, 8)}`, req, () => true)
+    const clips = await this.clip(`look_${randomUUID().slice(0, 8)}`, req, (s) => s !== 'wordPicture')
     try {
       const url = async (type: string, file?: string): Promise<string | undefined> => file && `data:${type};base64,${(await readFile(file)).toString('base64')}`
       return { audio: await url('audio/mpeg', clips.sentenceAudio), picture: await url('image/jpeg', clips.picture) }
@@ -283,8 +294,13 @@ export class Anki {
     if (!map.length) throw new UserError(`No field of “${cfg.noteType}” is set to receive anything. Check the field settings.`)
 
     const fill = (files: Clips): Record<string, string> => {
-      const value: Record<AnkiFieldSource, string> = { ...text, sentenceAudio: files.sentenceAudio ? `[sound:${files.sentenceAudio}]` : '', picture: files.picture ? `<img src="${files.picture}">` : '' }
+      const value: Record<AnkiFieldSource, string> = { ...text, wordPicture: '', sentenceAudio: files.sentenceAudio ? `[sound:${files.sentenceAudio}]` : '', picture: files.picture ? `<img src="${files.picture}">` : '' }
       const note: Record<string, string> = Object.fromEntries(fields.map((f) => [f, '']))
+      if (files.wordPicture) {
+        // Most note types have no field for it, so it goes below the meaning.
+        if (map.some(([, s]) => s === 'wordPicture')) value.wordPicture = `<img src="${files.wordPicture}">`
+        else for (const s of ['wordMeaning', 'allMeanings'] as const) if (twoSided || map.some(([, x]) => x === s)) { value[s] += `<div><img src="${files.wordPicture}" style="max-height: 240px"></div>`; break }
+      }
       if (twoSided) {
         const stack = (...rows: string[]): string => rows.filter(Boolean).map((r) => `<div>${r}</div>`).join('')
         note[fields[0]] = stack(`<b>${value.word}</b>`, value.sentence)
@@ -314,6 +330,7 @@ export class Anki {
     }
 
     const wants = new Set<AnkiFieldSource>(twoSided ? CLIPS : map.map(([, s]) => s))
+    if (word && (wants.has('wordMeaning') || wants.has('allMeanings') || twoSided)) wants.add('wordPicture')
     d.clips ??= await this.clip(d.id, req, (s) => wants.has(s))
     const files = await this.store(d, (s) => wants.has(s))
     // Asked again only when the last answer is known, or its card would count as one from before.
@@ -349,7 +366,7 @@ export class Anki {
     const wants = new Set(map.map(([, s]) => s))
     d.clips ??= await this.clip(d.id, d.req, (s) => wants.has(s))
     const files = await this.store(d, (s) => wants.has(s))
-    const value: Record<AnkiFieldSource, string> = { ...d.text, sentenceAudio: files.sentenceAudio ? `[sound:${files.sentenceAudio}]` : '', picture: files.picture ? `<img src="${files.picture}">` : '' }
+    const value: Record<AnkiFieldSource, string> = { ...d.text, wordPicture: '', sentenceAudio: files.sentenceAudio ? `[sound:${files.sentenceAudio}]` : '', picture: files.picture ? `<img src="${files.picture}">` : '' }
     const change: Record<string, string> = {}
     for (const [field, source] of map) {
       if (!value[source]) continue
@@ -379,7 +396,7 @@ export class Anki {
       if (!file) continue
       const data = await readFile(file).catch(() => null)
       if (!data) continue
-      const name = `yokuyo_${d.id}.${EXTENSION[s]}`
+      const name = `yokuyo_${d.id}${s === 'wordPicture' ? '_word' : ''}.${EXTENSION[s]}`
       out[s] = (await this.call<string>('storeMediaFile', { filename: name, data: data.toString('base64') })) || name
     }
     return out
@@ -406,7 +423,7 @@ export class Anki {
     this.more.touched?.()
   })
 
-  private wordValues(w?: AnkiWord): Record<AnkiWordSource, string> {
+  private wordValues(w?: AnkiWord): Omit<Record<AnkiWordSource, string>, Clip> {
     const meanings: string[] = []
     if (w) {
       // In the order the learner gave the dictionaries, with the English one that comes with the app among them
@@ -431,7 +448,7 @@ export class Anki {
     if (had) {
       d.clips = {}
       for (const [s, file] of Object.entries(had) as [Clip, string][]) {
-        const to = join(this.waitDir, `yokuyo_${d.id}.${EXTENSION[s]}`)
+        const to = join(this.waitDir, `yokuyo_${d.id}${s === 'wordPicture' ? '_word' : ''}.${EXTENSION[s]}`)
         await copyFile(file, to)
         d.clips[s] = to
       }

@@ -1,0 +1,41 @@
+/* Pictures of words, in the pop-up dictionary and in whole entries */
+.word-body { display: flex; align-items: flex-start; gap: 0.9rem; min-width: 0; }
+.word-body-text { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.65rem; min-width: 0; }
+.word-body:has(> .word-image[data-wide]) { flex-direction: column-reverse; align-items: stretch; }
+.word-image { flex: none; width: min(8.2rem, 38%); padding: 0; border: 0; border-radius: 10px; background: none; overflow: hidden; cursor: zoom-in; }
+.word-image[data-wide] { width: 100%; }
+.word-image[aria-pressed='true'][data-wide] { cursor: zoom-out; }
+.word-image img { display: block; width: 100%; height: auto; max-height: 11rem; object-fit: cover; }
+.word-image[data-wide] img { max-height: 15rem; object-fit: contain; object-position: left; border-radius: 10px; }
+.word-pop[data-compact] .word-image:not([data-wide]) { width: min(6.5rem, 34%); border-radius: 7px; }
+/* The word comes first there, and its meaning beside the picture. */
+.word-card .word-body:has(> .word-image[data-wide]) { flex-direction: column; }
+.word-card .word-body-text { gap: 0.15rem; }
+.word-card .word-image:not([data-wide]) { width: min(12rem, 38%); }
+
+.picture-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; }
+.picture-menu { display: grid; border: 1px solid var(--line); border-radius: 12px; background: var(--sunken); overflow: hidden; }
+.picture-menu button { display: flex; align-items: center; gap: 0.7rem; padding: 0.5rem 0.8rem; border: 0; background: none; color: inherit; font-weight: 700; text-align: left; }
+.picture-menu button + button { border-top: 1px solid var(--line); }
+.picture-menu button:hover:not(:disabled) { background: var(--ground); }
+.picture-menu button:focus-visible { outline-offset: -3px; }
+.picture-menu kbd { margin-left: auto; }
+.picture-drop { padding: 0.5rem; border: 1.5px dashed var(--control); border-radius: 10px; color: var(--muted); text-align: center; }
+.picture-query { display: flex; align-items: center; gap: 0.6rem; padding: 0 0.9rem; border: 1.5px solid var(--control); border-radius: 99px; background: var(--sunken); }
+.picture-query:focus-within { border-color: var(--text); }
+.picture-query input { flex: 1; min-width: 0; padding: 0.4rem 0; border: 0; background: none; color: inherit; outline: none; }
+.picture-query svg { flex: none; }
+.picture-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: 0.45rem; }
+.picture-grid button { padding: 0; border: 0; border-radius: 8px; background: var(--sunken); overflow: hidden; }
+.picture-grid button:hover:not(:disabled) { outline: 2.5px solid var(--text); outline-offset: 1px; }
+.picture-grid button:disabled:not([data-busy]) { opacity: 0.45; }
+.picture-grid img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.picture-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem 0.8rem; font-size: var(--size-1); }
+.picture-more > span:last-child { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.picture-more .btn { min-height: 0; padding: 0.25rem 0.8rem; font-size: var(--size-2); }
+
+.dialog.picture-web { width: calc(100vw - 6rem); max-width: 90rem; height: calc(100vh - 5rem); max-height: none; }
+.picture-web .dialog-inner { height: 100%; max-height: none; }
+.picture-web .dialog-body { flex: 1; grid-template-rows: auto minmax(0, 1fr); gap: 0.6rem; padding: 0.2rem 0 0; overflow: hidden; }
+.picture-web-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; padding: 0 1.5rem 0 1rem; }
+.picture-web-page { background: #fff; }

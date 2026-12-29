@@ -52,6 +52,9 @@ export function PopupSettings({ Section }: { Section: SectionType }) {
           <Switch label="Pause the video meanwhile" checked={s.popupPause} onChange={(v) => set({ popupPause: v })} />
           <Switch label="Close it by itself when I leave it" hint="Also after a click. Going back to it, or to its word, keeps it open." checked={s.popupAutoClose} onChange={(v) => set({ popupAutoClose: v })} />
           {s.popupAutoClose && <Slider label="Closes after" min={0.5} max={10} step={0.5} value={s.popupCloseSec} format={(v) => (v === 1 ? '1 second' : `${v} seconds`)} onChange={(v) => set({ popupCloseSec: v })} />}
+          <Switch label="Pictures for words" hint="Paste, drop or search for a picture in the pop-up. The word keeps it." checked={s.wordPictures} onChange={(v) => set({ wordPictures: v })} />
+          {s.wordPictures && <Select label="Size of the picture" value={s.pictureSize} onChange={(v) => set({ pictureSize: v as Settings['pictureSize'] })} options={[{ value: 'small', label: 'Small, beside the definition' }, { value: 'wide', label: 'Wide, above the definition' }]} />}
+          {s.wordPictures && s.anki.enabled && <Switch label="Put the picture on Anki cards" hint="In the field you chose for it, or below the meaning" checked={s.pictureOnCards} onChange={(v) => set({ pictureOnCards: v })} />}
           <PopupLook />
         </>
       )}
