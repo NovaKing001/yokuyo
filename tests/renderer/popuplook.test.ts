@@ -29,3 +29,11 @@ test('the name of a font can’t end its place in the style', () => {
   expect(fontCss('own:My "Font"\\; x')).toBe('"My Font; x", var(--font)')
   expect(fontCss('own:mincho')).toBe('"mincho", var(--font)')
 })
+test('it stays on its side of the word when something opens in it', () => {
+  const low = [{ left: 100, top: 600, right: 140, bottom: 640 }]
+  expect(placeAt(low, 400, 143, view, false).up).toBe(false)
+  expect(placeAt(low, 400, 470, view, false).up).toBe(true)
+  const p = placeAt(low, 400, 470, view, false, 480, false)
+  expect(p.top).toBe(648)
+  expect(p.top + p.maxHeight).toBeLessThanOrEqual(1000)
+})

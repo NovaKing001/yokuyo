@@ -23,6 +23,8 @@ export function ownWord({ word, kana }: OwnWord, found: OwnFound[] = []): DictWo
 /** Without an accent there is no melody to show, say or practise. */
 export const hasAccent = (w: DictWord): boolean => w.accents.length > 0
 
+/** Always the same one, so that nothing is drawn again for it. */
+const NONE: OwnFound[] = []
 /** What the added dictionaries say about a word; undefined while they are asked. */
 export function useOwn(word: DictWord): OwnFound[] | undefined {
   const dictionaries = useApp((s) => s.dictionaries)
@@ -36,7 +38,7 @@ export function useOwn(word: DictWord): OwnFound[] | undefined {
     return () => { live = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, used, dictionaries])
-  return !used ? [] : found?.key === key ? found.list : undefined
+  return !used ? NONE : found?.key === key ? found.list : undefined
 }
 
 /** The short meaning of each word in a list, from the first dictionary that has it. */

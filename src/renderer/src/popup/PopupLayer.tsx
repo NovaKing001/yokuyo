@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { createPortal, flushSync } from 'react-dom'
 import { BookmarkCheck, BookmarkPlus, BookOpen, Mic, Square, SquareStack, Volume2 } from 'lucide-react'
-import type { AnkiWord, Cue, DictWord, KnownLevel, WordEntry, WordRange } from '@shared/types'
+import type { AnkiWord, Cue, DictWord, KnownLevel, OwnFound, WordEntry, WordRange } from '@shared/types'
 import { useSpeaking } from '@/books/speak'
 import { Button, Dialog, IconButton, useTopDialog } from '@/components/ui'
 import { PatternName } from '@/components/PatternName'
@@ -20,7 +20,7 @@ import { usePart } from '@/lib/parts'
 import { useApp } from '@/store/app'
 import { KnownPicker } from '@/known/KnownPicker'
 import { setLevel, toggleKnown } from '@/known/marks'
-import { placeAt } from './place'
+import { placeAt, type Place } from './place'
 import { usePopupLook } from './look'
 import { isVertical, pointAt, rangesOf, reach, rowsOf } from './point'
 import { pointer, underPointer } from './pointer'
@@ -148,11 +148,10 @@ function Actions({ open }: { open: Open }) {
 }
 
 /** What a pop-up shows about a word. */
-export function Card({ open, depth }: { open: Open; depth: number }) {
+export function Card({ open, own, depth }: { open: Open; /** what the added dictionaries say */ own: OwnFound[] | undefined; depth: number }) {
   const { entry } = open.found[open.pick]
   const { word, sure } = entry
   const dictionaries = useApp((s) => s.dictionaries)
-  const own = useOwn(word)
   const look = (name: string) => { findExactly(name).then((e) => { if (e) usePopup.getState().show(depth, { ...open, pick: 0, found: [{ scan: open.found[open.pick].scan, entry: e }] }, true); else useApp.getState().toast(`None of the dictionaries has “${name}”.`) }, useApp.getState().fail) }
   return (
     <>
@@ -176,26 +175,38 @@ export function Card({ open, depth }: { open: Open; depth: number }) {
   )
 }
 
-function Panel({ open, depth, dialog }: { open: Open; depth: number; dialog: HTMLElement | null }) {
+function Panel({ open: next, depth, dialog }: { open: Open; depth: number; dialog: HTMLElement | null }) {
   const box = useRef<HTMLDivElement>(null)
   const look = usePopupLook()
-  const [pos, setPos] = useState<{ left: number; top: number; maxHeight: number } | null>(null)
-  const { scan } = open.found[open.pick]
+  const own = useOwn(next.found[next.pick].entry.word)
+  // Only shown with everything in it: how high it is decides where it goes. Until then the word before stays.
+  const [view, setView] = useState<{ open: Open; own: OwnFound[] } | null>(null)
+  if (own && (view?.open !== next || view.own !== own)) setView({ open: next, own })
+  const [pos, setPos] = useState<Place | null>(null)
+  const side = useRef<{ id: number; up?: boolean } | null>(null)
   useLayoutEffect(() => { if (!box.current?.matches(':popover-open')) box.current?.showPopover() }, [dialog])
   useLayoutEffect(() => {
+    if (!view) return
     const el = box.current!
+    const { id, where, found, pick } = view.open
+    const { scan } = found[pick]
     const place = () => {
-      const rows = rowsOf(rangesOf(open.where.pieces, open.where.from + scan.from, open.where.from + scan.to))
-      if (rows.length) setPos(placeAt(rows, el.offsetWidth, el.scrollHeight + 2, { width: innerWidth, height: innerHeight }, isVertical(open.where.root), useApp.getState().settings.popupHeight))
+      const rows = rowsOf(rangesOf(where.pieces, where.from + scan.from, where.from + scan.to))
+      if (!rows.length) return
+      // Something that opens in it later doesn't make it jump to the other side of the word.
+      const { up, ...at } = placeAt(rows, el.offsetWidth, el.scrollHeight + 2, { width: innerWidth, height: innerHeight }, isVertical(where.root), useApp.getState().settings.popupHeight, side.current?.id === id ? side.current.up : undefined)
+      side.current = { id, up }
+      setPos((p) => (p && p.left === at.left && p.top === at.top && p.maxHeight === at.maxHeight ? p : at))
     }
     place()
-    const ro = new ResizeObserver(place)
+    // At once, or the new content would be seen for a moment in the old place.
+    const ro = new ResizeObserver(() => flushSync(place))
     ro.observe(el.firstElementChild!)
     return () => ro.disconnect()
-  }, [open, scan])
+  }, [view])
   return (
-    <div ref={box} popover="manual" className="word-pop" {...look} role="dialog" aria-label={open.found[open.pick].entry.word.word} data-depth={depth} style={{ ...look.style, ...(pos ?? { visibility: 'hidden' }) }}>
-      <div className="word-pop-in"><Card open={open} depth={depth} />{open.cue && <Sentence cue={open.cue} />}</div>
+    <div ref={box} popover="manual" className="word-pop" {...look} role="dialog" aria-label={(view?.open ?? next).found[(view?.open ?? next).pick].entry.word.word} data-depth={depth} style={{ ...look.style, ...(pos ?? { visibility: 'hidden' }) }}>
+      <div className="word-pop-in">{view && <><Card open={view.open} own={view.own} depth={depth} />{view.open.cue && <Sentence cue={view.open.cue} />}</>}</div>
     </div>
   )
 }

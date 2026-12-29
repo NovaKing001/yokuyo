@@ -4,6 +4,7 @@ import { OWN_FONT, POPUP_FONTS, POPUP_LOOK, POPUP_PARTS, type PopupPart } from '
 import type { DictWord } from '@shared/types'
 import { Button, Select, Slider, Switch } from '@/components/ui'
 import { usePart } from '@/lib/parts'
+import { useOwn } from '@/dictionary/own'
 import { usePopupLook } from '@/popup/look'
 import { Card } from '@/popup/PopupLayer'
 import type { Found, Open } from '@/popup/store'
@@ -22,12 +23,13 @@ const SAMPLE: Open = {
 /** A pop-up as it will look. Nothing in it can be pressed. */
 function Sample({ books }: { books: boolean }) {
   const { style, ...look } = usePopupLook()
+  const own = useOwn(SAMPLE.found[0].entry.word)
   const height = useApp((s) => s.settings.popupHeight)
   return (
     <div className="pop-sample" role="img" aria-label="How the pop-up will look">
       <div inert className="word-pop" {...look} style={{ ...style, maxHeight: `min(${height}px, 32vh)` }}>
         <div className="word-pop-in">
-          <Card open={SAMPLE} depth={0} />
+          <Card open={SAMPLE} own={own} depth={0} />
           {books && <div className="word-pop-say"><Button><Volume2 size={17} aria-hidden />Hear the sentence</Button><Button variant="voice"><Mic size={17} aria-hidden />Practice it</Button></div>}
         </div>
       </div>
