@@ -499,6 +499,8 @@ export interface Settings {
   knownFields: Record<string, string>
   /** level: the user's own name for it, where it isn't the usual one */
   knownNames: Record<string, string>
+  /** level: the user's own color for it, "#rrggbb", where it isn't the usual one */
+  knownColors: Record<string, string>
 }
 
 // ───────────── Pitch ─────────────

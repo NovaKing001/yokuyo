@@ -9,5 +9,5 @@ export const DEFAULT_SETTINGS: Settings = {
   watchMode: true, watchPlay: 'through', watchBlur: false, watchSize: 1, watchList: true, popupDictionary: true, popupTrigger: 'hover', popupPause: true, jellyfin: false,
   bookDirection: 'vertical', bookFlow: 'pages', bookSize: 22, bookSpacing: 2.1, bookMargin: 0.5, bookFurigana: 'printed', bookStatuses: true, bookKnownAll: false,
   anki: { enabled: false, url: 'http://127.0.0.1:8765', deck: '', noteType: '', fieldMap: {}, tags: ['yokuyo'], wordCards: true, apiKey: '', duplicates: 'stop', waitForAnki: true, checkFirst: false, padBefore: 150, padAfter: 150 },
-  knownWords: false, knownLook: 'line', knownAll: false, knownFromAnki: true, knownDeck: '', knownFields: {}, knownNames: {},
+  knownWords: false, knownLook: 'line', knownAll: false, knownFromAnki: true, knownDeck: '', knownFields: {}, knownNames: {}, knownColors: {},
 }

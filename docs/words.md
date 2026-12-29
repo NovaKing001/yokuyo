@@ -41,7 +41,9 @@ Turn this on in **Settings, Known words** to mark the words of subtitles and [bo
 | 5 | Known | Comes back after 21 days or more in Anki |
 | I | Ignored | Never by itself. For names and the like |
 
-You can rename every level. If a word is in several places, what you marked in Yokuyo counts first, then asbplayer, then Anki.
+You can rename every level and give it a color of your own, under **What they mean, your own names and colors**. Where your color would be hard to read, it is shown a little lighter or darker to suit the theme. **Back to the usual colors** undoes it.
+
+If a word is in several places, what you marked in Yokuyo counts first, then asbplayer, then Anki.
 
 To mark a word yourself, point at it in Watch, Practice or a book and press its key. K marks it as known, or takes that back. In the pop-up dictionary you can click the numbers.
 

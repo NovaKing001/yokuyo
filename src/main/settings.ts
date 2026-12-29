@@ -1,5 +1,5 @@
 import { DEFAULT_SETTINGS } from '@shared/defaults'
-import { cleanKnownNames } from '@shared/known'
+import { cleanKnownColors, cleanKnownNames } from '@shared/known'
 import { cleanParts } from '@shared/parts'
 import { cleanShortcuts } from '@shared/shortcuts'
 import { isThemeChoice } from '@shared/themes'
@@ -41,6 +41,8 @@ export function mergeSettings(...layers: unknown[]): Settings {
         if (typeof v === 'number' && Number.isFinite(v)) out[k] = Math.min(RANGES[k][1], Math.max(RANGES[k][0], v))
       } else if (k === 'knownNames') {
         out[k] = cleanKnownNames(v)
+      } else if (k === 'knownColors') {
+        out[k] = cleanKnownColors(v)
       } else if (k === 'anki') {
         if (!isDict(v)) continue
         const anki = out.anki as Dict

@@ -8,6 +8,8 @@
   --known-3: light-dark(#167742, #74dc8f);
   --known-4: light-dark(#2563c4, #83b8ff);
   --known-5: light-dark(#596a65, #a9bbb4);
+  /* On top of a picture the colors can't follow the theme. */
+  --known-video-0: #ff8585; --known-video-1: #ffa45c; --known-video-2: #f5dc5a; --known-video-3: #74dc8f; --known-video-4: #7db4ff; --known-video-5: #a9bcb5;
 }
 [data-known='l0'] { --known: var(--known-0); --known-style: dotted; }
 [data-known='l1'] { --known: var(--known-1); --known-style: dashed; }
@@ -18,14 +20,14 @@
 .word[data-known], .watch-line [data-known] { position: relative; }
 .word[data-known]::after, .watch-line [data-known]::after { content: ''; position: absolute; inset: auto 1px 0; border-bottom: calc(3px * var(--known-thin, 1)) var(--known-style) var(--known); pointer-events: none; }
 .word[data-known].is-picked::after { bottom: 4px; }
-/* On top of a picture the colors can't follow the theme. */
+/* Colors of your own (Settings, Known words) come from known/colors.ts, which sets the same variables. */
 .watch-line [data-known]::after { bottom: 0.08em; border-bottom-width: max(1px, calc(max(3px, 0.09em) * var(--known-thin, 1))); }
-.watch-line [data-known='l0'] { --known: #ff8585; }
-.watch-line [data-known='l1'] { --known: #ffa45c; }
-.watch-line [data-known='l2'] { --known: #f5dc5a; }
-.watch-line [data-known='l3'] { --known: #74dc8f; }
-.watch-line [data-known='l4'] { --known: #7db4ff; }
-.watch-line [data-known='l5'] { --known: #a9bcb5; }
+.watch-line [data-known='l0'] { --known: var(--known-video-0); }
+.watch-line [data-known='l1'] { --known: var(--known-video-1); }
+.watch-line [data-known='l2'] { --known: var(--known-video-2); }
+.watch-line [data-known='l3'] { --known: var(--known-video-3); }
+.watch-line [data-known='l4'] { --known: var(--known-video-4); }
+.watch-line [data-known='l5'] { --known: var(--known-video-5); }
 
 :root:is([data-known-look='text'], [data-known-look='both']) :is(.watch-line, .known-key) [data-known] { color: var(--known); }
 :root:is([data-known-look='text'], [data-known-look='both']) .lyric .word[data-known] .base { background: linear-gradient(90deg, var(--sung) var(--p), var(--known) var(--p)); background-clip: text; }
@@ -38,10 +40,13 @@
 .known-picker button[aria-pressed='true'] { border-color: var(--known, var(--muted)); background: var(--known, var(--muted)); color: var(--ground); }
 .known-key { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; margin: 0; padding: 0; list-style: none; }
 .known-key span { position: relative; padding-bottom: 0.25rem; border-bottom: calc(3px * var(--known-thin, 1)) var(--known-style) var(--known); font-weight: 700; }
-.known-names { display: grid; grid-template-columns: minmax(9rem, 13rem) 1fr; gap: 0.6rem 1rem; align-items: center; }
-.known-names label { display: contents; }
-.known-names + .btn { margin-top: 1rem; }
-.known-names input { border-bottom: calc(3px * var(--known-thin, 1)) var(--known-style, solid) var(--known, var(--control)); }
+.known-names { display: grid; grid-template-columns: 2.6rem minmax(9rem, 13rem) 1fr; gap: 0.6rem 1rem; align-items: center; margin: 0; padding: 0; list-style: none; }
+.known-names li { display: contents; }
+.known-names input[type='color'] { width: 2.6rem; height: 2.2rem; padding: 3px; border: 1.5px solid var(--control); border-radius: 8px; background: none; cursor: pointer; }
+.known-names input[type='color']::-webkit-color-swatch-wrapper { padding: 0; }
+.known-names input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
+.known-back { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1rem; }
+.known-names input[type='text'] { border-bottom: calc(3px * var(--known-thin, 1)) var(--known-style, solid) var(--known, var(--control)); }
 
 /* How much of a book is known */
 .cover-bar { display: flex; height: 6px; border-radius: 9px; background: var(--line); overflow: hidden; }

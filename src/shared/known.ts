@@ -24,3 +24,13 @@ export function cleanKnownNames(v: unknown): KnownNames {
     return text && text !== name ? [[String(level), text]] : []
   }))
 }
+
+/** Only the colors the user changed, by level: "#rrggbb". Ignored words are never marked, so they have none. */
+export type KnownColors = Record<string, string>
+export function cleanKnownColors(v: unknown): KnownColors {
+  if (typeof v !== 'object' || v === null) return {}
+  return Object.fromEntries(KNOWN_LEVELS.flatMap(({ level }) => {
+    const own = (v as Record<string, unknown>)[level]
+    return level >= 0 && typeof own === 'string' && /^#[0-9a-f]{6}$/i.test(own) ? [[String(level), own.toLowerCase()]] : []
+  }))
+}

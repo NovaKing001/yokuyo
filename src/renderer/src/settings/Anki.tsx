@@ -4,6 +4,7 @@ import type { AnkiDuplicates, AnkiFieldSource, AnkiWaiting, KnownLevel, Settings
 import { KNOWN_LEVELS, cleanKnownNames, knownName } from '@shared/known'
 import { openAnkiSettings, useMining } from '@/anki/mine'
 import { Button, Segmented, Select, Slider, Switch } from '@/components/ui'
+import { applyKnownColors, shownColor } from '@/known/colors'
 import { useKnownWords } from '@/known/marks'
 import { markOf } from '@/lib/known'
 import { ago, message, plural } from '@/lib/format'
@@ -163,26 +164,53 @@ function WordFields() {
   )
 }
 
-/** What each level is called, everywhere in the app. */
+/** What each level is called and which color it has, everywhere in the app. */
 function KnownNames() {
-  const { settings: { knownNames: names }, set } = useApp()
+  const { settings: { knownNames: names, knownColors: colors }, set } = useApp()
   const change = (level: KnownLevel, name: string) => void set({ knownNames: cleanKnownNames({ ...useApp.getState().settings.knownNames, [level]: name }) })
   return (
     <details className="anki-more">
-      <summary>What they mean, and your own names</summary>
-      <div className="known-names">
+      <summary>What they mean, your own names and colors</summary>
+      <ul className="known-names">
         {KNOWN_LEVELS.map(({ level, name, about }) => (
-          <label key={level}>
+          <li key={level}>
+            {level === -1 ? <span /> : <KnownColor level={level} name={knownName(names, level)} />}
             <input key={knownName(names, level)} type="text" maxLength={24} aria-label={`Name for “${name}”`} data-known={markOf(level, true)} defaultValue={knownName(names, level)} placeholder={name}
               onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
               onBlur={(e) => { change(level, e.target.value); if (!e.target.value.trim()) e.target.value = name }} />
             <span className="quiet">{about}</span>
-          </label>
+          </li>
         ))}
+      </ul>
+      {Object.keys(colors).length > 0 && <p className="quiet">Where a color would be hard to read, Yokuyo shows it a little lighter or darker, to suit the theme.</p>}
+      <div className="known-back">
+        {Object.keys(names).length > 0 && <Button onClick={() => set({ knownNames: {} })}>Back to the usual names</Button>}
+        {Object.keys(colors).length > 0 && <Button onClick={() => set({ knownColors: {} })}>Back to the usual colors</Button>}
       </div>
-      {Object.keys(names).length > 0 && <Button onClick={() => set({ knownNames: {} })}>Back to the usual names</Button>}
     </details>
   )
+}
+
+function KnownColor({ level, name }: { level: KnownLevel; name: string }) {
+  const own = useApp((s) => s.settings.knownColors[level])
+  const theme = useApp((s) => s.settings.theme)
+  const [usual, setUsual] = useState('#888888')
+  useEffect(() => {
+    if (own) return
+    // A moment later, once the page has the colors of this theme.
+    const f = requestAnimationFrame(() => setUsual(shownColor(level)))
+    return () => cancelAnimationFrame(f)
+  }, [own, level, theme])
+  // The picker reports every color on the way: the words follow at once, the file is written when it comes to rest.
+  const [trying, setTrying] = useState<string | null>(null)
+  useEffect(() => {
+    if (trying === null) return
+    const now = () => ({ ...useApp.getState().settings.knownColors, [level]: trying })
+    applyKnownColors(now())
+    const t = setTimeout(() => { setTrying(null); void useApp.getState().set({ knownColors: now() }) }, 250)
+    return () => clearTimeout(t)
+  }, [trying, level])
+  return <input type="color" aria-label={`Color for “${name}”`} data-tip="Change the color" value={trying ?? own ?? usual} onChange={(e) => setTrying(e.target.value)} />
 }
 
 export function KnownSettings({ Section }: { Section: SectionType }) {
@@ -203,7 +231,7 @@ export function KnownSettings({ Section }: { Section: SectionType }) {
   const { asb, anki } = status ?? {}
   return (
     <Section id="known" title="Known words">
-      <Switch label="Show how well I know each word" hint="In subtitles, in Watch and in Practice" checked={s.knownWords} onChange={(v) => set({ knownWords: v })} />
+      <Switch label="Show how well I know each word" hint="In Watch, Practice, Loops and books" checked={s.knownWords} onChange={(v) => set({ knownWords: v })} />
       {s.knownWords && (
         <>
           <Segmented label="How words are marked" value={s.knownLook} onChange={(v) => set({ knownLook: v })} options={[{ value: 'line', label: 'Line under the word' }, { value: 'text', label: 'Colored word' }, { value: 'both', label: 'Both' }]} />

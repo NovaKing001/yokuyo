@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { KnownWords } from '../../src/shared/types'
 import { mergeSettings } from '../../src/main/settings'
-import { cleanKnownNames, knownName } from '../../src/shared/known'
+import { cleanKnownColors, cleanKnownNames, knownName } from '../../src/shared/known'
 import { analyzeLine } from '../../src/engine/text/analyze'
 import { findLevel, lineLevels, markOf } from '../../src/renderer/src/lib/known'
 import { findAgain, joinLines } from '../../src/renderer/src/lib/mining'
@@ -40,6 +40,10 @@ describe('known words', () => {
   it('keeps names of your own, and only those', () => {
     expect(cleanKnownNames({ 3: ' Almost ', 2: 'Learning', 1: '', 9: 'x', 4: 7 })).toEqual({ 3: 'Almost' })
     expect([3, 5, -1].map((l) => knownName({ 3: 'Almost' }, l as never))).toEqual(['Almost', 'Known', 'Ignored'])
+  })
+  it('keeps colors of your own, and only those', () => {
+    expect(cleanKnownColors({ 3: '#12AB9f', 2: 'red', 1: '#fff', 0: 7, 9: '#000000', [-1]: '#000000' })).toEqual({ 3: '#12ab9f' })
+    expect(mergeSettings({ knownColors: { 1: '#112233' } }, { knownColors: {} }).knownColors).toEqual({})
   })
   it('stays quick with many words', async () => {
     const many = Object.fromEntries(Array.from({ length: 30_000 }, (_, i) => [`語${i}`, 5 as const]))

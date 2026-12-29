@@ -3,7 +3,9 @@ import { create } from 'zustand'
 import type { KnownLevel, KnownStatus, KnownWords, LineText } from '@shared/types'
 import { knownName } from '@shared/known'
 import { findLevel, lineLevels, markOf, type Found, type KnownMark } from '@/lib/known'
+import { onThemeChange } from '@/lib/theme'
 import { useApp } from '@/store/app'
+import { applyKnownColors } from './colors'
 
 export const useKnownWords = create<{ words: KnownWords | null; status: KnownStatus | null }>(() => ({ words: null, status: null }))
 
@@ -13,6 +15,8 @@ export function useKnownSync(): void {
   const look = useApp((s) => s.settings.knownLook)
   // For known.css
   useEffect(() => { document.documentElement.dataset.knownLook = look }, [look])
+  const colors = useApp((s) => s.settings.knownColors)
+  useEffect(() => { applyKnownColors(colors); return onThemeChange(() => applyKnownColors(colors)) }, [colors])
   useEffect(() => window.yokuyo.known.onChange(({ status, words, mark }) => {
     const now = useKnownWords.getState().words
     const wanted = useApp.getState().settings.knownWords

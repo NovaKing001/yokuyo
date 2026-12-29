@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { mergeSettings } from '../../src/main/settings'
+import { knownColorsCss, readable } from '../../src/renderer/src/known/colors'
 import { THEMES, themeFor } from '../../src/shared/themes'
 
 const css = ['tokens', 'themes'].map((f) => readFileSync(`src/renderer/src/styles/${f}.css`, 'utf8')).join('\n')
@@ -54,6 +55,19 @@ describe('themes', () => {
     for (const n of ['0', '1', '2', '3', '4', '5']) expect(contrast(c.ground, color(n)), `on a filled ${n}`).toBeGreaterThan(4.5)
     expect(contrast(c.ground, c.muted), 'on a filled Ignored').toBeGreaterThan(4.5)
     for (const a of '01234') for (const b of '01234') if (a < b) expect(apart(color(a), color(b)), `${a} and ${b}`).toBeGreaterThan(8)
+  })
+  it.each(THEMES.map((t) => [t.id] as const))('%s keeps a color of your own readable, and as it is where it can', (id) => {
+    const { c } = block(id)
+    const grounds = [c.ground, c.raised, c.stage, c.sunken]
+    for (const own of ['#000000', '#ffffff', '#ff0000', '#0000ff', '#ffff00', '#00ff88', '#808080', '#7a3fd1', c.ground]) {
+      const shown = readable(own, grounds)
+      for (const g of grounds) expect(contrast(shown, g), `${own} on ${g}`).toBeGreaterThanOrEqual(3)
+      if (grounds.every((g) => contrast(own, g) >= 3)) expect(shown).toBe(own)
+    }
+  })
+  it('sets the colors of your own on pages and on videos', () => {
+    expect(knownColorsCss({}, ['#000000'])).toBe('')
+    expect(knownColorsCss({ 2: '#00ff88' }, ['#000000'])).toBe(':root { --known-2: #00ff88; --known-video-2: #00ff88; }')
   })
   it('falls back to Yokuyo’s own colors', () => {
     expect(themeFor('system', true).id).toBe('light')
