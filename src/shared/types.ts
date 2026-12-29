@@ -970,6 +970,10 @@ export interface YokuyoApi {
     saveCues(mediaId: string, label: string, lang: string, cues: Cue[], replaceTrackId?: string): Promise<{ item: MediaItem; trackId: string }>
     setOffset(mediaId: string, trackId: string, offsetMs: number): Promise<MediaItem>
     remove(mediaId: string, trackId: string): Promise<MediaItem>
+    /** asks where to save a track as .srt, with its offset; the path, or null when nothing was chosen */
+    saveFile(mediaId: string, trackId: string): Promise<string | null>
+    /** shows a file that saveFile wrote since the app started */
+    showFile(path: string): Promise<void>
     /** takes back a remove; possible until the app is closed */
     restore(mediaId: string, trackId: string): Promise<MediaItem>
   }

@@ -74,6 +74,8 @@ Normally only the shape of the melody counts. To copy one particular speaker, a 
 
 Every change can be undone right after it. Subtitles from a file or YouTube stay as they are: the changed lines go into a track called "Edited".
 
+To use your version in another player, open **Subtitles** and press **Save as .srt file**. It saves the subtitles chosen there, with your changes and the timing you set. This also works for subtitles that Whisper wrote. The button is in Watch too.
+
 ## Metronome
 
 Press T for a soft tick on each kana as the original speaker says it, or a steady beat at the pace of the line. The beat is also shown under the melody, so it works without the ticks.

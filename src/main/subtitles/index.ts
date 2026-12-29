@@ -7,6 +7,7 @@ import { phrasesFromWords } from './phrases'
 export * from './clean'
 export { decodeText } from './decode'
 export { parseSubtitles } from './parse'
+export { srtName, toSrt } from './write'
 
 export const SUBTITLE_EXTENSIONS = ['srt', 'vtt', 'ass', 'ssa', 'json3']
 

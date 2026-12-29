@@ -194,6 +194,8 @@ export function createMockApi(): YokuyoApi {
         const own = items.find((i) => i.id === id)!.subtitles
         return { item: change(id, { subtitles: replace ? own : [...own, track(trackId, lang, label, 'generated')] }), trackId }
       },
+      saveFile: async () => '/home/me/Downloads/Edited.ja.srt',
+      showFile: async () => {},
       setOffset: async (id, t, offsetMs) => change(id, { subtitles: items.find((i) => i.id === id)!.subtitles.map((s) => (s.id === t ? { ...s, offsetMs } : s)) }),
       remove: async (id, t) => change(id, { subtitles: items.find((i) => i.id === id)!.subtitles.filter((s) => s.id !== t) }),
       restore: async (id) => items.find((i) => i.id === id)!,

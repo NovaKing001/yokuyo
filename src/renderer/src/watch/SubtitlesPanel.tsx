@@ -7,6 +7,7 @@ import { fetchSound } from '@/lib/sound'
 import { jobText } from '@/library/Jobs'
 import { useApp } from '@/store/app'
 import { pickTrack } from '@/studio/controller'
+import { SaveSubtitles } from '@/studio/SaveSubtitles'
 import { useWatch, useWatcher } from './context'
 
 const over = (stage: string) => ['done', 'error', 'cancelled'].includes(stage)
@@ -61,6 +62,7 @@ export function SubtitlesPanel() {
           </div>
           <p className="quiet">Far off? Pause where somebody begins to speak.</p>
           <Button disabled={busy} shortcut="beginsHere" tip="Moves all lines so that the nearest one begins here" onClick={() => run(() => c.startsNow())}>The line begins here</Button>
+          <SaveSubtitles mediaId={item.id} trackId={track.id} disabled={busy} />
         </>
       )}
       <h3>Add more</h3>

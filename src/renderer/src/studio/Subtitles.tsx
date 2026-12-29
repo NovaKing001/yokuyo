@@ -6,6 +6,7 @@ import { SubtitleChoices } from '@/library/LinkSheet'
 import { langName } from '@/lib/format'
 import { preselectSubtitles, subKey } from '@/lib/youtube'
 import { useApp } from '@/store/app'
+import { SaveSubtitles } from './SaveSubtitles'
 import { WhisperTools } from './WhisperTools'
 import { useController, useStudio } from './context'
 import { pickTrack } from './controller'
@@ -61,6 +62,12 @@ export function SubtitlesDialog({ onClose }: { onClose: () => void }) {
               <p className="quiet">For lines that are too long or break in the middle of a phrase. These subtitles stay as they are.</p>
             </div>
           ))}
+          {track && cues.some((x) => x.text.trim()) && (
+            <div className="sub-phrases">
+              <SaveSubtitles mediaId={item.id} trackId={track.id} disabled={!!busy} />
+              <p className="quiet">Has the lines and timing as you see them here, with your changes. The original file isn’t changed.</p>
+            </div>
+          )}
         </>
       ) : <p>This {item.kind === 'video' ? 'video' : 'recording'} has no subtitles yet.</p>}
 

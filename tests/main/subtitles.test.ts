@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanCueText, decodeText, guessLang, langFromFilename, normaliseLang, parseSubtitles, readSubtitles } from '../../src/main/subtitles'
+import { cleanCueText, decodeText, guessLang, langFromFilename, normaliseLang, parseSubtitles, readSubtitles, srtName, toSrt } from '../../src/main/subtitles'
 
 const utf8 = (s: string): Uint8Array => new TextEncoder().encode(s)
 const read = (s: string, name: string) => readSubtitles(utf8(s), name)
@@ -222,5 +222,25 @@ describe('text helpers', () => {
     expect(parseSubtitles('WEBVTT\n\n00:01.000 --> 00:02.000\nhi').format).toBe('vtt')
     expect(parseSubtitles('[Script Info]\n').format).toBe('ass')
     expect(parseSubtitles(SRT).format).toBe('srt')
+  })
+})
+
+describe('saving as .srt', () => {
+  const cue = (start: number, end: number, text: string) => ({ id: `c${start}`, start, end, text })
+  it('writes lines that read back the same', () => {
+    const cues = [cue(0, 1.954, 'おはようございます。'), cue(3599.9996, 3601.5, '今日は\nいい天気ですね。'), cue(3700.05, 3702, '3')]
+    const text = toSrt(cues)
+    expect(text).toContain('2\n01:00:00,000 --> 01:00:01,500\n今日は\nいい天気ですね。\n')
+    expect(readSubtitles(new TextEncoder().encode(text), 'a.srt').map((c) => [c.start, c.end, c.text])).toEqual([[0, 1.954, 'おはようございます。'], [3600, 3601.5, '今日は\nいい天気ですね。'], [3700.05, 3702, '3']])
+  })
+  it('leaves out lines without text, and empty lines inside one', () => {
+    expect(toSrt([cue(0, 1, ' '), cue(1, 2, 'はい\n\nいいえ')])).toBe('1\n00:00:01,000 --> 00:00:02,000\nはい\nいいえ\n')
+    expect(toSrt([cue(0, 1, '')])).toBe('')
+  })
+  it('suggests a name that is free and safe', () => {
+    expect(srtName('第1話', 'ja', () => false)).toBe('第1話.ja.srt')
+    expect(srtName('a', 'ja', (n) => n === 'a.ja.srt' || n === 'a.edited.ja.srt')).toBe('a.edited2.ja.srt')
+    expect(srtName('../what: "this"?', 'und', () => false)).toBe('what this.srt')
+    expect(Buffer.byteLength(srtName('あ'.repeat(200), 'ja', () => false))).toBeLessThan(255)
   })
 })

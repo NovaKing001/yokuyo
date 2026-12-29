@@ -1,7 +1,7 @@
-import { BrowserWindow, app, dialog, ipcMain, nativeImage, net, safeStorage, session, shell, type OpenDialogOptions } from 'electron'
+import { BrowserWindow, app, dialog, ipcMain, nativeImage, net, safeStorage, session, shell, type OpenDialogOptions, type SaveDialogOptions } from 'electron'
 import { existsSync } from 'node:fs'
-import { mkdir, stat } from 'node:fs/promises'
-import { basename, extname, isAbsolute, join, resolve } from 'node:path'
+import { mkdir, stat, writeFile } from 'node:fs/promises'
+import { basename, dirname, extname, isAbsolute, join, resolve } from 'node:path'
 import { partOn } from '@shared/parts'
 import type { DownloadRequest, Job } from '@shared/types'
 import { about } from './about'
@@ -31,7 +31,7 @@ import { killAll } from './proc'
 import { APP_URL, devPolicy, inlineImage, registerSchemes, serveApp, serveMedia } from './protocols'
 import { SettingsStore } from './settings'
 import { flushWrites, readJson, writeJson } from './store'
-import { SUBTITLE_EXTENSIONS } from './subtitles'
+import { SUBTITLE_EXTENSIONS, srtName, toSrt } from './subtitles'
 import { Speakers } from './speakers'
 import { Takes } from './takes'
 import { Tools } from './tools'
@@ -198,6 +198,9 @@ async function start(): Promise<void> {
     return r.canceled ? [] : r.filePaths
   }
 
+  /** the only paths the page may have shown */
+  const savedFiles = new Set<string>()
+
   const importPaths = async (paths: string[]): Promise<Job[]> => {
     const files: string[] = []
     for (const p of paths.map(checkPath)) {
@@ -304,6 +307,27 @@ async function start(): Promise<void> {
       setOffset: (mediaId, trackId, ms) => library.setOffset(mediaId, trackId, ms),
       remove: (mediaId, trackId) => library.removeTrack(mediaId, trackId),
       restore: (mediaId, trackId) => library.restoreTrack(mediaId, trackId),
+      saveFile: async (mediaId, trackId) => {
+        const text = toSrt(await library.cues(mediaId, trackId))
+        if (!text) throw new UserError('These lines have no text to save.')
+        const item = library.playable(mediaId)
+        const lang = library.get(mediaId)?.subtitles.find((t) => t.id === trackId)?.lang ?? 'und'
+        const own = item.path && library.get(mediaId)?.source.type === 'local' && existsSync(item.path) ? item.path : undefined
+        const dir = own ? dirname(own) : app.getPath('downloads')
+        const free = (folder: string, stem: string, l: string): string => join(folder, srtName(stem, l, (n) => existsSync(join(folder, n))))
+        const options: SaveDialogOptions = { title: 'Save subtitles', defaultPath: free(dir, own ? basename(own, extname(own)) : item.title, lang), filters: [{ name: 'Subtitles', extensions: ['srt'] }], properties: ['createDirectory', 'showOverwriteConfirmation'] }
+        const r = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options)
+        if (r.canceled || !r.filePath) return null
+        // a name typed without .srt gets it; the dialog didn't ask about that name, so it must be a free one
+        const path = /\.srt$/i.test(r.filePath) ? r.filePath : free(dirname(r.filePath), basename(r.filePath), 'und')
+        await writeFile(path, text, 'utf8')
+        savedFiles.add(path)
+        return path
+      },
+      showFile: async (path) => {
+        if (!savedFiles.has(path) || !existsSync(path)) throw new UserError("This file can't be found. It may have been moved or deleted.")
+        shell.showItemInFolder(path)
+      },
     },
     analysis: {
       load: (id) => library.loadAnalysis(id),
