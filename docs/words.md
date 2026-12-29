@@ -35,7 +35,7 @@ The words you scored lowest on come back as cards, at most five new ones a day. 
 
 ## Known words
 
-Turn this on in **Settings, Known words** to mark the words of subtitles and [books](reading.md) by how well you know them: with a line under the word, a colored word, or both.
+Turn this on in **Settings, Known words** to mark the words of subtitles and [books](reading.md) by how well you know them: with a line under the word, a colored word, or both. A longer expression that you mark, such as お疲れさまでした, shows its own status over the words in it.
 
 | Key | Level | When a word gets there by itself |
 |---|---|---|

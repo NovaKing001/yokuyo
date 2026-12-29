@@ -4,7 +4,7 @@ const SKIP = 'rt, rp, .sr-only, [aria-hidden="true"], [data-no-scan]'
 /** how much text around the pointer is read, to either side */
 const REACH = 120
 
-export interface Piece { node: Text; at: number }
+export interface Piece { node: Text; at: number; /** how long its text was then */ size: number }
 export interface Pointed {
   root: HTMLElement
   /** the sentence around the pointer */
@@ -28,7 +28,7 @@ export function readText(root: HTMLElement): { text: string; pieces: Piece[] } {
   const walk = (n: Node, boxed: boolean) => {
     if (n instanceof Text) {
       if (!n.data) return
-      pieces.push({ node: n, at: text.length })
+      pieces.push({ node: n, at: text.length, size: n.data.length })
       text += n.data
     } else if (n instanceof HTMLBRElement) cut()
     else if (n instanceof Element && !n.matches(SKIP)) {
@@ -57,6 +57,14 @@ export function rangesOf(pieces: Piece[], from: number, to: number): Range[] {
     out.push(r)
   }
   return out
+}
+/** The same for a place that was pointed at before: a mark draws the words of the line anew, and then the old pieces are gone. */
+export function rangesAt(where: Pointed, from: number, to: number): Range[] {
+  if (where.root.isConnected && where.pieces.some((p) => !p.node.isConnected || p.node.data.length !== p.size)) {
+    const now = readText(where.root)
+    if (now.text.startsWith(where.text, where.from)) where.pieces = now.pieces
+  }
+  return rangesOf(where.pieces, where.from + from, where.from + to)
 }
 export const rowsOf = (ranges: Range[]): DOMRect[] => ranges.flatMap((r) => [...r.getClientRects()]).filter((r) => r.width > 0 && r.height > 0)
 /** Whether lines go from top to bottom, as in many novels. */

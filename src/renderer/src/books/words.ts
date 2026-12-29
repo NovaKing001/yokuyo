@@ -96,7 +96,7 @@ function watch(text: string, changed: () => void): () => void {
 
 /** Words such as こと and さん are nothing to learn, so they are only marked once somebody has given them a level. */
 export const readMarks = (line: LineText, heads: number[], levels: (KnownLevel | null)[], all: boolean): (KnownMark | undefined)[] =>
-  levels.map((l, i) => (l === 0 && line.tokens[heads[i]].kind === 'grammar' ? undefined : markOf(l, all)))
+  levels.map((l, i) => (l === 0 && line.tokens[heads[i]]?.kind === 'grammar' ? undefined : markOf(l, all)))
 export const hardTokens = (line: LineText, levels: (KnownLevel | null)[] | null): boolean[] =>
   line.tokens.map((t, i) => (levels ? levels[i] !== null && levels[i] !== -1 && levels[i] < 4 : KANJI.test(t.surface)))
 

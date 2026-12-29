@@ -21,10 +21,10 @@ import { saveWord, unsaveWord, useSaved } from '@/review/due'
 import { usePart } from '@/lib/parts'
 import { useApp } from '@/store/app'
 import { KnownPicker } from '@/known/KnownPicker'
-import { setLevel, toggleKnown } from '@/known/marks'
+import { setLevel, toggleKnown, useKnownWords } from '@/known/marks'
 import { placeAt, type Place } from './place'
 import { usePopupLook } from './look'
-import { isVertical, pointAt, rangesOf, reach, rowsOf } from './point'
+import { isVertical, pointAt, rangesAt, reach, rowsOf } from './point'
 import { pointer, underPointer } from './pointer'
 import { getHost, lookUpAt, usePopup, type Line, type Open } from './store'
 import { ankiWordOf, reviewWord } from './word'
@@ -215,7 +215,7 @@ function Panel({ open: next, depth, dialog }: { open: Open; depth: number; dialo
     const { id, where, found, pick } = view.open
     const { scan } = found[pick]
     const place = () => {
-      const rows = rowsOf(rangesOf(where.pieces, where.from + scan.from, where.from + scan.to))
+      const rows = rowsOf(rangesAt(where, scan.from, scan.to))
       // The line was drawn anew before this was ever shown. Unseen it would hold the video for nothing.
       if (!rows.length) return side.current ? undefined : usePopup.getState().close(depth)
       // Something that opens in it later doesn't make it jump to the other side of the word.
@@ -252,11 +252,12 @@ function Sentence({ cue }: { cue: Line }) {
 
 /** Marks the words that are open where they stand. */
 function useMarks(stack: Open[]) {
+  const words = useKnownWords((s) => s.words) // a mark draws the line anew
   useEffect(() => {
-    const ranges = stack.flatMap((o) => { const { scan } = o.found[o.pick]; return rangesOf(o.where.pieces, o.where.from + scan.from, o.where.from + scan.to) })
+    const ranges = stack.flatMap((o) => { const { scan } = o.found[o.pick]; return rangesAt(o.where, scan.from, scan.to) })
     if (ranges.length) CSS.highlights.set('looked-up', new Highlight(...ranges))
     return () => void CSS.highlights.delete('looked-up')
-  }, [stack])
+  }, [stack, words])
 }
 
 /** Listens for the pointer over Japanese text, and shows what the dictionaries say. Only there while the setting is on. */
@@ -315,7 +316,7 @@ export function PopupLayer() {
       const { stack: open } = state()
       const panel = target?.closest<HTMLElement>('.word-pop')
       const keep = panel ? +panel.dataset.depth! + 1 : 0
-      const onWord = open.findIndex((o) => rowsOf(rangesOf(o.where.pieces, o.where.from + o.found[o.pick].scan.from, o.where.from + o.found[o.pick].scan.to)).some((r) => { const [dx, dy] = reach(o.where.root, 0, 10); return x >= r.left - dx && x <= r.right + dx && y >= r.top - dy && y <= r.bottom + dy }))
+      const onWord = open.findIndex((o) => rowsOf(rangesAt(o.where, o.found[o.pick].scan.from, o.found[o.pick].scan.to)).some((r) => { const [dx, dy] = reach(o.where.root, 0, 10); return x >= r.left - dx && x <= r.right + dx && y >= r.top - dy && y <= r.bottom + dy }))
       return Math.max(keep, onWord + 1)
     }
     /** Closes what the pointer has left: everything deeper than the panel it is in. */

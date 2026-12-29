@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { rangesOf, pointAt, type Pointed } from './point'
 import { pointer, underPointer } from './pointer'
 import { lookUpAt } from './store'
+import { useKnownWords } from '@/known/marks'
 
 /** Highlights the word under the pointer: the one that the pop-up would open and that the number keys mark. Only there while the setting is on. */
 export function HoverWord() {
@@ -45,10 +46,13 @@ export function HoverWord() {
       if (e.buttons & 3) return clear() // selecting text, or dragging
       frame ||= requestAnimationFrame(() => void look())
     }
+    // A mark draws the line anew, which cuts the highlight short.
+    const off = useKnownWords.subscribe((s, before) => { if (s.words !== before.words && shown) { clear(); frame ||= requestAnimationFrame(() => void look()) } })
     addEventListener('pointermove', move, { passive: true })
     document.documentElement.addEventListener('pointerleave', clear)
     return () => {
       gone = true
+      off()
       delete document.documentElement.dataset.hoverWord
       cancelAnimationFrame(frame)
       clear()
