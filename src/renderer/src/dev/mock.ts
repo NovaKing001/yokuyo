@@ -140,6 +140,7 @@ export function createMockApi(): YokuyoApi {
       get: async (id) => items.find((i) => i.id === id) ?? null,
       update: async (id, p) => change(id, p),
       remove: async (id) => { items = items.filter((i) => i.id !== id); tell() },
+      addSample: async () => {},
       scanFolder: async () => { await sleep(300); return [
         { path: '/a/1.mkv', name: 'しろくまカフェ 第01話.mkv', kind: 'video', sizeBytes: 412e6, sidecarSubtitles: ['/a/1.ja.srt'] },
         { path: '/a/2.mkv', name: 'しろくまカフェ 第02話.mkv', kind: 'video', sizeBytes: 1398e6, sidecarSubtitles: ['/a/2.ja.srt', '/a/2.en.srt'] },

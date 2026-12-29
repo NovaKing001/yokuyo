@@ -94,7 +94,7 @@ export class Asbplayer {
   private async video(id: string): Promise<Video> {
     if (!this.videosSeen.has(id)) await this.videos()
     const v = this.videosSeen.get(id)
-    if (!v) throw new UserError('This video isn’t open in the browser any more.')
+    if (!v) throw new UserError('This video isn’t open in the browser anymore.')
     return v
   }
 
@@ -165,7 +165,7 @@ export class Asbplayer {
     const { published } = ((await this.link.askOne(v.client, 'mine-subtitle', {
       fields: {}, postMineAction: NO_ANKI, mediaId: v.media, asbplayerCardId: CARD, forceCapture: picture ? ['audio', 'image'] : ['audio'],
     })) ?? {}) as { published?: boolean }
-    if (!published) throw new UserError('asbplayer has no subtitles for this video any more. Load them there and try again.')
+    if (!published) throw new UserError('asbplayer has no subtitles for this video anymore. Load them there and try again.')
     // the line plays in real time, perhaps at half the speed
     const until = Date.now() + (line.end - line.start) * 2 + 10_000
     while (Date.now() < until) {

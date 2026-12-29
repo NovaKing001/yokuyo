@@ -394,7 +394,7 @@ export class Anki {
   }
   undo = (token: string): Promise<void> => this.inTurn(async () => {
     const u = this.undos.get(token)
-    if (!u) throw new UserError('This can’t be undone any more.')
+    if (!u) throw new UserError('This can’t be undone anymore.')
     if (u.added) {
       await this.call('deleteNotes', { notes: [u.noteId] })
       await this.unstore(u.files)

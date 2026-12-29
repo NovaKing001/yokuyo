@@ -46,6 +46,16 @@ function subsText(m: MediaItem) {
   return m.subtitles.length ? 'Phrases found by pauses' : 'No subtitles'
 }
 
+/** What happens to the thing itself. */
+const REMOVED: Record<MediaItem['source']['type'], string> = {
+  youtube: 'The downloaded file is deleted. You can download it again later.',
+  asbplayer: 'The lines recorded from your browser are deleted.',
+  jellyfin: 'It stays on your Jellyfin server.',
+  sample: 'The starter lesson comes with Yokuyo, so you can add it again.',
+  voice: 'You can make it again on the Say anything page.',
+  local: 'The original file on your computer stays where it is.',
+}
+
 export function Library() {
   const { items: all, jobs, pendingLink, go, fail, toast, settings } = useApp()
   const watchable = (m: MediaItem) => settings.watchMode && m.kind === 'video' && !m.missing
@@ -81,6 +91,7 @@ export function Library() {
     } catch (e) { fail(e) }
   }
   const findAgain = (m: MediaItem) => window.yokuyo.library.findAgain(m.id).then((found) => { if (found) toast(`Found “${m.title}”`, 'good') }, fail)
+  const addSample = () => void window.yokuyo.library.addSample().catch(fail)
   const browse = async () => {
     try {
       const dir = await window.yokuyo.dialogs.pickFolder()
@@ -182,7 +193,7 @@ export function Library() {
         ) : items.length ? (
           <p className="quiet">Nothing here matches. <Button variant="plain" onClick={() => { setQuery(''); setFilter('all') }}>Show everything</Button></p>
         ) : (
-          <p className="quiet">Your library is empty. Paste a YouTube link above, or open a file from your computer.</p>
+          <p className="quiet">Your library is empty. Paste a YouTube link above, or open a file from your computer. <Button variant="plain" onClick={addSample}>Add the starter lesson</Button></p>
         )}
         {onlySample && items.length > 0 && (
           <p className="quiet shelf-hint"><FileAudio size={18} aria-hidden />“First lines” is eight short sentences to try the stage with. Anything you add above appears next to it.</p>
@@ -197,12 +208,13 @@ export function Library() {
             <Button variant="solid" onClick={() => {
               const m = removing
               setRemoving(null)
-              window.yokuyo.library.remove(m.id).then(() => toast(`Removed “${m.title}”`), fail)
+              window.yokuyo.library.remove(m.id).then(() => toast(`Removed “${m.title}”`, 'info', m.source.type === 'sample' ? { label: 'Add it again', run: addSample } : undefined), fail)
             }}>Remove</Button>
           </>
         }>
           <p><strong lang="ja">{removing.title}</strong></p>
-          <p>{removing.source.type === 'youtube' ? 'The downloaded file is deleted. You can download it again later.' : removing.source.type === 'asbplayer' ? 'The lines recorded from your browser are deleted.' : removing.source.type === 'jellyfin' ? 'It stays on your Jellyfin server.' : 'The original file on your computer stays where it is.'}</p>
+          <p>{REMOVED[removing.source.type]}</p>
+          {removing.takeCount > 0 && <p>The recordings you made with it are deleted. Your scores stay in your progress.</p>}
         </Dialog>
       )}
     </main>

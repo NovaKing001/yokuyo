@@ -83,6 +83,7 @@ textarea.code { font-family: ui-monospace, 'JetBrains Mono', monospace; font-siz
 .mic-test { display: grid; gap: 0.6rem; }
 .mic-test canvas { width: 100%; height: 9.5rem; border-radius: var(--round-m); background: var(--stage); }
 .mic-test .mic-meter { width: 100%; }
+.mic-quiet:empty { display: none; }
 .mic-test-problem { color: var(--error-text); justify-items: start; }
 
 .onboarding { flex: 1; overflow: auto; display: grid; place-items: center; padding: 2rem; }

@@ -251,6 +251,7 @@ async function start(): Promise<void> {
         await library.remove(id)
         await takes.dropAudio(id)
       },
+      addSample: () => addSample(importer, library),
       scanFolder: (dir) => scanFolder(checkPath(dir), (p) => library.findLocal(p)?.id),
       importLocal: importPaths,
       showInFolder: async (id) => {
@@ -536,14 +537,18 @@ function smallCover(bytes: Buffer): Buffer | null {
 async function seedSample(importer: Importer, library: Library, stateFile: string): Promise<void> {
   const state = (await readJson<{ sampleSeeded?: boolean }>(stateFile)) ?? {}
   if (state.sampleSeeded || library.list().some((i) => i.source.type === 'sample')) return
-  const folder = [join(import.meta.dirname, '../renderer/sample'), join(app.getAppPath(), 'public/sample')].find((d) => existsSync(join(d, 'first-lines.json')))
-  if (!folder) return console.warn('The starter lesson is missing from this build')
   try {
-    await importer.seedSample(folder)
+    await addSample(importer, library)
     await writeJson(stateFile, { ...state, sampleSeeded: true })
   } catch (e) {
     console.error('The starter lesson could not be added', e)
   }
+}
+async function addSample(importer: Importer, library: Library): Promise<void> {
+  if (library.list().some((i) => i.source.type === 'sample')) return
+  const folder = [join(import.meta.dirname, '../renderer/sample'), join(app.getAppPath(), 'public/sample')].find((d) => existsSync(join(d, 'first-lines.json')))
+  if (!folder) throw new UserError('The starter lesson is missing from this copy of Yokuyo.')
+  await importer.seedSample(folder)
 }
 
 if (!app.requestSingleInstanceLock()) app.quit()

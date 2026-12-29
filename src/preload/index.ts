@@ -27,7 +27,7 @@ const api: YokuyoApi = {
   settings: remote('settings', ['get', 'set']),
   dialogs: remote('dialogs', ['pickMedia', 'pickSubtitles', 'pickFolder', 'pickExecutable']),
   library: {
-    ...remote('library', ['list', 'get', 'update', 'remove', 'scanFolder', 'importLocal', 'showInFolder', 'findAgain']),
+    ...remote('library', ['list', 'get', 'update', 'remove', 'addSample', 'scanFolder', 'importLocal', 'showInFolder', 'findAgain']),
     onChange: on('library:change'),
   },
   youtube: remote('youtube', ['probe', 'download', 'fetchSubtitles']),

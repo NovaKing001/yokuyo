@@ -12,6 +12,8 @@ export function MicTest({ deviceId, active, onHeard, onProblem }: { deviceId?: s
   const [session, setSession] = useState<MicSession | null>(null)
   const [problem, setProblem] = useState<MicProblem | null>(null)
   const [attempt, setAttempt] = useState(0)
+  /** what is wrong when the line stays empty for a while */
+  const [quiet, setQuiet] = useState('')
   const canvas = useRef<HTMLCanvasElement>(null)
   const heard = useRef(onHeard)
   heard.current = onHeard
@@ -43,12 +45,17 @@ export function MicTest({ deviceId, active, onHeard, onProblem }: { deviceId?: s
     const span = 5
     const pts: { at: number; hz: number }[] = []
     let voiced = 0
+    let loudest = -Infinity
+    setQuiet('')
+    const late = setTimeout(() => { if (voiced < 10) setQuiet(loudest < -55 ? 'Nothing is arriving from this microphone. Check that it isn’t muted, or choose another one.' : 'Sound arrives, but no voice yet. Come a little closer and hold a long “aaa”.') }, 8000)
     let css = getComputedStyle(document.documentElement)
     const offTheme = onThemeChange(() => { css = getComputedStyle(document.documentElement) })
     const off = session.onFrame((f) => {
       const ok = f.hz > 0 && f.confidence > 0.4
       pts.push({ at: performance.now() / 1000, hz: ok ? f.hz : 0 })
-      if (ok && ++voiced === 25) heard.current?.()
+      loudest = Math.max(loudest, f.rmsDb)
+      if (ok && ++voiced === 10) setQuiet('')
+      if (voiced === 25 && ok) heard.current?.()
     })
     let raf = 0
     const draw = () => {
@@ -82,7 +89,7 @@ export function MicTest({ deviceId, active, onHeard, onProblem }: { deviceId?: s
       raf = requestAnimationFrame(draw)
     }
     draw()
-    return () => { cancelAnimationFrame(raf); off(); offTheme() }
+    return () => { cancelAnimationFrame(raf); clearTimeout(late); off(); offTheme() }
   }, [session])
 
   if (problem) return <div className="mic-test mic-test-problem" role="alert"><p>{MIC_HELP[problem]}</p><Button onClick={() => setAttempt(attempt + 1)}>Try again</Button></div>
@@ -90,6 +97,7 @@ export function MicTest({ deviceId, active, onHeard, onProblem }: { deviceId?: s
     <div className="mic-test">
       <canvas ref={canvas} role="img" aria-label="The pitch of your voice, live" />
       <MicMeter session={session} />
+      <p className="quiet mic-quiet" role="status">{quiet}</p>
     </div>
   )
 }

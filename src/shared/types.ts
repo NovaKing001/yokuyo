@@ -888,6 +888,8 @@ export interface YokuyoApi {
     update(id: string, patch: MediaPatch): Promise<MediaItem>
     /** deletes app-owned files; never a local original */
     remove(id: string): Promise<void>
+    /** puts the starter lesson back; does nothing while it is there */
+    addSample(): Promise<void>
     scanFolder(dir: string): Promise<FolderEntry[]>
     /** queues one import job per path; sidecar subtitles are picked up automatically */
     importLocal(paths: string[]): Promise<Job[]>

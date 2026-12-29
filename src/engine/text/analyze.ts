@@ -65,6 +65,14 @@ function fixNani(ps: Piece[]) {
   })
 }
 
+/** だれですか is about who, not about だれる, "to become dull", which だれ is only the stem of. */
+function fixDare(ps: Piece[]) {
+  ps.forEach((p, i) => {
+    if (p.surface !== 'だれ' || p.lemma !== 'だれる' || /^(て|た|ない|なかっ|ず|ぬ|ま[すせし]|そう|始|出|きっ|気味)/.test(ps[i + 1]?.surface ?? '')) return
+    Object.assign(p, { pos: '名詞', sub1: '代名詞', sub2: '一般', ctype: '*', cform: '*', lemma: 'だれ' })
+  })
+}
+
 /** Joins digits with their counter, and neighbours that the accent dictionary lists as one word. */
 function joinWords(ps: Piece[], dict: AccentDict): Piece[] {
   const out: Piece[] = []
@@ -140,6 +148,7 @@ export const inflecting = (pos?: string): boolean => pos === '動詞' || pos ===
 export function analyzeLine(text: string, tools: TextTools): LineText {
   const raw = pieces(text, tools)
   fixNani(raw)
+  fixDare(raw)
   // (笑) is a stage direction, not a word
   raw.forEach((p, i) => { if (/^[笑泣汗拍手]+$/.test(p.surface) && /[(（【]$/.test(raw[i - 1]?.surface ?? '') && /^[)）】]/.test(raw[i + 1]?.surface ?? '')) p.reading = p.said = '' })
   const ps = joinWords(raw, tools.accents)

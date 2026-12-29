@@ -112,3 +112,4 @@
 .sound-wait .progress { width: 100%; }
 .continue { position: relative; }
 .continue-watch { position: absolute; right: 1.75rem; top: 1rem; }
+.continue:has(.continue-watch) :is(small, strong) { padding-right: 7.5rem; }

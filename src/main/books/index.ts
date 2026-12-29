@@ -102,13 +102,13 @@ export class Books implements Api {
 
   decode: Api['decode'] = async (sourceId, encoding) => {
     const source = this.sources.get(sourceId)
-    if (!source || !ENCODINGS.some((e) => e === encoding)) throw new UserError('This file isn’t open any more. Add it again.')
+    if (!source || !ENCODINGS.some((e) => e === encoding)) throw new UserError('This file isn’t open anymore. Add it again.')
     return new TextDecoder(encoding).decode(await readFile(source.path))
   }
 
   save: Api['save'] = async (raw, sourceId) => {
     const source = sourceId === undefined ? undefined : this.sources.get(sourceId)
-    if (sourceId !== undefined && !source) throw new UserError('This file isn’t open any more. Add it again.')
+    if (sourceId !== undefined && !source) throw new UserError('This file isn’t open anymore. Add it again.')
     // Pictures get names of our own, and only the ones that are used are kept.
     const used = new Map<string, string>()
     const picture = (name: string): string | undefined => {
@@ -153,7 +153,7 @@ export class Books implements Api {
     const book = this.get(id)
     if (!Number.isInteger(index) || index < 0 || index >= book.chars.length) throw new UserError('This chapter is not in the book.')
     const chapter = await readJson<BookChapter>(this.at(id, `${index}.json`))
-    if (!Array.isArray(chapter?.blocks)) throw new UserError('This chapter can’t be read any more. Remove the book and add it again.')
+    if (!Array.isArray(chapter?.blocks)) throw new UserError('This chapter can’t be read anymore. Remove the book and add it again.')
     return chapter
   }
 

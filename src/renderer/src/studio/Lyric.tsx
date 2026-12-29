@@ -110,11 +110,13 @@ export function Lyric({ onEdit, onSplit }: { onEdit?: () => void; onSplit?: () =
               ))}</button>) : <span key={ti} className={`punct ${picked(tok)}`}>{tok.surface}</span>))}
             </span>
           )) : cue.text}
+          <span className="lyric-tools">
           {onEdit && <IconButton className="lyric-edit" label="Edit this line" shortcut="edit" onClick={onEdit}><PencilLine size={18} /></IconButton>}
           {onSplit && <IconButton className="lyric-edit" label="Split this line" shortcut="split" onClick={onSplit}><Scissors size={18} /></IconButton>}
           {onEdit && !pick && <AddToList className="lyric-edit" />}
           {onEdit && anki && <IconButton className="lyric-edit" label="Anki card for this line" shortcut="ankiLine" onClick={() => void c.card().catch(useApp.getState().fail)}><SquareStack size={18} /></IconButton>}
           {hideText && isStill(phase) && <IconButton className="lyric-edit" label="Hide this line again" onClick={() => c.hideAgain(cue.id)}><EyeOff size={18} /></IconButton>}
+          </span>
         </p>
       ) : (
         <p className="lyric-line lyric-untitled">Phrase {index + 1}{onEdit && <button type="button" className="btn btn-plain" onClick={onEdit}>Write down what you hear</button>}</p>
