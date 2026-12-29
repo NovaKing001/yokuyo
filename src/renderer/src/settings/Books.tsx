@@ -48,6 +48,7 @@ function Count({ unit }: { unit: keyof typeof COUNT_OF }) {
 /** The choices that are wanted most: in the reader itself, and in Settings. */
 export function BookLook() {
   const { settings: s, set } = useApp()
+  const byStatus = s.bookFurigana === 'unknown'
   return (
     <>
       <h3>Text</h3>
@@ -67,12 +68,9 @@ export function BookLook() {
       <div role="radiogroup" aria-label="Furigana" className="radios">
         {FURIGANA.map((f) => <label key={f.value} className="check"><input type="radio" name="book-furigana" checked={s.bookFurigana === f.value} onChange={() => set({ bookFurigana: f.value })} />{f.label}</label>)}
       </div>
-      {s.bookFurigana === 'unknown' && (
-        <>
-          <FuriganaLevels />
-          <Switch label="Always show what the book prints" hint="Whatever the status. Words you set to “Never” stay without" checked={s.bookKeepPrinted} onChange={(v) => set({ bookKeepPrinted: v })} />
-        </>
-      )}
+      {byStatus && <FuriganaLevels />}
+      <Switch label="Always show what the book prints" disabled={!byStatus} checked={s.bookKeepPrinted} onChange={(v) => set({ bookKeepPrinted: v })}
+        hint={!byStatus ? 'Only does something with “By word status”' : s.bookKeepPrinted ? 'On: the statuses ticked above only count for words the book prints no furigana for. Words you set to “Never” stay without' : 'Off: the statuses ticked above count for every word'} />
       {s.bookFurigana !== 'none' && <FuriganaOwn />}
       <h3>Words</h3>
       <Switch label="Show word statuses" checked={s.bookStatuses && s.knownWords} onChange={(v) => set(v ? { bookStatuses: true, knownWords: true } : { bookStatuses: false })} />
