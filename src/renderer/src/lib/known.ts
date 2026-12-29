@@ -73,7 +73,14 @@ const NOTHING: KnownWords = { own: {}, asb: {}, asbBase: {}, anki: {} }
 /** The level of each token of a line: 0 for a word never met, null for what isn't one. */
 export function lineLevels(text: LineText, words: KnownWords, heads = wordHeads(text), /** no dictionary has it, so it counts as ignored */ missing?: (t: TextToken) => boolean): (KnownLevel | null)[] {
   const out: (KnownLevel | null)[] = []
-  heads.forEach((h, i) => out.push(h < 0 ? null : h < i ? out[h] : findLevel(words, formsOf(text.tokens[i]))?.level ?? (missing?.(text.tokens[i]) ? -1 : 0)))
+  heads.forEach((h, i) => {
+    const t = text.tokens[i]
+    if (h < 0) return out.push(null)
+    if (h === i) return out.push(findLevel(words, formsOf(t))?.level ?? (missing?.(t) ? -1 : 0))
+    // The する of 勉強する and the いる of ている go with the word before them, but the pop-up opens them as words of their own, so a level of their own shows.
+    const own = t.pos === '動詞' ? findLevel(words, [t.dictionaryForm ?? t.surface]) : null
+    out.push(own ? own.level : out[i - 1])
+  })
   // Particles and です are nothing to learn, so only a mark made by hand shows on them, with their endings: でした.
   text.tokens.forEach((t, i) => {
     if (heads[i] >= 0 || !small(t) || !isWord(t.surface)) return

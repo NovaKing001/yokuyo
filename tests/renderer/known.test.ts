@@ -41,6 +41,14 @@ describe('known words', () => {
     // here いる is the word itself
     expect((await levels('猫がいる', { anki: { 猫: 5 } })).いる).toBe(0)
   })
+  it('lets する and いる after another word show a level of their own, with their endings', async () => {
+    expect(await levels('口の中がシャリシャリしますけど', { own: { シャリシャリ: 1, する: 5 } })).toMatchObject({ シャリシャリ: 1, し: 5, ます: 5 })
+    expect(await levels('勉強しました', { own: { 勉強: 1 }, asb: { する: 5 } })).toEqual({ 勉強: 1, し: 5, まし: 5, た: 5 })
+    expect(await levels('雨が降っていた', { own: { 降る: 2, いる: 5 } })).toMatchObject({ 降っ: 2, て: 2, い: 5, た: 5 })
+    // without one they go with the word, and the whole expression comes first
+    expect(await levels('勉強しました', { own: { 勉強: 1 } })).toEqual({ 勉強: 1, し: 1, まし: 1, た: 1 })
+    expect(await levels('勉強しました', { own: { 勉強: 1, する: 5, 勉強する: 3 } })).toEqual({ 勉強: 3, し: 3, まし: 3, た: 3 })
+  })
   it('gives a phrase that was marked as one its own level, over the words in it', async () => {
     const own = { お疲れさま: 1, お疲れさまでした: 4 } as const
     expect(new Set(Object.values(await levels('お疲れさまでした', { own })))).toEqual(new Set([4]))
