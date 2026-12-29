@@ -8,6 +8,7 @@ export const POPUP_PARTS = {
   buttons: 'Buttons at the top',
   others: 'Other words in the same place',
   status: 'Word status',
+  furigana: 'Furigana of this word',
   titles: 'Names of the dictionaries',
   tags: 'Tags, such as the kind of word',
   sentence: 'Buttons for the sentence, in books',

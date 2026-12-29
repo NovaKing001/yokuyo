@@ -1,5 +1,6 @@
 import { wordHeads } from '@/lib/known'
 import { blockText, runText, type BookPage, type Book, type BookBlock, type BookChapter, type BookFurigana, type BookPlace, type BookRun, type BookSentence } from '@shared/books'
+import type { FuriganaRule } from '@shared/furigana'
 import { splitSentences } from '@shared/sentences'
 import type { LineText } from '@shared/types'
 import type { KnownMark } from '@/lib/known'
@@ -7,11 +8,13 @@ import type { KnownMark } from '@/lib/known'
 /** Text that looks the same from end to end. `mark` only where words are cut apart by a reading that belongs to both. */
 export interface Bit { text: string; sign?: string; tcy?: true; dots?: true; bold?: true; mark?: KnownMark }
 /** Text with one reading above it, or none. */
-export interface Unit { ruby?: string; bits: Bit[]; /** on another page */ hide?: true }
+export interface Unit { ruby?: string; /** shows even where the others wait for the pointer */ always?: true; bits: Bit[]; /** on another page */ hide?: true }
 export interface Piece { mark?: KnownMark; units: Unit[] }
 /** Pieces that lead somewhere, or nowhere. */
 export interface Stretch { to?: BookPlace | string; pieces: Piece[] }
 interface Reading { from: number; to: number; ruby: string }
+/** What is known about the words of a text, by token. */
+export interface Read { line: LineText | null; marks: (KnownMark | undefined)[]; hard: boolean[]; rules?: (FuriganaRule | undefined)[] }
 
 /** The readings that a book prints, by their place in the text. */
 export function printed(runs: BookRun[]): Reading[] {
@@ -24,7 +27,7 @@ const meets = (a: { from: number; to: number }, b: { from: number; to: number })
 export interface Clip { from: number; to: number }
 /** What the page draws for a text. Words and printed readings may overlap in any way: a reading always keeps its whole base,
  *  and a word that only has a part of it is drawn in pieces. */
-export function layOut(runs: BookRun[], furigana: BookFurigana, read?: { line: LineText | null; marks: (KnownMark | undefined)[]; hard: boolean[] }, clip?: Clip): Stretch[] {
+export function layOut(runs: BookRun[], furigana: BookFurigana, read?: Read, clip?: Clip): Stretch[] {
   const text = runs.map(runText).join('')
   const parts: { from: number; to: number; run: BookRun }[] = []
   for (const run of runs) { const from = parts.at(-1)?.to ?? 0; const to = from + runText(run).length; if (to > from) parts.push({ from, to, run }) }
@@ -33,18 +36,21 @@ export function layOut(runs: BookRun[], furigana: BookFurigana, read?: { line: L
   // An analysis of any other text would put everything in the wrong place.
   const line = read?.line && read.line.tokens.map((t) => t.surface).join('') === text ? read.line : null
   line?.tokens.forEach((t) => { const from = words.at(-1)?.to ?? 0; words.push({ from, to: from + t.surface.length }) })
-  const hard = (r: { from: number; to: number }) => words.some((w, i) => read?.hard[i] && meets(w, r))
+  const rule = (i: number) => read?.rules?.[i]
+  // What was chosen for a word goes first, then its status.
+  const wants = (i: number): boolean => (rule(i) ? rule(i) === 'always' : furigana !== 'unknown' || !!read?.hard[i])
+  const over = (r: { from: number; to: number }, test: (i: number) => boolean) => words.some((w, i) => meets(w, r) && test(i))
 
   const own = furigana === 'none' ? [] : printed(runs)
-  const readings = furigana === 'unknown' ? own.filter(hard) : [...own]
-  if (line && furigana !== 'printed' && furigana !== 'none') {
+  const readings = line || furigana === 'unknown' ? own.filter((r) => over(r, wants)) : [...own]
+  if (line && furigana !== 'none') {
     // A reading that would cross a link or squeeze over characters set side by side is left out.
     const edges = parts.filter((p) => typeof p.run !== 'string' && (link(p.run) !== undefined || 'tcy' in p.run))
     line.tokens.forEach((t, i) => {
       let at = words[i].from
       for (const f of t.furigana) {
         const r = { from: at, to: (at += f.text.length), ruby: f.ruby ?? '' }
-        if (r.ruby && (furigana !== 'unknown' || read?.hard[i]) && !own.some((o) => meets(o, r)) && !edges.some((e) => meets(e, r) && !(r.from >= e.from && r.to <= e.to && link(e.run) !== undefined))) readings.push(r)
+        if (r.ruby && (furigana === 'printed' ? rule(i) === 'always' : wants(i)) && !own.some((o) => meets(o, r)) && !edges.some((e) => meets(e, r) && !(r.from >= e.from && r.to <= e.to && link(e.run) !== undefined))) readings.push(r)
       }
     })
     readings.sort((a, b) => a.from - b.from)
@@ -75,7 +81,7 @@ export function layOut(runs: BookRun[], furigana: BookFurigana, read?: { line: L
     const before = units[units.length - 1]
     const hide = clip && (from < clip.from || from >= clip.to)
     if (before && reading >= 0 && before.reading === reading && !before.unit.hide === !hide) { before.unit.bits.push(bit); if (before.word !== w) before.word = MIXED }
-    else units.push({ unit: { ...(reading >= 0 ? { ruby: readings[reading].ruby } : {}), bits: [bit], ...(hide ? { hide } : {}) }, reading, word: w, to: link(run) })
+    else units.push({ unit: { ...(reading >= 0 ? { ruby: readings[reading].ruby, ...(furigana === 'point' && over(readings[reading], (i) => rule(i) === 'always') ? { always: true as const } : {}) } : {}), bits: [bit], ...(hide ? { hide } : {}) }, reading, word: w, to: link(run) })
   })
 
   const out: Stretch[] = []

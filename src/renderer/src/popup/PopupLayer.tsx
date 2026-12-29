@@ -20,6 +20,9 @@ import { isShortcut, holds, modifierOf, useShortcutName } from '@/lib/shortcuts'
 import { saveWord, unsaveWord, useSaved } from '@/review/due'
 import { usePart } from '@/lib/parts'
 import { useApp } from '@/store/app'
+import { FuriganaPicker } from '@/known/FuriganaPicker'
+import { furiganaOff, setFurigana } from '@/known/furigana'
+import { canHaveFurigana, ruleOf } from '@/lib/furigana'
 import { KnownPicker } from '@/known/KnownPicker'
 import { setLevel, toggleKnown, useKnownWords } from '@/known/marks'
 import { placeAt, type Place } from './place'
@@ -64,11 +67,17 @@ export function sendOpenWord(check?: boolean): boolean {
 
 /** The word as its entry has it, and as it stands in the text. */
 const knownForms = ({ found, pick }: Pick<Open, 'found' | 'pick'>): string[] => { const { scan, entry: { word } } = found[pick]; return [...new Set([word.word, scan.word, ...(word.also ?? [])])] }
+/** Only the spelling in the text and the usual one: the list in Settings shows each of them. */
+const furiganaForms = ({ found, pick }: Pick<Open, 'found' | 'pick'>): string[] => { const { scan, entry: { word } } = found[pick]; return [...new Set([word.word, scan.word])] }
+const hasRuby = (ranges: Range[]): boolean => ranges.some((r) => {
+  const at = r.startContainer.parentElement
+  return !!at?.closest('.rd-point') || !!at?.closest('ruby')?.querySelector('rt')?.textContent?.trim()
+})
 /** Does something with the word under the pointer, else with the one that is open; false when there is neither. A word needn't be open:
  *  whoever goes from word to word is faster than the pop-up, which may still show the one before. `open`: its pop-up is there and shows what was done */
-function withWord(act: (name: string, forms: string[], open: boolean) => void): boolean {
+function withWord(act: (name: string, forms: string[], open: boolean, word: Pick<Open, 'found' | 'pick'>, /** it has furigana now */ ruby: () => boolean) => void): boolean {
   const top = usePopup.getState().stack.at(-1)
-  const run = (o: Open) => act(o.found[o.pick].entry.word.word, knownForms(o), true)
+  const run = (o: Open) => { const { scan, entry } = o.found[o.pick]; act(entry.word.word, knownForms(o), true, o, () => hasRuby(rangesAt(o.where, scan.from, scan.to))) }
   const target = underPointer()
   const where = pointAt(pointer.x, pointer.y, target)
   if (!where) { if (top) run(top); return !!top }
@@ -81,7 +90,7 @@ function withWord(act: (name: string, forms: string[], open: boolean) => void): 
   if (top && target?.closest('.word-pop')) { run(top); return true }
   lookUpAt(where).then((found) => {
     const [first] = found
-    if (first) act(first.entry.word.word, knownForms({ found, pick: 0 }), false)
+    if (first) act(first.entry.word.word, knownForms({ found, pick: 0 }), false, { found, pick: 0 }, () => hasRuby(rangesAt(where, first.scan.from, first.scan.to)))
     else useApp.getState().toast('There is no word here that could be marked.')
   }, useApp.getState().fail)
   return true
@@ -91,9 +100,21 @@ export const markOpenWord = (): boolean => withWord((name, forms) => void toggle
 /** Gives the word under the pointer, or the one that is open, this level; false when there is none. For the shortcuts level0..level5 and levelIgnored, on every screen that has them. */
 export const markOpenWordAs = (level: KnownLevel): boolean => withWord((name, forms, open) => void setLevel(forms, level, open ? undefined : name))
 
+/** Hides the furigana of this word everywhere, or shows it when it has none; once more leaves it to the settings again. */
+export const switchFurigana = (): boolean => withWord((name, _, open, word, ruby) => {
+  const forms = furiganaForms(word)
+  const { toast, settings } = useApp.getState()
+  if (furiganaOff()) return toast('Furigana is off here. Switch it on first to choose it for single words.')
+  if (!forms.some(canHaveFurigana)) return toast(`${name} is written in kana, so it has no furigana.`)
+  const rule = ruleOf(settings.furiganaWords, forms) ? undefined : ruby() ? 'never' : 'always'
+  void setFurigana(forms, rule)
+  if (!open) toast(rule ? `${name} now ${rule} has furigana` : `${name} has furigana as set in Settings`)
+})
+
 /** For every screen where a word with a level can be open. */
 export const levelKeys = {
   level0: () => void markOpenWordAs(0), level1: () => void markOpenWordAs(1), level2: () => void markOpenWordAs(2), level3: () => void markOpenWordAs(3),
+  wordFurigana: () => void switchFurigana(),
   level4: () => void markOpenWordAs(4), level5: () => void markOpenWordAs(5), levelIgnored: () => void markOpenWordAs(-1),
 }
 
@@ -191,6 +212,7 @@ export function Card({ open, own, depth }: { open: Open; /** what the added dict
         </div>
       )}
       <KnownPicker forms={knownForms(open)} keys missing={missing} />
+      <FuriganaPicker forms={furiganaForms(open)} />
       {missing && <Missing open={open} depth={depth} />}
       {!sure && <p className="quiet">Several words sound like this. This is the most common one.</p>}
       {word.meaning && englishPlace(dictionaries) === 'head' && <p>{word.meaning}</p>}
@@ -253,11 +275,12 @@ function Sentence({ cue }: { cue: Line }) {
 /** Marks the words that are open where they stand. */
 function useMarks(stack: Open[]) {
   const words = useKnownWords((s) => s.words) // a mark draws the line anew
+  const furigana = useApp((s) => s.settings.furiganaWords) // and so does this
   useEffect(() => {
     const ranges = stack.flatMap((o) => { const { scan } = o.found[o.pick]; return rangesAt(o.where, scan.from, scan.to) })
     if (ranges.length) CSS.highlights.set('looked-up', new Highlight(...ranges))
     return () => void CSS.highlights.delete('looked-up')
-  }, [stack, words])
+  }, [stack, words, furigana])
 }
 
 /** Listens for the pointer over Japanese text, and shows what the dictionaries say. Only there while the setting is on. */

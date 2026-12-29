@@ -6,10 +6,11 @@ import type { ThemeChoice } from '@shared/themes'
 import type { Settings } from '@shared/types'
 import { DEFAULT_SETTINGS } from '@shared/defaults'
 import { Button, Segmented, Select, Slider, Switch } from '@/components/ui'
+import { FuriganaLevels, FuriganaOwn } from './Furigana'
 import { useApp } from '@/store/app'
 
 const FURIGANA: { value: BookFurigana; label: string }[] = [
-  { value: 'printed', label: 'As printed' }, { value: 'all', label: 'On every word' }, { value: 'unknown', label: 'Only on words I don’t know well' },
+  { value: 'printed', label: 'As printed' }, { value: 'all', label: 'On every word' }, { value: 'unknown', label: 'By word status' },
   { value: 'point', label: 'When I point at a word' }, { value: 'none', label: 'Never' },
 ]
 const named = (names: string[], min: number, max: number) => (v: number) => names[Math.min(names.length - 1, Math.floor(((v - min) / (max - min)) * names.length))]
@@ -66,6 +67,8 @@ export function BookLook() {
       <div role="radiogroup" aria-label="Furigana" className="radios">
         {FURIGANA.map((f) => <label key={f.value} className="check"><input type="radio" name="book-furigana" checked={s.bookFurigana === f.value} onChange={() => set({ bookFurigana: f.value })} />{f.label}</label>)}
       </div>
+      {s.bookFurigana === 'unknown' && <FuriganaLevels />}
+      {s.bookFurigana !== 'none' && <FuriganaOwn />}
       <h3>Words</h3>
       <Switch label="Show word statuses" checked={s.bookStatuses && s.knownWords} onChange={(v) => set(v ? { bookStatuses: true, knownWords: true } : { bookStatuses: false })} />
       <Switch label="Also mark the words you know" hint="Off keeps the page calm" disabled={!s.bookStatuses || !s.knownWords} checked={s.bookKnownAll} onChange={(v) => set({ bookKnownAll: v })} />

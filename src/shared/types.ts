@@ -7,6 +7,7 @@
  */
 
 import type { OnsetTarget, OnsetVerdict } from '../engine/core/onset'
+import type { FuriganaWords } from './furigana'
 import type { Book, BookChapter, BookDirection, BookFont, BookFoot, BookPage, BookFlow, BookFurigana, BookPatch, BookPlace, BookWords, NewBook } from './books'
 import type { ThemeChoice } from './themes'
 import type { CustomShortcuts } from './shortcuts'
@@ -444,6 +445,14 @@ export interface Settings {
   /** after your own voice, play it again with the original's pitch */
   correctPitch: boolean
   showFurigana: boolean
+  /** outside of books: furigana only on words with one of the statuses in `furiganaLevels`. Books have `bookFurigana` */
+  furiganaByStatus: boolean
+  /** the statuses that get furigana where it goes by status, in books too */
+  furiganaLevels: KnownLevel[]
+  /** there, also on what is never marked with a status: 校 in モデル校, numbers */
+  furiganaPlain: boolean
+  /** words that always or never have furigana */
+  furiganaWords: FuriganaWords
   showRomaji: boolean
   /** the line in phonetic script */
   showIpa: boolean

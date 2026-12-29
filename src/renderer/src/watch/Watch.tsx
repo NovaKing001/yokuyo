@@ -8,6 +8,7 @@ import { useShortcutName, useShortcuts } from '@/lib/shortcuts'
 import { levelKeys, markOpenWord, sendOpenWord } from '@/popup/PopupLayer'
 import { setHost, usePopup } from '@/popup/store'
 import { ShortcutsDialog } from '@/settings/Shortcuts'
+import { FuriganaSetting } from '@/settings/Furigana'
 import { useApp } from '@/store/app'
 import { RATES, Volume, stepRate, stepVolume, toggleMute } from '@/studio/Controls'
 import { WatchContext, useWatch, useWatcher } from './context'
@@ -60,7 +61,7 @@ function View() {
       {() => (
         <div className="menu-form">
           <Slider label="Size of the subtitles" min={0.6} max={2} step={0.1} value={s.watchSize} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set({ watchSize: v })} />
-          <Switch label="Furigana" checked={s.showFurigana} onChange={(v) => set({ showFurigana: v })} />
+          <FuriganaSetting />
           <Switch label="Dictionary accent" checked={s.showAccent} onChange={(v) => set({ showAccent: v })} />
           <Switch label="Known words" hint="Marks the words you don’t know well yet" checked={s.knownWords} onChange={(v) => set({ knownWords: v })} />
           <Switch label="Light up words as they’re spoken" hint="Each word fills with color while it is said" checked={s.watchSpoken} onChange={(v) => set({ watchSpoken: v })} />

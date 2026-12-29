@@ -113,6 +113,7 @@ The Progress page has your daily goal, your scores and old recordings. **Habits*
 | W | Look up the picked words |
 | E, X | Edit, split |
 | K | I know the open word |
+| J | Furigana of the word under the pointer: never, always, or as set |
 | Shift+C | Anki card for this line |
 | Alt+C | Look at the Anki card first |
 | F | Only the stage |

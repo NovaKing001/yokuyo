@@ -17,7 +17,7 @@ If Yokuyo isn't sure that it read a file well, it shows you the beginning first.
 
 Text runs from top to bottom or from left to right, in pages or as one long scroll. Move the pointer to the top edge for the contents, bookmarks, search and how the text looks. The same choices are in **Settings, Books**. Yokuyo remembers where you were.
 
-Furigana can show as the book prints it, on every word, only on words you don't know well, only when you point at a word, or never. Click a picture to see it larger.
+Furigana can show as the book prints it, on every word, by [word status](words.md#furigana), only when you point at a word, or never. Click a picture to see it larger.
 
 Point at a word to open the pop-up dictionary, with its meaning, its pitch and its status. **Hear the sentence** lets the [synthetic voice](lessons.md#say-anything) say it, with the readings of the book. **Practice it** opens it in Practice, and Esc brings you back to the page.
 
@@ -66,6 +66,7 @@ The page of a book says how many of its words you know, counted as you read: a w
 | Shift+K, Ctrl+Z | Mark the rest of the page, take it back |
 | C | Anki card |
 | H | Furigana on or off |
+| J | Furigana of the word under the pointer: never, always, or as set |
 | G | Word statuses on or off |
 | B | Bookmark |
 | V | Contents and bookmarks |

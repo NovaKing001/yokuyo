@@ -75,3 +75,16 @@
 .rest-words button { padding: 0.15rem 0.8rem; border: 1.5px solid var(--line); border-radius: 99px; background: none; color: var(--muted); font-weight: 700; text-decoration: line-through; }
 .rest-words button[aria-pressed='true'] { border-color: var(--original); color: var(--text); text-decoration: none; }
 .rest-words button:hover { border-color: var(--control); }
+
+/* Which words have furigana */
+.furigana-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem; color: var(--muted); font-size: 0.85em; }
+.furigana-picker span { margin-right: 0.35rem; }
+.furigana-picker button { padding: 0.12rem 0.6rem; border: 0; border-radius: 999px; background: none; color: var(--muted); font: inherit; cursor: pointer; }
+.furigana-picker button:hover { color: var(--text); }
+.furigana-picker button[aria-pressed='true'] { background: var(--sunken); color: var(--text); font-weight: 700; }
+.furigana-choice, .furigana-levels { display: grid; gap: 0.6rem; justify-items: start; }
+.furigana-levels { gap: 0.1rem; }
+.furigana-levels .quiet { margin: 0.3rem 0; }
+.furigana-own { display: grid; gap: 0.5rem; max-height: 22rem; margin: 0.6rem 0 0; padding: 0; overflow: auto; list-style: none; }
+.furigana-own li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; }
+.furigana-own strong { flex: 1 1 6rem; }

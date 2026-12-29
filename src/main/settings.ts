@@ -1,4 +1,5 @@
 import { DEFAULT_SETTINGS } from '@shared/defaults'
+import { cleanFuriganaLevels, cleanFuriganaWords } from '@shared/furigana'
 import { cleanKnownColors, cleanKnownNames } from '@shared/known'
 import { cleanParts } from '@shared/parts'
 import { POPUP_RANGES, isPopupFont } from '@shared/popup'
@@ -51,6 +52,10 @@ export function mergeSettings(...layers: unknown[]): Settings {
         if (CHOICES[k].includes(v as string)) out[k] = v
       } else if (k in RANGES) {
         if (typeof v === 'number' && Number.isFinite(v)) out[k] = Math.min(RANGES[k][1], Math.max(RANGES[k][0], v))
+      } else if (k === 'furiganaLevels') {
+        if (Array.isArray(v)) out[k] = cleanFuriganaLevels(v)
+      } else if (k === 'furiganaWords') {
+        out[k] = cleanFuriganaWords(v)
       } else if (k === 'knownNames') {
         out[k] = cleanKnownNames(v)
       } else if (k === 'knownColors') {

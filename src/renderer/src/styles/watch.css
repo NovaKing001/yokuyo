@@ -123,6 +123,7 @@
 .word-pop[data-hide~='word'][data-hide~='pitch'][data-hide~='buttons'] header,
 .word-pop[data-hide~='others'] .word-pop-more,
 .word-pop[data-hide~='status'] .known-picker,
+.word-pop[data-hide~='furigana'] .furigana-picker,
 .word-pop[data-hide~='titles'] .def-source > h3,
 .word-pop[data-hide~='tags'] .def-tags,
 .word-pop[data-hide~='sentence'] .word-pop-say { display: none; }

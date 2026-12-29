@@ -31,7 +31,7 @@ const unit = (u: Unit, i: number, book: string, point: boolean): ReactNode => {
   if (u.ruby === undefined && !u.hide) return u.bits.length === 1 && !i ? bits[0] : <span key={i}>{bits}</span>
   // While it only shows under the pointer it must not push the text apart.
   if (u.hide) return <span key={i} hidden>{bits}</span>
-  return point ? <span key={i} className="rd-point" data-ruby={u.ruby}>{bits}</span> : <ruby key={i}>{bits}<rt>{u.ruby}</rt></ruby>
+  return point && !u.always ? <span key={i} className="rd-point" data-ruby={u.ruby}>{bits}</span> : <ruby key={i}>{bits}<rt>{u.ruby}</rt></ruby>
 }
 function draw(stretches: Stretch[], book: string, point: boolean, follow: (to: BookPlace) => void): ReactNode {
   return stretches.map(({ to, pieces }, i) => {
@@ -53,11 +53,13 @@ interface Part { from?: number; to?: number }
 function Text({ block, chapter, index, book, furigana, act, from, to }: Part & { block: Extract<BookBlock, { runs: BookRun[] }>; chapter: number; index: number; book: string; furigana: BookFurigana; act: BlockActions }) {
   const text = blockText(block)
   const read = useReadText(text)
-  const { line, marks, hard } = read
-  const stretches = useMemo(() => layOut(block.runs, furigana, { line, marks, hard }, from === undefined && to === undefined ? undefined : { from: from ?? 0, to: to ?? Infinity } satisfies Clip), [block, furigana, line, marks, hard, from, to])
+  const { line, marks, hard, rules } = read
+  const chosen = useApp((s) => furigana !== 'none' && Object.keys(s.settings.furiganaWords).length > 0)
+  const stretches = useMemo(() => layOut(block.runs, furigana, { line, marks, hard, rules }, from === undefined && to === undefined ? undefined : { from: from ?? 0, to: to ?? Infinity } satisfies Clip), [block, furigana, line, marks, hard, rules, from, to])
   // Only the readings move text about; the marks don't.
-  const readings = furigana === 'all' && line ? 1 : furigana === 'unknown' && line ? hard.map(Number).join('') : 0
-  useLayoutEffect(() => act.read(chapter, index, line, furigana === 'all' || furigana === 'unknown'), [act, chapter, index, line, readings, furigana])
+  const readings = line ? `${furigana === 'unknown' ? hard.map(Number).join('') : ''}/${chosen ? rules.map((r) => r?.[0] ?? '-').join('') : ''}` : ''
+  const moves = furigana === 'all' || furigana === 'unknown' || chosen
+  useLayoutEffect(() => act.read(chapter, index, line, moves), [act, chapter, index, line, readings, moves, furigana])
   const own = block.type === 'p' && (block.align || block.indent || /^[\s「『（〈《【〔［“(]/.test(text))
   return createElement(block.type === 'p' ? 'p' : `h${block.level + 1}`, {
     lang: 'ja', 'data-scan': 'hover', 'data-scan-cue': `${chapter}:${index}`,

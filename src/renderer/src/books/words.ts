@@ -1,7 +1,9 @@
 import { useMemo, useSyncExternalStore } from 'react'
+import type { FuriganaRule } from '@shared/furigana'
 import type { KnownLevel, KnownWords, LineText } from '@shared/types'
 import { useKnownWords } from '@/known/marks'
 import { useMissing } from '@/known/missing'
+import { furiganaRules, statusWants } from '@/lib/furigana'
 import { lineLevels, markOf, wordHeads, type KnownMark } from '@/lib/known'
 import { useApp } from '@/store/app'
 import { analyzeBlock, BATCH } from './analyze'
@@ -13,10 +15,11 @@ export interface ReadText {
   marks: (KnownMark | undefined)[]
   /** whether furigana `unknown` shows the readings of this token */
   hard: boolean[]
+  /** what was chosen for the furigana of single words, by token; empty when nothing was */
+  rules: (FuriganaRule | undefined)[]
 }
 interface Entry { line: LineText; heads: number[] }
 
-const KANJI = /[\p{Script=Han}々〆]/u
 /** Characters whose words are kept, several pages in both directions. The ones on screen always stay. */
 const KEEP = 24_000
 /** Once no page has shown a text for this long, in ms, all are let go. */
@@ -97,16 +100,17 @@ function watch(text: string, changed: () => void): () => void {
 /** Words such as こと and さん are nothing to learn, so they are only marked once somebody has given them a level. */
 export const readMarks = (line: LineText, heads: number[], levels: (KnownLevel | null)[], all: boolean): (KnownMark | undefined)[] =>
   levels.map((l, i) => (l === 0 && line.tokens[heads[i]]?.kind === 'grammar' ? undefined : markOf(l, all)))
-export const hardTokens = (line: LineText, levels: (KnownLevel | null)[] | null): boolean[] =>
-  line.tokens.map((t, i) => (levels ? levels[i] !== null && levels[i] !== -1 && levels[i] < 4 : KANJI.test(t.surface)))
 
-const NONE: ReadText = { line: null, marks: [], hard: [] }
+const NONE: ReadText = { line: null, marks: [], hard: [], rules: [] }
 /** The words of one block. Blocks that appear together are analyzed together, and answers are kept while the book is open. */
 export function useReadText(text: string): ReadText {
   const words: KnownWords | null = useKnownWords((s) => s.words)
   const on = useApp((s) => s.settings.knownWords)
   const shown = useApp((s) => s.settings.bookStatuses)
   const all = useApp((s) => s.settings.bookKnownAll)
+  const by = useApp((s) => s.settings.furiganaLevels)
+  const plain = useApp((s) => s.settings.furiganaPlain)
+  const chosen = useApp((s) => s.settings.furiganaWords)
   const entry = useSyncExternalStore(useMemo(() => (f: () => void) => watch(text, f), [text]), () => done.get(text))
   const missing = useMissing(entry?.line, entry?.heads)
   return useMemo(() => {
@@ -115,8 +119,8 @@ export function useReadText(text: string): ReadText {
     const levels = on && words ? lineLevels(line, words, heads, missing && ((t) => !!missing(t))) : null
     // Until it is known whether a dictionary has it, a word has no mark that would only vanish again.
     const drawn = levels && words && missing ? lineLevels(line, words, heads, (t) => missing(t) ?? true) : levels
-    return { line, marks: drawn && shown ? readMarks(line, heads, drawn, all) : NONE.marks, hard: hardTokens(line, levels) }
-  }, [entry, words, on, shown, all, missing])
+    return { line, marks: drawn && shown ? readMarks(line, heads, drawn, all) : NONE.marks, hard: statusWants(line, heads, levels, { levels: by, plain }), rules: furiganaRules(line, chosen, heads) }
+  }, [entry, words, on, shown, all, missing, by, plain, chosen])
 }
 /** Analyzes texts ahead, for the page that comes next. */
 export function prepareTexts(texts: string[]): void {

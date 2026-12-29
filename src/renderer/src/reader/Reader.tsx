@@ -12,7 +12,7 @@ import { useFullscreen } from '@/lib/fullscreen'
 import { useSize } from '@/lib/hooks'
 import { useShortcutName, useShortcuts } from '@/lib/shortcuts'
 import { onThemeChange } from '@/lib/theme'
-import { markOpenWord, sendOpenWord } from '@/popup/PopupLayer'
+import { markOpenWord, sendOpenWord, switchFurigana } from '@/popup/PopupLayer'
 import { usePopup } from '@/popup/store'
 import { BookLook, COUNT_OF } from '@/settings/Books'
 import { ShortcutsDialog } from '@/settings/Shortcuts'
@@ -183,7 +183,7 @@ function Opened({ book, place }: { book: Book; place?: BookPlace }) {
     furigana: toggleFurigana, statuses: () => void set(statuses ? { bookStatuses: false } : { bookStatuses: true, knownWords: true }),
     bookmark: mark, contents: press('contents'), findInBook: press('findInBook'),
     markRest: () => setRest(seen()), undoMarks: () => void undoMarks().then((done) => { if (!done) toast('There are no marks to undo.') }, fail),
-    known: markOpenWord, ankiCard: () => card(), ankiCheck: () => card(true),
+    known: markOpenWord, wordFurigana: switchFurigana, ankiCard: () => card(), ankiCheck: () => card(true),
     level0: level(0), level1: level(1), level2: level(2), level3: level(3), level4: level(4), level5: level(5), levelIgnored: level(-1),
     stop: () => { if (full) toggleFull(); else close() }, fullScreen: toggleFull, list: () => setKeys(true), settings: () => go({ name: 'settings', section: 'books' }),
   })

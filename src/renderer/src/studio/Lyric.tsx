@@ -8,6 +8,7 @@ import { PatternName } from '@/components/PatternName'
 import { IconButton } from '@/components/ui'
 import { AddToList } from '@/playlist/AddToList'
 import { useApp } from '@/store/app'
+import { useFurigana } from '@/known/furigana'
 import { useKnown } from '@/known/marks'
 import { PATTERNS, moraPatterns, wordPatterns } from '@/lib/patterns'
 import { inRange, pickMorae } from '@/lib/wordgraph'
@@ -49,6 +50,7 @@ export function Lyric({ onEdit, onSplit }: { onEdit?: () => void; onSplit?: () =
   const ipa = useMemo(() => (showIpa && text ? lineIpa(text) : ''), [showIpa, text])
 
   const known = useKnown(text)
+  const furigana = useFurigana(text)
   const words = useMemo(() => (showAccent && text ? wordPatterns(text) : []), [showAccent, text])
   const colors = useMemo(() => (text ? moraPatterns(text, words) : []), [text, words])
 
@@ -100,7 +102,7 @@ export function Lyric({ onEdit, onSplit }: { onEdit?: () => void; onSplit?: () =
                 <button key={ti} {...word(text.tokens.indexOf(tok))} data-known={known[text.tokens.indexOf(tok)]} className={`word ${picked(tok)} ${missed?.has(text.tokens.indexOf(tok)) ? 'is-lost' : ''}`} aria-label={tok.surface}>{partMorae(tok).map(({ part, from, count }, pi) => (
                 <ruby key={pi} className="part" data-from={from} data-count={count}>
                   <span className="base">{part.text}</span>
-                  {showFurigana && <rt>{part.ruby ?? '\u00a0'}</rt>}
+                  {showFurigana && <rt>{(furigana[text.tokens.indexOf(tok)] && part.ruby) || '\u00a0'}</rt>}
                   {showAccent && (
                     <span className="accent" aria-hidden>
                       {text.morae.slice(from, from + count).map((m, i) => <i key={i} className={`${m.high ? 'hi' : ''} ${m.dropAfter ? 'drop' : ''} ${colors[from + i] ? `pat-${colors[from + i]}` : ''}`} />)}

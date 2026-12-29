@@ -4,6 +4,7 @@ import { WordDialog } from '@/dictionary/WordDialog'
 import { partMorae } from '@/lib/kana'
 import { moraPatterns, wordPatterns } from '@/lib/patterns'
 import { useApp } from '@/store/app'
+import { useFurigana } from '@/known/furigana'
 import { useKnown } from '@/known/marks'
 import { wordGroups } from '@/studio/Lyric'
 import { useWatch, useWatcher } from './context'
@@ -20,18 +21,19 @@ function rowBreaks(cue: Cue, text: LineText): Set<number> {
 }
 
 function Words({ cue, text, onWord }: { cue: Cue; text: LineText; onWord?: (i: number) => void }) {
-  const { showFurigana, showAccent, watchSpoken } = useApp((s) => s.settings)
+  const { showAccent, watchSpoken } = useApp((s) => s.settings)
+  const furigana = useFurigana(text)
   const colors = useMemo(() => (showAccent ? moraPatterns(text, wordPatterns(text)) : []), [showAccent, text])
   const known = useKnown(text)
   const breaks = useMemo(() => rowBreaks(cue, text), [cue, text])
-  const piece = (t: TextToken) => (
+  const piece = (t: TextToken, at: number) => (
     <>
       {partMorae(t).map(({ part, from, count }, i) => {
         const said = watchSpoken ? <span className="watch-said" data-from={from} data-count={count}>{part.text}</span> : part.text
         const base = showAccent && colors.slice(from, from + count).some(Boolean)
           ? <span className="watch-part">{said}<span className="accent" aria-hidden="true">{text.morae.slice(from, from + count).map((m, k) => <i key={k} className={`${m.high ? 'hi' : ''} ${m.dropAfter ? 'drop' : ''} ${colors[from + k] ? `pat-${colors[from + k]}` : ''}`} />)}</span></span>
           : said
-        return showFurigana && part.ruby ? <ruby key={i}>{base}<rt>{part.ruby}</rt></ruby> : <span key={i}>{base}</span>
+        return furigana[at] && part.ruby ? <ruby key={i}>{base}<rt>{part.ruby}</rt></ruby> : <span key={i}>{base}</span>
       })}
     </>
   )
@@ -41,7 +43,7 @@ function Words({ cue, text, onWord }: { cue: Cue; text: LineText; onWord?: (i: n
     return (
       <span key={g} className="watch-group">
         {group.map((t, k) => (!t.moraCount ? <span key={k}>{t.surface}</span>
-          : onWord ? <button key={k} type="button" data-known={known[first + k]} onClick={(e) => { e.stopPropagation(); onWord(first + k) }}>{piece(t)}</button> : <span key={k} data-known={known[first + k]}>{piece(t)}</span>))}
+          : onWord ? <button key={k} type="button" data-known={known[first + k]} onClick={(e) => { e.stopPropagation(); onWord(first + k) }}>{piece(t, first + k)}</button> : <span key={k} data-known={known[first + k]}>{piece(t, first + k)}</span>))}
       </span>
     )
   })
@@ -53,7 +55,8 @@ function useSaid(text: LineText | null) {
   const box = useRef<HTMLParagraphElement>(null)
   const times = useWatch((s) => s.times)
   const playing = useWatch((s) => s.playing)
-  const { showFurigana, showAccent, watchSpoken } = useApp((s) => s.settings)
+  const { showAccent, watchSpoken } = useApp((s) => s.settings)
+  const furigana = useFurigana(text)
   useEffect(() => {
     const parts = watchSpoken ? [...(box.current?.querySelectorAll<HTMLElement>('.watch-said') ?? [])].map((el) => ({ el, from: +el.dataset.from!, count: +el.dataset.count!, p: '' })) : []
     if (!parts.length) return
@@ -76,7 +79,7 @@ function useSaid(text: LineText | null) {
       raf = requestAnimationFrame(run)
     })
     return () => cancelAnimationFrame(raf)
-  }, [c, text, times, playing, showFurigana, showAccent, watchSpoken])
+  }, [c, text, times, playing, furigana, showAccent, watchSpoken])
   return box
 }
 

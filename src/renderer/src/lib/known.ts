@@ -52,19 +52,19 @@ const LONGEST = 7
 const JAPANESE = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー々〆ヶ]+$/u
 const KANJI = /[\p{Script=Han}々]/u
 /** Phrases of several words that have a level of their own, such as お疲れさまでした: the pop-up marks them as one, so they look like one. The longest goes first. */
-function phrases({ tokens }: LineText, words: KnownWords, heads: number[]): { from: number; to: number; level: KnownLevel }[] {
-  const found: { from: number; to: number; level: KnownLevel }[] = []
+export function phrases<T>({ tokens }: LineText, find: (forms: string[]) => T | null | undefined, heads: number[]): { from: number; to: number; hit: T }[] {
+  const found: { from: number; to: number; hit: T }[] = []
   tokens.forEach((first, a) => {
     if (small(first) || !JAPANESE.test(first.surface)) return
     let before = first.surface
     for (let b = a + 1; b < tokens.length && b < a + LONGEST && JAPANESE.test(tokens[b].surface); b++) {
       const forms = formsOf(tokens[b]).map((f) => before + f).filter((f) => f.length > 3 || KANJI.test(f))
       before += tokens[b].surface
-      const hit = forms.length && findLevel(words, forms)
+      const hit = forms.length ? find(forms) : null
       if (!hit) continue
       let to = b
       while (to + 1 < tokens.length && heads[to + 1] >= a && heads[to + 1] <= to) to++ // with its endings
-      found.push({ from: a, to, level: hit.level })
+      found.push({ from: a, to, hit })
     }
   })
   return found.sort((x, y) => y.to - y.from - (x.to - x.from))
@@ -82,7 +82,7 @@ export function lineLevels(text: LineText, words: KnownWords, heads = wordHeads(
     else if (t.pos === '助動詞' && text.tokens[i - 1]?.pos === '助動詞' && heads[i - 1] < 0) out[i] = out[i - 1]
   })
   const taken = new Set<number>()
-  for (const { from, to, level } of phrases(text, words, heads)) {
+  for (const { from, to, hit: { level } } of phrases(text, (forms) => findLevel(words, forms), heads)) {
     const at = Array.from({ length: to - from + 1 }, (_, k) => from + k)
     if (at.some((i) => taken.has(i))) continue
     for (const i of at) { taken.add(i); out[i] = level }
