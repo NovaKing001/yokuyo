@@ -89,6 +89,16 @@ wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 0
 wpctl set-volume @DEFAULT_AUDIO_SOURCE@ 100%
 ```
 
+### The microphone stays silent
+
+> Nothing is arriving from this microphone
+
+The test in **Settings, Microphone** says this when it hears nothing for eight seconds. The microphone is usually muted, on the device itself or in the system, or another one is chosen.
+
+> Sound arrives, but no voice yet
+
+The microphone works, but Yokuyo finds no pitch in what it hears. Come closer and hold a long "aaa". Music or a fan in the room can cover a quiet voice.
+
 ### The microphone stops in the middle
 
 > The microphone stopped sending sound

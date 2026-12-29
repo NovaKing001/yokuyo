@@ -52,7 +52,7 @@
 
 .lyric { flex: 1; min-width: 0; --sung: var(--original-text); }
 .lyric.is-yours { --sung: var(--voice-text); }
-.lyric-line { font-size: 2.1rem; font-weight: 700; line-height: 1.3; }
+.lyric-line { text-wrap: pretty; font-size: 2.1rem; font-weight: 700; line-height: 1.3; }
 .lyric-medium .lyric-line { font-size: 1.65rem; }
 .lyric-long .lyric-line { font-size: 1.3rem; }
 .has-panel .lyric-short .lyric-line { font-size: 1.75rem; }

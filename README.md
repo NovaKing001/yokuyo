@@ -36,14 +36,14 @@ because only the shape of the melody counts. [More about practicing](docs/practi
 ### Watch, and look words up as you go
 
 Watch with Japanese subtitles, pitch accents above the words, and a dictionary that opens when you point at one. Words can
-be marked by how well you know them. Works with your files, YouTube downloads and your own Jellyfin server, and takes
+be marked by how well you know them, in your own colors. Works with your files, YouTube downloads and your own Jellyfin server, and takes
 lines from [asbplayer](https://github.com/asbplayer/asbplayer). [More about watching](docs/watching.md)
 
 <img src="docs/images/watch.png" alt="Watching a video with Japanese and English subtitles. The word 発音 is looked up, with its reading, its flat pitch pattern and its meaning." width="100%">
 
 ### Read books, and see which words you know
 
-Add EPUB books, saved web pages or plain text. Read them from top to bottom or left to right, with furigana as you like it.
+Add EPUB books, saved web pages or plain text. Read them from top to bottom or left to right, with furigana, fonts and page length as you like them.
 Words show the same statuses as in your videos, and you can hear any sentence and practice it. [More about reading](docs/reading.md)
 
 ### Learn the words and the sounds
@@ -61,7 +61,7 @@ Words show the same statuses as in your videos, and you can hear any sentence an
 
 **Also in it:** daily review of the words that went badly · a playlist of lines to loop · copying one speaker's voice ·
 typing any sentence and hearing it said · subtitles written by Whisper on your own computer · habits in your pitch, week by week ·
-shortcuts you can change.
+shortcuts for keys and mouse buttons that you can change.
 
 ### Make it yours
 

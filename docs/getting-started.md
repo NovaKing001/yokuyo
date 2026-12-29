@@ -23,9 +23,9 @@ Download the newer `.AppImage` and use it in place of the old one. Your library,
 
 ## Your first line
 
-1. **Say something.** The first screen draws your voice as a line. If the line doesn't move, choose another microphone.
+1. **Say something.** The first screen draws your voice as a line. If the line doesn't move, Yokuyo tells you after a few seconds whether any sound arrives. If none does, choose another microphone.
 2. **Put on headphones.** When you speak along, the microphone should hear only you.
-3. **Start with "First lines"**, eight short sentences that come with Yokuyo.
+3. **Start with "First lines"**, eight short sentences that come with Yokuyo. If you removed it, **Add the starter lesson** brings it back when your library is empty.
 4. Press **Space** to hear the line and **R** to practice it. Your pitch is drawn over the original, and you get a grade.
 
 Press **?** while you practice for a list of all shortcuts.
