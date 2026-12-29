@@ -104,7 +104,7 @@ export class WatchController {
         const next = now.items.find((i) => i.id === this.mediaId)
         if (next && next !== old.items.find((i) => i.id === this.mediaId)) this.useItem(next)
         if (now.settings.playbackRate !== old.settings.playbackRate) this.media.playbackRate = now.settings.playbackRate
-        if (['showFurigana', 'showAccent', 'knownWords', 'hearReadings', 'watchSpoken', 'watchSpokenJellyfin'].some((k) => now.settings[k as keyof Settings] !== old.settings[k as keyof Settings])) {
+        if (['watchFurigana', 'showAccent', 'knownWords', 'hearReadings', 'watchSpoken', 'watchSpokenJellyfin'].some((k) => now.settings[k as keyof Settings] !== old.settings[k as keyof Settings])) {
           this.listenAgain()
           void this.read()
         }
@@ -294,9 +294,9 @@ export class WatchController {
   }
   /** Takes the line apart, for the readings and the marks. Without them the text tools don't even have to be loaded. */
   private async read() {
-    const { showFurigana, showAccent, popupDictionary, knownWords, watchSpoken } = settings()
+    const { watchFurigana, showAccent, popupDictionary, knownWords, watchSpoken } = settings()
     if (!watchSpoken && this.s.times) this.set({ times: null })
-    if (!showFurigana && !showAccent && !knownWords && !watchSpoken && popupDictionary) return
+    if (!watchFurigana && !showAccent && !knownWords && !watchSpoken && popupDictionary) return
     const { cues, index } = this.s
     const cue = cues[index]
     const next = cues[index + 1]

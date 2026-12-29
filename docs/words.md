@@ -63,11 +63,13 @@ A word that the subtitles write in kana isn't matched to a card in kanji.
 
 ## Furigana
 
-Furigana can depend on the status of a word. Choose **By word status** in **Settings, Look** for Watch, Practice and the review, and in **Settings, Books** for books. Then tick the statuses that get furigana, for example Ignored, if those are mostly names. The ticks count everywhere.
+Furigana can depend on the status of a word. Choose **By word status** in **Settings, Watching** for Watch, and in **Settings, Books** for books. Then tick the statuses that get furigana, for example Ignored, if those are mostly names. The ticks count for both.
 
 Numbers, and small words that only go with others, such as the 校 in モデル校, have a tick of their own. They are never marked by themselves, so by default they have no furigana.
 
-For a single word, open it in the pop-up dictionary and pick **Always** or **Never** next to Furigana, or point at it and press J. That goes before its status, in every video and book. If you turn furigana off altogether, no word has it. **Settings, Look** lists the words you chose this for.
+For a single word, open it in the pop-up dictionary and pick **Always** or **Never** next to Furigana, or point at it and press J. That goes before its status, in Watch and in books. If you turn furigana off altogether, no word has it. **Settings, Watching** lists the words you chose this for.
+
+Practice shows furigana on every word, so that you can read the line aloud. **Furigana in Practice** in **Settings, Look** turns it off.
 
 ## Anki cards
 

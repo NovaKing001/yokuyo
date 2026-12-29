@@ -9,7 +9,6 @@ import { MIC_HELP } from '@/lib/mic'
 import { loopLength } from '@/lib/loop'
 import { pickCount } from '@/lib/wordgraph'
 import { sameRange } from '@/lib/words'
-import { FuriganaSetting } from '@/settings/Furigana'
 import { useApp } from '@/store/app'
 import { useController, useStudio } from './context'
 import { ByEarSwitch, ByEarToggle } from './ByEar'
@@ -170,7 +169,7 @@ export function ViewMenu() {
       {() => (
         <div className="menu-form">
           <h3>With the line</h3>
-          <FuriganaSetting />
+          <Switch label="Furigana" checked={s.showFurigana} onChange={(v) => set({ showFurigana: v })} />
           <Switch label="Dictionary accent" hint="A line over the high kana, with a hook where the pitch drops, in the color of its pattern" checked={s.showAccent} onChange={(v) => set({ showAccent: v })} />
           <Switch label="Known words" hint="Marks the words you don’t know well yet" checked={s.knownWords} onChange={(v) => set({ knownWords: v })} />
           <Switch label="Romaji" checked={s.showRomaji} onChange={(v) => set({ showRomaji: v })} />

@@ -5,7 +5,10 @@ import { analyzeLine } from '@engine/text/analyze'
 import { furiganaRules, ruleOf, statusWants, withRule } from '@/lib/furigana'
 import { lineLevels, wordHeads } from '@/lib/known'
 import { layOut } from '@/reader/text'
-import { mergeSettings } from '../../src/main/settings'
+import { mkdtemp, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { SettingsStore, mergeSettings } from '../../src/main/settings'
 import { textTools } from '../engine/helpers'
 
 let read: (t: string) => LineText
@@ -68,4 +71,12 @@ it('keeps only choices that make sense, and forgets the ones taken back', () => 
   expect(mergeSettings(s, { furiganaWords: {} }).furiganaWords).toEqual({})
   expect(mergeSettings(s, { furiganaLevels: [] }).furiganaLevels).toEqual([])
   expect(mergeSettings({ furiganaLevels: 'all' }).furiganaLevels).toEqual([0, 1, 2, 3, -1])
+})
+
+it('gives Watch the switch that it shared with Practice before, and leaves it alone afterward', async () => {
+  const file = join(await mkdtemp(join(tmpdir(), 'yokuyo-')), 'settings.json')
+  const load = async (saved: object) => { await writeFile(file, JSON.stringify(saved)); const s = new SettingsStore(file); await s.load(); return s.get() }
+  expect(await load({ showFurigana: false, furiganaByStatus: true })).toMatchObject({ showFurigana: false, watchFurigana: false, furiganaByStatus: true })
+  expect(await load({ showFurigana: false, watchFurigana: true })).toMatchObject({ showFurigana: false, watchFurigana: true })
+  expect(await load({})).toMatchObject({ showFurigana: true, watchFurigana: true })
 })

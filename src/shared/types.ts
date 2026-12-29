@@ -444,14 +444,16 @@ export interface Settings {
   metronomeVolume: number
   /** after your own voice, play it again with the original's pitch */
   correctPitch: boolean
+  /** in Practice and the review, on every word: there the line has to be read aloud */
   showFurigana: boolean
-  /** outside of books: furigana only on words with one of the statuses in `furiganaLevels`. Books have `bookFurigana` */
+  watchFurigana: boolean
+  /** in Watch: furigana only on words with one of the statuses in `furiganaLevels`. Books have `bookFurigana` */
   furiganaByStatus: boolean
   /** the statuses that get furigana where it goes by status, in books too */
   furiganaLevels: KnownLevel[]
   /** there, also on what is never marked with a status: 校 in モデル校, numbers */
   furiganaPlain: boolean
-  /** words that always or never have furigana */
+  /** words that always or never have furigana in Watch and books */
   furiganaWords: FuriganaWords
   showRomaji: boolean
   /** the line in phonetic script */

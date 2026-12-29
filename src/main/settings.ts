@@ -83,7 +83,9 @@ export class SettingsStore {
   constructor(private readonly file: string) {}
 
   async load(): Promise<void> {
-    this.value = mergeSettings(await readJson(this.file))
+    const saved = await readJson<unknown>(this.file)
+    // Up to 1.13 one switch counted for Watch and Practice.
+    this.value = mergeSettings(isDict(saved) ? { watchFurigana: saved.showFurigana, ...saved } : saved)
   }
   get(): Settings {
     return this.value

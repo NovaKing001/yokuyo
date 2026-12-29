@@ -7,18 +7,18 @@ import { furiganaRules, statusWants, withRule } from '@/lib/furigana'
 import { lineLevels, wordHeads } from '@/lib/known'
 import { useApp } from '@/store/app'
 
-/** For each token of a line whether its furigana shows. For everywhere but books, which have more ways to show it. */
+/** For each token of a line whether its furigana shows. For Watch. Books have more ways to show it, and Practice shows it on every word. */
 export function useFurigana(text: LineText | null | undefined): boolean[] {
-  const { showFurigana, furiganaByStatus, furiganaLevels, furiganaPlain, furiganaWords, knownWords } = useApp((s) => s.settings)
+  const { watchFurigana, furiganaByStatus, furiganaLevels, furiganaPlain, furiganaWords, knownWords } = useApp((s) => s.settings)
   const words = useKnownWords((s) => s.words)
   const missing = useMissing(text)
   return useMemo(() => {
-    if (!text || !showFurigana) return []
+    if (!text || !watchFurigana) return []
     const heads = wordHeads(text)
     const rules = furiganaRules(text, furiganaWords, heads)
     const wants = furiganaByStatus && knownWords && words ? statusWants(text, heads, lineLevels(text, words, heads, missing && ((t) => !!missing(t))), { levels: furiganaLevels, plain: furiganaPlain }) : null
     return text.tokens.map((_, i) => (rules[i] ? rules[i] === 'always' : !wants || wants[i]))
-  }, [text, showFurigana, furiganaByStatus, furiganaLevels, furiganaPlain, furiganaWords, knownWords, words, missing])
+  }, [text, watchFurigana, furiganaByStatus, furiganaLevels, furiganaPlain, furiganaWords, knownWords, words, missing])
 }
 
 export async function setFurigana(forms: string[], rule: FuriganaRule | undefined): Promise<void> {
@@ -26,4 +26,4 @@ export async function setFurigana(forms: string[], rule: FuriganaRule | undefine
   try { await set({ furiganaWords: withRule(settings.furiganaWords, forms, rule) }) } catch (e) { fail(e) }
 }
 /** Whether furigana is off altogether on this page, so that no choice for a word could be seen. */
-export const furiganaOff = (): boolean => { const { route, settings } = useApp.getState(); return route.name === 'read' ? settings.bookFurigana === 'none' : !settings.showFurigana }
+export const furiganaOff = (): boolean => { const { route, settings } = useApp.getState(); return route.name === 'read' ? settings.bookFurigana === 'none' : !settings.watchFurigana }

@@ -82,7 +82,7 @@ export const SHORTCUTS = all({
   level5: { group: 'Anki and known words', screens: LEVELS, label: 'Word under the pointer: known', keys: ['5'] },
   levelIgnored: { group: 'Anki and known words', screens: LEVELS, label: 'Word under the pointer: ignored', keys: ['I'] },
 
-  wordFurigana: { group: 'Anki and known words', screens: LEVELS, label: 'Word under the pointer: furigana never, always, or as set', keys: ['J'] },
+  wordFurigana: { group: 'Anki and known words', screens: ['read', 'watch'], label: 'Word under the pointer: furigana never, always, or as set', keys: ['J'] },
 
   pageLeft: { group: 'Reading', screens: ['read'], label: 'Turn the page to the left', hint: 'In vertical text that is the next page', keys: ['ArrowLeft'], repeat: true },
   pageRight: { group: 'Reading', screens: ['read'], label: 'Turn the page to the right', keys: ['ArrowRight'], repeat: true },

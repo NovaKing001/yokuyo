@@ -5,10 +5,10 @@ import { engine } from '@/lib/engine'
 import { clock } from '@/lib/format'
 import { useFullscreen } from '@/lib/fullscreen'
 import { useShortcutName, useShortcuts } from '@/lib/shortcuts'
-import { levelKeys, markOpenWord, sendOpenWord } from '@/popup/PopupLayer'
+import { levelKeys, markOpenWord, sendOpenWord, switchFurigana } from '@/popup/PopupLayer'
 import { setHost, usePopup } from '@/popup/store'
 import { ShortcutsDialog } from '@/settings/Shortcuts'
-import { FuriganaSetting } from '@/settings/Furigana'
+import { WatchFurigana } from '@/settings/Furigana'
 import { WatchStop } from '@/settings/WatchStop'
 import { useApp } from '@/store/app'
 import { RATES, Volume, stepRate, stepVolume, toggleMute } from '@/studio/Controls'
@@ -63,7 +63,7 @@ function View() {
       {() => (
         <div className="menu-form">
           <Slider label="Size of the subtitles" min={0.6} max={2} step={0.1} value={s.watchSize} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set({ watchSize: v })} />
-          <FuriganaSetting />
+          <WatchFurigana />
           <Switch label="Dictionary accent" checked={s.showAccent} onChange={(v) => set({ showAccent: v })} />
           <Switch label="Known words" hint="Marks the words you don’t know well yet" checked={s.knownWords} onChange={(v) => set({ knownWords: v })} />
           <Switch label="Light up words as they’re spoken" hint="Each word fills with color while it is said" checked={s.watchSpoken} onChange={(v) => set({ watchSpoken: v })} />
@@ -150,7 +150,7 @@ function WatchView() {
     play: () => { usePopup.getState().close(); c.toggle() }, original: () => c.replay(), back: () => c.step(-1), forward: () => c.step(1),
     louder: () => stepVolume(1), quieter: () => stepVolume(-1), mute: toggleMute, slower: () => stepRate(-1), faster: () => stepRate(1),
     watchPlay: () => void set({ watchPlay: PLAY[(PLAY.findIndex((p) => p.value === now().watchPlay) + 1) % PLAY.length].value }),
-    ankiCard: () => { if (!sendOpenWord()) void c.card() }, ankiCheck: () => { if (!sendOpenWord(true)) void c.card({ check: true }) }, known: markOpenWord, ...levelKeys, ankiAdd: () => void c.card({ last: true }), practiceLine: () => c.practice(), loopLine: () => c.practice(true),
+    ankiCard: () => { if (!sendOpenWord()) void c.card() }, ankiCheck: () => { if (!sendOpenWord(true)) void c.card({ check: true }) }, known: markOpenWord, wordFurigana: switchFurigana, ...levelKeys, ankiAdd: () => void c.card({ last: true }), practiceLine: () => c.practice(), loopLine: () => c.practice(true),
     subtitles: () => setOff((v) => !v), translation: () => void set({ showTranslation: !now().showTranslation }), lines: () => void set({ watchList: !now().watchList }),
     signs: () => void set({ watchSigns: now().watchSigns === 'off' ? 'all' : 'off' }),
     earlier: () => void c.nudge(-100).catch(fail), later: () => void c.nudge(100).catch(fail), beginsHere: () => void c.startsNow().catch(fail),

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react'
 import { ArrowLeft, Mic, Square } from 'lucide-react'
 import type { LineText, Measure, WordRange } from '@shared/types'
 import { Button, IconButton } from '@/components/ui'
-import { useFurigana } from '@/known/furigana'
 import { useAwake } from '@/lib/engine'
 import { partMorae } from '@/lib/kana'
 import { lineNow, loopedLines, measureOf, wordsNow, type LoopedLine } from '@/lib/looped'
@@ -60,10 +59,10 @@ function Check(props: CheckProps) {
 
 /** Text and readings only: the marks of the dictionary would tell how it goes. */
 function Plain({ text, range }: { text: LineText; range?: WordRange }) {
-  const furigana = useFurigana(text)
+  const furigana = useApp((s) => s.settings.showFurigana)
   return text.tokens.map((t, i) => {
     const said = !range || inRange(range, i)
-    const word = t.moraCount ? partMorae(t).map(({ part }, k) => <ruby key={k}>{part.text}{furigana[i] && <rt>{part.ruby}</rt>}</ruby>) : t.surface
+    const word = t.moraCount ? partMorae(t).map(({ part }, k) => <ruby key={k}>{part.text}{furigana && <rt>{part.ruby}</rt>}</ruby>) : t.surface
     return <span key={i} className={said ? '' : 'is-around'}>{word}</span>
   })
 }

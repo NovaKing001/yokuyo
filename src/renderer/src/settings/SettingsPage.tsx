@@ -7,7 +7,6 @@ import { engine } from '@/lib/engine'
 import { plural } from '@/lib/format'
 import { usePart } from '@/lib/parts'
 import { loadCustomCss, saveCustomCss } from '@/lib/theme'
-import { FuriganaSetting, FuriganaOwn } from '@/settings/Furigana'
 import { useApp } from '@/store/app'
 import { AnkiSettings, KnownSettings } from './Anki'
 import { BooksSettings } from './Books'
@@ -104,7 +103,7 @@ function Look() {
       <ThemePicker />
       <SpokenColor />
       <Switch label="Highlight the word I point at" hint="In books, Watch and Practice, also without the pop-up. It is the word that the number keys mark" checked={s.hoverWord} onChange={(v) => set({ hoverWord: v })} />
-      <FuriganaSetting /><FuriganaOwn />
+      <Switch label="Furigana in Practice" hint="On every word of the line. Watch and books have their own choice, in their sections" checked={s.showFurigana} onChange={(v) => set({ showFurigana: v })} />
       <Switch label="Listen for readings" hint="When a word can be read in several ways, like 方 (ほう or かた), Yokuyo uses the one it hears in the original" checked={s.hearReadings} onChange={(v) => set({ hearReadings: v })} />
       <Switch label="Dictionary accent" hint="A line over the high kana, with a hook where the pitch drops, in the color of its pattern" checked={s.showAccent} onChange={(v) => set({ showAccent: v })} />
       <Switch label="Romaji" checked={s.showRomaji} onChange={(v) => set({ showRomaji: v })} />

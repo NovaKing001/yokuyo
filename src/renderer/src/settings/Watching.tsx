@@ -4,6 +4,7 @@ import type { JellyfinStatus, PopupTrigger, Settings, WatchPlay } from '@shared/
 import { Button, Select, Slider, Switch } from '@/components/ui'
 import { message } from '@/lib/format'
 import { useShortcutName } from '@/lib/shortcuts'
+import { FuriganaOwn, WatchFurigana } from './Furigana'
 import { PopupLook } from './PopupLook'
 import { useApp } from '@/store/app'
 import { PLAY, SIGNS } from '@/watch/play'
@@ -21,6 +22,8 @@ export function WatchSettings({ Section }: { Section: SectionType }) {
         <>
           <Select label="How to play" value={s.watchPlay} onChange={(v) => set({ watchPlay: v as WatchPlay })} options={PLAY.map(({ value, label }) => ({ value, label }))} />
           <Slider label="Size of the subtitles" min={0.6} max={2} step={0.1} value={s.watchSize} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set({ watchSize: v })} />
+          <WatchFurigana />
+          {s.watchFurigana && <FuriganaOwn />}
           <Switch label="Light up words as they’re spoken" hint="Each word fills with color while it is said, as in Practice" checked={s.watchSpoken} onChange={(v) => set({ watchSpoken: v })} />
           {s.watchSpoken && <SpokenColor />}
           {s.watchSpoken && s.jellyfin && <Switch label="Listen to Jellyfin videos for it" hint="Yokuyo reads the video from your server a second time to hear when each word is said. Off, it guesses, and words can light up noticeably early or late." checked={s.watchSpokenJellyfin} onChange={(v) => set({ watchSpokenJellyfin: v })} />}

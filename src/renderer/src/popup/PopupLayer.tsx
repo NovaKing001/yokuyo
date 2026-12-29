@@ -114,7 +114,6 @@ export const switchFurigana = (): boolean => withWord((name, _, open, word, ruby
 /** For every screen where a word with a level can be open. */
 export const levelKeys = {
   level0: () => void markOpenWordAs(0), level1: () => void markOpenWordAs(1), level2: () => void markOpenWordAs(2), level3: () => void markOpenWordAs(3),
-  wordFurigana: () => void switchFurigana(),
   level4: () => void markOpenWordAs(4), level5: () => void markOpenWordAs(5), levelIgnored: () => void markOpenWordAs(-1),
 }
 

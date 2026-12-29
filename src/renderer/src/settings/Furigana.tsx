@@ -5,7 +5,7 @@ import { Button, IconButton, Segmented, Switch } from '@/components/ui'
 import { setFurigana } from '@/known/furigana'
 import { useApp } from '@/store/app'
 
-/** Which statuses get furigana: one choice for books, Watch and Practice. */
+/** Which statuses get furigana: one choice for Watch and books. */
 export function FuriganaLevels() {
   const { settings: s, set } = useApp()
   if (!s.knownWords) return <div className="furigana-levels"><p className="quiet">This needs word statuses. While they are off, every word has furigana.</p><Button onClick={() => set({ knownWords: true })}>Turn on word statuses</Button></div>
@@ -14,18 +14,18 @@ export function FuriganaLevels() {
     <div className="furigana-levels" role="group" aria-label="Statuses with furigana">
       {KNOWN_LEVELS.map(({ level }) => <label key={level} className="check"><input type="checkbox" checked={s.furiganaLevels.includes(level)} onChange={(e) => pick(level, e.target.checked)} />{knownName(s.knownNames, level)}</label>)}
       <label className="check"><input type="checkbox" checked={s.furiganaPlain} onChange={(e) => set({ furiganaPlain: e.target.checked })} /><span>Numbers, and small words such as the <span lang="ja">校</span> in <span lang="ja">モデル校</span></span></label>
-      <p className="quiet">The same choice counts in books, Watch and Practice.</p>
+      <p className="quiet">The same choice counts in Watch and books. Practice has furigana on every word.</p>
     </div>
   )
 }
 
-/** Furigana in Watch, Practice and the review. */
-export function FuriganaSetting() {
+/** Furigana in Watch. */
+export function WatchFurigana() {
   const { settings: s, set } = useApp()
   return (
     <>
-      <Switch label="Furigana" checked={s.showFurigana} onChange={(v) => set({ showFurigana: v })} />
-      {s.showFurigana && (
+      <Switch label="Furigana" checked={s.watchFurigana} onChange={(v) => set({ watchFurigana: v })} />
+      {s.watchFurigana && (
         <div className="furigana-choice">
           <Segmented<'all' | 'status'> label="Furigana on" value={s.furiganaByStatus ? 'status' : 'all'} options={[{ value: 'all', label: 'Every word' }, { value: 'status', label: 'By word status' }]} onChange={(v) => set({ furiganaByStatus: v === 'status' })} />
           {s.furiganaByStatus && <FuriganaLevels />}
