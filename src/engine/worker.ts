@@ -84,6 +84,7 @@ const jobs: { [K in JobName]: (a: Jobs[K]['args']) => Promise<Jobs[K]['result']>
     const [index, tools] = await Promise.all([words(), text()])
     return scanLine(analyzeLine(a.text, tools, a.readings), a.at, index)
   },
+  async have(a) { const index = await words(); return a.words.map((w) => !!index.entry(w)) },
   async entry(a) { return (await words()).entry(a) },
   async pair({ take, short, long, kind }) {
     const x = resample(take.samples, take.sampleRate, SR), track = makeTrack(await detect(run, x, FMIN, FMAX_SPEECH), 0, FMAX_SPEECH)

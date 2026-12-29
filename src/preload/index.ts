@@ -41,7 +41,7 @@ const api: YokuyoApi = {
   asbplayer: { ...remote('asbplayer', ['status', 'videos', 'lines', 'position', 'take', 'mined', 'takeMined']), onChange: on('asbplayer:change') },
   lessons: remote('lessons', ['answers', 'save']),
   speakers: { ...remote('speakers', ['list', 'add', 'update', 'remove']), onChange: on('speakers:change') },
-  dictionaries: { ...remote('dictionaries', ['list', 'add', 'cancelAdd', 'enable', 'move', 'remove', 'lookup', 'search', 'known', 'glosses']), onChange: on('dictionaries:change'), onProgress: on('dictionaries:progress') },
+  dictionaries: { ...remote('dictionaries', ['list', 'add', 'cancelAdd', 'enable', 'move', 'remove', 'define', 'lookup', 'search', 'known', 'glosses']), onChange: on('dictionaries:change'), onProgress: on('dictionaries:progress') },
   books: { ...remote('books', ['list', 'read', 'decode', 'save', 'forget', 'chapter', 'update', 'remove', 'search', 'words', 'saveWords']), onChange: on('books:change') },
   review: remote('review', ['log', 'save']),
   looped: remote('looped', ['log', 'save']),

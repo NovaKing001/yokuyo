@@ -119,6 +119,7 @@ export const mockEngine: EngineApi = {
   lighten: () => {},
   rest: () => {},
   hold: () => () => {},
+  haveEntry: async (words) => words.map(() => true),
   scanText: async (text, at) => MOCK_WORDS.filter((w) => text[at] === w.word).map((w) => ({ from: at, to: at + 1, word: w.word, reading: w.kana, entry: { word: w, others: [], sure: true } })),
   async analyzeMedia(url, { onProgress, signal }) {
     const full = track(await read(url), 16000)

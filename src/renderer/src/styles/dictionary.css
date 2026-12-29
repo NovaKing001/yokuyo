@@ -49,6 +49,8 @@
 .word-others strong { font-size: 1.1rem; }
 .word-others .quiet { overflow: hidden; font-size: var(--size-2); text-overflow: ellipsis; white-space: nowrap; }
 .word-dialog { width: min(42rem, calc(100vw - 3rem)); }
+.word-none { display: grid; gap: 1rem; justify-items: start; }
+.word-write { gap: 0.45rem; padding-inline: 0; }
 .word-choices { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 1.1rem; }
 @media (max-width: 1050px) { .dict-body { gap: 1.25rem; } .dict-list li button { grid-template-columns: minmax(4.5rem, 6rem) minmax(5rem, 8rem) minmax(0, 1fr) auto; gap: 0.6rem; } }
 

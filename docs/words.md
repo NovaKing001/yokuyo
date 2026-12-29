@@ -19,6 +19,12 @@ You can add any dictionary made for Yomitan or Yomichan, such as Japanese ones t
 - Dictionaries that hold only frequencies or single kanji can't be used.
 - Yokuyo comes with no such dictionaries.
 
+## Your own definitions
+
+You can write a definition yourself, for a word that no dictionary has or as a note to one that has an entry already. Press the pen in the pop-up dictionary, or **Write your own definition** in a whole entry. The reading is optional.
+
+It then works like any other entry: in the pop-up dictionary, on the Dictionary page and on Anki cards. The pen changes or removes it. In **Settings, Dictionaries**, **Your definitions** can be moved, turned off, or removed all at once.
+
 ## Review
 
 The words you scored lowest on come back as cards, at most five new ones a day. You hear the word in its own line and say it. If it goes well (80 or more), it comes back after 1, 3, 7, 16 and 35 days, and then counts as learned. Under 65 it starts over. Only the first try of a day counts.
@@ -45,7 +51,9 @@ You can rename every level and give it a color of your own, under **What they me
 
 If a word is in several places, what you marked in Yokuyo counts first, then asbplayer, then Anki.
 
-To mark a word yourself, point at it in Watch, Practice or a book and press its key. K marks it as known, or takes that back. In the pop-up dictionary you can click the numbers.
+To mark a word yourself, point at it in Watch, Practice or a book and press its key. K marks it as known, or takes that back. In the pop-up dictionary you can click the numbers. That also works for names and other words that no dictionary has.
+
+**Ignore words without a dictionary entry**, in **Settings, Known words**, treats all of those as ignored at once. Nothing is saved for them, so they are back when you turn it off, add a dictionary with them, or write a definition. A status you gave a word yourself always counts first.
 
 **From asbplayer**: in its settings, go to Annotation and press **Export Words**, then choose that file in **Settings, Known words**. Do the same again later to bring it up to date.
 

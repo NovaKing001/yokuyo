@@ -554,6 +554,8 @@ export interface Settings {
   anki: AnkiSettings
   /** marks the words of a subtitle that aren't well known yet */
   knownWords: boolean
+  /** words that no dictionary in use has count as ignored. Nothing is saved for them */
+  knownSkipMissing: boolean
   /** how it is shown: a line under the word, the word in color, or both */
   knownLook: KnownLook
   /** words of the best level are marked too */
@@ -661,6 +663,8 @@ export interface ScanWord {
   reading: string
   /** null: the accent dictionary doesn't have it, but an added one might */
   entry: WordEntry | null
+  /** the word of the text itself, and neither a phrase around it nor a part of it. Never for particles and endings */
+  whole?: boolean
 }
 
 /** A dictionary the learner has added, or (builtIn) the English meanings that come with the app. In the order they are shown. */
@@ -669,6 +673,8 @@ export interface Dictionary {
   title: string
   enabled: boolean
   builtIn?: boolean
+  /** the definitions the learner wrote; only listed while there are any */
+  mine?: boolean
   /** definitions in it */
   entries: number
   /** pitch accents in it */
@@ -1077,6 +1083,8 @@ export interface YokuyoApi {
     /** Yomitan or Yomichan .zip files; without paths the learner is asked for them. null when nothing was chosen */
     add(paths?: string[]): Promise<AddedDictionaries | null>
     cancelAdd(): Promise<void>
+    /** writes the learner's own definition of a word, or takes it away when the text is empty. was: the reading it had until now */
+    define(word: string, kana: string, text: string, was?: string): Promise<void>
     enable(id: string, enabled: boolean): Promise<Dictionary[]>
     /** by: places up (negative) or down */
     move(id: string, by: number): Promise<Dictionary[]>
@@ -1283,6 +1291,8 @@ export interface EngineApi {
   wordEntry(w: { surface: string; /** dictionary form */ lemma?: string; reading?: string; pos?: string }): Promise<WordEntry | null>
   /** the words at one character of a text */
   scanText(text: string, at: number, readings?: Reading[]): Promise<ScanWord[]>
+  /** for each word whether wordEntry has something, for many at once */
+  haveEntry(words: { surface: string; lemma?: string; reading?: string; pos?: string }[]): Promise<boolean[]>
   /** when each mora is spoken, from acoustics plus word timings if present.
    *  Pass `samples` (what loadSamples(url, start, end) returned) when at hand: clearly more exact, above all over music */
   alignMorae(line: LineText, track: PitchTrack, start: number, end: number, words?: CueWord[], samples?: Float32Array): MoraTiming[]

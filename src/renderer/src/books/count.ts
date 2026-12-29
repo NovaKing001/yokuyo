@@ -3,6 +3,8 @@ import { create } from 'zustand'
 import { blockText, type BookWordKind, type BookWords } from '@shared/books'
 import type { KnownWords, LineText } from '@shared/types'
 import { useKnownWords } from '@/known/marks'
+import { missingOf } from '@/known/missing'
+import { useApp } from '@/store/app'
 import { findLevel, wordHeads } from '@/lib/known'
 import { engine } from '@/lib/engine'
 import { message } from '@/lib/format'
@@ -33,12 +35,17 @@ export const wordList = (c: Counts): BookWords['words'] =>
   [...c].sort((a, b) => b[1] - a[1]).map(([key, n]) => { const [surface, form, kind] = key.split('\t'); return [surface, form, n, +kind as BookWordKind] })
 const forms = (surface: string, form: string) => (form ? [surface, form] : [surface])
 
-export function coverageOf({ words }: BookWords, levels: KnownWords): Coverage {
+/** Whether no dictionary has a word, so that it counts as ignored. */
+type Missing = (surface: string, form: string) => boolean
+/** Undefined while words without an entry count like all others. */
+export const missingFrom = ({ words }: BookWords): Promise<Missing | undefined> => missingOf(words.flatMap(([surface, form, , kind]) => (kind ? [] : [{ surface, form }])))
+
+export function coverageOf({ words }: BookWords, levels: KnownWords, missing?: Missing): Coverage {
   let [all, known, learning] = [0, 0, 0]
   const different = new Map<string, boolean>()
   for (const [surface, form, n, kind] of words) {
     if (kind) continue
-    const level = findLevel(levels, forms(surface, form))?.level ?? 0
+    const level = findLevel(levels, forms(surface, form))?.level ?? (missing?.(surface, form) ? -1 : 0)
     if (level === -1) continue
     all += n
     if (level === 5) known += n
@@ -49,11 +56,11 @@ export function coverageOf({ words }: BookWords, levels: KnownWords): Coverage {
 }
 export interface NewWord { form: string; /** the way it stands in the text most often */ surface: string; count: number }
 /** The words nobody has marked, the most frequent first. */
-export function unmarked({ words }: BookWords, levels: KnownWords): NewWord[] {
+export function unmarked({ words }: BookWords, levels: KnownWords, missing?: Missing): NewWord[] {
   const out = new Map<string, NewWord>()
   for (const [surface, form, count, kind] of words) {
     const name = form || surface
-    if (kind || /^[ぁ-ゖァ-ヺー]$/.test(name) || findLevel(levels, forms(surface, form))) continue
+    if (kind || /^[ぁ-ゖァ-ヺー]$/.test(name) || findLevel(levels, forms(surface, form)) || missing?.(surface, form)) continue
     const had = out.get(name)
     if (had) had.count += count; else out.set(name, { form: name, surface, count })
   }
@@ -136,8 +143,9 @@ async function run(): Promise<void> {
         if (!book?.chars.length) continue
         words = await count(id, book.chars.length)
       }
+      const missing = words && (await missingFrom(words))
       const now = useKnownWords.getState().words
-      if (words && now) set((s) => ({ of: { ...s.of, [id]: coverageOf(words, now) } }))
+      if (words && now) set((s) => ({ of: { ...s.of, [id]: coverageOf(words, now, missing ?? undefined) } }))
     } catch (e) { set((s) => ({ failed: { ...s.failed, [id]: message(e) } })) } finally { set({ busy: null }) }
   }
   running = false
@@ -148,12 +156,12 @@ export function countAgain(id: string): void {
   void run()
 }
 let settle: ReturnType<typeof setTimeout> | undefined
-useKnownWords.subscribe((s, before) => {
-  if (s.words === before.words) return
+const again = (after: number) => {
   clearTimeout(settle)
-  // The first time there is nothing to wait for.
-  settle = setTimeout(() => { for (const id of shown.keys()) stale.add(id); if (shown.size) void run() }, before.words ? SETTLE : 0)
-})
+  settle = setTimeout(() => { for (const id of shown.keys()) stale.add(id); if (shown.size) void run() }, after)
+}
+useKnownWords.subscribe((s, before) => { if (s.words !== before.words) again(before.words ? SETTLE : 0) })
+useApp.subscribe((s, before) => { if (s.settings.knownSkipMissing !== before.settings.knownSkipMissing || (s.settings.knownSkipMissing && s.dictionaries !== before.dictionaries)) again(SETTLE) })
 /** Counts the words of a book if nobody has yet, for as long as the page shows it. null: not known yet. */
 export function useCoverage(id: string, on: boolean): Coverage | null {
   useEffect(() => {

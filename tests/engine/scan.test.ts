@@ -32,6 +32,12 @@ describe('the words under the pointer', () => {
     const line = '私達は今日中学校前駅南口広場新設記念行事案内図作成委員会議事録確認作業中食べ始める人達全員集合時間変更連絡済'
     for (const c of ['口', '図', '食', '全']) expect((await at(line, c)).some((w) => w.from <= line.indexOf(c) && w.to > line.indexOf(c) && w.entry), c).toBe(true)
   })
+  it('marks the word itself, also when no dictionary has it', async () => {
+    const whole = async (line: string, on: string) => (await at(line, on)).filter((w) => w.whole).map((w) => [w.word, !!w.entry])
+    expect(await whole('藤沢で傘を買う。', '沢')).toEqual([['藤沢', false]])
+    expect(await whole('藤沢で傘を買う。', '傘')).toEqual([['傘', true]])
+    expect(await whole('藤沢で傘を買う。', 'を')).toEqual([])
+  })
   it('has nothing for a full stop', async () => { expect(await at('雨が降る。', '。')).toEqual([]) })
 })
 

@@ -19,6 +19,14 @@ describe('known words', () => {
     for (const look of ['line', 'text', 'both']) expect(mergeSettings({ knownLook: look }).knownLook).toBe(look)
     for (const bad of ['blink', 3, null]) expect(mergeSettings({ knownLook: bad }).knownLook).toBe('line')
   })
+  it('counts a word that no dictionary has as ignored when asked to, unless it has a level', async () => {
+    const text = analyzeLine('藤沢で傘を買う', await textTools())
+    const of = (w: KnownWords, missing?: (t: { surface: string }) => boolean) => Object.fromEntries(lineLevels(text, w, undefined, missing).map((l, i) => [text.tokens[i].surface, l]))
+    const no = (t: { surface: string }) => t.surface === '藤沢'
+    expect(of(words({}), no)).toMatchObject({ 藤沢: -1, 傘: of(words({})).傘 })
+    expect(of(words({ own: { 藤沢: 2 } }), no).藤沢).toBe(2)
+    expect(of(words({})).藤沢).not.toBe(-1)
+  })
   it('takes your own mark first, then asbplayer, then Anki', () => {
     const w = words({ own: { 雨: 1 }, asb: { 雨: 5, 降っ: 3 }, asbBase: { 降る: 2 }, anki: { 雨: 4, 飴: 4 } })
     expect(findLevel(w, ['雨'])).toEqual({ level: 1, source: 'own' })

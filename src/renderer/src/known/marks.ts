@@ -5,6 +5,7 @@ import { knownName } from '@shared/known'
 import { findLevel, lineLevels, markOf, type Found, type KnownMark } from '@/lib/known'
 import { onThemeChange } from '@/lib/theme'
 import { useApp } from '@/store/app'
+import { useMissing } from './missing'
 import { applyKnownColors } from './colors'
 
 export const useKnownWords = create<{ words: KnownWords | null; status: KnownStatus | null }>(() => ({ words: null, status: null }))
@@ -39,7 +40,9 @@ export function useKnown(text: LineText | null | undefined): (KnownMark | undefi
   const words = useKnownWords((s) => s.words)
   const all = useApp((s) => s.settings.knownAll)
   const on = useApp((s) => s.settings.knownWords)
-  return useMemo(() => (on && words && text ? lineLevels(text, words).map((l) => markOf(l, all)) : NONE), [on, words, text, all])
+  const missing = useMissing(text)
+  // Until it is known whether a dictionary has it, a word has no mark that would only vanish again.
+  return useMemo(() => (on && words && text ? lineLevels(text, words, undefined, missing && ((t) => missing(t) ?? true)).map((l) => markOf(l, all)) : NONE), [on, words, text, all, missing])
 }
 /** The level of one word, by any of its spellings. */
 export function useLevel(forms: string[]): Found | null {

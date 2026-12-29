@@ -308,6 +308,7 @@ export function createMockApi(): YokuyoApi {
       lookup: async (words, kana) => dictionaries.filter((d) => !d.builtIn && d.enabled).map((d) => (d.pitches ? { id: d.id, title: d.title, entries: [], accents: [0] } : { id: d.id, title: d.title, accents: [], entries: [{ term: words[0], reading: kana, tags: [], defs: [['ことばの意味を日本語で説明する、見本の文です。\n「この語の使い方を示す例文」']] }] })),
       search: async () => [],
       known: async () => [],
+      define: async () => {},
       glosses: async (list) => list.map((w) => (dictionaries.find((d) => d.enabled)?.builtIn ? w.meaning ?? '' : 'ことばの意味を日本語で説明する、見本の文です。')),
       onChange: (cb) => { dictCbs.add(cb); return () => void dictCbs.delete(cb) },
       onProgress: () => () => {},

@@ -37,6 +37,7 @@ export const engine: EngineApi = {
   })),
   searchWords: (q) => brain.use(false, (w) => w.call('search', q)),
   scanText: (text, at, readings) => brain.use(false, (w) => w.call('scan', { text, at, readings })),
+  haveEntry: (words) => brain.use(false, (w) => w.call('have', { words })),
   wordEntry: (word) => brain.use(false, (w) => w.call('entry', word)),
   alignMorae,
   placeMorae: (line, track, start, end, words, samples) => brain.use(true, (w) => w.call('align', { line, track: sliceTrack(track, start - 0.5, end + 0.5), start, end, words, samples })),

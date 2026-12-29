@@ -9,7 +9,7 @@ import { isKana, toHira, toKata } from '@engine/text/kana'
 import { CancelledError, isCancelled, plainMessage, UserError } from '../errors'
 import { readJson, writeJson } from '../store'
 import { cleanDefinition, glossOf } from './content'
-import type { DictionaryFacts } from './import'
+import { readingKey, type DictionaryFacts } from './import'
 
 /** Turns a .zip into a searchable file; the app does it on a thread of its own. */
 export type Convert = (source: string, target: string, onProgress: (share: number) => void, signal: AbortSignal) => Promise<DictionaryFacts>
@@ -17,7 +17,15 @@ export type Convert = (source: string, target: string, onProgress: (share: numbe
 export interface AddProgress { name?: string; progress?: number }
 
 const ENGLISH: Dictionary = { id: 'english', title: 'JMdict', enabled: true, builtIn: true, entries: 0, pitches: 0, bytes: 0 }
+const MINE = 'mine'
 const MAX_ENTRIES = 12
+/** The same tables as in the files that import.ts makes. */
+const TABLES = `CREATE TABLE term (id INTEGER PRIMARY KEY, term TEXT NOT NULL, reading TEXT NOT NULL, kana TEXT, score REAL NOT NULL, tags TEXT NOT NULL, defs BLOB NOT NULL);
+  CREATE TABLE pitch (term TEXT NOT NULL, kana TEXT, accent INTEGER NOT NULL);
+  CREATE TABLE tag (name TEXT PRIMARY KEY, note TEXT NOT NULL);
+  CREATE TABLE image (path TEXT PRIMARY KEY, type TEXT NOT NULL, bytes BLOB NOT NULL)`
+interface Mine { word: string; kana: string; text: string }
+const short = (v: unknown, most: number): string => (typeof v === 'string' ? v.normalize('NFC').trim().slice(0, most) : '')
 
 interface TermRow { id: number; term: string; reading: string; kana: string | null; tags: string; defs: string | Uint8Array }
 
@@ -27,9 +35,13 @@ export class Dictionaries {
   private readonly open = new Map<string, DatabaseSync>()
   private adding?: AbortController
   private readonly listFile: string
+  /** The definitions the learner wrote are kept as plain text, and searched in a copy in memory, so they work like any other dictionary. */
+  private readonly mineFile: string
+  private mine: Mine[] = []
 
   constructor(private readonly dir: string, private readonly convert: Convert, private readonly changed: (all: Dictionary[]) => void, private readonly progress: (p: AddProgress) => void) {
     this.listFile = join(dir, 'dictionaries.json')
+    this.mineFile = join(dir, 'my-definitions.json')
   }
 
   async load(): Promise<void> {
@@ -37,11 +49,14 @@ export class Dictionaries {
     for (const n of names) if (n.endsWith('.part')) await rm(join(this.dir, n), { force: true }).catch(() => undefined)
     const files = new Set(names.flatMap((n) => (/^[0-9a-f-]{36}\.db$/.test(n) ? [n.slice(0, -3)] : [])))
     const saved = await readJson<{ dictionaries?: Partial<Dictionary>[] }>(this.listFile)
+    const written = await readJson<{ definitions?: Partial<Mine>[] }>(this.mineFile)
+    this.setMine((Array.isArray(written?.definitions) ? written.definitions : []).map((m) => ({ word: short(m?.word, 100), kana: short(m?.kana, 100), text: short(m?.text, 10_000) })).filter((m) => m.word && m.text))
     const seen = new Set<string>()
     this.all = []
     const take = async (id: string, enabled: boolean): Promise<void> => {
       if (seen.has(id)) return
       if (id === ENGLISH.id) this.all.push({ ...ENGLISH, enabled })
+      else if (id === MINE) { if (!this.mine.length) return; this.all.push(this.mineFacts(enabled)) }
       else {
         const facts = files.has(id) ? this.factsOf(id) : null
         if (!facts) return
@@ -50,11 +65,45 @@ export class Dictionaries {
       seen.add(id)
     }
     for (const d of Array.isArray(saved?.dictionaries) ? saved.dictionaries : []) if (typeof d?.id === 'string') await take(d.id, d.enabled !== false)
+    if (!seen.has(MINE) && this.mine.length) { this.all.unshift(this.mineFacts(true)); seen.add(MINE) }
     // The files say themselves what they are, so none is lost with the list.
     for (const id of files) await take(id, true)
     await take(ENGLISH.id, true)
   }
   list = (): Dictionary[] => this.all
+
+  private mineFacts = (enabled: boolean): Dictionary => ({ id: MINE, title: 'Your definitions', mine: true, enabled, entries: this.mine.length, pitches: 0, bytes: 0 })
+  private setMine(all: Mine[]): void {
+    this.close(MINE)
+    this.mine = all
+    if (!all.length) return
+    const db = new DatabaseSync(':memory:')
+    db.exec(TABLES)
+    const add = db.prepare("INSERT INTO term (term, reading, kana, score, tags, defs) VALUES (?, ?, ?, 0, '', ?)")
+    for (const m of all) add.run(m.word, m.kana, readingKey(m.kana, m.word), JSON.stringify([m.text]))
+    this.open.set(MINE, db)
+  }
+  /** Writes a definition for a word, or takes it away when the text is empty. `was`: the reading it had until now, when there was one. */
+  async define(word: string, kana: string, text: string, was?: string): Promise<void> {
+    const next: Mine = { word: short(word, 100), kana: short(kana, 100), text: short(text, 10_000) }
+    if (!next.word) throw new UserError('There is no word to write a definition for.')
+    if (next.kana && !isKana(next.kana)) throw new UserError('Write the reading in hiragana or katakana.')
+    const old = was === undefined ? undefined : short(was, 100)
+    // Written anew while the old one was out of sight, in a list that is turned off: neither is lost.
+    const hidden = old === undefined && next.text ? this.mine.find((m) => m.word === next.word && m.kana === next.kana) : undefined
+    if (hidden && hidden.text !== next.text) next.text = `${hidden.text}\n${next.text}`
+    const all = this.mine.filter((m) => m.word !== next.word || (m.kana !== next.kana && m.kana !== old))
+    if (next.text) all.push(next)
+    // First to the disk: what can't be saved must not look as if it was.
+    await mkdir(this.dir, { recursive: true })
+    await writeJson(this.mineFile, { version: 1, definitions: all })
+    this.setMine(all)
+    const had = this.all.find((d) => d.id === MINE)
+    const rest = this.all.filter((d) => d !== had)
+    // Whoever writes one wants to see it.
+    const facts = this.mineFacts(had?.enabled || !!next.text)
+    await this.put(!all.length ? rest : had ? this.all.map((d) => (d === had ? facts : d)) : [facts, ...rest])
+  }
 
   private path = (id: string): string => join(this.dir, `${id}.db`)
   private db(id: string): DatabaseSync {
@@ -105,7 +154,7 @@ export class Dictionaries {
           await rename(part, this.path(id))
           const made: Dictionary = { ...facts, id, enabled: true, bytes: (await stat(this.path(id))).size }
           // The same dictionary again is a newer edition of it, and takes its place.
-          const old = this.all.find((d) => !d.builtIn && nameOf(d.title) === nameOf(made.title))
+          const old = this.all.find((d) => !d.builtIn && !d.mine && nameOf(d.title) === nameOf(made.title))
           if (old) {
             await this.put(this.all.map((d) => (d === old ? { ...made, enabled: old.enabled } : d)))
             await this.drop(old.id)
@@ -144,8 +193,12 @@ export class Dictionaries {
   }
   async remove(id: string): Promise<Dictionary[]> {
     if (id === ENGLISH.id || !this.all.some((d) => d.id === id)) return this.all
+    if (id === MINE) {
+      await writeJson(this.mineFile, { version: 1, definitions: [] })
+      this.setMine([])
+    }
     await this.put(this.all.filter((d) => d.id !== id))
-    await this.drop(id)
+    if (id !== MINE) await this.drop(id)
     return this.all
   }
   private async drop(id: string): Promise<void> {
@@ -156,7 +209,7 @@ export class Dictionaries {
   /** Asks each dictionary that is in use. One that can't be read is left out and doesn't spoil the rest. */
   private ask<T>(run: (db: DatabaseSync, d: Dictionary) => T): { d: Dictionary; found: T }[] {
     return this.all.flatMap((d) => {
-      if (d.builtIn || !d.enabled || !existsSync(this.path(d.id))) return []
+      if (d.builtIn || !d.enabled || (!d.mine && !existsSync(this.path(d.id)))) return []
       try {
         return [{ d, found: run(this.db(d.id), d) }]
       } catch (e) {

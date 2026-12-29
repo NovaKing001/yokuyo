@@ -34,20 +34,23 @@ function goesOn(t: TextToken, before: TextToken | undefined, tied: boolean): boo
 const WORD = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}々]/u
 const NUMBER = /^[\d０-９.,．，〇一二三四五六七八九十百千万億]+$/
 
+/** Whether a piece of text is a word that can have a level. */
+export const isWord = (s: string): boolean => WORD.test(s) && !NUMBER.test(s)
+
 /** For each token of a line the one that its word begins with, itself for most; -1 for what isn't a word. Endings go with their word. */
 export function wordHeads(text: LineText): number[] {
   const out: number[] = []
   let tied = false
   text.tokens.forEach((t, i) => {
     tied = goesOn(t, text.tokens[i - 1], tied)
-    out.push(tied ? out[i - 1] : !small(t) && t.moraCount && WORD.test(t.surface) && !NUMBER.test(t.surface) ? i : -1)
+    out.push(tied ? out[i - 1] : !small(t) && t.moraCount && isWord(t.surface) ? i : -1)
   })
   return out
 }
 /** The level of each token of a line: 0 for a word never met, null for what isn't one. */
-export function lineLevels(text: LineText, words: KnownWords, heads = wordHeads(text)): (KnownLevel | null)[] {
+export function lineLevels(text: LineText, words: KnownWords, heads = wordHeads(text), /** no dictionary has it, so it counts as ignored */ missing?: (t: TextToken) => boolean): (KnownLevel | null)[] {
   const out: (KnownLevel | null)[] = []
-  heads.forEach((h, i) => out.push(h < 0 ? null : h < i ? out[h] : findLevel(words, formsOf(text.tokens[i]))?.level ?? 0))
+  heads.forEach((h, i) => out.push(h < 0 ? null : h < i ? out[h] : findLevel(words, formsOf(text.tokens[i]))?.level ?? (missing?.(text.tokens[i]) ? -1 : 0)))
   return out
 }
 

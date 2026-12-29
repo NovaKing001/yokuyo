@@ -9,20 +9,21 @@ import { markWord, useLevel } from './marks'
 const keyFor = (level: KnownLevel): ShortcutId => (level === -1 ? 'levelIgnored' : `level${level}`)
 
 /** How well a word is known, and a way to say otherwise. Pressing what you chose takes your mark away. `keys`: the shortcuts of the levels work here. */
-export function KnownPicker({ forms, keys }: { forms: string[]; keys?: boolean }) {
+export function KnownPicker({ forms, keys, missing }: { forms: string[]; keys?: boolean; /** no dictionary has the word */ missing?: boolean }) {
   const on = useApp((s) => s.settings.knownWords)
   const names = useApp((s) => s.settings.knownNames)
   const route = useApp((s) => s.route.name)
   const found = useLevel(forms)
+  const skipped = useApp((s) => s.settings.knownSkipMissing) && missing && !found
   if (!on) return null
-  const now = found?.level ?? 0
+  const now = found?.level ?? (skipped ? -1 : 0)
   const shortcuts = keys && (route === 'read' || route === 'watch' || route === 'studio')
   return (
     <div className="known-picker" role="group" aria-label="How well you know this word" data-no-scan>
       {KNOWN_LEVELS.map(({ level }) => {
         const name = knownName(names, level)
         // Where the level comes from is only told for the one that counts.
-        const label = found && now === level ? `${name}. ${SOURCE_NAMES[found.source]}` : name
+        const label = found && now === level ? `${name}. ${SOURCE_NAMES[found.source]}` : skipped && level === -1 ? `${name}. No dictionary has it` : name
         return (
           <button key={level} type="button" data-known={markOf(level, true)} aria-pressed={now === level} aria-label={label} data-tip={label} data-shortcut={shortcuts ? keyFor(level) : undefined}
             onClick={() => void markWord(forms, found?.source === 'own' && now === level ? null : level)}>{level === -1 ? <Ban size={15} aria-hidden /> : level}</button>

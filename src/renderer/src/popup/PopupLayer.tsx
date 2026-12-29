@@ -1,13 +1,14 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
-import { BookmarkCheck, BookmarkPlus, BookOpen, Mic, Square, SquareStack, Volume2 } from 'lucide-react'
+import { BookmarkCheck, BookmarkPlus, BookOpen, Mic, PenLine, Square, SquareStack, Volume2 } from 'lucide-react'
 import type { AnkiWord, Cue, DictWord, KnownLevel, OwnFound, WordEntry, WordRange } from '@shared/types'
 import { useSpeaking } from '@/books/speak'
 import { Button, Dialog, IconButton, useTopDialog } from '@/components/ui'
 import { PatternName } from '@/components/PatternName'
+import { DefineDialog } from '@/dictionary/Define'
 import { Definitions } from '@/dictionary/Definitions'
 import { KanaMarks } from '@/dictionary/KanaMarks'
-import { englishPlace, hasAccent, openOwn, useOwn } from '@/dictionary/own'
+import { englishPlace, hasAccent, openOwn, useGlosses, useOwn, writtenOf } from '@/dictionary/own'
 import { WordCard } from '@/dictionary/WordCard'
 import { findExactly } from '@/dictionary/WordDialog'
 import { hearSynthetic, recordingOf, wordKey, wordPattern } from '@/dictionary/words'
@@ -81,7 +82,7 @@ function withWord(act: (name: string, forms: string[], open: boolean) => void): 
   lookUpAt(where).then((found) => {
     const [first] = found
     if (first) act(first.entry.word.word, knownForms({ found, pick: 0 }), false)
-    else useApp.getState().toast('The dictionaries don’t have this word, so it can’t be marked.')
+    else useApp.getState().toast('There is no word here that could be marked.')
   }, useApp.getState().fail)
   return true
 }
@@ -99,9 +100,16 @@ export const levelKeys = {
 /** The word as the daily review keeps it: where it was found, with its endings. The line for that has a space for each line break, just as long. */
 const reviewCard = async (open: Open, cue: Line) => reviewWord(await engine.analyzeText(cue.text.replace(/\s*\n\s*/g, ' '), false, lineReadings(cue)), placeIn(open, cue))
 
-function Actions({ open }: { open: Open }) {
-  const { fail, toast, settings, voice, refreshVoice } = useApp()
+/** Opens the box to write a definition in. The pop-up closes, and the video goes on waiting. */
+function write(open: Open, own: OwnFound[] | undefined): void {
   const { word } = open.found[open.pick].entry
+  usePopup.setState({ writing: { word: word.word, kana: word.kana, had: writtenOf(own, word.word) } })
+  usePopup.getState().close()
+}
+
+function Actions({ open, own }: { open: Open; own: OwnFound[] | undefined }) {
+  const { fail, toast, settings, voice, refreshVoice } = useApp()
+  const { entry: { word }, missing } = open.found[open.pick]
   const host = getHost()
   const route = useApp((s) => s.route.name)
   const lined = usePopup((s) => s.stack.some((o) => o.cue))
@@ -143,14 +151,28 @@ function Actions({ open }: { open: Open }) {
       {hasAccent(word) && <IconButton label="Hear it" onClick={hear}><Volume2 size={18} /></IconButton>}
       {card && review && (host?.mediaId || host?.save) && <IconButton label={saved ? 'Take it out of your review' : 'Save to review'} pressed={saved} onClick={keep}>{saved ? <BookmarkCheck size={18} /> : <BookmarkPlus size={18} />}</IconButton>}
       {lined && host?.card && settings.anki.enabled && settings.anki.wordCards && <IconButton label="Make an Anki card" shortcut={route === 'studio' ? 'ankiLine' : 'ankiCard'} onClick={() => sendOpenWord()}><SquareStack size={18} /></IconButton>}
-      <IconButton label="Whole entry" onClick={() => { usePopup.setState({ entry: open.found[open.pick].entry }); usePopup.getState().close() }}><BookOpen size={18} /></IconButton>
+      {!missing && <IconButton label={writtenOf(own, word.word) ? 'Change your definition' : 'Write your own definition'} onClick={() => write(open, own)}><PenLine size={17} /></IconButton>}
+      {!missing && <IconButton label="Whole entry" onClick={() => { usePopup.setState({ entry: open.found[open.pick].entry }); usePopup.getState().close() }}><BookOpen size={18} /></IconButton>}
+    </div>
+  )
+}
+
+/** In place of an entry, for a word that no dictionary has. */
+function Missing({ open, depth }: { open: Open; depth: number }) {
+  const others = useMemo(() => open.found.flatMap((f, i) => (f.missing ? [] : [{ i, word: f.entry.word }])).slice(0, 4), [open])
+  const gloss = useGlosses(useMemo(() => others.map((o) => o.word), [others]))
+  return (
+    <div className="word-pop-missing" data-no-scan>
+      <p className="quiet">No dictionary has this word.</p>
+      <Button onClick={() => write(open, undefined)}><PenLine size={16} aria-hidden />Write a definition</Button>
+      {others.length > 0 && <ul aria-label="Other words here">{others.map(({ i, word }) => <li key={wordKey(word)}><button type="button" onClick={() => usePopup.getState().choose(depth, i)}><strong lang="ja">{word.word}</strong><span lang="ja">{word.kana !== word.word && word.kana}</span><span className="quiet">{gloss(word)}</span></button></li>)}</ul>}
     </div>
   )
 }
 
 /** What a pop-up shows about a word. */
 export function Card({ open, own, depth }: { open: Open; /** what the added dictionaries say */ own: OwnFound[] | undefined; depth: number }) {
-  const { entry } = open.found[open.pick]
+  const { entry, missing } = open.found[open.pick]
   const { word, sure } = entry
   const dictionaries = useApp((s) => s.dictionaries)
   const look = (name: string) => { findExactly(name).then((e) => { if (e) usePopup.getState().show(depth, { ...open, pick: 0, found: [{ scan: open.found[open.pick].scan, entry: e }] }, true); else useApp.getState().toast(`None of the dictionaries has “${name}”.`) }, useApp.getState().fail) }
@@ -161,17 +183,18 @@ export function Card({ open, own, depth }: { open: Open; /** what the added dict
           <strong lang="ja">{word.word}</strong>
           {word.kana && <span className="word-pop-kana">{hasAccent(word) ? word.accents.slice(0, 3).map((a) => <span key={a}><KanaMarks word={word} accent={a} /><PatternName id={wordPattern(word, a)} /></span>) : word.kana !== word.word && <span lang="ja">{word.kana}</span>}</span>}
         </div>
-        <Actions open={open} />
+        <Actions open={open} own={own} />
       </header>
-      {open.found.length > 1 && (
+      {open.found.length > 1 && !missing && (
         <div className="word-pop-more" role="group" aria-label="Words here" data-no-scan>
           {open.found.map((f, i) => <button key={wordKey(f.entry.word) + i} type="button" lang="ja" aria-pressed={i === open.pick} onClick={() => usePopup.getState().choose(depth, i)}>{f.entry.word.word}</button>)}
         </div>
       )}
-      <KnownPicker forms={knownForms(open)} keys />
+      <KnownPicker forms={knownForms(open)} keys missing={missing} />
+      {missing && <Missing open={open} depth={depth} />}
       {!sure && <p className="quiet">Several words sound like this. This is the most common one.</p>}
       {word.meaning && englishPlace(dictionaries) === 'head' && <p>{word.meaning}</p>}
-      <Definitions key={wordKey(word)} word={word} found={own} look={look} />
+      {!missing && <Definitions key={wordKey(word)} word={word} found={own} look={look} />}
     </>
   )
 }
@@ -193,7 +216,8 @@ function Panel({ open: next, depth, dialog }: { open: Open; depth: number; dialo
     const { scan } = found[pick]
     const place = () => {
       const rows = rowsOf(rangesOf(where.pieces, where.from + scan.from, where.from + scan.to))
-      if (!rows.length) return
+      // The line was drawn anew before this was ever shown. Unseen it would hold the video for nothing.
+      if (!rows.length) return side.current ? undefined : usePopup.getState().close(depth)
       // Something that opens in it later doesn't make it jump to the other side of the word.
       const { up, ...at } = placeAt(rows, el.offsetWidth, el.scrollHeight + 2, { width: innerWidth, height: innerHeight }, isVertical(where.root), useApp.getState().settings.popupHeight, side.current?.id === id ? side.current.up : undefined)
       side.current = { id, up }
@@ -239,10 +263,11 @@ function useMarks(stack: Open[]) {
 export function PopupLayer() {
   const stack = usePopup((s) => s.stack)
   const entry = usePopup((s) => s.entry)
+  const writing = usePopup((s) => s.writing)
   const dialog = useTopDialog()
   const fail = useApp((s) => s.fail)
   useMarks(stack)
-  useAwake(stack.length > 0 || !!entry)
+  useAwake(stack.length > 0 || !!entry || !!writing)
   // Whatever is open belongs to what was on top before.
   useEffect(() => usePopup.getState().close(), [dialog])
 
@@ -270,9 +295,10 @@ export function PopupLayer() {
         const found = await lookUpAt(where)
         // Something else was pointed at meanwhile, or the line is gone.
         if (mine !== token || !where.root.isConnected) return
+        // The first look-up takes a moment. The pointer may have gone on since, and the line may have been drawn anew, with its furigana.
+        const now = pointAt(x, y, document.elementFromPoint(x, y))
+        if (now?.root === where.root) where.pieces = now.pieces
         if (how === 'point' && found.length) {
-          // The first look-up takes a moment, and the pointer may have gone on since.
-          const now = pointAt(x, y, document.elementFromPoint(x, y))
           const at = now && now.root === where.root ? now.from + now.at : -1
           if (!found.some(({ scan }) => at >= where.from + scan.from && at < where.from + scan.to)) return
         }
@@ -366,6 +392,7 @@ export function PopupLayer() {
   return (
     <>
       {dialog ? createPortal(panels, dialog) : panels}
+      {writing && <DefineDialog {...writing} onClose={() => { usePopup.setState({ writing: null }); getHost()?.release?.() }} />}
       {entry && <EntryDialog entry={entry} onClose={() => { usePopup.setState({ entry: null }); getHost()?.release?.() }} />}
     </>
   )

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { knownName } from '@shared/known'
-import type { KnownWords, LineText } from '@shared/types'
+import type { KnownWords, LineText, TextToken } from '@shared/types'
 import { Button, Dialog } from '@/components/ui'
 import { useKnownWords } from '@/known/marks'
+import { missingIn } from '@/known/missing'
 import { findLevel, formsOf, wordHeads } from '@/lib/known'
 import { plural } from '@/lib/format'
 import { useApp } from '@/store/app'
@@ -15,12 +16,12 @@ const MOST = 20
 const app = useApp.getState
 
 /** The words without a level, by their dictionary form, names at the end. Grammar words, numbers and single kana are nothing to mark. */
-export function restOf(lines: LineText[], levels: KnownWords): { word: string; name: boolean }[] {
+export function restOf(lines: LineText[], levels: KnownWords, missing?: (t: TextToken) => boolean): { word: string; name: boolean }[] {
   const out = new Map<string, boolean>()
   for (const line of lines) wordHeads(line).forEach((h, i) => {
     const t = line.tokens[i]
     const word = t.dictionaryForm || t.surface
-    if (h !== i || t.kind === 'grammar' || t.kind === 'number' || /^[ぁ-ゖァ-ヺー]$/.test(word) || out.has(word) || findLevel(levels, formsOf(t))) return
+    if (h !== i || t.kind === 'grammar' || t.kind === 'number' || /^[ぁ-ゖァ-ヺー]$/.test(word) || out.has(word) || findLevel(levels, formsOf(t)) || missing?.(t)) return
     out.set(word, t.kind === 'name')
   })
   return [...out].map(([word, name]) => ({ word, name })).sort((a, b) => +a.name - +b.name)
@@ -68,10 +69,11 @@ export function MarkRest({ texts, onClose }: { texts: string[]; onClose: () => v
   useEffect(() => {
     if (!ready) return
     let live = true
-    readTexts(texts).then((lines) => {
+    readTexts(texts).then(async (lines) => {
+      const missing = await missingIn(lines)
       const words = useKnownWords.getState().words
       if (!live || !words) return
-      const found = restOf(lines, words)
+      const found = restOf(lines, words, missing)
       setRest(found)
       setOut(new Set(found.filter((w) => w.name).map((w) => w.word)))
     }, (e) => { app().fail(e); onClose() })

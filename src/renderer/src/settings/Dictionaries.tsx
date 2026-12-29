@@ -8,6 +8,7 @@ import { useApp } from '@/store/app'
 
 function contents(d: Dictionary): string {
   if (d.builtIn) return 'Meanings in English. Comes with Yokuyo.'
+  if (d.mine) return `${plural(d.entries, 'definition')} you wrote. To change one, look the word up.`
   return [d.entries ? plural(d.entries, 'entry', 'entries') : '', d.pitches ? plural(d.pitches, 'pitch accent') : '', fileSize(d.bytes)].filter(Boolean).join(', ')
 }
 
@@ -48,7 +49,7 @@ export function DictionarySettings({ Section }: { Section: ComponentType<{ id: s
       {removing && (
         <Dialog title="Remove this dictionary?" className="dialog-small" onClose={() => setRemoving(null)} footer={
           <><Button onClick={() => setRemoving(null)}>Keep it</Button><Button variant="solid" onClick={() => remove(removing)}>Remove</Button></>
-        }><p>“{removing.title}” is deleted from Yokuyo. The .zip file you added it from stays where it is, and so do the words you saved.</p></Dialog>
+        }><p>{removing.mine ? <>All {plural(removing.entries, 'definition')} you wrote are deleted. This can’t be undone.</> : <>“{removing.title}” is deleted from Yokuyo. The .zip file you added it from stays where it is, and so do the words you saved.</>}</p></Dialog>
       )}
     </Section>
   )

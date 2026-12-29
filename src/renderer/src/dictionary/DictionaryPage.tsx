@@ -12,6 +12,7 @@ import { PATTERNS, type PatternId } from '@/lib/patterns'
 import { savedPlaces } from '@/lib/review'
 import { refreshReview, useReview } from '@/review/due'
 import { useApp } from '@/store/app'
+import { DefineDialog } from './Define'
 import { KanaMarks } from './KanaMarks'
 import { openOwn, ownInUse, ownWord, spellingsOf, useGlosses } from './own'
 import { WordCard } from './WordCard'
@@ -34,6 +35,7 @@ export function DictionaryPage({ word }: { word?: DictWord }) {
   const [limit, setLimit] = useState(STEP)
   const [found, setFound] = useState<{ text: string; words: DictWord[]; /** words that only the added dictionaries have */ own: DictWord[]; /** one of them is exactly what was asked for */ ownFirst: boolean } | null>(null)
   const [error, setError] = useState('')
+  const [writing, setWriting] = useState('')
   const [entry, setEntry] = useState<WordEntry | null>(null)
   const box = useRef<HTMLInputElement>(null)
   const detail = useRef<HTMLDivElement>(null)
@@ -120,10 +122,11 @@ export function DictionaryPage({ word }: { word?: DictWord }) {
                 {found.words.length >= limit && <Button variant="plain" onClick={() => { chosen.current = true; setLimit(limit + 2 * STEP) }}>Show more</Button>}
                 {!found.ownFirst && ownList}
               </>
-            ) : <p className="dict-none">{pattern ? <>No {pattern} word fits “{found.text}”. <Button variant="plain" onClick={() => setPattern(null)}>Look in all patterns</Button></> : <>The dictionary doesn’t have “{found.text}”. Names and new words are often missing.{!using && <> <Button variant="plain" onClick={addOwn}>Add a dictionary of your own</Button></>}</>}</p>)}
+            ) : <p className="dict-none">{pattern ? <>No {pattern} word fits “{found.text}”. <Button variant="plain" onClick={() => setPattern(null)}>Look in all patterns</Button></> : <>The dictionary doesn’t have “{found.text}”. Names and new words are often missing. <Button variant="plain" onClick={() => setWriting(found.text)}>Write a definition for it</Button>{!using && <> <Button variant="plain" onClick={addOwn}>Add a dictionary of your own</Button></>}</>}</p>)}
         </section>
         <div className="dict-detail" ref={detail}>{entry && <WordCard word={entry.word} others={entry.others} onOpen={open} onLook={look} />}</div>
       </div>
+      {writing && <DefineDialog word={writing} kana="" onClose={() => setWriting('')} />}
       <p className="credits quiet">Tokyo pitch accents: Kanjium (CC BY-SA 4.0). Meanings: JMdict by the <button type="button" className="text-link" onClick={() => window.yokuyo.openExternal('https://www.edrdg.org/')}>Electronic Dictionary Research and Development Group</button> (CC BY-SA 4.0). Recordings: Kanji alive, WaniKani. <button type="button" className="text-link" onClick={addOwn}>{using ? 'Your dictionaries' : 'Add a dictionary of your own'}</button></p>
     </main>
   )

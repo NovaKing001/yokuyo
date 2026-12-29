@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { AudioLines, BookmarkCheck, BookmarkPlus, MessagesSquare, Volume2 } from 'lucide-react'
+import { AudioLines, BookmarkCheck, BookmarkPlus, MessagesSquare, PenLine, Volume2 } from 'lucide-react'
 import type { DictWord } from '@shared/types'
 import { PatternName } from '@/components/PatternName'
 import { Button } from '@/components/ui'
@@ -16,9 +16,10 @@ import { tryWord } from '@/sentences/tries'
 import { useApp } from '@/store/app'
 import { KnownPicker } from '@/known/KnownPicker'
 import { voiceStyle } from '@shared/voices'
+import { DefineDialog } from './Define'
 import { Definitions } from './Definitions'
 import { KanaMarks } from './KanaMarks'
-import { englishPlace, hasAccent, useGlosses, useOwn } from './own'
+import { englishPlace, hasAccent, useGlosses, useOwn, writtenOf } from './own'
 import { cardOfWord, describeAccent, hearSynthetic, recordingOf, spoken, takesGa, wordIpa, wordKey, wordPattern } from './words'
 
 interface Props {
@@ -47,6 +48,8 @@ export function WordCard({ word, others, sure = true, onOpen, onLook, children, 
   const sayable = hasAccent(word)
   const pattern = sayable ? wordPattern(word) : undefined
   const own = useOwn(word)
+  const [writing, setWriting] = useState(false)
+  const written = writtenOf(own, word.word)
   const gloss = useGlosses(others)
   const ready = !!voice?.ok && voice.installed
   const card = save?.card ?? cardOfWord(word)
@@ -104,7 +107,7 @@ export function WordCard({ word, others, sure = true, onOpen, onLook, children, 
       {sayable && pattern ? <div className="word-accent">
         <Pattern kana={[...word.morae, ...(ga ? ['が'] : [])]} accent={word.accents[0]} id={pattern} />
         <div><PatternName id={pattern} /><p>{describeAccent(word)}</p></div>
-      </div> : <p className="quiet">Only your own dictionaries have this word, and they don’t give its pitch accent.</p>}
+      </div> : own && <p className="quiet">{own.length ? 'Only your own dictionaries have this word, and they don’t give its pitch accent.' : 'No dictionary has this word.'}</p>}
       {word.accents.length > 1 && (
         <ul className="word-more" aria-label="Also said as">
           {word.accents.slice(1).map((a) => <li key={a}><span className="quiet">Some say</span><KanaMarks word={word} accent={a} /><PatternName id={wordPattern(word, a)} /></li>)}
@@ -123,6 +126,8 @@ export function WordCard({ word, others, sure = true, onOpen, onLook, children, 
       {sayable && settings.wordSentences && <LastTry word={word} />}
       {setup && !ready && <div className="word-setup"><p>The synthetic voice says the word with exactly this accent. It is downloaded once.</p><VoiceSetup /></div>}
       <Definitions key={key} word={word} found={own} look={onLook} />
+      <div><Button variant="plain" className="word-write" onClick={() => setWriting(true)}><PenLine size={16} aria-hidden />{written ? 'Change your definition' : 'Write your own definition'}</Button></div>
+      {writing && <DefineDialog word={word.word} kana={word.kana} had={written} onClose={() => setWriting(false)} />}
       {others.length > 0 && (
         <section className="word-others">
           <h3>Same kana, other words</h3>

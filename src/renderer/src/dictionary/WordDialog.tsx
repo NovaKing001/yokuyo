@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react'
+import { PenLine } from 'lucide-react'
 import type { Cue, DictWord, LineText, WordEntry, WordRange } from '@shared/types'
 import { Button, Dialog } from '@/components/ui'
 import { PatternName } from '@/components/PatternName'
 import { engine } from '@/lib/engine'
+import { formsOf } from '@/lib/known'
 import { moraPatterns, wordPatterns } from '@/lib/patterns'
 import { cardOf } from '@/lib/review'
 import { pickText } from '@/lib/wordgraph'
 import { saveWord } from '@/review/due'
+import { KnownPicker } from '@/known/KnownPicker'
 import { useApp } from '@/store/app'
+import { DefineDialog } from './Define'
 import { openOwn, ownWord } from './own'
 import { WordCard } from './WordCard'
 import { lookable, wholeWord, wordPattern } from './words'
@@ -56,17 +60,21 @@ export function WordDialog({ mediaId, cue, text, pick, onClose }: { mediaId: str
   const [entry, setEntry] = useState<WordEntry | null | undefined>()
   /** a word opened from the list of others is no longer the one in the line */
   const [away, setAway] = useState(false)
+  const [writing, setWriting] = useState(false)
+  /** goes up when a definition may have been written, to look again */
+  const [again, setAgain] = useState(0)
   useEffect(() => {
     let live = true
     setAway(false)
     const t = text.tokens[token]
     engine.wordEntry({ surface: t.surface, lemma: t.dictionaryForm, reading: t.reading, pos: t.pos }).then(async (e) => e ?? ownEntry(t)).then((e) => { if (live) setEntry(e) }, (e: unknown) => { fail(e); if (live) setEntry(null) })
     return () => { live = false }
-  }, [text, token, fail])
+  }, [text, token, fail, again])
   const open = (w: DictWord) => { engine.wordEntry({ surface: w.word, reading: w.kana }).then((e) => { setEntry(e ?? { word: w, others: [], sure: true }); setAway(true) }, fail) }
   /** a link in a definition leads to the word it names */
   const look = (word: string) => { findExactly(word).then((e) => { if (e) { setEntry(e); setAway(true) } else toast(`None of the dictionaries has “${word}”.`) }, fail) }
 
+  const missing = text.tokens[token].dictionaryForm ?? text.tokens[token].surface
   const range = wholeWord(text, { from: token, to: token })
   const said = pickText(text, range)
   const card = cardOf(said, text.tokens.slice(range.from, range.to + 1).map((t) => t.reading).join(''))
@@ -78,7 +86,14 @@ export function WordDialog({ mediaId, cue, text, pick, onClose }: { mediaId: str
       )}
       {entry === undefined ? <p className="quiet" role="status">Looking it up</p>
         : entry ? <WordCard word={entry.word} others={entry.others} sure={away || entry.sure} onOpen={open} onLook={look} save={away ? undefined : save} form={away ? undefined : text.tokens[token].dictionaryForm ?? text.tokens[token].surface}>{!away && <InLine text={text} range={range} entry={entry.word} />}</WordCard>
-          : <p>The dictionary doesn’t have <span lang="ja">{text.tokens[token].surface}</span>. Names and new words are often missing.</p>}
+          : (
+            <div className="word-none">
+              <p>The dictionary doesn’t have <span lang="ja">{missing}</span>. Names and new words are often missing.</p>
+              <KnownPicker forms={formsOf(text.tokens[token])} missing />
+              <Button onClick={() => setWriting(true)}><PenLine size={17} aria-hidden />Write a definition</Button>
+              {writing && <DefineDialog word={missing} kana={text.tokens[token].dictionaryForm ? '' : text.tokens[token].reading} onClose={() => { setWriting(false); setAgain((n) => n + 1) }} />}
+            </div>
+          )}
     </Dialog>
   )
 }

@@ -4,6 +4,8 @@ import type { AnkiWord, DictWord, Reading, ScanWord, WordEntry, WordRange } from
 import { engine } from '@/lib/engine'
 import { lineReadings } from '@/lib/readings'
 import { ownInUse, ownWord } from '@/dictionary/own'
+import type { Written } from '@/dictionary/Define'
+import { isWord } from '@/lib/known'
 import { useApp } from '@/store/app'
 import type { Pointed } from './point'
 
@@ -35,7 +37,7 @@ export function setHost<L extends Line>(own: Host<L>): () => void {
   return () => { if (host === next) { host = null; usePopup.getState().close() } }
 }
 
-export interface Found { scan: ScanWord; entry: WordEntry }
+export interface Found { scan: ScanWord; entry: WordEntry; /** no dictionary has it, so the entry is empty */ missing?: boolean }
 export interface Open {
   id: number
   found: Found[]
@@ -52,6 +54,8 @@ interface PopupState {
   pinned: boolean
   /** a word with its whole entry */
   entry: WordEntry | null
+  /** a word whose definition is being written */
+  writing: Written | null
   show(depth: number, o: Omit<Open, 'id'>, pinned?: boolean): void
   choose(depth: number, pick: number): void
   /** leaves the first `keep` of them */
@@ -62,6 +66,7 @@ export const usePopup = create<PopupState>((set, get) => ({
   stack: [],
   pinned: false,
   entry: null,
+  writing: null,
   show(depth, o, pinned) {
     if (!get().stack.length && useApp.getState().settings.popupPause) host?.hold?.()
     set({ stack: [...get().stack.slice(0, depth), { ...o, id: ++id }], pinned: pinned || (depth > 0 && get().pinned) })
@@ -71,17 +76,18 @@ export const usePopup = create<PopupState>((set, get) => ({
     const { stack } = get()
     if (stack.length <= keep) return
     set({ stack: stack.slice(0, keep), ...(keep ? {} : { pinned: false }) })
-    if (!keep && !get().entry) host?.release?.()
+    if (!keep && !get().entry && !get().writing) host?.release?.()
   },
 }))
 
 const MOST = 6
-/** Looks up what is under the pointer: phrases first, then the word, then smaller words in it. */
+/** Looks up what is under the pointer: phrases first, then the word, then smaller words in it. The word is there even when no dictionary has it, so that it can be given a level or a definition. */
 export async function lookUpAt({ text, at, from, root }: Pick<Pointed, 'text' | 'at'> & Partial<Pointed>): Promise<Found[]> {
   const id = root?.dataset.scanCue
   const line = id === undefined || from === undefined ? undefined : host?.cue(id, from + at)
   const scans = await engine.scanText(text, at, line && shifted(lineReadings(line), (from ?? 0) - (line.from ?? 0), text))
-  const unknown = [...new Set(scans.filter((s) => !s.entry).map((s) => s.word))]
+  // The word itself goes first: only so many can be asked for at once.
+  const unknown = [...new Set(scans.filter((s) => !s.entry).sort((a, b) => +!!b.whole - +!!a.whole).map((s) => s.word))]
   const own = unknown.length && ownInUse(useApp.getState().dictionaries) ? new Set(await window.yokuyo.dictionaries.known(unknown)) : new Set<string>()
   const out: Found[] = []
   for (const scan of scans) {
@@ -92,7 +98,7 @@ export async function lookUpAt({ text, at, from, root }: Pick<Pointed, 'text' | 
       const kana = found.flatMap((f) => f.entries).find((e) => e.reading)?.reading ?? scan.reading
       const word: DictWord = ownWord({ word: scan.word, kana }, found)
       out.push({ scan, entry: { word, others: [], sure: true } })
-    }
+    } else if (scan.whole && isWord(scan.word)) out.push({ scan, entry: { word: ownWord({ word: scan.word, kana: scan.reading }), others: [], sure: true }, missing: true })
   }
   return out
 }

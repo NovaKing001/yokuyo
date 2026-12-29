@@ -425,6 +425,7 @@ async function start(): Promise<void> {
       lookup: async (words, kana) => dictionaries.lookup(words, String(kana)),
       search: async (text, limit) => dictionaries.search(text, limit),
       known: async (words) => dictionaries.known(words),
+      define: (word, kana, text, was) => dictionaries.define(word, kana, text, was),
       glosses: async (words) => dictionaries.glosses(words),
     },
     playlist: { list: async () => playlist.list(), save: (lines) => playlist.save(lines) },

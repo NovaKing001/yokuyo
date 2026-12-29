@@ -9,7 +9,8 @@ export const ownInUse = (all: Dictionary[]): boolean => all.some((d) => !d.built
 
 /** Where the English meaning belongs: right under the word, among the added dictionaries, or nowhere. */
 export function englishPlace(all: Dictionary[]): 'head' | 'list' | 'off' {
-  const used = all.filter((d) => d.enabled)
+  // Definitions the learner wrote don't move the English one: they are only there for some words.
+  const used = all.filter((d) => d.enabled && !d.mine)
   if (!used.some((d) => d.builtIn)) return 'off'
   return used[0].builtIn ? 'head' : 'list'
 }
@@ -25,6 +26,12 @@ export const hasAccent = (w: DictWord): boolean => w.accents.length > 0
 
 /** Always the same one, so that nothing is drawn again for it. */
 const NONE: OwnFound[] = []
+/** The definition the learner wrote, as they typed it. */
+export function writtenOf(found: OwnFound[] | undefined, word: string): { kana: string; text: string } | undefined {
+  const e = found?.find((f) => f.id === 'mine')?.entries.find((x) => x.term === word)
+  return e && { kana: e.reading, text: e.defs.flat().filter((n) => typeof n === 'string').join('') }
+}
+
 /** What the added dictionaries say about a word; undefined while they are asked. */
 export function useOwn(word: DictWord): OwnFound[] | undefined {
   const dictionaries = useApp((s) => s.dictionaries)

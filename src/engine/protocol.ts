@@ -18,6 +18,8 @@ export interface Jobs {
   /** samples and track begin and end with the line */
   hear: { args: { text: string; samples: Float32Array; track?: PitchTrack; words?: CueWord[]; kept?: Reading[] }; result: Reading[] }
   search: { args: WordQuery; result: DictWord[] }
+  /** for each word whether `entry` would find it */
+  have: { args: { words: { surface: string; lemma?: string; reading?: string; pos?: string }[] }; result: boolean[] }
   entry: { args: { surface: string; lemma?: string; reading?: string; pos?: string }; result: WordEntry | null }
   pair: { args: { take: Recording; short: string[]; long: string[]; kind: PairKind }; result: PairMeasure | null }
   melody: { args: { take: Recording; kana: string[]; inside?: { line: LineText; from: number } }; result: SpokenMelody | null }

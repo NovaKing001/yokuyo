@@ -14,7 +14,7 @@ Everything Yokuyo saves is in `~/.config/Yokuyo`.
 | `speakers.json`, `playlist.json` | Speakers you follow, and the loop playlist |
 | `known` | Words you marked, and the ones from asbplayer and Anki |
 | `anki-waiting` | Cards that wait for Anki |
-| `dictionaries` | Dictionaries you added |
+| `dictionaries` | Dictionaries you added, and the definitions you wrote in `my-definitions.json` |
 | `models` | Whisper models |
 | `voice` | The synthetic voice |
 | `bin` | yt-dlp |

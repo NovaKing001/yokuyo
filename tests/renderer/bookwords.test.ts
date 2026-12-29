@@ -42,6 +42,13 @@ describe('the words of a book', () => {
     expect(coverageOf({ version: 1, words: list }, words({ 雨: 5, 降る: 2, 来る: -1 }))).toMatchObject({ words: 4, known: 0.5 })
     expect(unmarked({ version: 1, words: list }, words({ 雨: 5 })).map((w) => [w.form, w.count])).toEqual([['降る', 2], ['来る', 1]])
   })
+  it('without an entry are left out when asked to, unless they have a level', () => {
+    const list: [string, string, number, 0][] = [['雨', '', 2, 0], ['竈門', '', 2, 0]]
+    const no = (surface: string) => surface === '竈門'
+    expect(coverageOf({ version: 1, words: list }, words({ 雨: 5 }), no)).toMatchObject({ words: 2, known: 1, different: 1 })
+    expect(coverageOf({ version: 1, words: list }, words({ 雨: 5, 竈門: 1 }), no)).toMatchObject({ words: 4, known: 0.5 })
+    expect(unmarked({ version: 1, words: list }, words({}), no).map((w) => w.form)).toEqual(['雨'])
+  })
   it('make shares that add up and never promise too much', () => {
     expect(percents({ known: 0.996, learning: 0.004 })).toEqual({ known: 99, learning: 0, rest: 1 })
     expect(percents({ known: 0.82, learning: 0.05 })).toEqual({ known: 82, learning: 5, rest: 13 })

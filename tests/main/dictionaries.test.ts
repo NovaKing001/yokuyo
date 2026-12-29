@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { DefElement } from '@shared/types'
 import { Dictionaries, type Convert } from '../../src/main/dictionaries'
 import { cleanDefinition, glossOf, plainText } from '../../src/main/dictionaries/content'
+import { defsToHtml } from '../../src/main/dictionaries/html'
 import { accentOf, importDictionary, readingKey } from '../../src/main/dictionaries/import'
 import { makeZip } from './zip'
 
@@ -52,6 +53,41 @@ describe('added dictionaries', () => {
     expect(own.lookup(['橋'], 'きょう')[0].entries[0].term).toBe('橋')
     expect(own.lookup(['ない語'], 'ないご')).toEqual([])
     expect(plainText(own.lookup(['長い'], 'ながい')[0].entries[0].defs[0])).toContain('あ'.repeat(900))
+  })
+  it('hold what the learner wrote, for words with and without an entry', async () => {
+    await own.add([await zip('a.zip', KOKUGO)])
+    await own.define('竈門', 'かまど', 'A family name.\nFrom a story.')
+    expect(own.list()[0]).toMatchObject({ id: 'mine', mine: true, enabled: true, entries: 1 })
+    const [mine] = own.lookup(['竈門'], 'かまど')
+    expect(mine.entries).toEqual([{ term: '竈門', reading: 'かまど', defs: [['A family name.\nFrom a story.']], tags: [] }])
+    expect(own.known(['竈門', 'ない語'])).toEqual(['竈門'])
+    expect(own.search('かま')).toEqual([{ word: '竈門', kana: 'かまど' }])
+    expect(own.glosses([{ words: ['竈門'], kana: 'かまど' }])[0]).toContain('A family name.')
+    expect(defsToHtml(mine.entries[0].defs)).toBe('A family name.<br>From a story.')
+    // the reading may be left out, and then fits any
+    await own.define('橋', '', 'My note')
+    expect(own.lookup(['橋'], 'はし').map((f) => f.title)).toEqual(['Your definitions', 'テスト国語辞典'])
+    // it is still there after a restart, and in its place
+    await own.move('mine', 1)
+    own.closeAll(); own = await make()
+    expect(own.list().map((d) => d.title)).toEqual(['テスト国語辞典', 'Your definitions', 'JMdict'])
+    // another reading and text take the place of the old one
+    await own.define('竈門', 'カマド', 'A name', 'かまど')
+    expect(own.lookup(['竈門'], 'かまど').flatMap((f) => f.entries.map((e) => [e.reading, e.defs]))).toEqual([['カマド', [['A name']]]])
+    // written while the list is off: the old text is kept, and the list is on again
+    await own.enable('mine', false)
+    expect(own.known(['竈門'])).toEqual([])
+    await own.define('竈門', 'カマド', 'More')
+    expect(own.lookup(['竈門'], '')[0].entries[0].defs).toEqual([['A name\nMore']])
+    await expect(own.define('竈門', 'kamado', 'x')).rejects.toThrow('hiragana')
+    // the last one takes the list with it
+    await own.define('竈門', 'カマド', '', 'カマド')
+    await own.define('橋', '', '', '')
+    expect(own.list().map((d) => d.id)).not.toContain('mine')
+    await own.define('橋', '', 'My note')
+    await own.remove('mine')
+    own.closeAll(); own = await make()
+    expect(own.lookup(['橋'], 'はし').map((f) => f.title)).toEqual(['テスト国語辞典'])
   })
   it('are searched by how a word begins', async () => {
     await own.add([await zip('a.zip', KOKUGO)])

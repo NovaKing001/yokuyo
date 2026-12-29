@@ -12,7 +12,7 @@ import { EntryDialog } from '@/popup/PopupLayer'
 import { ankiWordOf } from '@/popup/word'
 import { useApp } from '@/store/app'
 import { bookRequest } from './card'
-import { savedWords, unmarked, useCoverage, type NewWord } from './count'
+import { missingFrom, savedWords, unmarked, useCoverage, type NewWord } from './count'
 import { exampleOf } from './example'
 
 const SHOW = 16
@@ -30,7 +30,7 @@ async function look(id: string, had: Map<string, WordEntry | null>): Promise<Row
   const [words, levels] = [await savedWords(id), useKnownWords.getState().words]
   if (!words || !levels) return []
   const out: Row[] = []
-  for (const word of unmarked(words, levels).slice(0, LOOK)) {
+  for (const word of unmarked(words, levels, await missingFrom(words)).slice(0, LOOK)) {
     let entry = had.get(word.form)
     if (entry === undefined) had.set(word.form, (entry = await entryOf(word.form)))
     if (entry && out.push({ word, entry }) >= SHOW) break

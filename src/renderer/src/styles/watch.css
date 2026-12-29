@@ -78,6 +78,16 @@
 .word-pop-more button { padding: 0.1rem 0.7rem; border: 1.5px solid var(--line); border-radius: 99px; background: none; font-weight: 700; }
 .word-pop-more button:hover { border-color: var(--control); }
 .word-pop-more [aria-pressed='true'] { border-color: var(--text); background: var(--ground); }
+.word-pop-missing { display: grid; gap: 0.6rem; justify-items: start; }
+.word-pop-missing .btn { gap: 0.45rem; padding: 0.25rem 0.9rem; font-size: var(--size-2); }
+.word-pop-missing ul { width: 100%; margin: 0; padding: 0; list-style: none; }
+.word-pop-missing li button { display: flex; align-items: baseline; gap: 0.7rem; width: 100%; padding: 0.3rem 0; border: 0; border-top: 1px solid var(--line); background: none; color: inherit; text-align: left; }
+.word-pop-missing li button:hover strong { text-decoration: underline; text-underline-offset: 0.25em; }
+.word-pop-missing li button > * { flex: none; }
+.word-pop-missing li button .quiet { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.define { width: min(30rem, calc(100vw - 3rem)); }
+.define-word { font-size: var(--size-4); font-weight: 900; overflow-wrap: anywhere; }
+.define textarea { width: 100%; resize: vertical; }
 .word-pop-say { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 calc(-1 * var(--r)) calc(-1 * var(--b)) calc(-1 * var(--l)); padding: 0.5rem var(--r) calc(var(--b) - 0.1rem) var(--l); background: var(--raised); }
 .word-pop-say .btn { flex: 1 1 auto; gap: 0.45rem; padding: 0.3rem 0.6rem; font-size: var(--size-2); white-space: nowrap; }
 .word-pop .definitions { gap: 0.8rem; }

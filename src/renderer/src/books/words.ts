@@ -1,6 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react'
 import type { KnownLevel, KnownWords, LineText } from '@shared/types'
 import { useKnownWords } from '@/known/marks'
+import { useMissing } from '@/known/missing'
 import { lineLevels, markOf, wordHeads, type KnownMark } from '@/lib/known'
 import { useApp } from '@/store/app'
 import { analyzeBlock, BATCH } from './analyze'
@@ -107,12 +108,15 @@ export function useReadText(text: string): ReadText {
   const shown = useApp((s) => s.settings.bookStatuses)
   const all = useApp((s) => s.settings.bookKnownAll)
   const entry = useSyncExternalStore(useMemo(() => (f: () => void) => watch(text, f), [text]), () => done.get(text))
+  const missing = useMissing(entry?.line, entry?.heads)
   return useMemo(() => {
     if (!entry) return NONE
     const { line, heads } = entry
-    const levels = on && words ? lineLevels(line, words, heads) : null
-    return { line, marks: levels && shown ? readMarks(line, heads, levels, all) : NONE.marks, hard: hardTokens(line, levels) }
-  }, [entry, words, on, shown, all])
+    const levels = on && words ? lineLevels(line, words, heads, missing && ((t) => !!missing(t))) : null
+    // Until it is known whether a dictionary has it, a word has no mark that would only vanish again.
+    const drawn = levels && words && missing ? lineLevels(line, words, heads, (t) => missing(t) ?? true) : levels
+    return { line, marks: drawn && shown ? readMarks(line, heads, drawn, all) : NONE.marks, hard: hardTokens(line, levels) }
+  }, [entry, words, on, shown, all, missing])
 }
 /** Analyzes texts ahead, for the page that comes next. */
 export function prepareTexts(texts: string[]): void {
