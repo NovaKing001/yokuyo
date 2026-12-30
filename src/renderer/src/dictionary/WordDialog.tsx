@@ -99,7 +99,7 @@ export function WordDialog({ mediaId, cue, text, pick, onClose }: { mediaId: str
   return (
     <Dialog title="Dictionary" onClose={onClose} className="word-dialog">
       {choices.length > 1 && (
-        <div className="word-choices" role="group" aria-label="Words">{choices.map((i) => <Button key={i} lang="ja" data-on={i === token} aria-pressed={i === token} onClick={() => setToken(i)}>{text.tokens[i].surface}</Button>)}</div>
+        <div className="word-choices" role="group" aria-label="Words">{choices.map((i) => <Button key={i} lang="ja" className="btn-pick" aria-pressed={i === token} onClick={() => setToken(i)}>{text.tokens[i].surface}</Button>)}</div>
       )}
       {entry === undefined ? <p className="quiet" role="status">Looking it up</p>
         : entry ? <WordCard word={entry.word} others={entry.others} sure={away || entry.sure} guess={!away && entry.guess} onOpen={open} onLook={look} save={away ? undefined : save} form={away ? undefined : text.tokens[token].dictionaryForm ?? text.tokens[token].surface}>{!away && <WordForm forms={forms} />}{!away && <InLine text={text} range={range} entry={entry.word} />}</WordCard>

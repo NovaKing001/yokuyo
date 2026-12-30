@@ -46,7 +46,7 @@ function Choices({ line, token, close }: { line: LineData; token: number; close:
     <div className="menu-form reading-menu">
       <h3>How <span lang="ja">{word.surface}</span> is read here</h3>
       <div className="reading-ways" role="group" aria-label="Readings">
-        {ways.slice(0, 12).map((kana) => <Button key={kana} lang="ja" data-on={kana === word.reading} aria-pressed={kana === word.reading} onClick={() => choose(kana)}>{kana}</Button>)}
+        {ways.slice(0, 12).map((kana) => <Button key={kana} lang="ja" className="btn-pick" aria-pressed={kana === word.reading} onClick={() => choose(kana)}>{kana}</Button>)}
       </div>
       <form onSubmit={(e) => { e.preventDefault(); if (typed) choose(typed) }}>
         <label className="field"><span className="field-label">Another reading</span>

@@ -1,12 +1,12 @@
-input[type='password'] { width: 100%; min-height: 2.6rem; padding: 0.45rem 0.9rem; border: 1.5px solid var(--control); border-radius: var(--round-s); background: var(--sunken); }
+input[type='password'] { width: 100%; min-height: var(--usual); padding: 0.35rem 0.9rem; border: 1.5px solid var(--control); border-radius: var(--round-s); background: var(--sunken); }
 .anki-fields { display: grid; gap: 0.5rem; }
 .anki-fields legend { margin-bottom: 0.3rem; }
 .anki-fields > .quiet { margin-bottom: 0.4rem; }
 .anki-field { display: grid; grid-template-columns: minmax(7rem, 13rem) minmax(0, 1fr); gap: 0.2rem 1rem; align-items: center; }
 .anki-field > label { overflow-wrap: anywhere; }
 .anki-field-box { position: relative; }
-.anki-field-box textarea { display: block; min-height: 2.6rem; padding-right: 3.2rem; field-sizing: content; max-height: 12rem; resize: none; line-height: 1.5; }
-.anki-field-add { position: absolute; top: 0; right: 0; width: 2.7rem; height: 2.6rem; display: grid; place-items: center; border-radius: var(--round-s); color: var(--muted); }
+.anki-field-box textarea { display: block; min-height: var(--usual); padding-right: 3.2rem; field-sizing: content; max-height: 12rem; resize: none; line-height: 1.5; }
+.anki-field-add { position: absolute; top: 0; right: 0; width: 2.7rem; height: var(--usual); display: grid; place-items: center; border-radius: var(--round-s); color: var(--muted); }
 .anki-field-add:hover { color: var(--text); }
 .anki-field-add:focus-within { outline: 3px solid var(--focus); outline-offset: -3px; }
 .anki-field-add select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }

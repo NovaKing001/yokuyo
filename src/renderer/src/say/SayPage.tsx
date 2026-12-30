@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { BookOpen, Trash2 } from 'lucide-react'
+import { BookOpen, Trash2, Mic } from 'lucide-react'
 import type { LineText, MediaItem, TextToken, VoiceSentence } from '@shared/types'
 import { MAX_TEXT, VOICES, saidPhrase, voiceName, voiceStyle } from '@shared/voices'
 import { asSaid } from '@engine/text/said'
@@ -168,7 +168,7 @@ export function SayPage() {
           )}
           <div className="row say-go">
             <Select hideLabel label="Voice" value={String(style)} onChange={(v) => void set({ voiceStyle: +v })} options={VOICES.map((v) => ({ value: String(v.style), label: v.name }))} />
-            <Button type="submit" variant="solid" disabled={!clean || busy || !!problem}>{busy ? 'Getting it ready' : 'Practice this'}</Button>
+            <Button type="submit" variant="voice" disabled={!clean || busy || !!problem}><Mic size={17} aria-hidden />{busy ? 'Getting it ready' : 'Practice this'}</Button>
           </div>
         </form>
       )}

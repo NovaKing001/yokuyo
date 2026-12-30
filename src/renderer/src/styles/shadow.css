@@ -1,11 +1,11 @@
 /* Practising by ear: the text is hidden until the line has been said. */
-.by-ear { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 1.9rem; padding: 0.1rem 0.85rem; border: 1px solid var(--line); border-radius: 99px; background: none; color: var(--muted); font-size: var(--size-1); font-weight: 700; }
+.by-ear { display: inline-flex; align-items: center; gap: 0.4rem; min-height: var(--small); padding: 0.1rem 0.85rem; border: 1px solid var(--line); border-radius: 99px; background: none; color: var(--muted); font-size: var(--size-1); font-weight: 700; }
 .by-ear:hover { color: var(--text); border-color: var(--control); }
-.by-ear[aria-pressed='true'] { background: var(--solid); border-color: var(--solid); color: var(--on-solid); }
+.by-ear[aria-pressed='true'] { background: var(--original); border-color: var(--original); color: var(--on-original); }
 
 .lyric-hidden .lyric-line { display: flex; align-items: center; gap: 0.7rem; }
 .lyric-hidden .lyric-line svg { flex: none; color: var(--muted); }
-.lyric-hidden .btn { min-height: 1.9rem; margin-left: 0.4rem; padding-block: 0.1rem; vertical-align: middle; }
+.lyric-hidden .btn { min-height: var(--small); margin-left: 0.4rem; padding-block: 0.1rem; vertical-align: middle; }
 .cue-text.is-secret { font-weight: 500; }
 .lyric .word.is-lost { box-shadow: inset 0 -3px var(--voice); }
 .lyric .word.is-lost.is-picked { box-shadow: inset 0 -3px var(--original-text); }
@@ -16,7 +16,7 @@
 .missed-note p { font-size: var(--size-2); }
 .missed-note mark { background: none; color: inherit; text-decoration: underline wavy var(--voice) 2px; text-underline-offset: 0.3em; }
 .missed-note small { color: var(--muted); font-size: var(--size-1); }
-.missed-note small .btn { display: flex; min-height: 1.7rem; margin-left: -0.5rem; padding: 0.1rem 0.5rem; font-size: inherit; }
+.missed-note small .btn { display: flex; min-height: var(--small); margin-left: -0.5rem; padding: 0.1rem 0.5rem; font-size: inherit; }
 .missed-words { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-.missed-words button { min-height: 2rem; padding: 0.1rem 0.8rem; border: 1px solid var(--voice-text); border-radius: 99px; background: none; color: var(--voice-text); font-weight: 700; }
+.missed-words button { min-height: var(--small); padding: 0.1rem 0.8rem; border: 1px solid var(--voice-text); border-radius: 99px; background: none; color: var(--voice-text); font-weight: 700; }
 .missed-words button:hover { background: color-mix(in srgb, var(--voice) 16%, transparent); }

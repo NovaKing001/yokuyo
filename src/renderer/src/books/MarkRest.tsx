@@ -86,7 +86,7 @@ export function MarkRest({ texts, onClose }: { texts: string[]; onClose: () => v
   const flip = (w: string) => { const next = new Set(out); if (!next.delete(w)) next.add(w); setOut(next) }
   if (!on) {
     return (
-      <Dialog title="Mark the rest of this page?" onClose={onClose} footer={<><Button onClick={onClose}>Cancel</Button><Button variant="solid" data-autofocus onClick={() => void app().set({ knownWords: true })}>Switch it on</Button></>}>
+      <Dialog title="Mark the rest of this page?" onClose={onClose} footer={<><Button onClick={onClose}>Cancel</Button><Button variant="solid" data-autofocus onClick={() => void app().set({ knownWords: true })}>Turn on Known words</Button></>}>
         <p>Known words is off. With it on, Yokuyo keeps a status for each word, and you can mark words here.</p>
       </Dialog>
     )

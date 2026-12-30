@@ -8,7 +8,7 @@
 .watch-bar-side { display: flex; align-items: center; gap: 0.35rem; min-width: 0; }
 .watch-bar-right { justify-content: flex-end; }
 .watch-bar .segmented span { padding: 0.25rem 0.8rem; }
-.watch-bar .btn-voice, .watch-bar .btn-voice:hover { min-height: 2.2rem; margin-right: 0.4rem; color: var(--on-voice); }
+.watch-bar .btn-voice, .watch-bar .btn-voice:hover { margin-right: 0.4rem; color: var(--on-voice); }
 .watch-video { position: relative; container: watch / size; display: grid; min-height: 0; overflow: hidden; background: #050b0b; }
 .watch-video .media-el { grid-area: 1 / 1; }
 .watch-video:has(.video-error) .media-el { visibility: hidden; }
@@ -255,7 +255,7 @@
 .jf-note { display: grid; gap: 1rem; justify-items: start; max-width: 34rem; }
 .jf-form { display: grid; gap: 1.1rem; }
 .jf-who { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
-.jf-form input[type='password'] { width: 100%; min-height: 2.6rem; padding: 0.45rem 0.9rem; border: 1.5px solid var(--control); border-radius: var(--round-s); background: var(--sunken); }
+.jf-form input[type='password'] { width: 100%; min-height: var(--usual); padding: 0.35rem 0.9rem; border: 1.5px solid var(--control); border-radius: var(--round-s); background: var(--sunken); }
 .jf-code { display: grid; gap: 0.75rem; justify-items: start; }
 .jf-code output { font-size: var(--size-5); font-weight: 900; letter-spacing: 0.15em; font-variant-numeric: tabular-nums; }
 .sound-wait { margin: auto; width: min(32rem, 90vw); display: grid; gap: 1rem; justify-items: start; }

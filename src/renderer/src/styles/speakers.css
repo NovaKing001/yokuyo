@@ -1,8 +1,8 @@
 /* Emulating a voice, and the speakers the learner follows. */
 .emulate-btn { max-width: 14rem; border-width: 1.5px; }
 .emulate-btn span { overflow: hidden; text-overflow: ellipsis; }
-.studio-bar .emulate-btn.is-on { border-color: color-mix(in srgb, var(--original) 55%, transparent); background: color-mix(in srgb, var(--original) 16%, transparent); color: var(--original-text); }
-.studio-bar .emulate-btn.is-on:hover { background: color-mix(in srgb, var(--original) 26%, transparent); }
+.studio-bar .emulate-btn.is-on { border-color: var(--original); background: var(--original); color: var(--on-original); }
+.studio-bar .emulate-btn.is-on:hover { background: color-mix(in srgb, var(--original) 85%, var(--text)); }
 .emulate-btn.is-on:hover { text-decoration: none; }
 .who { display: grid; gap: 0.75rem; padding-top: 0.9rem; border-top: 1px solid var(--line); }
 .who p { display: grid; line-height: 1.5; }

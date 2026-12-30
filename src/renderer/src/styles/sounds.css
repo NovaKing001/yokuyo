@@ -40,7 +40,6 @@
 .vowel-pick:focus-visible { outline: none; }
 .vowel-pick:focus-visible circle { stroke: var(--gold); stroke-width: 3; }
 
-.sound-page .round-head { max-width: none; }
 .sound-page .round-head h1 { display: flex; align-items: baseline; gap: 0.6rem; font-size: var(--size-5); }
 .sound-page h1 .ipa { color: var(--original-text); font-weight: 700; }
 .sound-page h1 small { color: var(--muted); font-size: 1rem; font-weight: 500; }

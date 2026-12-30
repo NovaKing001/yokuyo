@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { AudioLines, Check, CircleCheck, Ear, History, Layers, Lightbulb, Mic, WandSparkles, Wrench } from 'lucide-react'
+import { AudioLines, Check, CircleCheck, History, Layers, Lightbulb, Mic, WandSparkles, Wrench, Volume2 } from 'lucide-react'
 import type { TakeResult } from '@shared/types'
 import { Button, IconButton, Popover } from '@/components/ui'
 import { X } from 'lucide-react'
@@ -163,7 +163,7 @@ export function ResultPanel({ take, fixed }: { take: TakeView; fixed?: boolean }
       )}
       <div className="result-foot">
         <div className="result-listen">
-          <Button data-on={hearing === 'original'} tip="Hear original" shortcut="original" onClick={() => c.hear('original')}><Ear size={16} aria-hidden />Original</Button>
+          <Button data-on={hearing === 'original'} tip="Hear original" shortcut="original" onClick={() => c.hear('original')}><Volume2 size={16} aria-hidden />Original</Button>
           <Button data-on={hearing === 'yours'} tip="Hear yours" shortcut="yours" onClick={() => c.hear('yours')}><Mic size={16} aria-hidden />Yours</Button>
           <Button data-on={hearing === 'corrected'} tip={result.voice ? 'Hear your own voice with the original’s melody, at the height to aim for' : 'Hear your own voice with the original’s pitch'} shortcut="corrected" onClick={() => c.hear('corrected')}><WandSparkles size={16} aria-hidden />Corrected</Button>
           <Button tip="Hear both, back to back" shortcut="both" onClick={() => c.hear('both')}><AudioLines size={16} aria-hidden />Both</Button>

@@ -119,7 +119,7 @@ function Line({ spot, next, place, of, repeat, going, setGoing, step, onDone, on
       <header className="round-head">
         <IconButton label="Back to the playlist" onClick={onClose}><ArrowLeft size={20} /></IconButton>
         <h1>Line {place.at + 1} of {of}</h1>
-        <Button variant="plain" onClick={() => go({ name: 'studio', mediaId: spot.mediaId, at: spot.cueStart })}>Open in the studio</Button>
+        <Button variant="plain" onClick={() => go({ name: 'studio', mediaId: spot.mediaId, at: spot.cueStart })}>Open the line</Button>
       </header>
       <section className="studio-stage" aria-label="Stage">
         <div className="stage-head"><Lyric /></div>

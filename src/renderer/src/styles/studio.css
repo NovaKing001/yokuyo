@@ -1,7 +1,7 @@
 .studio { flex: 1; min-height: 0; display: grid; grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr); }
 .studio-bar { display: flex; align-items: center; gap: 0.35rem; padding: 0.35rem 0.9rem; }
 .studio-bar h1 { flex: 1; min-width: 0; font-size: 1rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.studio-bar .btn { min-height: 2.2rem; color: var(--muted); }
+.studio-bar .btn { color: var(--muted); }
 .studio-bar .btn:hover { color: var(--text); }
 .studio-body { display: grid; grid-template-rows: minmax(0, var(--split)) 10px minmax(0, var(--rest)); min-height: 0; }
 .is-focus .studio-body { grid-template-rows: minmax(0, 1fr); }
@@ -17,7 +17,7 @@
 .transcript { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .transcript-search { display: flex; align-items: center; gap: 0.25rem; padding-bottom: 0.35rem; }
 .transcript-search .search { flex: 1; }
-.transcript-search input { min-height: 2.1rem; border-color: var(--line); background: none; font-size: var(--size-2); }
+.transcript-search input { min-height: var(--small); border-color: var(--line); background: none; font-size: var(--size-2); }
 .transcript-scroll { flex: 1; min-height: 0; overflow: auto; position: relative; }
 /* Lines fade out where the list goes on. */
 .is-lyrics .transcript-scroll { mask-image: linear-gradient(transparent, #000 0.6rem, #000 calc(100% - 0.6rem), transparent); }
@@ -114,7 +114,7 @@
 .compared .is-better td + td { color: var(--gold-text); }
 .compared .weak-spots { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 .compared .weak-spots > span { width: 100%; }
-.weak-spots .icon-btn { width: 1.8rem; height: 1.8rem; }
+.weak-spots .icon-btn { width: var(--small); height: var(--small); }
 .weak-spots .btn-solid { gap: 0.35rem; padding-inline: 0.8rem; font-size: var(--size-2); white-space: nowrap; }
 .stage-status.is-counting { padding: 0.35rem 1.3rem 0.35rem 1rem; font-size: var(--size-3, 1.1rem); }
 .stage-status.is-counting b { min-width: 1.2ch; font-size: 2.2rem; line-height: 1; font-weight: 900; text-align: center; font-variant-numeric: tabular-nums; }
@@ -127,13 +127,13 @@
 .stage-tools { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.5rem; min-height: 2.3rem; }
 .stage-tools .segmented span { padding: 0.12rem 0.8rem; font-size: var(--size-1); }
 .stage-tip { display: flex; align-items: center; gap: 0.5rem; padding: 0.2rem 0.5rem 0.2rem 1rem; border-radius: 1.4rem; background: var(--raised); font-size: var(--size-2); line-height: 1.45; box-shadow: 0 0 0 1px var(--line); }
-.stage-tip .btn { min-height: 1.8rem; padding-block: 0.1rem; }
+.stage-tip .btn { min-height: var(--small); padding-block: 0.1rem; }
 .mora-note { position: absolute; translate: -50% 0; padding: 0.3rem 0.9rem; border-radius: 99px; background: var(--solid); color: var(--on-solid); font-size: var(--size-2); font-weight: 500; white-space: nowrap; pointer-events: none; }
 .mora-note b { margin-right: 0.5rem; }
 
 .pick-bar { display: flex; align-items: center; gap: 0.1rem; min-width: 0; padding: 0.15rem 0.2rem 0.15rem 0.9rem; border-radius: 99px; background: var(--raised); box-shadow: 0 0 0 1px var(--line); font-size: var(--size-2); }
 .pick-bar b { min-width: 2rem; max-width: 11rem; margin-right: 0.3rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pick-bar .btn { min-height: 2rem; padding: 0.15rem 0.6rem; gap: 0.35rem; }
+.pick-bar .btn { min-height: var(--small); padding: 0.15rem 0.6rem; gap: 0.35rem; }
 .pick-bar .btn-soft { margin-inline: 0.3rem 0.1rem; padding-inline: 0.8rem; background: var(--stage); }
 .pick-bar .icon-btn { width: 2rem; height: 2rem; }
 .pick-bar .btn[data-on='true'] { background: var(--stage); }
@@ -168,7 +168,7 @@
 .wgraph-note small { margin-left: 0.6rem; opacity: 0.8; }
 .result-part { font-size: var(--size-2); color: var(--muted); }
 .result-part b { margin-left: 0.2rem; color: var(--text); font-size: 1rem; }
-.result-part .btn { display: flex; min-height: 1.8rem; margin-left: -0.6rem; padding-block: 0.1rem; }
+.result-part .btn { display: flex; min-height: var(--small); margin-left: -0.6rem; padding-block: 0.1rem; }
 @container stage (max-width: 58rem) {
   .pick-more { display: none; }
   .pick-bar b { max-width: 6rem; }
@@ -216,10 +216,10 @@
   .result-listen svg { display: none; }
 }
 .result-listen { display: flex; gap: 0.4rem; }
-.result-listen .btn { flex: 1 1 auto; min-width: 0; gap: 0.35rem; padding-inline: 0.5rem; min-height: 2.3rem; font-size: var(--size-2); }
+.result-listen .btn { flex: 1 1 auto; min-width: 0; gap: 0.35rem; padding-inline: 0.5rem; font-size: var(--size-2); }
 .result-more { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.4rem; }
 .result-more:empty { display: none; }
-.result-more .btn { min-height: 2.3rem; font-size: var(--size-2); }
+.result-more .btn { font-size: var(--size-2); }
 .result-close { position: absolute; right: 0.6rem; top: 0.5rem; }
 .summary-lines { min-height: 5rem; overflow: auto; }
 .summary-lines button { display: flex; align-items: baseline; gap: 0.6rem; width: 100%; padding: 0.45rem 0.2rem; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; }
@@ -238,17 +238,17 @@
 .transport-right { justify-content: flex-end; }
 .transport-main { display: flex; gap: 0.6rem; }
 .play-btn { color: var(--text); background: var(--raised); }
-.main-btn { min-height: 3rem; min-width: 13.5rem; padding-inline: 1.6rem; font-size: 1.05rem; }
-.loop-length { display: flex; align-items: center; gap: 0.5rem; min-height: 3rem; padding: 0.3rem 1.1rem; border: 0; border-radius: 99px; background: var(--raised); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.main-btn { min-height: var(--large); min-width: 13.5rem; padding-inline: 1.6rem; font-size: 1.05rem; }
+.loop-length { display: flex; align-items: center; gap: 0.5rem; min-height: var(--large); padding: 0.3rem 1.1rem; border: 0; border-radius: 99px; background: var(--raised); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .loop-length:hover { box-shadow: inset 0 0 0 1px var(--control); }
-.next-btn { min-height: 3rem; position: relative; overflow: hidden; }
+.next-btn { min-height: var(--large); position: relative; overflow: hidden; }
 .next-btn.is-advancing::after { content: ''; position: absolute; left: 0; bottom: 0; height: 5px; width: 100%; background: var(--original); transform-origin: left; animation: fill 3s linear both; }
 @keyframes fill { from { transform: scaleX(0); } }
 .rate { display: flex; align-items: center; margin-left: 0.4rem; }
 .rate .icon-btn { width: 2rem; height: 2rem; }
 .rate-now { min-width: 3.2rem; padding: 0.2rem 0; border: 0; border-radius: var(--round-s); background: none; font-weight: 700; font-variant-numeric: tabular-nums; }
 .rate-now:hover { background: var(--raised); }
-.mic-btn { display: flex; align-items: center; gap: 0.6rem; min-height: 2.4rem; padding: 0.3rem 0.9rem; border: 0; border-radius: 99px; background: none; color: var(--muted); }
+.mic-btn { display: flex; align-items: center; gap: 0.6rem; min-height: var(--usual); padding: 0.3rem 0.9rem; border: 0; border-radius: 99px; background: none; color: var(--muted); }
 .mic-btn:hover, .mic-btn[aria-expanded='true'] { background: var(--raised); color: var(--text); }
 .mic-btn.is-bad { color: var(--error-text); font-weight: 700; }
 .volume { display: flex; align-items: center; }
@@ -317,8 +317,6 @@
 .reading-menu { grid-template-columns: minmax(0, 1fr); width: min(19rem, calc(100vw - 3rem)); }
 .menu-form.reading-menu > h3 { color: var(--text); }
 .reading-ways { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-.reading-ways .btn { min-height: 2.2rem; padding: 0.2rem 0.8rem; }
-.reading-ways .btn[data-on='true'] { background: var(--original); color: var(--on-original); }
+.reading-ways .btn { min-height: var(--small); padding: 0.2rem 0.8rem; }
 .reading-menu form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 0.5rem; }
-.reading-menu form .btn { min-height: 2.6rem; }
 .reading-menu form .btn span { margin-left: 0.3rem; }

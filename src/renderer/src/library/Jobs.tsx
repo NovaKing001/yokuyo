@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { RotateCcw, X } from 'lucide-react'
+import { RotateCcw, X, Mic } from 'lucide-react'
 import type { Job } from '@shared/types'
 import { Button, IconButton, Progress } from '@/components/ui'
 import { useHelpWith } from '@/help/open'
@@ -61,7 +61,7 @@ export function Jobs({ jobs }: { jobs: Job[] }) {
               {active && <Progress value={j.stage === 'queued' ? 0 : j.progress} label={`${j.title}: ${jobText(j)}`} />}
               <div className="job-actions">
                 {watch && j.stage === 'done' && items.some((i) => i.id === j.mediaId && i.kind === 'video') && <Button onClick={() => go({ name: 'watch', mediaId: j.mediaId! })}>Watch</Button>}
-                {j.stage === 'done' && items.some((i) => i.id === j.mediaId) && <Button variant="solid" onClick={() => go({ name: 'studio', mediaId: j.mediaId! })}>Practice</Button>}
+                {j.stage === 'done' && items.some((i) => i.id === j.mediaId) && <Button variant="voice" onClick={() => go({ name: 'studio', mediaId: j.mediaId! })}><Mic size={17} aria-hidden />Practice</Button>}
                 {j.stage === 'error' && <JobHelp error={j.error} />}
                 {(j.stage === 'error' || j.stage === 'cancelled') && <Button onClick={() => api.retry(j.id).catch(fail)}><RotateCcw size={16} aria-hidden />Try again</Button>}
                 {active

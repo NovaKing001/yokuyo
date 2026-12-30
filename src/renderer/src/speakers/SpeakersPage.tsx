@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Pencil, Plus, X } from 'lucide-react'
+import { Pencil, Plus, X, Mic } from 'lucide-react'
 import type { MediaItem, Speaker, TakeMeta } from '@shared/types'
 import { Button, Dialog, IconButton, Select, Switch } from '@/components/ui'
 import { ago, message, plural } from '@/lib/format'
@@ -80,7 +80,7 @@ function SpeakerSection({ speaker, takes }: { speaker: Speaker; takes: TakeMeta[
       <div className="speaker-head">
         <h2 id={`sp-${speaker.id}`} lang="ja">{speaker.name}</h2>
         <IconButton label="Rename" onClick={() => setSheet('name')}><Pencil size={16} /></IconButton>
-        {media[0] && <Button variant="voice" onClick={() => go({ name: 'studio', mediaId: media[0].id })}>Keep practicing</Button>}
+        {media[0] && <Button variant="voice" onClick={() => go({ name: 'studio', mediaId: media[0].id })}><Mic size={17} aria-hidden />Keep practicing</Button>}
       </div>
       <div className="speaker-body">
         <div className="speaker-voice">

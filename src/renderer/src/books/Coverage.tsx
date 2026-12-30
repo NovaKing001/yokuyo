@@ -23,7 +23,7 @@ export function Coverage({ book, size }: { book: Book; size: 'short' | 'line' | 
   if (!on) {
     // The line stands inside a button, where another one has no place.
     if (size !== 'full') return null
-    return <div className="book-known-full"><div className="row"><span className="quiet">With Known words on, you see how many of its words you know.</span><Button onClick={() => void set({ knownWords: true })}>Switch it on</Button></div></div>
+    return <div className="book-known-full"><div className="row"><span className="quiet">With Known words on, you see how many of its words you know.</span><Button onClick={() => void set({ knownWords: true })}>Turn on Known words</Button></div></div>
   }
   if (!of) {
     if (size !== 'full') return null

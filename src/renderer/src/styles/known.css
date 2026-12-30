@@ -42,7 +42,7 @@
 .known-key span { position: relative; padding-bottom: 0.25rem; border-bottom: calc(3px * var(--known-thin, 1)) var(--known-style) var(--known); font-weight: 700; }
 .known-names { display: grid; grid-template-columns: 2.6rem minmax(9rem, 13rem) 1fr; gap: 0.6rem 1rem; align-items: center; margin: 0; padding: 0; list-style: none; }
 .known-names li { display: contents; }
-:is(.known-names, .spoken-color) input[type='color'] { width: 2.6rem; height: 2.2rem; padding: 3px; border: 1.5px solid var(--control); border-radius: 8px; background: none; cursor: pointer; }
+:is(.known-names, .spoken-color) input[type='color'] { width: 2.6rem; height: var(--small); padding: 3px; border: 1.5px solid var(--control); border-radius: var(--round-s); background: none; cursor: pointer; }
 :is(.known-names, .spoken-color) input[type='color']::-webkit-color-swatch-wrapper { padding: 0; }
 :is(.known-names, .spoken-color) input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .known-names + .quiet { margin: 0.9rem 0 0; }

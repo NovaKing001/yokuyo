@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Pause, Play, Trash2 } from 'lucide-react'
+import { Pause, Play, Trash2, Mic } from 'lucide-react'
 import type { TakeMeta } from '@shared/types'
 import { Button, IconButton, Progress } from '@/components/ui'
 import { useApp } from '@/store/app'
@@ -71,7 +71,7 @@ export function ProgressPage() {
       <main className="page progress-empty">
         <h1>Progress</h1>
         <p>Grade your first line and this page starts to fill: your goal for the day, how your score moves, and which kana you tend to say too high or too low.</p>
-        {sample ? <Button variant="solid" onClick={() => go({ name: 'studio', mediaId: sample.id })}>Practice “{sample.title}”</Button> : <Button variant="solid" onClick={() => go({ name: 'library' })}>Add something to practice</Button>}
+        {sample ? <Button variant="voice" onClick={() => go({ name: 'studio', mediaId: sample.id })}><Mic size={17} aria-hidden />Practice “{sample.title}”</Button> : <Button variant="solid" onClick={() => go({ name: 'library' })}>Add something to practice</Button>}
       </main>
     )
   }

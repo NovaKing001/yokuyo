@@ -43,6 +43,10 @@
   --size-5: 2.125rem;
   --size-6: 4.25rem;
   --page: 75rem;          /* the column that every page and the navigation share */
+  /* The three heights of buttons and fields: inside a panel or a line of text, everywhere, and the one thing to do on a page. */
+  --small: 2rem;
+  --usual: 2.5rem;
+  --large: 3rem;
   --round-s: 8px;
   --round-m: 14px;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);

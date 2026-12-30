@@ -30,7 +30,7 @@
 
 .result-then { display: flex; align-items: center; justify-content: space-between; gap: 0 0.5rem; color: var(--muted); font-size: var(--size-2); }
 .result-then b { color: var(--text); }
-.result-then .btn { min-height: 1.9rem; padding: 0.1rem 0.6rem; font-size: var(--size-2); }
+.result-then .btn { min-height: var(--small); padding: 0.1rem 0.6rem; font-size: var(--size-2); }
 
 .habits { margin-top: 1rem; }
 .habits li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2rem; padding: 1.1rem 0; border-top: 1px solid var(--line); }
@@ -41,7 +41,7 @@
 .habit-trend.is-worse { color: var(--voice-text); }
 .habit-tip { padding-left: 0.8rem; border-left: 3px solid var(--original); }
 .habit-try { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.3rem; color: var(--muted); font-size: var(--size-2); }
-.habit-try .btn { min-height: 2rem; padding: 0.1rem 0.9rem; font-weight: 500; }
+.habit-try .btn { min-height: var(--small); padding: 0.1rem 0.9rem; font-weight: 500; }
 .habit-try b { color: var(--voice-text); }
 .habit-weeks rect { fill: var(--control); }
 .habit-weeks .is-now { fill: var(--voice); }

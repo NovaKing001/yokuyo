@@ -7,7 +7,6 @@
 .answer-mark.is-right { color: var(--gold-text); }
 .answer-mark.is-wrong { color: var(--voice-text); }
 .answer-mark:is(.is-unsure, .is-none) { color: var(--muted); }
-.page > .round-head:has(+ .tries-end) { max-width: none; }
 .page > .tries-end { width: 100%; margin-top: 1.5rem; }
 .tries-end h2[role] { margin-top: 0; font-size: var(--size-4); }
 .tries { width: 100%; border-bottom: 1px solid var(--line); }

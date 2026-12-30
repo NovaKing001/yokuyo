@@ -1,15 +1,16 @@
 /* The dictionary page, and the entry of a word over the subtitles. */
 .page.dictionary-page { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 1.25rem; padding-bottom: 0.9rem; overflow: hidden; }
 .dict-top { display: grid; grid-template-columns: auto minmax(18rem, 34rem) minmax(0, 1fr); align-items: center; gap: 0.8rem 2rem; }
-.dict-search input { min-height: 3rem; padding-left: 2.9rem; padding-right: 3rem; border-width: 2px; font-size: var(--size-3); }
+.dict-search input { min-height: var(--large); padding-left: 2.9rem; padding-right: 3rem; border-width: 2px; font-size: var(--size-3); }
 .dict-search input:focus { outline: none; border-color: var(--original); }
 .dict-search > svg { left: 1.05rem; }
 .dict-search .icon-btn { position: absolute; right: 0.35rem; top: 50%; translate: 0 -50%; }
 .dict-search .icon-btn svg { position: static; translate: none; }
 .dict-patterns { display: flex; flex-wrap: wrap; gap: 0.35rem; grid-column: 1 / -1; }
-.dict-patterns button { min-height: 2.2rem; padding: 0.2rem 0.9rem; border: 1.5px solid var(--line); border-radius: 99px; background: none; font-size: var(--size-2); font-weight: 700; }
+.dict-patterns button { min-height: var(--small); padding: 0.2rem 0.9rem; border: 1.5px solid var(--line); border-radius: 99px; background: none; font-size: var(--size-2); font-weight: 700; }
 .dict-patterns button:hover { border-color: var(--control); }
-.dict-patterns [aria-pressed='true'] { border-color: var(--text); background: var(--raised); }
+.dict-patterns [aria-pressed='true'], .dict-patterns [aria-pressed='true']:hover { border-color: var(--solid); background: var(--solid); color: var(--on-solid); }
+.dict-patterns [aria-pressed='true'] .pattern-name { color: inherit; }
 .dict-body { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 2.5rem; min-height: 0; }
 .dict-list, .dict-detail { min-height: 0; overflow: auto; scrollbar-gutter: stable; }
 .dict-list h2 { margin-bottom: 0.4rem; color: var(--muted); font-size: 1rem; }

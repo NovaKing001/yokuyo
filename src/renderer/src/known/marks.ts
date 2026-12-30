@@ -133,7 +133,7 @@ async function moveMarks(): Promise<void> {
     }
   } catch (e) { fail(e) } finally { moving = false }
 }
-const off = () => useApp.getState().toast('Switch on Known words in Settings to mark words.', 'info', { label: 'Settings', run: () => useApp.getState().go({ name: 'settings', section: 'known' }) })
+const off = () => useApp.getState().toast('Turn on Known words in Settings to mark words.', 'info', { label: 'Settings', run: () => useApp.getState().go({ name: 'settings', section: 'known' }) })
 let said: number | undefined
 /** One message at a time: whoever marks word after word would cover the page with them. */
 function say(name: string, level: KnownLevel): void {

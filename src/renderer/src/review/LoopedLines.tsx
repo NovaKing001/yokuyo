@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react'
-import { ArrowRight, X } from 'lucide-react'
+import { X, Mic } from 'lucide-react'
 import type { Measure, TakeMeta } from '@shared/types'
 import { Button, IconButton } from '@/components/ui'
 import { ago, plural } from '@/lib/format'
@@ -67,7 +67,7 @@ export function LoopedLines({ onStart }: { onStart: (list: LoopedLine[]) => void
       {today.length > 0 ? (
         <>
           <div className="review-start">
-            <Button variant="solid" onClick={() => onStart(today)}>Check {plural(today.length, 'line')}<ArrowRight size={18} aria-hidden /></Button>
+            <Button variant="voice" onClick={() => onStart(today)}><Mic size={17} aria-hidden />Check {plural(today.length, 'line')}</Button>
             <span className="quiet">About {plural(Math.max(1, Math.round(today.length / 3)), 'minute')}</span>
           </div>
           <Rows lines={today} takes={takes} when={went} />

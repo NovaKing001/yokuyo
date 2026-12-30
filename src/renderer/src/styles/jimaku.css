@@ -3,7 +3,6 @@
 .jm-search { display: flex; align-items: flex-end; gap: 0.75rem; }
 .jm-search .field:first-child { flex: 1; min-width: 0; }
 .jm-episode { width: 5.5rem; }
-.jm-search .btn { min-height: 2.6rem; }
 .jm-entry { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; justify-items: start; }
 .jm-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; width: 100%; }
 .jm-title > div { min-width: 0; }

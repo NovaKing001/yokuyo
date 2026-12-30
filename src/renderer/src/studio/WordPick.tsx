@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { PointerEvent as ReactPointer, MouseEvent as ReactMouse } from 'react'
-import { BookOpen, Ear, MessagesSquare, Mic, Scissors, X } from 'lucide-react'
+import { BookOpen, MessagesSquare, Mic, Scissors, X, Volume2 } from 'lucide-react'
 import type { WordRange } from '@shared/types'
 import { Button, IconButton } from '@/components/ui'
 import { extendPick, inRange, pickCount, pickText, spanOf } from '@/lib/wordgraph'
@@ -104,7 +104,7 @@ export function PickBar({ line, pick, onSplit }: { line: LineData; pick: WordRan
   return (
     <div className="pick-bar" role="group" aria-label="Picked words">
       <b lang="ja">{pickText(line.text, pick)}</b>
-      <Button variant="plain" shortcut="original" tip="Hear the original" data-on={hearing === 'original'} onClick={() => c.hearWords('original')}><Ear size={16} aria-hidden />Original</Button>
+      <Button variant="plain" shortcut="original" tip="Hear the original" data-on={hearing === 'original'} onClick={() => c.hearWords('original')}><Volume2 size={16} aria-hidden />Original</Button>
       <Button variant="plain" data-on={hearing === 'yours'} disabled={!yours} shortcut="yours" tip="Hear yours" onClick={() => c.hearWords('yours')}><Mic size={16} aria-hidden />Yours</Button>
       <Button variant="plain" shortcut="lookUp" tip="Look it up in the dictionary" onClick={() => c.lookUp()}><BookOpen size={16} aria-hidden />Look up</Button>
       {pick.from === pick.to && <ReadingMenu key={`${line.cue.id}/${pick.from}`} line={line} token={pick.from} />}

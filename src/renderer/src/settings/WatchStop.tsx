@@ -14,7 +14,7 @@ export function WatchStop() {
     <>
       <Switch label="Pause after lines with certain words" hint="You choose the word statuses, and how many such words a line has" checked={s.watchStop} onChange={(v) => set(v ? playWay('words') : { watchStop: false })} />
       {s.watchStop && (!s.knownWords
-        ? <div className="furigana-levels"><p className="quiet">This needs word statuses. While they are off, no line pauses for its words.</p><Button onClick={() => set({ knownWords: true })}>Turn on word statuses</Button></div>
+        ? <div className="furigana-levels"><p className="quiet">This needs Known words. While that is off, no line pauses for its words.</p><Button onClick={() => set({ knownWords: true })}>Turn on Known words</Button></div>
         : (
           <div className="watch-stop">
             <div className="watch-stop-levels" role="group" aria-label="Statuses that count">

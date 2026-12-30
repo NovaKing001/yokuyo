@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Mic, Square } from 'lucide-react'
+import { ArrowLeft, Mic, Square, Volume2 } from 'lucide-react'
 import type { ReviewEntry, WordRange } from '@shared/types'
 import { Button, IconButton } from '@/components/ui'
 import { useAwake } from '@/lib/engine'
@@ -149,7 +149,7 @@ function CardView({ due, at, of, again, onAnswer, onNext, onDrop, onClose }: Car
         {phase === 'result' && mine && <ResultPanel take={mine} fixed />}
       </section>
       <div className="transport">
-        <div className="transport-side"><Button variant="plain" shortcut="original" tip="Hear the original" disabled={!range} onClick={() => c.hearWords('original')}>Hear it</Button></div>
+        <div className="transport-side"><Button variant="plain" shortcut="original" tip="Hear the original" disabled={!range} onClick={() => c.hearWords('original')}><Volume2 size={17} aria-hidden />Hear it</Button></div>
         <div className="transport-main">
           <Button variant="voice" className="main-btn" shortcut="main" tip={label} disabled={busy || !range} onClick={() => c.main()}>{phase === 'recording' ? <Square size={17} fill="currentColor" aria-hidden /> : <Mic size={19} aria-hidden />}{label}</Button>
           {done ? <Button variant="solid" className="next-btn" shortcut="next" tip="Next word" onClick={onNext}>{at + 1 < of ? 'Next word' : 'Finish'}</Button>

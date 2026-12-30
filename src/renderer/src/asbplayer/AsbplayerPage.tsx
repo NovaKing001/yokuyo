@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { ArrowLeft, Check, Copy, RefreshCw, RotateCcw } from 'lucide-react'
+import { ArrowLeft, Check, Copy, RefreshCw, RotateCcw, Mic } from 'lucide-react'
 import type { AsbLine, AsbMined, AsbStatus, AsbTaken, AsbVideo } from '@shared/types'
 import { Button, IconButton, Progress, Segmented, Select, Switch } from '@/components/ui'
 import { clock, message } from '@/lib/format'
@@ -151,7 +151,7 @@ function Watching({ status, busy, run }: { status: AsbStatus; busy: string | nul
       {now && (
         <div className="asb-now">
           <div><small>{busy === now.key ? 'Recording this line in your browser' : 'On screen now'}</small><p lang="ja">{now.text}</p>{now.translation && <p className="quiet">{now.translation}</p>}</div>
-          <Button variant="solid" disabled={!!busy} onClick={() => take(now)}>{now.taken ? 'Open this line' : 'Practice this line'}</Button>
+          <Button variant="voice" disabled={!!busy} onClick={() => take(now)}><Mic size={17} aria-hidden />{now.taken ? 'Open this line' : 'Practice this line'}</Button>
         </div>
       )}
       {lines?.length ? (

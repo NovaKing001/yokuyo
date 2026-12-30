@@ -8,7 +8,7 @@ import { useApp } from '@/store/app'
 /** Which statuses get furigana: one choice for Watch and books. */
 export function FuriganaLevels() {
   const { settings: s, set } = useApp()
-  if (!s.knownWords) return <div className="furigana-levels"><p className="quiet">This needs word statuses. While they are off, every word has furigana.</p><Button onClick={() => set({ knownWords: true })}>Turn on word statuses</Button></div>
+  if (!s.knownWords) return <div className="furigana-levels"><p className="quiet">This needs Known words. While that is off, every word has furigana.</p><Button onClick={() => set({ knownWords: true })}>Turn on Known words</Button></div>
   const pick = (level: (typeof s.furiganaLevels)[number], on: boolean) => { const { settings } = useApp.getState(); void set({ furiganaLevels: [...settings.furiganaLevels.filter((l) => l !== level), ...(on ? [level] : [])] }) }
   return (
     <div className="furigana-levels" role="group" aria-label="Statuses with furigana">
