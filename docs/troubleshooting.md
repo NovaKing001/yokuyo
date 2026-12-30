@@ -502,7 +502,7 @@ Use the address that you open in the browser, with the port, such as `http://192
 
 Check both, or use Quick Connect.
 
-> Quick Connect is switched off on this server
+> Quick Connect is turned off on this server
 
 Sign in with your password, or let the owner of the server turn on Quick Connect.
 
