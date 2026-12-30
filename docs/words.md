@@ -16,7 +16,8 @@ You can add any dictionary made for Yomitan or Yomichan, such as Japanese ones t
 
 - Use several at once, and put them in the order you like. The English meanings can be turned off.
 - Pitch accents in a dictionary are shown next to its name. The marks above the subtitles, the synthetic voice and the grading keep to the built-in ones.
-- Dictionaries that hold only frequencies or single kanji can't be used.
+- Dictionaries that hold only single kanji can't be used.
+- Frequency dictionaries say how common a word is, which goes on [Anki cards](#anki-cards). Add yours again if you added it before Yokuyo 1.15.
 - Yokuyo comes with no such dictionaries.
 
 ## Your own definitions
@@ -120,8 +121,10 @@ You can type anything in a field, also HTML, or a single letter that the design 
 | `{cloze-prefix}<b>{cloze-body}</b>{cloze-suffix}` | The sentence with the word in bold |
 | `{sentence-audio}`, `{screenshot}` | Sound and picture of the line |
 | `{word-picture}` | Your picture of the word |
+| `{frequencies}` | How common the word is, in each frequency dictionary |
+| `{frequency-harmonic-rank}` | The same as one number, to sort new cards by |
 
-If nothing in a field could be filled in, the whole field stays empty. Yokuyo has no word frequencies, so `{frequencies}` and its relatives stay empty too.
+If nothing in a field could be filled in, the whole field stays empty. `{frequencies}` and `{frequency-harmonic-rank}` need a frequency dictionary. A word that none of them has gets 9999999 to sort by, so it comes last.
 
 **Suggest from my cards** fills in all fields again. Your cards are only read for that, and Undo brings your own text back.
 

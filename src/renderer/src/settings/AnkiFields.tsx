@@ -41,7 +41,7 @@ function Field({ name, value, onChange }: { name: string; value: string; onChang
               <optgroup key={group} label={title}>
                 {group === 'line' && <option value={BOLD_SENTENCE}>Sentence with the word in bold</option>}
                 {ANKI_MARKERS.filter((m) => m.group === group).map((m) => <option key={m.name} value={`{${m.name}}`}>{m.label}</option>)}
-                {group === 'definition' && dictionaries.map((d) => <option key={d.id} value={`{${dictionaryMarker(d.title)}}`}>{d.builtIn ? `Only the English meaning (${d.title})` : `Only ${d.title}`}</option>)}
+                {group === 'definition' && dictionaries.filter((d) => d.builtIn || d.entries).map((d) => <option key={d.id} value={`{${dictionaryMarker(d.title)}}`}>{d.builtIn ? `Only the English meaning (${d.title})` : `Only ${d.title}`}</option>)}
               </optgroup>
             ))}
           </select>

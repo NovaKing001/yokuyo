@@ -4,6 +4,7 @@ import { mkdir, readdir, rename, rm, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { inflateRawSync } from 'node:zlib'
+import type { Frequency } from '@shared/anki'
 import type { AddedDictionaries, Dictionary, GlossQuery, OwnEntry, OwnFound, OwnWord } from '@shared/types'
 import { isKana, toHira, toKata } from '@engine/text/kana'
 import { CancelledError, isCancelled, plainMessage, UserError } from '../errors'
@@ -258,6 +259,18 @@ export class Dictionaries {
       const said = db.prepare(`SELECT DISTINCT accent FROM pitch WHERE term IN (${own.map(() => '?').join(', ')}) AND (kana = ? OR kana IS NULL OR ? = '') LIMIT 6`).all(...own, kana, kana) as { accent: number }[]
       return { entries, accents: said.map((r) => r.accent) }
     }).flatMap(({ d, found }) => (found.entries.length || found.accents.length ? [{ id: d.id, title: d.title, ...found }] : []))
+  }
+
+  /** How common a word is, in the order of the dictionaries. Its usual spelling goes first; the others only count when a dictionary doesn't have that. */
+  frequencies(words: string[], reading: string): Frequency[] {
+    const own = spellings(words)
+    const kana = toHira(reading)
+    return this.ask((db, d) => {
+      if (!d.frequencies) return []
+      const get = db.prepare("SELECT DISTINCT value, shown FROM freq WHERE term = ? AND (kana = ? OR kana IS NULL OR ? = '') ORDER BY rowid LIMIT 6")
+      for (const w of own) { const rows = get.all(w, kana, kana) as { value: number | null; shown: string }[]; if (rows.length) return rows }
+      return []
+    }).flatMap(({ d, found }) => found.map(({ value, shown }) => ({ title: d.title, shown, value, ...(d.counts ? { counts: true } : {}) })))
   }
 
   /** Words that begin like this, for those the pitch accent dictionary doesn't have. */

@@ -12,6 +12,8 @@ export const ANKI_MARKERS: Marker[] = [
   { group: 'word', name: 'pitch-accent-positions', label: 'Where the pitch falls (2,0)' },
   { group: 'word', name: 'pitch-accent-categories', label: 'Name of the pitch pattern (nakadaka,heiban)' },
   { group: 'word', name: 'word-picture', label: 'Your picture of the word' },
+  { group: 'word', name: 'frequencies', label: 'How common it is, in each frequency dictionary' },
+  { group: 'word', name: 'frequency-harmonic-rank', label: 'How common it is, as one number to sort by' },
   { group: 'definition', name: 'main-definition', label: 'The dictionary you highlighted text in, else the first' },
   { group: 'definition', name: 'glossary', label: 'All dictionaries' },
   { group: 'definition', name: 'glossary-first', label: 'Always the first dictionary' },
@@ -32,11 +34,13 @@ export const ANKI_MARKERS: Marker[] = [
 export const BOLD_SENTENCE = '{cloze-prefix}<b>{cloze-body}</b>{cloze-suffix}'
 
 /** Other names for the same, so that fields can be copied over from Yomitan. */
-const SAME = new Map(Object.entries({ 'jpmn-primary-definition': 'main-definition', 'jpmn-sentence-bolded-furigana-plain': 'sentence-furigana-bold', 'jpmn-pitch-accent-positions': 'pitch-accent-positions' }))
+const SAME = new Map(Object.entries({ 'jpmn-primary-definition': 'main-definition', 'jpmn-sentence-bolded-furigana-plain': 'sentence-furigana-bold', 'jpmn-pitch-accent-positions': 'pitch-accent-positions', 'jpmn-frequencies': 'frequencies', 'jpmn-frequency-sort': 'frequency-harmonic-rank' }))
 /** Yomitan fills these in and Yokuyo has nothing for them. They stay empty instead of showing up on the card. */
-const NOTHING = new Set(['character', 'clipboard-image', 'clipboard-text', 'cloze-body-kana', 'conjugation', 'dictionary', 'dictionary-alias', 'frequencies', 'frequency-harmonic-rank', 'frequency-harmonic-occurrence', 'frequency-average-rank', 'frequency-average-occurrence', 'jpmn-frequencies', 'jpmn-frequency-sort', 'part-of-speech', 'part-of-speech-pretty', 'phonetic-transcriptions', 'pitch-accents', 'pitch-accent-graphs', 'pitch-accent-graphs-jj', 'search-query', 'tags', 'url', 'url-plain'])
+const NOTHING = new Set(['character', 'clipboard-image', 'clipboard-text', 'cloze-body-kana', 'conjugation', 'dictionary', 'dictionary-alias', 'part-of-speech', 'part-of-speech-pretty', 'phonetic-transcriptions', 'pitch-accents', 'pitch-accent-graphs', 'pitch-accent-graphs-jj', 'search-query', 'tags', 'url', 'url-plain'])
 
-const KNOWN = new Map(ANKI_MARKERS.map((m) => [m.name, m]))
+/** Work like the others, but too special for the menu. */
+const MORE: Marker[] = ['frequency-harmonic-occurrence', 'frequency-average-rank', 'frequency-average-occurrence'].map((name) => ({ group: 'word', name, label: name }))
+const KNOWN = new Map([...ANKI_MARKERS, ...MORE].map((m) => [m.name, m]))
 const ONE = 'single-glossary-'
 /** The definitions can also come without the names of the dictionaries. */
 const NAMELESS = /-(no-dictionary|brief)$/
@@ -94,13 +98,28 @@ export function fillTemplate(template: string, value: (name: string) => string |
   return asked && !got ? '' : html
 }
 
+/** How common a word is, going by one dictionary. `counts`: how often it was found, and not its rank */
+export interface Frequency { title: string; shown: string; /** null: nothing to compare */ value: number | null; counts?: boolean }
+/** One number out of several dictionaries, to sort cards by. The first number of each counts. Without any, a rank goes to the end. */
+export function oneFrequency(all: Frequency[], how: 'harmonic' | 'average', counts: boolean): number {
+  const first = new Map<string, number>()
+  // The levels of the JLPT are no ranks: N1 would make a rare word the most common one.
+  for (const f of all) if (!!f.counts === counts && f.value !== null && f.value > 0 && !/JLPT/i.test(f.title) && !first.has(f.title)) first.set(f.title, f.value)
+  const n = [...first.values()]
+  if (!n.length) return counts ? 0 : 9999999
+  const sum = (list: number[]): number => list.reduce((a, b) => a + b, 0)
+  // 1 / (1 / 49) falls a hair short of 49.
+  return Math.floor((how === 'average' ? sum(n) / n.length : n.length / sum(n.map((x) => 1 / x))) + 1e-6)
+}
+
 /** What is odd about a field, in words for the learner. */
-export function fieldProblems(template: string, dictionaries: { id: string; title: string }[]): string[] {
+export function fieldProblems(template: string, dictionaries: { id: string; title: string; frequencies?: number }[]): string[] {
   return [...new Set(markersIn(template))].flatMap((name) => {
     const r = readMarker(name, dictionaries)
     if (!r) return [`{${name}} is nothing Yokuyo can fill in, so it goes on the card just like that.`]
     if (r.kind === 'nothing') return [`Yokuyo has nothing for {${name}}, so it stays empty.`]
     if (r.kind === 'missing') return [`None of the dictionaries you have turned on is called “${r.key}”, so {${name}} stays empty.`]
+    if (r.kind === 'plain' && r.name.startsWith('frequenc') && !dictionaries.some((d) => d.frequencies)) return [`{${name}} needs a frequency dictionary, which you can add under Dictionaries. If yours was added before Yokuyo 1.15, add its file again.`]
     return []
   })
 }

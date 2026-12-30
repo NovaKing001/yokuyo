@@ -6,7 +6,7 @@ import { splitMorae, toHira } from '@engine/text/kana'
 import { UserError } from '../errors'
 
 /** What a dictionary says about itself, and what was found in it. */
-export interface DictionaryFacts { title: string; revision?: string; author?: string; about?: string; attribution?: string; entries: number; pitches: number }
+export interface DictionaryFacts { title: string; revision?: string; author?: string; about?: string; attribution?: string; entries: number; pitches: number; frequencies: number; counts?: boolean }
 
 const MB = 1024 * 1024
 /** Bigger than any real dictionary; a small file that unpacks to more than this was made to fill the disk. */
@@ -31,6 +31,21 @@ export function accentOf(position: unknown): number | null {
   if (Number.isInteger(position) && (position as number) >= 0 && (position as number) < 50) return position as number
   if (typeof position === 'string' && /^[HL]{1,50}$/.test(position)) return position.indexOf('HL') + 1
   return null
+}
+
+/** A number, a text like 1234㋕, or both. `value` is what can be compared; null when there is nothing in it to compare. */
+export function frequencyOf(raw: unknown): { value: number | null; shown: string } | null {
+  if (typeof raw === 'number') return Number.isFinite(raw) ? { value: raw, shown: String(raw) } : null
+  if (typeof raw === 'string') {
+    const digits = /\d+/.exec(raw)?.[0]
+    // JPDB marks words it hasn't found with a cross.
+    return raw.trim() ? { value: digits && !raw.includes('❌') ? Number(digits) : null, shown: raw.trim().slice(0, 100) } : null
+  }
+  if (!isObject(raw)) return null
+  const shown = typeof raw.displayValue === 'string' && raw.displayValue.trim() ? raw.displayValue : undefined
+  const own = frequencyOf(typeof raw.value === 'object' ? undefined : raw.value)
+  if (!own) return shown ? frequencyOf(shown) : null
+  return { value: shown?.includes('❌') ? null : own.value, shown: (shown?.trim() ?? own.shown).slice(0, 100) }
 }
 
 const isText = (v: unknown): v is string => typeof v === 'string'
@@ -110,12 +125,14 @@ export async function importDictionary(source: string, target: string, onProgres
     db.exec(`PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF; PRAGMA page_size = 8192;
       CREATE TABLE term (id INTEGER PRIMARY KEY, term TEXT NOT NULL, reading TEXT NOT NULL, kana TEXT, score REAL NOT NULL, tags TEXT NOT NULL, defs BLOB NOT NULL);
       CREATE TABLE pitch (term TEXT NOT NULL, kana TEXT, accent INTEGER NOT NULL);
+      CREATE TABLE freq (term TEXT NOT NULL, kana TEXT, value REAL, shown TEXT NOT NULL);
       CREATE TABLE tag (name TEXT PRIMARY KEY, note TEXT NOT NULL);
       CREATE TABLE image (path TEXT PRIMARY KEY, type TEXT NOT NULL, bytes BLOB NOT NULL);
       CREATE TABLE facts (json TEXT NOT NULL);
       BEGIN`)
     const addTerm = db.prepare('INSERT INTO term (term, reading, kana, score, tags, defs) VALUES (?, ?, ?, ?, ?, ?)')
     const addPitch = db.prepare('INSERT INTO pitch (term, kana, accent) VALUES (?, ?, ?)')
+    const addFrequency = db.prepare('INSERT INTO freq (term, kana, value, shown) VALUES (?, ?, ?, ?)')
     const addTag = db.prepare('INSERT OR IGNORE INTO tag (name, note) VALUES (?, ?)')
     const addImage = db.prepare('INSERT OR IGNORE INTO image (path, type, bytes) VALUES (?, ?, ?)')
 
@@ -124,6 +141,7 @@ export async function importDictionary(source: string, target: string, onProgres
     const step = (e: Entry): void => onProgress(Math.min(1, (done += e.uncompressedSize) / work))
     let entries = 0
     let pitches = 0
+    let frequencies = 0
     const rows = async (e: Entry): Promise<unknown[][]> => {
       const bank = await json(zip, e)
       return Array.isArray(bank) ? bank.filter(Array.isArray) : []
@@ -147,6 +165,15 @@ export async function importDictionary(source: string, target: string, onProgres
     }
     for (const e of metas) {
       for (const [term, kind, data] of await rows(e)) {
+        if (kind === 'freq' && isText(term) && term) {
+          const inside = isObject(data) && 'frequency' in data
+          const f = frequencyOf(inside ? data.frequency : data)
+          if (!f) continue
+          // Without a reading it is about every word written like this.
+          addFrequency.run(term, inside && isText(data.reading) ? readingKey(data.reading, term) : null, f.value, f.shown)
+          frequencies++
+          continue
+        }
         if (kind !== 'pitch' || !isText(term) || !term || !isObject(data) || !Array.isArray(data.pitches)) continue
         const kana = readingKey(isText(data.reading) ? data.reading : '', term)
         const length = kana ? splitMorae(kana).length : 50
@@ -159,14 +186,14 @@ export async function importDictionary(source: string, target: string, onProgres
       }
       step(e)
     }
-    if (!entries && !pitches) throw new UserError(`“${title}” has no definitions or pitch accents, so there is nothing in it that Yokuyo can show.`)
+    if (!entries && !pitches && !frequencies) throw new UserError(`“${title}” has no definitions, pitch accents or frequencies, so there is nothing in it that Yokuyo can show.`)
     for (const { name, type, e } of images) {
       addImage.run(name, type, await read(zip, e, MAX_IMAGE))
       step(e)
     }
-    const facts: DictionaryFacts = { title, revision: short(index.revision, 100), author: short(index.author, 200), about: short(index.description, 2000), attribution: short(index.attribution, 4000), entries, pitches }
+    const facts: DictionaryFacts = { title, revision: short(index.revision, 100), author: short(index.author, 200), about: short(index.description, 2000), attribution: short(index.attribution, 4000), entries, pitches, frequencies, ...(index.frequencyMode === 'occurrence-based' ? { counts: true } : {}) }
     db.prepare('INSERT INTO facts (json) VALUES (?)').run(JSON.stringify(facts))
-    db.exec(`COMMIT; CREATE INDEX term_term ON term (term, kana, score); CREATE INDEX term_kana ON term (kana, term, score); CREATE INDEX pitch_term ON pitch (term)`)
+    db.exec(`COMMIT; CREATE INDEX term_term ON term (term, kana, score); CREATE INDEX term_kana ON term (kana, term, score); CREATE INDEX pitch_term ON pitch (term); CREATE INDEX freq_term ON freq (term)`)
     ok = true
     return facts
   } catch (e) {

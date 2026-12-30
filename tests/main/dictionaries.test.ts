@@ -7,7 +7,7 @@ import type { DefElement } from '@shared/types'
 import { Dictionaries, type Convert } from '../../src/main/dictionaries'
 import { cleanDefinition, glossOf, plainText } from '../../src/main/dictionaries/content'
 import { defsToHtml } from '../../src/main/dictionaries/html'
-import { accentOf, importDictionary, readingKey } from '../../src/main/dictionaries/import'
+import { accentOf, frequencyOf, importDictionary, readingKey } from '../../src/main/dictionaries/import'
 import { makeZip } from './zip'
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
@@ -133,6 +133,32 @@ describe('added dictionaries', () => {
     expect(own.list().map((d) => d.id)).toEqual(['english'])
     expect((await readdir(join(dir, 'own'))).filter((n) => n.includes('.db'))).toEqual([])
   })
+  it('say how common a word is, also when they hold nothing else', async () => {
+    const r = await own.add([
+      await zip('b.zip', ACCENTS),
+      await zip('f.zip', { 'index.json': { title: 'Ranks', format: 3 }, 'term_meta_bank_1.json': [
+        ['橋', 'freq', { reading: 'はし', frequency: { value: 440, displayValue: '440㋕' } }], ['橋', 'freq', { reading: 'きょう', frequency: 9000 }], ['きれい', 'freq', '812/5000'], ['綺麗', 'freq', { value: 2100 }], ['ハシ', 'freq', { reading: 'ハシ', frequency: 7 }],
+      ] }),
+      await zip('g.zip', { 'index.json': { title: 'Counts', format: 3, frequencyMode: 'occurrence-based' }, 'term_meta_bank_1.json': [['橋', 'freq', 55]] }),
+    ])
+    expect(r.failed).toEqual([])
+    expect(own.list().map((d) => [d.title, d.entries, d.frequencies, d.counts])).toContainEqual(['Ranks', 0, 5, undefined])
+    const shown = (words: string[], kana: string) => Object.fromEntries(own.frequencies(words, kana).map((f) => [f.title, f.shown]))
+    expect(shown(['橋'], 'はし')).toEqual({ Ranks: '440㋕', Counts: '55', テストアクセント: '12' })
+    expect(shown(['橋'], 'きょう')).toMatchObject({ Ranks: '9000' })
+    // the way it is usually written goes first
+    expect(shown(['綺麗', 'きれい'], 'きれい')).toEqual({ Ranks: '2100' })
+    expect(shown(['奇麗', 'きれい'], 'きれい')).toEqual({ Ranks: '812/5000' })
+    expect(shown(['ハシ'], 'ハシ')).toEqual({ Ranks: '7' })
+    expect(own.frequencies(['橋'], 'はし').find((f) => f.title === 'Counts')).toMatchObject({ value: 55, counts: true })
+    expect(own.lookup(['橋'], 'はし').map((f) => f.title)).toEqual(['テストアクセント'])
+  })
+  it('read every way a frequency is written', () => {
+    expect([5, '1234㋕', '★★', '❌100', { value: 3, displayValue: '3位' }, { displayValue: '77' }].map(frequencyOf)).toEqual([
+      { value: 5, shown: '5' }, { value: 1234, shown: '1234㋕' }, { value: null, shown: '★★' }, { value: null, shown: '❌100' }, { value: 3, shown: '3位' }, { value: 77, shown: '77' },
+    ])
+    for (const bad of [null, undefined, '', ' ', {}, [], NaN, { value: { value: 1 } }]) expect(frequencyOf(bad)).toBeNull()
+  })
   it('explain what is wrong with a file, and go on with the next', async () => {
     const bad = join(dir, 'no.zip')
     await writeFile(bad, 'not a zip at all')
@@ -140,7 +166,7 @@ describe('added dictionaries', () => {
     await writeFile(half, makeZip(KOKUGO).subarray(0, 400))
     const r = await own.add([
       bad, half, await zip('other.zip', { 'readme.txt': 'x' }), await zip('broken.zip', { ...KOKUGO, 'term_bank_1.json': '[[' }),
-      await zip('freq.zip', { 'index.json': { title: 'F', format: 3 }, 'term_meta_bank_1.json': [['橋', 'freq', 1]] }),
+      await zip('freq.zip', { 'index.json': { title: 'F', format: 3 }, 'term_meta_bank_1.json': [['橋', 'freq', null], ['橋', 'other', 1]] }),
       await zip('new.zip', { ...KOKUGO, 'index.json': { title: 'N', format: 9 } }), await zip('a.zip', KOKUGO),
     ])
     expect(r.failed.map((f) => f.name)).toEqual(['no.zip', 'half.zip', 'other.zip', 'broken.zip', 'freq.zip', 'new.zip'])

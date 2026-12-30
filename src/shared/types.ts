@@ -744,6 +744,10 @@ export interface Dictionary {
   entries: number
   /** pitch accents in it */
   pitches: number
+  /** how often words are used; missing in dictionaries added before 1.15 */
+  frequencies?: number
+  /** its numbers say how many times a word was found, so more is more common. Otherwise they are ranks, and 1 is the most common word */
+  counts?: boolean
   bytes: number
   revision?: string
   author?: string

@@ -95,6 +95,8 @@ export function guessFields(fields: string[]): Record<string, string> {
   for (const f of fields) {
     if (out[f] === TEMPLATE.sentenceFurigana) out[f] = '{sentence-furigana-bold}'
     else if (!out[f] && /^(expression|word|vocab(ulary)?|term|target(word)?|単語)(audio|sound|音声)$/.test(squash(f))) out[f] = '{audio}'
+    else if (!out[f] && /^(frequency|frequencies|freq|頻度)$/.test(squash(f))) out[f] = '{frequencies}'
+    else if (!out[f] && /^(freq|frequency)(sort|rank)$/.test(squash(f))) out[f] = '{frequency-harmonic-rank}'
   }
   return out
 }

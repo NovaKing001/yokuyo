@@ -8,6 +8,7 @@ import { Anki } from '../../src/main/anki'
 import { ankiConnect } from '../../src/main/anki-connect'
 import { Known, readAsb, wordField, wordsIn } from '../../src/main/known'
 import { DEFAULT_SETTINGS } from '../../src/shared/defaults'
+import type { Frequency } from '@shared/anki'
 import type { AnkiBookRequest, AnkiMediaRequest, OwnFound, VoiceWord } from '../../src/shared/types'
 
 /** As much of AnkiConnect as is needed; its answers were taken from the real one. */
@@ -61,18 +62,36 @@ beforeEach(() => { notes = []; files = []; calls = []; silent = false })
 const DICT = (id: string, title: string, more = {}) => ({ id, title, enabled: true, entries: 1, pitches: 0, bytes: 0, ...more })
 let dictionaries: ReturnType<typeof DICT>[] = []
 let found: OwnFound[] = []
-beforeEach(() => { dictionaries = []; found = [] })
+let common: Frequency[] = []
+beforeEach(() => { dictionaries = []; found = []; common = [] })
 const maker = (over = {}, dir = mkdtempSync(join(tmpdir(), 'yokuyo-anki-')), say?: (text: string) => Promise<Buffer | null>, picture?: (word: string, kana: string) => string | undefined, sayWord?: (w: VoiceWord) => Promise<Buffer | null>) => {
   const cfg = { ...DEFAULT_SETTINGS.anki, enabled: true, url: `http://127.0.0.1:${port}`, deck: 'Mining', noteType: 'Kiku', fields: { Expression: '{expression}', Sentence: '{cloze-prefix}<b>{cloze-body}</b>{cloze-suffix}', SentenceAudio: '{sentence-audio}', Picture: '{screenshot}' }, ...over }
   const library = { get: () => ({ title: 'Film' }), playable: () => ({ path: '/film.mp4', kind: 'video' }), shotOf: async () => null }
   const ffmpeg = { exec: async (args: string[]) => { await writeFile(args.at(-1)!, 'x') } }
   const said: { sent: number; waiting: unknown[] }[] = []
-  const anki = new Anki(() => cfg as never, library as never, ffmpeg as never, dir, { dictionaries: { list: () => dictionaries, lookup: () => found } as never, remote: async () => '', say, picture, sayWord, dir: join(dir, 'waiting'), changed: (e) => said.push(e) })
+  const anki = new Anki(() => cfg as never, library as never, ffmpeg as never, dir, { dictionaries: { list: () => dictionaries, lookup: () => found, frequencies: () => common } as never, remote: async () => '', say, picture, sayWord, dir: join(dir, 'waiting'), changed: (e) => said.push(e) })
   return { anki, cfg, dir, said }
 }
 const line = (word: string, over: Partial<AnkiMediaRequest> = {}): AnkiMediaRequest => ({ mode: 'new', mediaId: 'm', start: 1, end: 2, sentence: `${word}だ`, word: { word, kana: word, furigana: word, accents: [], patterns: [], meaning: '', spellings: [word], at: [0, word.length] }, ...over })
 const sentence = (word: string, over: Partial<AnkiBookRequest> = {}): AnkiBookRequest => ({ ...line(word), mediaId: undefined, start: undefined, end: undefined, book: { title: 'こころ', chapter: '上' }, ...over } as AnkiBookRequest)
 
+describe('how common a word is', () => {
+  const map = { fields: { Expression: '{expression}', Picture: '{frequencies}', Sentence: '{frequency-harmonic-rank}' } }
+  it('goes on the card as a list and as one number', async () => {
+    dictionaries = [DICT('1', 'A & B', { entries: 0, frequencies: 9 })]
+    common = [{ title: 'A & B', shown: '100㋕', value: 100 }, { title: 'C', shown: '300', value: 300 }]
+    await maker(map).anki.send(line('雨'))
+    expect(notes[0].fields).toMatchObject({ Picture: '<ul style="text-align: left;"><li>A &amp; B: 100㋕</li><li>C: 300</li></ul>', Sentence: '150' })
+  })
+  it('puts a word that no dictionary has at the end, and says nothing without a dictionary', async () => {
+    dictionaries = [DICT('1', 'A', { entries: 0, frequencies: 9 })]
+    await maker(map).anki.send(line('雨'))
+    expect(notes[0].fields).toMatchObject({ Picture: '', Sentence: '9999999' })
+    dictionaries = [DICT('1', 'A')]
+    await maker(map).anki.send(line('雪'))
+    expect(notes[1].fields).toMatchObject({ Picture: '', Sentence: '' })
+  })
+})
 describe('cards from books', () => {
   const map = { fields: { Expression: '{expression}', Sentence: '{cloze-prefix}<b>{cloze-body}</b>{cloze-suffix}', SentenceAudio: '{sentence-audio}', Picture: '{source}' } }
   it('have the book and chapter as their source, and the synthetic voice as their sound', async () => {

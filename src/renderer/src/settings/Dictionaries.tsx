@@ -9,7 +9,7 @@ import { useApp } from '@/store/app'
 function contents(d: Dictionary): string {
   if (d.builtIn) return 'Meanings in English. Comes with Yokuyo.'
   if (d.mine) return `${plural(d.entries, 'definition')} you wrote. To change one, look the word up.`
-  return [d.entries ? plural(d.entries, 'entry', 'entries') : '', d.pitches ? plural(d.pitches, 'pitch accent') : '', fileSize(d.bytes)].filter(Boolean).join(', ')
+  return [d.entries ? plural(d.entries, 'entry', 'entries') : '', d.pitches ? plural(d.pitches, 'pitch accent') : '', d.frequencies ? plural(d.frequencies, 'word frequency', 'word frequencies') : '', fileSize(d.bytes)].filter(Boolean).join(', ')
 }
 
 export function DictionarySettings({ Section }: { Section: ComponentType<{ id: string; title: string; children: ReactNode }> }) {
@@ -23,7 +23,7 @@ export function DictionarySettings({ Section }: { Section: ComponentType<{ id: s
   }
   return (
     <Section id="dictionaries" title="Dictionaries">
-      <p>Add dictionaries of your own, such as Japanese ones that explain words in Japanese. Their definitions appear when you look up a word, in this order. Yokuyo reads dictionaries made for Yomitan or Yomichan, as .zip files.</p>
+      <p>Add dictionaries of your own, such as Japanese ones that explain words in Japanese. Their definitions appear when you look up a word, in this order. Frequency dictionaries say how common a word is, for the fields of your Anki cards. Yokuyo reads dictionaries made for Yomitan or Yomichan, as .zip files.</p>
       <ul className="dictionaries">
         {all.map((d, i) => (
           <li key={d.id}>

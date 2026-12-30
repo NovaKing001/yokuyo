@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { BOLD_SENTENCE, fillTemplate, markersIn, readMarker, type MarkerGroup, type Read } from '@shared/anki'
+import { BOLD_SENTENCE, fillTemplate, markersIn, oneFrequency, readMarker, type Frequency, type MarkerGroup, type Read } from '@shared/anki'
 import type { AnkiBookRequest, AnkiDuplicates, AnkiRequest, AnkiResult, AnkiSettings, AnkiWaiting, AnkiWord, VoiceWord } from '@shared/types'
 import { AnkiAway, ankiConnect, searchTerm, type AnkiCall } from './anki-connect'
 import { guessFields, isWordField, sameOnAll } from './anki-fields'
@@ -74,7 +74,7 @@ interface Draft {
   id: string
   at: number
   req: AnkiRequest
-  text: { title: string; source: string; said: Said[] }
+  text: { title: string; source: string; said: Said[]; /** missing when there is no frequency dictionary */ common?: Frequency[] }
   /** files on this computer; missing until they are made */
   clips?: Clips
   /** Anki was asked to add it and didn't answer, so it may be there already */
@@ -116,7 +116,7 @@ export class Anki {
   constructor(
     private readonly settings: () => AnkiSettings, private readonly library: Library, private readonly ff: Ffmpeg, private readonly tmpDir: string,
     private readonly more: {
-      dictionaries: Pick<Dictionaries, 'list' | 'lookup'>
+      dictionaries: Pick<Dictionaries, 'list' | 'lookup' | 'frequencies'>
       /** an address from which ffmpeg can read something that isn't on this computer */
       remote: (mediaId: string) => Promise<string>
       /** a sentence of a book as the synthetic voice says it, as a WAV file; null when there is no voice */
@@ -140,7 +140,7 @@ export class Anki {
     const list = await readJson<Draft[]>(this.listFile)
     this.drafts = Array.isArray(list) ? list.filter((d) => typeof d?.id === 'string' && !!d.req && !!d.text) : []
     // Cards that have waited since before 1.14.3 hold their text in another shape.
-    for (const d of this.drafts) if (!Array.isArray(d.text.said)) d.text = { title: d.text.title ?? d.text.source ?? '', source: d.text.source ?? '', said: this.said(d.req.word) }
+    for (const d of this.drafts) if (!Array.isArray(d.text.said)) d.text = { title: d.text.title ?? d.text.source ?? '', source: d.text.source ?? '', said: this.said(d.req.word), common: this.common(d.req.word) }
     this.schedule()
   }
   close(): void { clearTimeout(this.timer) }
@@ -318,7 +318,7 @@ export class Anki {
       return { id: `${req.mediaId}_${Math.round(req.start * 1000)}`, title, source: `${title}${at === undefined ? '' : ` (${clock(at)})`}` }
     }
     const { id, title, source } = await from()
-    return { id: `${id}_${randomUUID().slice(0, 8)}`, at: Date.now(), req, text: { title: title.trim(), source: source.trim(), said: this.said(req.word) } }
+    return { id: `${id}_${randomUUID().slice(0, 8)}`, at: Date.now(), req, text: { title: title.trim(), source: source.trim(), said: this.said(req.word), common: this.common(req.word) } }
   }
 
   private read = (name: string): Read | null => readMarker(name, this.more.dictionaries.list().filter((d) => d.enabled))
@@ -332,11 +332,14 @@ export class Anki {
     const furigana = (req.sentenceFurigana ?? '').replace(/ {2,}/g, ' ').trim()
     const img = (s: Clip): string => (files[s] ? `<img src="${files[s]}">` : '')
     const sound = (s: Clip): string => (files[s] ? `[sound:${files[s]}]` : '')
+    const one = (how: 'harmonic' | 'average', counts: boolean): string => (text.common ? String(oneFrequency(text.common, how, counts)) : '')
     const simple: Record<string, () => string> = {
       expression: () => escapeHtml(w?.word ?? ''), reading: () => escapeHtml(w?.kana ?? ''),
       'furigana-plain': () => escapeHtml(w?.furigana ?? w?.word ?? ''), furigana: () => ruby(escapeHtml(w?.furigana ?? w?.word ?? '')),
       audio: () => sound('wordAudio'), 'word-picture': () => img('wordPicture'),
       'pitch-accent-positions': () => (w?.accents ?? []).filter(Number.isInteger).join(','), 'pitch-accent-categories': () => escapeHtml((w?.patterns ?? []).join(',')),
+      frequencies: () => (text.common?.length ? `<ul style="text-align: left;">${text.common.map((f) => `<li>${escapeHtml(f.title)}: ${escapeHtml(f.shown)}</li>`).join('')}</ul>` : ''),
+      'frequency-harmonic-rank': () => one('harmonic', false), 'frequency-average-rank': () => one('average', false), 'frequency-harmonic-occurrence': () => one('harmonic', true), 'frequency-average-occurrence': () => one('average', true),
       'popup-selection-text': () => escapeHtml(w?.picked?.text ?? ''),
       sentence: () => escapeHtml(req.sentence), 'cloze-prefix': () => escapeHtml(before), 'cloze-body': () => escapeHtml(word), 'cloze-suffix': () => escapeHtml(after),
       'sentence-furigana-plain': () => escapeHtml(furigana), 'sentence-furigana-bold': () => boldFurigana(furigana, req.sentence, at), 'sentence-furigana': () => ruby(boldFurigana(furigana, req.sentence, at)),
@@ -506,6 +509,12 @@ export class Anki {
     this.undos.delete(token)
     this.more.touched?.()
   })
+
+  /** Nothing without a frequency dictionary: every card would count as one for a word nobody uses. */
+  private common(w?: AnkiWord): Frequency[] | undefined {
+    if (!w || !this.more.dictionaries.list().some((d) => d.enabled && d.frequencies)) return undefined
+    return this.more.dictionaries.frequencies([w.word, ...w.spellings], w.kana)
+  }
 
   /** What the dictionaries say, in the order the learner gave them, with the English one that comes with the app among them. */
   private said(w?: AnkiWord): Said[] {

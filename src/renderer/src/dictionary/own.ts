@@ -9,8 +9,9 @@ export const ownInUse = (all: Dictionary[]): boolean => all.some((d) => !d.built
 
 /** Where the English meaning belongs: right under the word, among the added dictionaries, or nowhere. */
 export function englishPlace(all: Dictionary[]): 'head' | 'list' | 'off' {
+  // Neither does a dictionary that only holds frequencies.
   // Definitions the learner wrote don't move the English one: they are only there for some words.
-  const used = all.filter((d) => d.enabled && !d.mine)
+  const used = all.filter((d) => d.enabled && !d.mine && (d.builtIn || d.entries || d.pitches))
   if (!used.some((d) => d.builtIn)) return 'off'
   return used[0].builtIn ? 'head' : 'list'
 }

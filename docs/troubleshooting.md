@@ -514,9 +514,9 @@ Download it again. Don't unpack it: Yokuyo wants the `.zip` file as it is.
 
 > has no words in it, only something like single kanji
 
-> has no definitions or pitch accents
+> has no definitions, pitch accents or frequencies
 
-Yokuyo can't use dictionaries that hold only frequencies or single kanji.
+Yokuyo can't use dictionaries that hold only single kanji.
 
 > This .zip file is locked with a password
 
