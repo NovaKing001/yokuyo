@@ -32,7 +32,7 @@ import { PicturePanel, type PictureStep } from '@/pictures/PicturePanel'
 import { useAutoPicture, usePicture, useTakesPictures } from '@/pictures/store'
 import { WebPicker } from '@/pictures/WebPicker'
 import { WordImage, pictureUrl } from '@/pictures/WordImage'
-import { placeAt, type Place } from './place'
+import { pictureRoom, placeAt, type Place } from './place'
 import { usePopupLook } from './look'
 import { isVertical, pointAt, rangesAt, reach, rowsOf } from './point'
 import { pickedIn, usePicked, usePickedDone, watchPicked } from './picked'
@@ -337,6 +337,7 @@ export function Card({ open, own, depth, sample, children }: { open: Open; /** w
   const had = usePicture(word)
   const auto = useAutoPicture(word, !sample && !missing && !had && !!own && !hasDrawing(own))
   const src = !pictures ? undefined : sample ?? (had ? pictureUrl(had) : auto ? pictureUrl(auto) : undefined)
+  const soon = (pictures && auto === undefined) || undefined
   // Another word in the same pop-up starts without the panel.
   const at = `${open.id}/${wordKey(word)}`
   const [step, setStep] = useState<{ at: string; step: PictureStep } | null>(null)
@@ -381,7 +382,7 @@ export function Card({ open, own, depth, sample, children }: { open: Open; /** w
         </header>
         {panel}
         {adding !== 'search' && (
-          <div className="quiet-body">
+          <div className="quiet-body" data-picture-soon={soon}>
             {!missing && image}
             {missing && <Missing open={open} depth={depth} />}
             {!sure && <p className="quiet">Several words sound like this. This is the most common one.</p>}
@@ -411,7 +412,7 @@ export function Card({ open, own, depth, sample, children }: { open: Open; /** w
         </div>
       )}
       <FuriganaPicker forms={furiganaForms(open)} />
-      <div className="word-body">
+      <div className="word-body" data-picture-soon={soon}>
         <div className="word-body-text">
       {missing && <Missing open={open} depth={depth} />}
       {!sure && <p className="quiet">Several words sound like this. This is the most common one.</p>}
@@ -428,6 +429,15 @@ export function Card({ open, own, depth, sample, children }: { open: Open; /** w
       </div>
     </>
   )
+}
+
+/** Room for a picture that is still looked for or loading: it can't change the side of the word anymore once it is there. */
+function toCome(el: HTMLElement): number {
+  const body = el.querySelector<HTMLElement>('.quiet-body, .word-body')
+  const img = body?.querySelector<HTMLImageElement>('.word-image img')
+  if (!body || (img ? img.complete : body.dataset.pictureSoon === undefined)) return 0
+  const { pictureSize, popupText } = useApp.getState().settings
+  return popupText * pictureRoom({ width: body.clientWidth, height: body.clientHeight }, pictureSize === 'wide', parseFloat(getComputedStyle(document.documentElement).fontSize))
 }
 
 function Panel({ open: next, depth, dialog }: { open: Open; depth: number; dialog: HTMLElement | null }) {
@@ -452,7 +462,7 @@ function Panel({ open: next, depth, dialog }: { open: Open; depth: number; dialo
       // The line was drawn anew before this was ever shown. Unseen it would hold the video for nothing.
       if (!rows.length) return side.current ? undefined : usePopup.getState().close(depth)
       // Something that opens in it later doesn't make it jump to the other side of the word.
-      const { up, ...at } = placeAt(rows, el.offsetWidth, el.scrollHeight + 2, { width: innerWidth, height: innerHeight }, isVertical(where.root), useApp.getState().settings.popupHeight, side.current?.id === id ? side.current.up : undefined)
+      const { up, ...at } = placeAt(rows, el.offsetWidth, el.scrollHeight + 2, { width: innerWidth, height: innerHeight }, isVertical(where.root), useApp.getState().settings.popupHeight, side.current?.id === id ? side.current.up : undefined, el.scrollHeight + 2 + toCome(el))
       side.current = { id, up }
       setPos((p) => (p && p.left === at.left && p.top === at.top && p.maxHeight === at.maxHeight ? p : at))
       const high = (s: string) => el.querySelector(`.word-pop-foot ${s}`)?.getBoundingClientRect().height ?? 0

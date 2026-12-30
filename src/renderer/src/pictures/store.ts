@@ -22,8 +22,8 @@ export const usePicture = (w: PictureWord): WordPicture | undefined => usePictur
 
 /** What was found for words without a picture, by the word: null when nothing was. */
 const useAuto = create<Record<string, AutoPicture | null>>(() => ({}))
-/** A drawing for a word that has no picture of its own. `wanted`: false while it isn't known yet whether it needs one. */
-export function useAutoPicture({ word }: PictureWord, wanted: boolean): AutoPicture | null {
+/** A drawing for a word that has no picture of its own, undefined while it is looked for. `wanted`: false while it isn't known yet whether it needs one. */
+export function useAutoPicture({ word }: PictureWord, wanted: boolean): AutoPicture | null | undefined {
   const on = useApp((s) => s.settings.wordPictures && s.settings.pictureAuto) && wanted
   const found = useAuto((s) => (Object.hasOwn(s, word) ? s[word] : undefined))
   useEffect(() => {
@@ -34,7 +34,7 @@ export function useAutoPicture({ word }: PictureWord, wanted: boolean): AutoPict
     return () => { live = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [word, on])
-  return on ? found ?? null : null
+  return on ? found : null
 }
 export async function notThisPicture({ word }: PictureWord): Promise<void> {
   try {
