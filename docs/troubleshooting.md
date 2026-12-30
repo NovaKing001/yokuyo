@@ -562,7 +562,7 @@ In asbplayer, open the settings, go to Annotation and press **Export Words**. Th
 
 ## Something is missing
 
-- **A page is gone from the menu**: it is turned off in **Settings, Parts of Yokuyo**. Nothing saved is lost.
+- **A page is gone from the menu**: it is turned off in **Settings, Parts of Yokuyo**. What you don't pick on the [welcome page](getting-started.md#the-welcome-page) is turned off too. Nothing saved is lost.
 - **A shortcut does nothing**: look it up in **Settings, Shortcuts**. A key works for one thing per screen, and none work while you type in a text field.
 - **There is no sound from the original**: it may be muted. Press M, or the up arrow.
 - **The first look-up is slow**: Yokuyo gives memory back when it rests. See [Memory](your-data.md#memory).

@@ -21,18 +21,31 @@ There is no ready-made Windows or Mac version yet.
 
 Download the newer `.AppImage` and use it in place of the old one. Your library, recordings and settings are kept in a folder of their own, so they are still there. Yokuyo doesn't look for updates by itself.
 
+## The welcome page
+
+The first time you open Yokuyo, a few short steps set it up for you:
+
+1. **What do you want to do?** Pick **Watch videos**, **Read books**, **Practice speaking**, or several of them. The pages that belong to the rest are turned off, so the menu stays short.
+2. **Pick a look.** Choose a theme. **Show all 21 themes** has the others.
+3. **Bring what you already use.** Connect [Jellyfin](watching.md#jellyfin) and [Anki](words.md#anki-cards), add [your own dictionaries](words.md#your-own-dictionaries), or bring the [words you marked in asbplayer](words.md#known-words). Leave out what you don't have.
+4. **Say something.** This step comes only with **Practice speaking**. Your voice is drawn as a line. If the line doesn't move, Yokuyo tells you after a few seconds whether any sound arrives. If none does, choose another microphone.
+5. **You're ready.** Add a video or a book, or start with your first line.
+
+**Skip setup** on the first step leaves everything on.
+
+Nothing here is final. **Settings, Parts of Yokuyo** turns each page on or off, and **Open the welcome page** there brings these steps back. Turning something off deletes nothing.
+
 ## Your first line
 
-1. **Say something.** The first screen draws your voice as a line. If the line doesn't move, Yokuyo tells you after a few seconds whether any sound arrives. If none does, choose another microphone.
-2. **Put on headphones.** When you speak along, the microphone should hear only you.
-3. **Start with "First lines"**, eight short sentences that come with Yokuyo. If you removed it, **Add the starter lesson** brings it back when your library is empty.
-4. Press **Space** to hear the line and **R** to practice it. Your pitch is drawn over the original, and you get a grade.
+1. **Put on headphones.** When you speak along, the microphone should hear only you.
+2. **Start with "First lines"**, eight short sentences that come with Yokuyo. If you removed it, **Add the starter lesson** brings it back when your library is empty.
+3. Press **Space** to hear the line and **R** to practice it. Your pitch is drawn over the original, and you get a grade.
 
 Press **?** while you practice for a list of all shortcuts.
 
 ## Measure the delay once
 
-If you use Bluetooth, or Speak along always says that you are late, press **Measure the delay** in **Settings, Microphone**. Yokuyo plays a few clicks and times when the microphone hears them. Hold one side of your headphones to the microphone while it does that, or use speakers.
+If you use Bluetooth, or Speak along always says that you are late, press **Measure the delay** in **Settings, Microphone**, or **Measure** on the welcome page. Yokuyo plays a few clicks and times when the microphone hears them. Hold one side of your headphones to the microphone while it does that, or use speakers.
 
 ## Add something to practice
 
