@@ -10,6 +10,7 @@ import { setHost, usePopup } from '@/popup/store'
 import { ShortcutsDialog } from '@/settings/Shortcuts'
 import { WatchFurigana } from '@/settings/Furigana'
 import { WatchStop } from '@/settings/WatchStop'
+import { useJimaku } from '@/jimaku/open'
 import { useApp } from '@/store/app'
 import { RATES, Volume, stepRate, stepVolume, toggleMute } from '@/studio/Controls'
 import { WatchContext, useWatch, useWatcher } from './context'
@@ -18,7 +19,7 @@ import { pauseOnHover } from './hover'
 import { Lines } from './Lines'
 import { PLAY, SIGNS } from './play'
 import { Subtitle } from './Subtitle'
-import { SubtitlesPanel, WriteSubtitles } from './SubtitlesPanel'
+import { FindOnJimaku, SubtitlesPanel, WriteSubtitles } from './SubtitlesPanel'
 
 function Position() {
   const c = useWatcher()
@@ -142,6 +143,13 @@ function WatchView() {
     c.hold('settings')
     return () => c.release('settings')
   }, [c, settingsOpen])
+  const finding = useJimaku((x) => !!x.mediaId)
+  useEffect(() => {
+    if (!finding) return
+    usePopup.getState().close()
+    c.hold('jimaku')
+    return () => c.release('jimaku')
+  }, [c, finding])
   const hoverPause = s.watchHoverPause
   useEffect(() => (hoverPause ? pauseOnHover({ hold: () => c.hold('hover'), release: () => c.release('hover'), playing: () => !c.media.paused }) : undefined), [c, hoverPause])
   const openSettings = () => go({ name: 'settings', section: 'watching' })
@@ -167,7 +175,7 @@ function WatchView() {
       <header className="studio-bar watch-bar">
         <IconButton label={back ? 'Back to Jellyfin' : 'Back to the library'} onClick={() => go(back ? { name: 'jellyfin' } : { name: 'library' })}><ArrowLeft size={20} /></IconButton>
         <h1 lang="ja" title={item.title}>{item.title}</h1>
-        <Popover label="Subtitles" button={<><Captions size={18} aria-hidden /><span>Subtitles</span></>} className="btn btn-plain" align="end">{() => <SubtitlesPanel />}</Popover>
+        <Popover label="Subtitles" button={<><Captions size={18} aria-hidden /><span>Subtitles</span></>} className="btn btn-plain" align="end">{(close) => <SubtitlesPanel close={close} />}</Popover>
         <View />
         <IconButton label="Settings" shortcut="settings" onClick={openSettings}><Settings size={19} /></IconButton>
         <IconButton label="Keyboard shortcuts" shortcut="list" onClick={() => setKeys(true)}><Keyboard size={19} /></IconButton>
@@ -191,7 +199,7 @@ function WatchView() {
               <IconButton label="Faster" shortcut="faster" disabled={s.playbackRate >= RATES[RATES.length - 1]} onClick={() => stepRate(1)}><Plus size={16} /></IconButton>
             </div>
           </div>
-          {count > 0 ? <Segmented label="How to play" value={s.watchPlay} options={PLAY} onChange={(v) => set({ watchPlay: v })} /> : cuesState === 'none' ? <WriteSubtitles item={item} /> : <span />}
+          {count > 0 ? <Segmented label="How to play" value={s.watchPlay} options={PLAY} onChange={(v) => set({ watchPlay: v })} /> : cuesState === 'none' ? <div className="watch-find"><FindOnJimaku item={item} /><WriteSubtitles item={item} /></div> : <span />}
           <div className="transport-side transport-right">
             {count > 0 && <Button variant="voice" shortcut="practiceLine" tip={loopKey ? `Say this line yourself, or loop it (${loopKey})` : 'Say this line yourself, or loop it'} onClick={() => c.practice()}><Mic size={18} aria-hidden />Practice</Button>}
             {s.anki.enabled && count > 0 && <IconButton label="Anki card for this line" shortcut="ankiCard" disabled={sending} onClick={() => c.card()}><SquareStack size={19} /></IconButton>}

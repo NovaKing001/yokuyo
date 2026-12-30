@@ -317,7 +317,7 @@ export class Library {
       sizes.set(track.id, s.cues.length)
     }
     // fill empty choices only; what the user picked stays
-    const rank: Record<SubtitleOrigin, number> = { sample: 0, voice: 0, asbplayer: 0, youtube: 1, local: 1, jellyfin: 1, 'youtube-auto': 2, whisper: 3, generated: 4 }
+    const rank: Record<SubtitleOrigin, number> = { sample: 0, voice: 0, asbplayer: 0, youtube: 1, local: 1, jellyfin: 1, jimaku: 1, 'youtube-auto': 2, whisper: 3, generated: 4 }
     const best = (lang: string): string | undefined =>
       item.subtitles
         .filter((t) => base(t.lang) === lang)
@@ -556,14 +556,17 @@ export async function readSubtitleFile(path: string, mediaBase = ''): Promise<Ne
     throw new UserError(`“${name}” isn't a subtitle file Yokuyo can read. It takes .srt, .vtt, .ass and .ssa.`)
   }
   if ((await stat(path)).size > 50e6) throw new UserError(`“${name}” is too large to be a subtitle file.`)
+  return subtitleFrom(await readFile(path), name, mediaBase)
+}
+
+/** The same for one that doesn't come from the disk. */
+export function subtitleFrom(bytes: Uint8Array, name: string, mediaBase = ''): NewSubtitle {
   let cues: Cue[]
   let styled: string | undefined
   try {
-    const bytes = await readFile(path)
     cues = readSubtitles(bytes, name)
     styled = styledText(bytes, name)
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code) throw e
     throw new UserError(`“${name}” is damaged and can't be read.`, String(e))
   }
   if (!cues.length) throw new UserError(`There are no spoken lines in “${name}”.`)

@@ -10,6 +10,7 @@ import { loadCustomCss, saveCustomCss } from '@/lib/theme'
 import { useApp } from '@/store/app'
 import { AnkiSettings, KnownSettings } from './Anki'
 import { BooksSettings } from './Books'
+import { JimakuSettings } from './Jimaku'
 import { DictionarySettings } from './Dictionaries'
 import { PartsSettings } from './Parts'
 import { SETTINGS_SECTIONS } from './sections'
@@ -225,7 +226,7 @@ export function SettingsPage({ section, over }: { section?: string; over?: boole
     return () => el.removeEventListener('scroll', onScroll)
   }, [SECTIONS])
   const goTo = (id: string) => { show(id); setCurrent(id) }
-  const sections = <><Microphone /><Grading /><Practice /><Look /><PartsSettings Section={Section} /><ShortcutSettings Section={Section} /><WatchSettings Section={Section} />{books && <BooksSettings Section={Section} />}<PopupSettings Section={Section} /><KnownSettings Section={Section} /><DictionarySettings Section={Section} /><JellyfinSettings Section={Section} /><WhisperSettings Section={Section} /><Voice /><Downloads /><AnkiSettings Section={Section} /><Memory /><CustomCss /></>
+  const sections = <><Microphone /><Grading /><Practice /><Look /><PartsSettings Section={Section} /><ShortcutSettings Section={Section} /><WatchSettings Section={Section} />{books && <BooksSettings Section={Section} />}<PopupSettings Section={Section} /><KnownSettings Section={Section} /><DictionarySettings Section={Section} /><JellyfinSettings Section={Section} /><JimakuSettings Section={Section} /><WhisperSettings Section={Section} /><Voice /><Downloads /><AnkiSettings Section={Section} /><Memory /><CustomCss /></>
   if (over) {
     return (
       <>

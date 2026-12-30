@@ -295,6 +295,28 @@ Yokuyo reads `.srt`, `.vtt`, `.ass` and `.ssa`. Subtitles made of pictures, as o
 
 Open the video, then drop the subtitle file on the window.
 
+### Jimaku finds nothing, or the wrong title
+
+> Jimaku has nothing by this name
+
+- Type the Japanese title, or only its first words, and leave out signs such as ! and :.
+- Look at the episode number. Some files count on from the season before. **Show all files** shows everything for that title.
+- Not everything is there. Whisper can write subtitles instead.
+
+### Jimaku refuses the key or asks to wait
+
+> Jimaku doesn't accept your API key
+
+Copy the key again from [your account page](https://jimaku.cc/account). If you generated a new key there, the old one may no longer work. Remove the old one in **Settings, Jimaku** and paste the new one.
+
+> Jimaku only takes a few questions a minute
+
+Wait as long as it says, then search again. The limit is Jimaku's, and counts for everybody on your internet connection.
+
+> Jimaku can't be reached
+
+Open [jimaku.cc](https://jimaku.cc) in a browser to see whether the site is up.
+
 ### Signs in the picture are missing or look wrong
 
 - **None are shown**: press G in Watch, or look at **Signs and songs in the video** under the eye button. Only `.ass` and `.ssa` subtitles can have them.

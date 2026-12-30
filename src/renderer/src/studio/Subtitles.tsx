@@ -1,18 +1,20 @@
 import { useState } from 'react'
-import { FilePlus2, Minus, Plus, ScanText, Scissors, Trash2 } from 'lucide-react'
+import { Captions, FilePlus2, Minus, Plus, ScanText, Scissors, Trash2 } from 'lucide-react'
 import type { RemoteSubtitle, SubtitleTrack } from '@shared/types'
 import { Button, Dialog, IconButton, Progress, Select } from '@/components/ui'
 import { SubtitleChoices } from '@/library/LinkSheet'
 import { langName } from '@/lib/format'
 import { preselectSubtitles, subKey } from '@/lib/youtube'
+import { openJimaku } from '@/jimaku/open'
+import { usePart } from '@/lib/parts'
 import { useApp } from '@/store/app'
 import { SaveSubtitles } from './SaveSubtitles'
 import { WhisperTools } from './WhisperTools'
 import { useController, useStudio } from './context'
 import { pickTrack } from './controller'
 
-const ORIGIN: Record<SubtitleTrack['origin'], string> = { youtube: 'from YouTube', 'youtube-auto': 'YouTube, automatic', local: 'from a file', whisper: 'written by Whisper', generated: 'made in Yokuyo', sample: 'starter lesson', voice: 'typed by you', asbplayer: 'from asbplayer', jellyfin: 'from Jellyfin' }
-const name = (t: SubtitleTrack) => `${t.label || langName(t.lang)} (${ORIGIN[t.origin]})`
+const ORIGIN: Record<SubtitleTrack['origin'], string> = { youtube: 'from YouTube', 'youtube-auto': 'YouTube, automatic', local: 'from a file', whisper: 'written by Whisper', generated: 'made in Yokuyo', sample: 'starter lesson', voice: 'typed by you', asbplayer: 'from asbplayer', jellyfin: 'from Jellyfin', jimaku: 'from Jimaku' }
+const name = (t: SubtitleTrack) => (t.origin === 'jimaku' && t.label.includes('Jimaku') ? t.label : `${t.label || langName(t.lang)} (${ORIGIN[t.origin]})`)
 
 export function SubtitlesDialog({ onClose }: { onClose: () => void }) {
   const c = useController()
@@ -30,6 +32,7 @@ export function SubtitlesDialog({ onClose }: { onClose: () => void }) {
     setBusy(what)
     try { await f() } catch (e) { fail(e) } finally { setBusy(null) }
   }
+  const jimaku = usePart('jimaku')
   const phrasing = useApp((s) => (s.phrasing?.mediaId === item.id ? s.phrasing : null))
   const offset = track?.offsetMs ?? 0
   return (
@@ -75,6 +78,7 @@ export function SubtitlesDialog({ onClose }: { onClose: () => void }) {
         <h3>Add more</h3>
         <div className="row">
           <Button disabled={!!busy} onClick={() => run('file', () => c.addSubtitleFiles())}><FilePlus2 size={17} aria-hidden />Subtitle file</Button>
+          {jimaku && item.source.type !== 'voice' && item.source.type !== 'asbplayer' && <Button disabled={!!busy} onClick={() => { onClose(); openJimaku(item.id) }}><Captions size={17} aria-hidden />Find on Jimaku</Button>}
           {item.source.type === 'youtube' && !offer && (
             <Button disabled={!!busy} onClick={() => run('probe', async () => {
               if (item.source.type !== 'youtube') return

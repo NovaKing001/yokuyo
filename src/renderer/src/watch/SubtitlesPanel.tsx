@@ -1,10 +1,12 @@
 import { useState } from 'react'
-import { FilePlus2, Minus, PenLine, Plus } from 'lucide-react'
+import { Captions, FilePlus2, Minus, PenLine, Plus } from 'lucide-react'
 import type { MediaItem } from '@shared/types'
 import { Button, IconButton, Progress, Select } from '@/components/ui'
 import { langName } from '@/lib/format'
 import { fetchSound } from '@/lib/sound'
 import { jobText } from '@/library/Jobs'
+import { openJimaku } from '@/jimaku/open'
+import { usePart } from '@/lib/parts'
 import { useApp } from '@/store/app'
 import { pickTrack } from '@/studio/controller'
 import { SaveSubtitles } from '@/studio/SaveSubtitles'
@@ -31,7 +33,11 @@ export function WriteSubtitles({ item }: { item: MediaItem }) {
   return <Button disabled={busy} onClick={write}><PenLine size={17} aria-hidden />Write subtitles with Whisper</Button>
 }
 
-export function SubtitlesPanel() {
+export function FindOnJimaku({ item, disabled, before }: { item: MediaItem; disabled?: boolean; /** closes the menu it is in */ before?: () => void }) {
+  return usePart('jimaku') ? <Button disabled={disabled} onClick={() => { before?.(); openJimaku(item.id) }}><Captions size={17} aria-hidden />Find on Jimaku</Button> : null
+}
+
+export function SubtitlesPanel({ close }: { close: () => void }) {
   const c = useWatcher()
   const item = useWatch((s) => s.item)!
   const { fail, putItem } = useApp()
@@ -71,6 +77,7 @@ export function SubtitlesPanel() {
         </>
       )}
       <h3>Add more</h3>
+      <FindOnJimaku item={item} disabled={busy} before={close} />
       <Button disabled={busy} onClick={() => run(async () => {
         const paths = await window.yokuyo.dialogs.pickSubtitles()
         if (paths.length) putItem(await window.yokuyo.subtitles.addFiles(item.id, paths))

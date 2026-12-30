@@ -15,7 +15,8 @@ import { convertInWorker } from './dictionaries/convert'
 import { UserError, plainMessage } from './errors'
 import { AUDIO_EXTENSIONS, VIDEO_EXTENSIONS, mediaKind, scanFolder } from './files'
 import { Importer } from './importer'
-import { Jellyfin } from './jellyfin'
+import { Jellyfin, type Vault } from './jellyfin'
+import { Jimaku } from './jimaku'
 import { Known } from './known'
 import { CALL, type Events, type MainApi, type Reply } from './ipc'
 import { Jobs, type JobContext, type JobOutcome, type JobSpec } from './jobs'
@@ -164,17 +165,24 @@ async function start(): Promise<void> {
     if (request.transcribe && item && !written) jobs.add({ type: 'transcribe', mediaId: item.id, want: 'subtitles', early: true }, item.title)
     return done
   }
+  const vault: Vault = {
+    // 'basic_text' is what Chromium falls back to without a password store: a fixed key that protects nothing
+    available: () => safeStorage.isEncryptionAvailable() && (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text'),
+    lock: (text) => safeStorage.encryptString(text).toString('base64'),
+    open: (locked) => safeStorage.decryptString(Buffer.from(locked, 'base64')),
+  }
   const jellyfin = new Jellyfin({
     file: at('jellyfin.json'), version: app.getVersion(), library, ffmpeg, enabled: () => settings.get().jellyfin, changed: (s) => send('jellyfin:change', s),
     fetch: (url, init) => net.fetch(url, { ...init, credentials: 'omit', cache: 'no-store' }),
-    vault: {
-      // 'basic_text' is what Chromium falls back to without a password store: a fixed key that protects nothing
-      available: () => safeStorage.isEncryptionAvailable() && (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text'),
-      lock: (text) => safeStorage.encryptString(text).toString('base64'),
-      open: (locked) => safeStorage.decryptString(Buffer.from(locked, 'base64')),
-    },
+    vault,
   })
   await jellyfin.load()
+  const jimaku = new Jimaku({
+    file: at('jimaku.json'), version: app.getVersion(), vault, library, enabled: () => partOn(settings.get(), 'jimaku'), settled: jellyfin.settled,
+    fetch: (url, init) => net.fetch(url, { ...init, credentials: 'omit', cache: 'no-store' }),
+    known: async (item) => (item.source.type === 'jellyfin' ? jellyfin.about(item) : undefined),
+  })
+  await jimaku.load()
   const signs = new Signs({ library, ffmpeg, jellyfin })
   void jellyfin.checkSounds()
   const anki = new Anki(() => settings.get().anki, library, ffmpeg, app.getPath('temp'), {
@@ -533,6 +541,15 @@ async function start(): Promise<void> {
       },
       report: (mediaId, r) => jellyfin.report(mediaId, r),
       sound: (mediaId, from, sec) => jellyfin.sound(mediaId, from, sec),
+    },
+    jimaku: {
+      status: async () => jimaku.status(),
+      setKey: async (key) => { const now = await jimaku.setKey(key); send('jimaku:change', now); return now },
+      forgetKey: async () => { const now = await jimaku.forgetKey(); send('jimaku:change', now); return now },
+      find: (mediaId, query) => jimaku.find(mediaId, query),
+      files: (mediaId, entry, episode) => jimaku.files(mediaId, entry, episode),
+      add: (mediaId, o) => jimaku.add(mediaId, { entry: Number(o?.entry), name: String(o?.name), ...(typeof o?.inside === 'string' ? { inside: o.inside } : {}), ...(Number.isInteger(o?.episode) ? { episode: o.episode } : {}) }),
+      auto: (mediaId) => jimaku.auto(mediaId),
     },
     app: { openExternal, about: () => about(app.getVersion()) },
   }

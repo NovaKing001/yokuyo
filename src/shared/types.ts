@@ -27,7 +27,7 @@ export type MediaSource =
    *  the file and as the how-manieth sound of it */
   | { type: 'jellyfin'; serverId: string; itemId: string; sourceId: string; streaming: 'direct' | 'hls'; audio?: { index: number; nth: number } }
 
-export type SubtitleOrigin = 'youtube' | 'youtube-auto' | 'local' | 'whisper' | 'generated' | 'sample' | 'voice' | 'asbplayer' | 'jellyfin'
+export type SubtitleOrigin = 'youtube' | 'youtube-auto' | 'local' | 'whisper' | 'generated' | 'sample' | 'voice' | 'asbplayer' | 'jellyfin' | 'jimaku'
 export interface SubtitleTrack {
   id: string
   label: string
@@ -566,6 +566,8 @@ export interface Settings {
   /** a card for a word gets its picture */
   pictureOnCards: boolean
   jellyfin: boolean
+  /** fetches Japanese subtitles from Jimaku by itself for videos that have none */
+  jimakuAuto: boolean
   /** reading books */
   bookDirection: BookDirection
   bookFlow: BookFlow
@@ -1002,6 +1004,20 @@ export interface JellyfinHome { libraries: JellyfinEntry[]; resume: JellyfinEntr
 export interface JellyfinPage { title: string; entries: JellyfinEntry[]; total: number; start: number }
 export interface JellyfinReport { event: 'start' | 'progress' | 'stop'; at: number; paused: boolean }
 
+// ───────────── Jimaku ─────────────
+/** ready: there is a key. locked: the desktop's password store keeps it */
+export interface JimakuStatus { ready: boolean; locked?: boolean }
+export interface JimakuEntry { id: number; /** in Japanese, if Jimaku has that */ name: string; romaji?: string; english?: string; anime: boolean; movie: boolean }
+/** what the video seems to be */
+export interface JimakuGuess { query: string; episode?: number }
+export interface JimakuFound { guess: JimakuGuess; /** the best first */ entries: JimakuEntry[]; /** the entry that is surely the right one */ sure?: number }
+/** other: an archive or a picture format that Yokuyo can't open. changed: 0 when it isn't known */
+export interface JimakuFile { name: string; size: number; changed: number; kind: 'subtitle' | 'zip' | 'other'; /** it is for the wanted episode */ fits: boolean }
+/** The best first, those for the episode before the others. fitting: how many are for the episode */
+export interface JimakuFiles { files: JimakuFile[]; fitting: number }
+/** late: its lines go on after the end of the video. inside: an archive with several files, one of which has to be chosen */
+export type JimakuAdded = { item: MediaItem; trackId: string; name: string; lang: string; late?: boolean } | { inside: JimakuFiles }
+
 // ───────────── Books ─────────────
 /** A file that is about to become a book. The page parses it, because only the page has a safe HTML parser. */
 export type BookSource = { id: string; name: string } & (
@@ -1274,6 +1290,20 @@ export interface YokuyoApi {
     /** a piece of its sound, 16 kHz mono, 16 bit; nothing is stored */
     sound(mediaId: string, from: number, sec: number): Promise<ArrayBuffer>
     onChange(cb: (s: JellyfinStatus) => void): () => void
+  }
+  /** Japanese subtitles from jimaku.cc; the page never sees the key again once it is saved */
+  jimaku: {
+    status(): Promise<JimakuStatus>
+    /** tries the key before it is kept */
+    setKey(key: string): Promise<JimakuStatus>
+    forgetKey(): Promise<JimakuStatus>
+    /** looks for the video, or for what was typed */
+    find(mediaId: string, query?: string): Promise<JimakuFound>
+    files(mediaId: string, entry: number, episode?: number): Promise<JimakuFiles>
+    add(mediaId: string, o: { entry: number; name: string; inside?: string; episode?: number }): Promise<JimakuAdded>
+    /** the same without asking, when there is no doubt; null when nothing was added */
+    auto(mediaId: string): Promise<JimakuAdded | null>
+    onChange(cb: (s: JimakuStatus) => void): () => void
   }
   known: {
     words(): Promise<KnownWords>

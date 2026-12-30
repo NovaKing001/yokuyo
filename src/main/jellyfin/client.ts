@@ -7,9 +7,9 @@ export type Fetch = (url: string, init?: RequestInit) => Promise<Response>
 export interface Login { url: string; token: string; userId: string; user: string; serverId: string; server: string }
 
 export interface JfStream { Index: number; Type: string; Codec?: string; Language?: string; Title?: string; DisplayTitle?: string; IsExternal?: boolean; IsDefault?: boolean; IsForced?: boolean; IsTextSubtitleStream?: boolean; BitDepth?: number }
-export interface JfSource { Id: string; Container?: string; MediaStreams?: JfStream[]; MediaAttachments?: { Index: number; Codec?: string; FileName?: string; MimeType?: string }[]; TranscodingUrl?: string }
+export interface JfSource { Id: string; Name?: string; Container?: string; MediaStreams?: JfStream[]; MediaAttachments?: { Index: number; Codec?: string; FileName?: string; MimeType?: string }[]; TranscodingUrl?: string }
 export interface JfItem {
-  Id: string; Name?: string; Type?: string; IsFolder?: boolean; MediaType?: string; SeriesName?: string; SeriesId?: string; SeriesPrimaryImageTag?: string
+  Id: string; Name?: string; OriginalTitle?: string; ProviderIds?: Record<string, string>; Type?: string; IsFolder?: boolean; MediaType?: string; SeriesName?: string; SeriesId?: string; SeriesPrimaryImageTag?: string
   IndexNumber?: number; ParentIndexNumber?: number; ProductionYear?: number; RunTimeTicks?: number; ChildCount?: number; CollectionType?: string
   ImageTags?: Record<string, string>; UserData?: { PlaybackPositionTicks?: number; PlayedPercentage?: number; Played?: boolean; UnplayedItemCount?: number }; MediaSources?: JfSource[]
 }

@@ -360,6 +360,12 @@ export function createMockApi(): YokuyoApi {
       browse: async ({ start = 0 }) => ({ title: 'Anime', total: 80, start, entries: Array.from({ length: 40 }, (_, i) => ({ id: `s${start + i}`, title: `作品 ${start + i + 1}`, about: '2019', kind: 'media' as const, wide: false, watched: i % 7 === 0 })) }),
       open: async () => items[0], prepare: async () => jobs[0], report: async () => {}, sound: async () => new ArrayBuffer(0), onChange: () => () => {},
     },
+    jimaku: {
+      status: async () => ({ ready: !q.has('nokey'), locked: true }), setKey: async () => ({ ready: true, locked: true }), forgetKey: async () => ({ ready: false }),
+      find: async () => { await sleep(300); return { guess: { query: 'しろくまカフェ', episode: 2 }, entries: [{ id: 1, name: 'しろくまカフェ', romaji: 'Shirokuma Cafe', english: 'Polar Bear Cafe', anime: true, movie: false }], sure: 1 } },
+      files: async () => { await sleep(300); return { files: [{ name: 'しろくまカフェ.S01E02.ja.srt', size: 32000, changed: now, kind: 'subtitle', fits: true }, { name: 'Shirokuma Cafe 01-50.zip', size: 2e6, changed: now, kind: 'zip', fits: false }], fitting: 1 } },
+      add: async () => ({ item: items[0], trackId: 'ja', name: 'しろくまカフェ.S01E02.ja.srt', lang: 'ja' }), auto: async () => null, onChange: () => () => {},
+    },
     about: async () => ({ version: '0.0.0', system: 'Browser', kernel: 'none' }),
     openExternal: async (u) => void open(u, '_blank', 'noopener'),
   }

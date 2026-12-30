@@ -37,7 +37,8 @@ because only the shape of the melody counts. [More about practicing](docs/practi
 
 Watch with Japanese subtitles, pitch accents above the words, and a dictionary that opens when you point at one. Words can
 light up as they are spoken, and be marked by how well you know them, in your own colors. Signs and songs in `.ass`
-subtitles keep their own look. Works with your files, YouTube downloads and your own Jellyfin server, and takes
+subtitles keep their own look. Works with your files, YouTube downloads and your own Jellyfin server, finds
+Japanese subtitles on [Jimaku](https://jimaku.cc), and takes
 lines from [asbplayer](https://github.com/asbplayer/asbplayer). [More about watching](docs/watching.md)
 
 <img src="docs/images/watch.png" alt="Watching a video with Japanese and English subtitles. The word 発音 is looked up, with its reading, its flat pitch pattern and its meaning." width="100%">
@@ -114,6 +115,7 @@ npm start
 | `src/main/dictionaries` | Adding Yomitan dictionaries, making them safe, and searching them |
 | `src/main/asbplayer` | The connection to asbplayer, and the recordings that come over it |
 | `src/main/jellyfin` | Signing in to a Jellyfin server, browsing it, and playing from it without showing its key to the page |
+| `src/main/jimaku` | Reading the title and episode from a file name, and finding subtitles for them on jimaku.cc |
 | `src/main/whisper` | Model downloads, running whisper.cpp, lines and word times |
 | `src/main/voice`, `native/voice.c` | Download of the synthetic voice, and talking to VOICEVOX |
 | `src/main/anki.ts`, `known.ts` | Making cards, those that wait for Anki, and how well words are known |

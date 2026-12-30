@@ -6,6 +6,7 @@ import { Button, IconButton, TooltipLayer, useTopDialog } from './components/ui'
 import { Logo } from './components/Logo'
 import { Library } from './library/Library'
 import { Studio } from './studio/Studio'
+import { useJimaku, useJimakuAuto } from './jimaku/open'
 import { CheckCard } from './anki/CheckCard'
 import { useMiningSync } from './anki/mine'
 import { useKnownSync } from './known/marks'
@@ -39,6 +40,7 @@ const SayPage = later(() => import('./say/SayPage'), 'SayPage')
 const SpeakersPage = later(() => import('./speakers/SpeakersPage'), 'SpeakersPage')
 const ProgressPage = later(() => import('./progress/ProgressPage'), 'ProgressPage')
 const AsbplayerPage = later(() => import('./asbplayer/AsbplayerPage'), 'AsbplayerPage')
+const JimakuDialog = later(() => import('./jimaku/JimakuDialog'), 'JimakuDialog')
 const JellyfinPage = later(() => import('./jellyfin/JellyfinPage'), 'JellyfinPage')
 const HelpPage = later(() => import('./help/HelpPage'), 'HelpPage')
 const BooksPage = later(() => import('./books/BooksPage'), 'BooksPage')
@@ -211,6 +213,8 @@ export function App() {
   usePictureSync()
   useEffect(listenToMouse, [])
   useMiningSync()
+  useJimakuAuto()
+  const jimaku = useJimaku((s) => s.mediaId)
   return (
     <div className={`app route-${route.name}`}>
       {onboarding ? <Boundary reset="onboarding"><Onboarding /></Boundary> : (
@@ -242,6 +246,7 @@ export function App() {
       {popup && !onboarding && <PopupLayer />}
       {hoverWord && !onboarding && <HoverWord />}
       {settingsOver && <SettingsOver section={settingsOver.section} request={settingsOver} />}
+      {jimaku && <Suspense fallback={null}><JimakuDialog key={jimaku} mediaId={jimaku} /></Suspense>}
       <CheckCard />
       <Toasts />
       <TooltipLayer />

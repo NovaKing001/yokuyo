@@ -212,29 +212,49 @@ export class Jellyfin {
       return THUMB_FILE
     } catch { return undefined }
   }
-  private busy = new Set<string>()
-  private async subtitles(c: JellyfinClient, id: string, source: JfSource, mediaId: string): Promise<void> {
-    if (this.busy.has(mediaId)) return
-    this.busy.add(mediaId)
-    try {
-      const rank = (l?: string): number => (/^ja|^jpn/i.test(l ?? '') ? 0 : /^en/i.test(l ?? '') ? 1 : l && l !== 'und' ? 3 : 2)
-      const streams = (source.MediaStreams ?? []).filter((s) => s.Type === 'Subtitle' && s.IsTextSubtitleStream).sort((a, b) => rank(a.Language) - rank(b.Language)).slice(0, 8)
-      const found: NewSubtitle[] = []
-      for (const s of streams) {
-        const kind = /^(ass|ssa)$/i.test(s.Codec ?? '') ? 'ass' : 'srt'
-        try {
-          const res = await c.ok(`/Videos/${id}/${encodeURIComponent(source.Id)}/Subtitles/${s.Index}/Stream.${kind}`, { timeoutMs: 10 * 60_000 })
-          const bytes = new Uint8Array(await res.arrayBuffer())
-          const cues = readSubtitles(bytes, `jellyfin.${kind}`)
-          if (!cues.length) continue
-          const heard = guessLang(cues.map((q) => q.text))
-          const lang = heard === 'ja' ? 'ja' : (normaliseLang(s.Language) ?? heard)
-          const what = s.Title?.trim() || (s.IsForced ? 'forced' : '')
-          found.push({ label: [lang === 'und' ? 'Subtitles' : langLabel(lang), what && `(${what.slice(0, 60)})`].filter(Boolean).join(' '), lang, origin: 'jellyfin', cues, ...(kind === 'ass' ? { styled: withArial(styledText(bytes, 'jellyfin.ass') ?? '') } : {}) })
-        } catch (e) { console.warn('Jellyfin subtitles could not be read', (e as Error).message) }
-      }
-      if (found.length && !this.o.library.get(mediaId)?.subtitles.some((t) => t.origin === 'jellyfin')) await this.o.library.addTracks(mediaId, found)
-    } finally { this.busy.delete(mediaId) }
+  private busy = new Map<string, Promise<void>>()
+  private subtitles(c: JellyfinClient, id: string, source: JfSource, mediaId: string): Promise<void> {
+    const work = this.busy.get(mediaId) ?? this.fetchSubtitles(c, id, source, mediaId).finally(() => this.busy.delete(mediaId))
+    this.busy.set(mediaId, work)
+    return work
+  }
+  /** Resolves when the subtitles of a video have arrived, or right away. */
+  settled = async (mediaId: string): Promise<void> => { await this.busy.get(mediaId)?.catch(() => undefined) }
+  /** What the server knows about a video, for finding it elsewhere. */
+  async about(item: MediaItem): Promise<{ titles: string[]; season?: number; episode?: number; movie?: boolean; anilist?: number; tmdb?: string; file?: string }> {
+    const { source } = this.item(item.id)
+    const c = this.client()
+    const get = (id: string): Promise<JfItem> => c.json<JfItem>(`/Items/${id}?userId=${this.login!.userId}`)
+    const jf = await get(source.itemId)
+    const episode = jf.Type === 'Episode'
+    // the numbers of the databases belong to the series, not to its episodes
+    const show = episode && isJfId(jf.SeriesId) ? await get(jf.SeriesId).catch(() => undefined) : episode ? undefined : jf
+    const id = (name: string): number | undefined => { const [, v] = Object.entries(show?.ProviderIds ?? {}).find(([k]) => k.toLowerCase() === name) ?? []; return v && /^\d{1,9}$/.test(v) ? Number(v) : undefined }
+    const tmdb = id('tmdb')
+    return {
+      titles: [...new Set([show?.OriginalTitle, episode ? jf.SeriesName : jf.Name, show?.Name].map((t) => t?.trim()).filter((t): t is string => !!t))],
+      ...(episode ? { season: jf.ParentIndexNumber, episode: jf.IndexNumber } : { movie: jf.Type === 'Movie' }), anilist: id('anilist'), ...(tmdb ? { tmdb: `${episode ? 'tv' : 'movie'}:${tmdb}` } : {}),
+      file: jf.MediaSources?.find((s) => s.Id === source.sourceId)?.Name,
+    }
+  }
+  private async fetchSubtitles(c: JellyfinClient, id: string, source: JfSource, mediaId: string): Promise<void> {
+    const rank = (l?: string): number => (/^ja|^jpn/i.test(l ?? '') ? 0 : /^en/i.test(l ?? '') ? 1 : l && l !== 'und' ? 3 : 2)
+    const streams = (source.MediaStreams ?? []).filter((s) => s.Type === 'Subtitle' && s.IsTextSubtitleStream).sort((a, b) => rank(a.Language) - rank(b.Language)).slice(0, 8)
+    const found: NewSubtitle[] = []
+    for (const s of streams) {
+      const kind = /^(ass|ssa)$/i.test(s.Codec ?? '') ? 'ass' : 'srt'
+      try {
+        const res = await c.ok(`/Videos/${id}/${encodeURIComponent(source.Id)}/Subtitles/${s.Index}/Stream.${kind}`, { timeoutMs: 10 * 60_000 })
+        const bytes = new Uint8Array(await res.arrayBuffer())
+        const cues = readSubtitles(bytes, `jellyfin.${kind}`)
+        if (!cues.length) continue
+        const heard = guessLang(cues.map((q) => q.text))
+        const lang = heard === 'ja' ? 'ja' : (normaliseLang(s.Language) ?? heard)
+        const what = s.Title?.trim() || (s.IsForced ? 'forced' : '')
+        found.push({ label: [lang === 'und' ? 'Subtitles' : langLabel(lang), what && `(${what.slice(0, 60)})`].filter(Boolean).join(' '), lang, origin: 'jellyfin', cues, ...(kind === 'ass' ? { styled: withArial(styledText(bytes, 'jellyfin.ass') ?? '') } : {}) })
+      } catch (e) { console.warn('Jellyfin subtitles could not be read', (e as Error).message) }
+    }
+    if (found.length && !this.o.library.get(mediaId)?.subtitles.some((t) => t.origin === 'jellyfin')) await this.o.library.addTracks(mediaId, found)
   }
 
   /** The fonts inside a video, put into `dir`, and if need be its .ass subtitles as they are. */

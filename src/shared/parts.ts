@@ -30,6 +30,7 @@ export const PARTS = all({
   watch: { name: 'Watch', about: 'A big picture with subtitles you can look words up in.', setting: 'watchMode', screens: ['watch'] },
   popup: { name: 'Pop-up dictionary', about: 'A small window with the meaning and pitch of the word you point at.', setting: 'popupDictionary', shortcuts: ['pointWord'] },
   jellyfin: { name: 'Jellyfin', about: 'Watch from your own Jellyfin server.', setting: 'jellyfin' },
+  jimaku: { name: 'Jimaku', about: 'Finds Japanese subtitles for anime and Japanese dramas on jimaku.cc.' },
   asbplayer: { name: 'asbplayer', about: 'Practice lines from the video you are watching in your browser. Off also ends the connection.' },
   help: { name: 'Help', about: 'The help pages, and the Help button on error messages.' },
 })

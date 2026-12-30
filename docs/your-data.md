@@ -20,15 +20,16 @@ Everything Yokuyo saves is in `~/.config/Yokuyo`.
 | `voice` | The synthetic voice |
 | `bin` | yt-dlp |
 | `jellyfin.json` | The sign-in to your Jellyfin server |
+| `jimaku.json` | Your API key for Jimaku |
 
 Files you opened from your own folders stay where they are. Yokuyo never changes or deletes them.
 
 ## Make a backup
 
-Close Yokuyo first. This leaves out what can be downloaded again, and the Jellyfin sign-in:
+Close Yokuyo first. This leaves out what can be downloaded again, the Jellyfin sign-in and the Jimaku key:
 
 ```sh
-tar czf ~/yokuyo-backup.tar.gz -C ~/.config --exclude=Yokuyo/models --exclude=Yokuyo/voice --exclude=Yokuyo/bin --exclude=Yokuyo/jellyfin.json Yokuyo
+tar czf ~/yokuyo-backup.tar.gz -C ~/.config --exclude=Yokuyo/models --exclude=Yokuyo/voice --exclude=Yokuyo/bin --exclude=Yokuyo/jellyfin.json --exclude=Yokuyo/jimaku.json Yokuyo
 ```
 
 To restore it, or to move to another computer, close Yokuyo there and run:
@@ -72,6 +73,7 @@ It goes online only for these:
 | You download the synthetic voice | GitHub |
 | You search for a picture of a word | Wikimedia Commons, and Google, Bing or いらすとや if you open them |
 | You paste the address of a picture, or drop one from a browser | The site it is on |
+| You look for subtitles on Jimaku, or let Yokuyo do it by itself | jimaku.cc, with the title and your key |
 | You use Jellyfin | Your own server |
 
 Anki and asbplayer are reached on your own computer. If you choose a browser under **Use my YouTube login from** in **Settings, Downloads**, yt-dlp reads that browser's cookies and downloads as you.

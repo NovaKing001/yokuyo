@@ -20,6 +20,7 @@ export interface Events {
   'dictionaries:progress': Parameters<Parameters<YokuyoApi['dictionaries']['onProgress']>[0]>[0]
   'asbplayer:change': Parameters<Parameters<YokuyoApi['asbplayer']['onChange']>[0]>[0]
   'jellyfin:change': Parameters<Parameters<YokuyoApi['jellyfin']['onChange']>[0]>[0]
+  'jimaku:change': Parameters<Parameters<YokuyoApi['jimaku']['onChange']>[0]>[0]
   'anki:change': Parameters<Parameters<YokuyoApi['anki']['onChange']>[0]>[0]
   'known:change': Parameters<Parameters<YokuyoApi['known']['onChange']>[0]>[0]
   'pictures:change': Parameters<Parameters<YokuyoApi['pictures']['onChange']>[0]>[0]
