@@ -38,6 +38,15 @@ describe('the words under the pointer', () => {
     expect(await whole('藤沢で傘を買う。', '傘')).toEqual([['傘', true]])
     expect(await whole('藤沢で傘を買う。', 'を')).toEqual([])
   })
+  it('opens the verb and not another word that is written like its て form', async () => {
+    for (const [line, on, verb, other] of [['雨が降っている。', '降', '降る', '下って'], ['肉を並べて焼く。', '並', '並べる', '並べて'], ['鳥が飛んでいる。', '飛', '飛ぶ', '飛んで']]) {
+      const words = (await known(line, on)).map((w) => w.word)
+      expect(words[0], line).toBe(verb)
+      expect((await known(line, on))[0].entry?.word.word).not.toBe(other)
+    }
+    // A phrase that is more than one form of one verb still comes first.
+    expect((await known('気に入っている。', '入'))[0].word).toBe('気に入る')
+  })
   it('has nothing for a full stop', async () => { expect(await at('雨が降る。', '。')).toEqual([]) })
 })
 

@@ -45,6 +45,8 @@ export function scanLine(line: LineText, at: number, index: WordIndex): ScanWord
     out.push(w)
   }
 
+  // 降って is 降る, and not the 下って that a dictionary also writes this way. What only looks like such a phrase comes after the word.
+  const later: ScanWord[] = []
   // 1. phrases of several words around it, the longest first: 気がする, 日本語能力試験
   const runs: [from: number, to: number][] = []
   for (let a = Math.max(0, i - LONGEST + 1); a <= i; a++) for (let b = Math.max(i, a + 1); b < Math.min(tokens.length, a + LONGEST); b++) runs.push([a, b])
@@ -66,7 +68,8 @@ export function scanLine(line: LineText, at: number, index: WordIndex): ScanWord
       if (!KANJI.test(word) && word.length < 4) continue
       const entry = index.exact(word, reading)
       const forms = to === end(b) && !can && word === before + last.surface ? [] : [...(can ? [can] : []), ...formNames(tokens, b, lastOf(b))]
-      if (entry || (KANJI.test(word) && out.length < MOST)) add({ from: starts[a], to, word, reading, entry, ...(forms.length ? { forms } : {}), ...(can ? { of: before + (last.dictionaryForm ?? last.surface) } : {}) })
+      const onlyForm = inflecting(tokens[a].pos) && lastOf(a) >= b
+      if (entry || (KANJI.test(word) && out.length < MOST)) (onlyForm ? (w: ScanWord) => void later.push(w) : add)({ from: starts[a], to, word, reading, entry, ...(forms.length ? { forms } : {}), ...(can ? { of: before + (last.dictionaryForm ?? last.surface) } : {}) })
     }
   }
 
@@ -84,6 +87,7 @@ export function scanLine(line: LineText, at: number, index: WordIndex): ScanWord
   const base = usualParent(word)
   if (base) add({ from: starts[i], to: withEndings(i), word: base, reading: '', entry: index.entry({ surface: base, lemma: base, reading: t.reading, pos: t.pos }), whole: true, of: word, forms: ['potential', ...names] })
 
+  later.forEach(add)
   // 3. smaller words and the single kanji under the pointer: 能力 and 力 in 日本語能力試験
   const inside = Math.min(Math.max(at, starts[i]), end(i) - 1) - starts[i]
   if (KANJI.test(t.surface[inside] ?? '') && t.surface.length > 1) {
