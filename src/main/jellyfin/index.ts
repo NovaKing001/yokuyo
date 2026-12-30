@@ -65,7 +65,7 @@ export class Jellyfin {
 
   private header = (token?: string): string => authHeader({ deviceId: this.saved.deviceId, version: this.o.version, token })
   private client(): JellyfinClient {
-    if (!this.o.enabled()) throw new UserError('Jellyfin is switched off in Settings.')
+    if (!this.o.enabled()) throw new UserError('Jellyfin is off. Turn it on in Settings, Parts of Yokuyo.')
     const { login } = this
     if (!login) throw new UserError('Sign in to your Jellyfin server in Settings first.')
     return new JellyfinClient(this.o.fetch, login.url, () => this.header(login.token), () => { if (this.login === login) void this.save().catch(() => undefined) })

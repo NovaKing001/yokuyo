@@ -71,7 +71,7 @@ export class Jimaku {
     return this.status()
   }
   private use(): string {
-    if (!this.o.enabled()) throw new UserError('Jimaku is switched off in Settings.')
+    if (!this.o.enabled()) throw new UserError('Jimaku is off. Turn it on in Settings, Parts of Yokuyo.')
     if (!this.key) throw new UserError('Enter your Jimaku API key in Settings first.')
     return this.key
   }

@@ -55,7 +55,7 @@ The live marks in Speak along are quicker and simpler than the full grade, so th
 
 When you practice one word of a line, the result also says whether its accent was right, such as "You dropped after し. The word stays up." This works for words of two to four kana and never changes the score. In a test it called a right accent wrong in at most 3 of 100 cases, noticed about half to three quarters of the wrong ones, and mostly said "not clear enough to judge" otherwise.
 
-## Practice by ear
+## By ear
 
 Press H and the text disappears, with only the melody and a dot for each kana left. Listen and say the line. Then the text appears with the words you missed underlined. With a Whisper model, Yokuyo goes by what Whisper heard. Without one, it marks only words that your recording has no sound for. This never changes the score.
 

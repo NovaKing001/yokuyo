@@ -11,7 +11,7 @@ Everything Yokuyo saves is in `~/.config/Yokuyo`.
 | `books` | Books you added, with your place and bookmarks |
 | `takes` | Your recordings and grades |
 | `review.jsonl`, `looped.jsonl`, `lessons.jsonl`, `word-tries.jsonl` | Review, loops, lessons and words tried in sentences |
-| `speakers.json`, `playlist.json` | Speakers you follow, and the loop playlist |
+| `speakers.json`, `playlist.json` | Speakers you follow, and the lines in Loops |
 | `known` | Words you marked, words you linked to a parent word in 1.16, and the ones from asbplayer and Anki |
 | `pictures` | The pictures you gave to words |
 | `anki-waiting` | Cards that wait for Anki |
