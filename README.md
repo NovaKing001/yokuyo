@@ -67,7 +67,7 @@ shortcuts for keys and mouse buttons that you can change.
 
 ### Make it yours
 
-21 themes, among them Catppuccin, Gruvbox, Nord, Tokyo Night and Rosé Pine. What you don't use, you can switch off.
+21 themes, among them Catppuccin, Gruvbox, Nord, Tokyo Night and Rosé Pine. What you don't use, you can turn off.
 
 <img src="docs/images/themes.webp" alt="The same line in four themes: Light, Sakura, Catppuccin Mocha and Gruvbox" width="100%">
 
