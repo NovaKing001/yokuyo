@@ -56,7 +56,7 @@ export const SHORTCUTS = all({
   list: { group: 'Everywhere you practice', screens: ['studio', 'watch', 'read'], label: 'List of shortcuts', keys: ['?'] },
   settings: { group: 'Everywhere you practice', screens: ['studio', 'watch', 'read'], label: 'Settings, without leaving the video or book', keys: ['Ctrl+,'] },
 
-  watchPlay: { group: 'Watching', screens: ['watch'], label: 'Straight through, stop after each line, or skip the gaps', keys: ['O'] },
+  watchPlay: { group: 'Watching', screens: ['watch'], label: 'Next way to play: straight through, each line, certain words, gaps', keys: ['O'] },
   ankiCard: { group: 'Watching', screens: ['watch', 'read'], label: 'Anki card for this line, or for the word that is open', keys: ['C'] },
   ankiCheck: { group: 'Anki and known words', screens: ['watch', 'studio', 'read'], label: 'Look at the Anki card before it is added', keys: ['Alt+C'] },
   ankiLine: { group: 'Anki and known words', screens: ['studio'], label: 'Anki card for this line, or for the word that is open', keys: ['Shift+C'] },

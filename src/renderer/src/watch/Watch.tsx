@@ -17,7 +17,7 @@ import { WatchContext, useWatch, useWatcher } from './context'
 import { WatchController } from './controller'
 import { pauseOnHover } from './hover'
 import { Lines } from './Lines'
-import { PLAY, SIGNS } from './play'
+import { PLAY, SIGNS, playWay, wayOf, type PlayWay } from './play'
 import { Subtitle } from './Subtitle'
 import { FindOnJimaku, SubtitlesPanel, WriteSubtitles } from './SubtitlesPanel'
 
@@ -157,13 +157,18 @@ function WatchView() {
   useShortcuts('watch', {
     play: () => { usePopup.getState().close(); c.toggle() }, original: () => c.replay(), back: () => c.step(-1), forward: () => c.step(1),
     louder: () => stepVolume(1), quieter: () => stepVolume(-1), mute: toggleMute, slower: () => stepRate(-1), faster: () => stepRate(1),
-    watchPlay: () => void set({ watchPlay: PLAY[(PLAY.findIndex((p) => p.value === now().watchPlay) + 1) % PLAY.length].value }),
+    // Without word statuses no line would pause for its words.
+    watchPlay: () => { const ways = PLAY.filter((p) => p.value !== 'words' || now().knownWords); void set(playWay(ways[(ways.findIndex((p) => p.value === wayOf(now())) + 1) % ways.length].value)) },
     ankiCard: () => { if (!sendOpenWord()) void c.card() }, ankiCheck: () => { if (!sendOpenWord(true)) void c.card({ check: true }) }, known: markOpenWord, wordFurigana: switchFurigana, ...levelKeys, ankiAdd: () => void c.card({ last: true }), practiceLine: () => c.practice(), loopLine: () => c.practice(true),
     subtitles: () => setOff((v) => !v), translation: () => void set({ showTranslation: !now().showTranslation }), lines: () => void set({ watchList: !now().watchList }),
     signs: () => void set({ watchSigns: now().watchSigns === 'off' ? 'all' : 'off' }),
     earlier: () => void c.nudge(-100).catch(fail), later: () => void c.nudge(100).catch(fail), beginsHere: () => void c.startsNow().catch(fail),
     stop: () => (full ? toggleFull() : false), fullScreen: toggleFull, list: () => setKeys(true), settings: openSettings,
   })
+  const play = (way: PlayWay) => {
+    void set(playWay(way))
+    if (way === 'words' && !now().knownWords) useApp.getState().toast('This needs word statuses, which are off.', 'info', { label: 'Turn them on', run: () => void set({ knownWords: true }) })
+  }
   const loopKey = useShortcutName('loopLine')
 
   if (loadError) return <main className="crash"><h1>This can’t be opened</h1><p>{loadError}</p><Button variant="solid" onClick={() => go({ name: 'library' })}>Go to the library</Button></main>
@@ -173,12 +178,18 @@ function WatchView() {
   return (
     <main className={`watch ${full ? 'is-full' : ''} ${idle ? 'is-idle' : ''} ${list ? 'has-list' : ''}`}>
       <header className="studio-bar watch-bar">
+        <div className="watch-bar-side">
         <IconButton label={back ? 'Back to Jellyfin' : 'Back to the library'} onClick={() => go(back ? { name: 'jellyfin' } : { name: 'library' })}><ArrowLeft size={20} /></IconButton>
         <h1 lang="ja" title={item.title}>{item.title}</h1>
+        </div>
+        {count > 0 ? <Segmented label="How to play" value={wayOf(s)} options={PLAY} onChange={play} /> : <span />}
+        <div className="watch-bar-side watch-bar-right">
+        {count > 0 && <Button variant="voice" shortcut="practiceLine" tip={loopKey ? `Say this line yourself, or loop it (${loopKey})` : 'Say this line yourself, or loop it'} onClick={() => c.practice()}><Mic size={18} aria-hidden />Practice</Button>}
         <Popover label="Subtitles" button={<><Captions size={18} aria-hidden /><span>Subtitles</span></>} className="btn btn-plain" align="end">{(close) => <SubtitlesPanel close={close} />}</Popover>
         <View />
         <IconButton label="Settings" shortcut="settings" onClick={openSettings}><Settings size={19} /></IconButton>
         <IconButton label="Keyboard shortcuts" shortcut="list" onClick={() => setKeys(true)}><Keyboard size={19} /></IconButton>
+        </div>
       </header>
       <div className="watch-video" ref={video} onClick={(e) => { if (e.target === c.media || e.target === e.currentTarget) { if (usePopup.getState().stack.length) return; c.toggle() } }} onDoubleClick={(e) => { if (e.target === c.media) toggleFull() }}>
         {mediaError ? <Failed /> : waiting && <span className="watch-waiting" role="status">Loading</span>}
@@ -199,9 +210,8 @@ function WatchView() {
               <IconButton label="Faster" shortcut="faster" disabled={s.playbackRate >= RATES[RATES.length - 1]} onClick={() => stepRate(1)}><Plus size={16} /></IconButton>
             </div>
           </div>
-          {count > 0 ? <Segmented label="How to play" value={s.watchPlay} options={PLAY} onChange={(v) => set({ watchPlay: v })} /> : cuesState === 'none' ? <div className="watch-find"><FindOnJimaku item={item} /><WriteSubtitles item={item} /></div> : <span />}
+          {!count && cuesState === 'none' ? <div className="watch-find"><FindOnJimaku item={item} /><WriteSubtitles item={item} /></div> : <span />}
           <div className="transport-side transport-right">
-            {count > 0 && <Button variant="voice" shortcut="practiceLine" tip={loopKey ? `Say this line yourself, or loop it (${loopKey})` : 'Say this line yourself, or loop it'} onClick={() => c.practice()}><Mic size={18} aria-hidden />Practice</Button>}
             {s.anki.enabled && count > 0 && <IconButton label="Anki card for this line" shortcut="ankiCard" disabled={sending} onClick={() => c.card()}><SquareStack size={19} /></IconButton>}
             <Volume />
             {count > 0 && !full && <IconButton label="List of lines" shortcut="lines" pressed={s.watchList} onClick={() => set({ watchList: !s.watchList })}><ListVideo size={19} /></IconButton>}

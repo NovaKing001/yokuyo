@@ -1,8 +1,18 @@
 import type { Settings, WatchPlay } from '@shared/types'
 
-export const PLAY: { value: WatchPlay; label: string; tip: string }[] = [
+/** The ways to play as they are offered: the pause for certain words is one of them, though it is a setting of its own. */
+export type PlayWay = WatchPlay | 'words'
+type Ways = Pick<Settings, 'watchPlay' | 'watchStop'>
+export const wayOf = (s: Ways): PlayWay => (s.watchStop ? 'words' : s.watchPlay)
+/** What to set for one. Gaps can be skipped with the pause for words as well, but only when that is asked for. */
+export const playWay = (way: PlayWay): Ways => (way === 'words' ? { watchStop: true, watchPlay: 'through' } : { watchStop: false, watchPlay: way })
+/** What the player does by itself apart from that pause: where only certain lines count, not every line does. */
+export const playOf = (s: Ways): WatchPlay => (s.watchStop && s.watchPlay === 'pause' ? 'through' : s.watchPlay)
+
+export const PLAY: { value: PlayWay; label: string; tip: string }[] = [
   { value: 'through', label: 'Straight through', tip: 'Plays like any video' },
   { value: 'pause', label: 'Stop after each line', tip: 'Play goes on to the next one' },
+  { value: 'words', label: 'Pause for certain words', tip: 'Choose which words in the menu with the eye' },
   { value: 'skip', label: 'Skip the gaps', tip: 'Jumps over the parts where nobody speaks' },
 ]
 

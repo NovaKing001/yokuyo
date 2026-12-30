@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Cue, WatchPlay } from '../../src/shared/types'
 import { nextMove, stopAfter, textDuring } from '../../src/renderer/src/lib/lineTimes'
-import { Holds } from '../../src/renderer/src/watch/play'
+import { Holds, PLAY, playOf, playWay, wayOf } from '../../src/renderer/src/watch/play'
 import { stopsFor } from '../../src/renderer/src/lib/knownStop'
 import { furiganaOf } from '../../src/renderer/src/popup/word'
 
@@ -95,4 +95,13 @@ it('stops before the next line shows, also when one follows the other at once or
   }
   // two at once are one
   expect(nextMove('pause', [cue('a', 1, 2), cue('b', 1, 3)], 2.01, 1.97, null)).toBeNull()
+})
+
+it('has the pause for certain words as one of the ways to play', () => {
+  for (const { value } of PLAY) expect(wayOf(playWay(value))).toBe(value)
+  // with the gaps skipped too it is still that one
+  expect(wayOf({ watchStop: true, watchPlay: 'skip' })).toBe('words')
+  // set by an earlier version: only the chosen lines pause
+  expect(playOf({ watchStop: true, watchPlay: 'pause' })).toBe('through')
+  expect(playOf({ watchStop: false, watchPlay: 'pause' })).toBe('pause')
 })

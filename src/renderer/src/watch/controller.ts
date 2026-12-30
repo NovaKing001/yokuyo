@@ -14,7 +14,7 @@ import { pickTrack } from '@/studio/controller'
 import { missingIn, missingNow } from '@/known/missing'
 import { useKnownWords } from '@/known/marks'
 import { stopsFor, wordsWith, type Hit } from '@/lib/knownStop'
-import { Holds } from './play'
+import { Holds, playOf } from './play'
 import { SignLayer, pickSigns } from './signs'
 import { handTimed, Sound, SpokenLines } from './spoken'
 
@@ -275,7 +275,7 @@ export class WatchController {
     const { cues, index, shown } = this.s
     const t = this.media.currentTime
     if (cues.length && !this.media.paused && !this.media.seeking) {
-      const move = nextMove(settings().watchPlay, cues, t, this.before, this.stopped, settings().watchStop ? this.stops : undefined)
+      const move = nextMove(playOf(settings()), cues, t, this.before, this.stopped, settings().watchStop ? this.stops : undefined)
       if (move && 'pause' in move) {
         const cue = cues[move.pause]
         this.stopped = cue.id

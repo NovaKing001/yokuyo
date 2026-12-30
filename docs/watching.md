@@ -8,7 +8,7 @@ Press **Watch** beside a video for a big picture with the subtitles over it. Go 
 
 The video waits while you point at the subtitles or at a word's pop-up, and plays on when you leave them. To turn this off, use **Pause while I point at the subtitles** in the menu with the eye.
 
-Watch can also pause by itself after lines with certain words. Turn on **Pause after lines with certain words** in the same menu, then choose which [word statuses](words.md) count and how many such words a line has: exactly one (i+1), up to a few, or any number. It works with every way to play. Press Space to go on. **Open the dictionary by itself**, below it, opens the pop-up dictionary at the first of these words whenever the video pauses for them. Either way that word is highlighted, and the keys for its status (0 to 5, I and K) work at once, without pointing at it.
+Watch can also pause by itself after lines with certain words. Choose **Pause for certain words** at the top, or turn on **Pause after lines with certain words** in the same menu, then choose which [word statuses](words.md) count and how many such words a line has: exactly one (i+1), up to a few, or any number. **Skip the gaps too** jumps over the parts where nobody speaks as well. Press Space to go on. **Open the dictionary by itself**, below it, opens the pop-up dictionary at the first of these words whenever the video pauses for them. Either way that word is highlighted, and the keys for its status (0 to 5, I and K) work at once, without pointing at it.
 
 P takes the line you just heard to Practice, and L loops it there.
 
@@ -35,7 +35,7 @@ The fonts come from the video file, or else from your computer. Nothing is fetch
 | A | Hear the line again |
 | [ ] | Slower, faster |
 | ↑ ↓, M | Volume, mute |
-| O | Straight through, stop after each line, or skip the gaps |
+| O | Next way to play: straight through, each line, certain words, or skip the gaps |
 | S, T | Subtitles, translation |
 | G | Signs and songs in their own look, on or off |
 | , . | Subtitles a little earlier or later |

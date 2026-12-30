@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ComponentType, ReactNode } from 'react'
-import type { JellyfinStatus, PopupTrigger, Settings, WatchPlay } from '@shared/types'
+import type { JellyfinStatus, PopupTrigger, Settings } from '@shared/types'
 import { Button, Select, Slider, Switch } from '@/components/ui'
 import { message } from '@/lib/format'
 import { useShortcutName } from '@/lib/shortcuts'
@@ -8,7 +8,7 @@ import { useTyped } from './Books'
 import { FuriganaOwn, WatchFurigana } from './Furigana'
 import { PopupLook } from './PopupLook'
 import { useApp } from '@/store/app'
-import { PLAY, SIGNS } from '@/watch/play'
+import { PLAY, SIGNS, playWay, wayOf, type PlayWay } from '@/watch/play'
 import { SpokenColor } from './SpokenColor'
 import { WatchStop } from './WatchStop'
 
@@ -21,7 +21,7 @@ export function WatchSettings({ Section }: { Section: SectionType }) {
       <Switch label="Watch mode" hint="Adds a Watch button to your videos: a big picture, with subtitles you can look words up in. Practice stays as it is." checked={s.watchMode} onChange={(v) => set({ watchMode: v })} />
       {s.watchMode && (
         <>
-          <Select label="How to play" value={s.watchPlay} onChange={(v) => set({ watchPlay: v as WatchPlay })} options={PLAY.map(({ value, label }) => ({ value, label }))} />
+          <Select label="How to play" value={wayOf(s)} onChange={(v) => set(playWay(v as PlayWay))} options={PLAY.map(({ value, label }) => ({ value, label }))} />
           <Slider label="Size of the subtitles" min={0.6} max={2} step={0.1} value={s.watchSize} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set({ watchSize: v })} />
           <WatchFurigana />
           {s.watchFurigana && <FuriganaOwn />}
