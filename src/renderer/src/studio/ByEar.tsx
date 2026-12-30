@@ -35,7 +35,7 @@ export function ByEarToggle() {
 /** Shared by the Studio menu and the Settings page. */
 export function ByEarSwitch() {
   const { settings: s, set } = useApp()
-  return <Switch label="Practice by ear" hint="Hides the text until you have said the line, then shows which words you missed" checked={s.hideText} onChange={(v) => set({ hideText: v })} />
+  return <Switch label="By ear" hint="Hides the text until you have said the line, then shows which words you missed" checked={s.hideText} onChange={(v) => set({ hideText: v })} />
 }
 
 /** In place of the line while it is hidden. */

@@ -65,7 +65,7 @@ export function LessonsPage() {
   if (tab === 'sounds') return <main className="page lessons-page sounds-tab"><header className="lessons-head"><h1>Make the sounds</h1>{tabs}</header><SoundsTab answers={answers} onOpen={setSound} /></main>
   return (
     <main className="page lessons-page">
-      <header className="lessons-head"><h1>Train your ear</h1>{tabs}</header>
+      <header className="lessons-head"><h1>Lessons</h1>{tabs}</header>
       <p className="page-lead">In Japanese, a word is said high in some places and low in others. Listen, and pick the melody you heard. With word pairs you can also say both words and see which one came across. A round has ten questions.</p>
       <ul className="lesson-list">
         {book?.lessons.filter((l) => !l.drills).map((l) => {

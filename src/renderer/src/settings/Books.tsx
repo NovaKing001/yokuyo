@@ -45,10 +45,24 @@ function Count({ unit }: { unit: keyof typeof COUNT_OF }) {
   )
 }
 
-/** The choices that are wanted most: in the reader itself, and in Settings. */
-export function BookLook() {
+/** When books show furigana. */
+export function BookFuriganaChoice() {
   const { settings: s, set } = useApp()
   const byStatus = s.bookFurigana === 'unknown'
+  return (
+    <>
+      <div role="radiogroup" aria-label="Furigana in books" className="radios">
+        {FURIGANA.map((f) => <label key={f.value} className="check"><input type="radio" name="book-furigana" checked={s.bookFurigana === f.value} onChange={() => set({ bookFurigana: f.value })} />{f.label}</label>)}
+      </div>
+      {byStatus && <Switch label="Always show what the book prints" checked={s.bookKeepPrinted} onChange={(v) => set({ bookKeepPrinted: v })}
+        hint={s.bookKeepPrinted ? 'On: the ticked statuses only count for words the book prints no furigana for. Words you set to “Never” stay without' : 'Off: the ticked statuses count for every word'} />}
+    </>
+  )
+}
+
+/** The choices that are wanted most: in the reader itself, and in Settings. */
+export function BookLook({ furigana = false }: { /** with the choice of furigana, which has a section of its own in Settings */ furigana?: boolean }) {
+  const { settings: s, set } = useApp()
   return (
     <>
       <h3>Text</h3>
@@ -64,14 +78,7 @@ export function BookLook() {
       <Slider label="Size" min={14} max={48} step={1} value={s.bookSize} format={String} onChange={(v) => set({ bookSize: v })} />
       <Slider label="Space between lines" min={1.5} max={3} step={0.1} value={s.bookSpacing} format={spacing} onChange={(v) => set({ bookSpacing: v })} />
       <Slider label="Margins" min={0} max={1} step={0.05} value={s.bookMargin} format={margin} onChange={(v) => set({ bookMargin: v })} />
-      <h3>Furigana</h3>
-      <div role="radiogroup" aria-label="Furigana" className="radios">
-        {FURIGANA.map((f) => <label key={f.value} className="check"><input type="radio" name="book-furigana" checked={s.bookFurigana === f.value} onChange={() => set({ bookFurigana: f.value })} />{f.label}</label>)}
-      </div>
-      {byStatus && <FuriganaLevels />}
-      <Switch label="Always show what the book prints" disabled={!byStatus} checked={s.bookKeepPrinted} onChange={(v) => set({ bookKeepPrinted: v })}
-        hint={!byStatus ? 'Only does something with “By word status”' : s.bookKeepPrinted ? 'On: the statuses ticked above only count for words the book prints no furigana for. Words you set to “Never” stay without' : 'Off: the statuses ticked above count for every word'} />
-      {s.bookFurigana !== 'none' && <FuriganaOwn />}
+      {furigana && <><h3>Furigana</h3><BookFuriganaChoice />{s.bookFurigana === 'unknown' && <FuriganaLevels />}{s.bookFurigana !== 'none' && <FuriganaOwn />}</>}
       <h3>Words</h3>
       <Switch label="Show word statuses" hint="Off is Focused mode, also a button at the top of the book" checked={s.bookStatuses && s.knownWords} onChange={(v) => set(v ? { bookStatuses: true, knownWords: true } : { bookStatuses: false })} />
       <Switch label="Also mark the words you know" hint="Off keeps the page calm" disabled={!s.bookStatuses || !s.knownWords} checked={s.bookKnownAll} onChange={(v) => set({ bookKnownAll: v })} />

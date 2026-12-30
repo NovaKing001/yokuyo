@@ -117,7 +117,7 @@ export function ShortcutSettings({ Section }: { Section: ComponentType<{ id: str
     <Section id="shortcuts" title="Shortcuts">
       <p>Click a key to change it. The side buttons and the middle button of a mouse work too. A shortcut can have several keys, or none. The same key can do different things on different screens.</p>
       {[...new Set(ids.map((id) => SHORTCUTS[id].group))].map((group) => (
-        <div key={group}><h3>{group}</h3><Rows ids={ids.filter((id) => SHORTCUTS[id].group === group)} /></div>
+        <div key={group} className="shortcut-group"><h3>{group}</h3><Rows ids={ids.filter((id) => SHORTCUTS[id].group === group)} /></div>
       ))}
       <ResetAll />
     </Section>

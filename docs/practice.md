@@ -82,7 +82,7 @@ To use your version in another player, open **Subtitles** and press **Save as .s
 
 If a reading is wrong, click the word, then press the kana with a small arrow in the bar below. Pick another reading, or type your own in kana or romaji. Your choice is kept for that line, and **Let Yokuyo choose** takes it back.
 
-To turn listening off, use **Listen for readings** in **Settings, Look**. Readings you chose yourself stay.
+To turn listening off, use **Listen for readings** in **Settings, Furigana**. Readings you chose yourself stay.
 
 ## Metronome
 
@@ -102,7 +102,7 @@ The Progress page has your daily goal, your scores and old recordings. **Habits*
 | A, S, D | Original, yours, both |
 | C | Yours, with the pitch corrected |
 | L | Loop |
-| P | Into the loop playlist |
+| P | Into Loops |
 | [ ] | Slower, faster |
 | ↑ ↓ | Volume of the original |
 | M | Mute the original |

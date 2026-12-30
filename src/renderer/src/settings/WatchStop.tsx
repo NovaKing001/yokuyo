@@ -2,19 +2,18 @@ import type { KnownLevel } from '@shared/types'
 import { KNOWN_LEVELS, knownName } from '@shared/known'
 import { Button, Select, Switch } from '@/components/ui'
 import { useApp } from '@/store/app'
-import { playWay } from '@/watch/play'
 
 const MOST = [{ value: '1', label: 'Exactly one (i+1)' }, { value: '2', label: 'One or two' }, { value: '3', label: 'Up to three' }, { value: '4', label: 'Up to four' }, { value: '5', label: 'Up to five' }, { value: '0', label: 'Any number' }]
 
-/** Watch stops after a line that has words of the chosen statuses. */
+/** Which words count, while Watch plays with “Pause for certain words”. */
 export function WatchStop() {
   const { settings: s, set } = useApp()
+  if (!s.watchStop) return null
   const pick = (level: KnownLevel, on: boolean) => { const now = useApp.getState().settings.watchStopLevels; void set({ watchStopLevels: [...now.filter((l) => l !== level), ...(on ? [level] : [])] }) }
   return (
     <>
-      <Switch label="Pause after lines with certain words" hint="You choose the word statuses, and how many such words a line has" checked={s.watchStop} onChange={(v) => set(v ? playWay('words') : { watchStop: false })} />
-      {s.watchStop && (!s.knownWords
-        ? <div className="furigana-levels"><p className="quiet">This needs Known words. While that is off, no line pauses for its words.</p><Button onClick={() => set({ knownWords: true })}>Turn on Known words</Button></div>
+      {(!s.knownWords
+        ? <div className="furigana-levels"><p className="quiet">This needs Known words. While it is off, no line pauses for its words.</p><Button onClick={() => set({ knownWords: true })}>Turn on Known words</Button></div>
         : (
           <div className="watch-stop">
             <div className="watch-stop-levels" role="group" aria-label="Statuses that count">

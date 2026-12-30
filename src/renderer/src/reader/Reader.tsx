@@ -241,7 +241,7 @@ function Opened({ book, place }: { book: Book; place?: BookPlace }) {
         </Popover>
         <IconButton label={statuses ? 'Focused mode: hide the word statuses' : 'Focused mode is on: show the word statuses'} shortcut="statuses" pressed={!statuses} onClick={focus}><Focus size={19} /></IconButton>
         <Popover letGo label="Text and furigana" button={<ALargeSmall size={21} aria-hidden />} className="icon-btn" align="end">
-          {() => <div className="menu-form rd-look"><BookLook /><Button onClick={() => go({ name: 'settings', section: 'books' })}>Font, colors, CSS and more{settingsKey && <kbd>{settingsKey}</kbd>}</Button></div>}
+          {() => <div className="menu-form rd-look"><BookLook furigana /><Button onClick={() => go({ name: 'settings', section: 'books' })}>Font, colors, CSS and more{settingsKey && <kbd>{settingsKey}</kbd>}</Button></div>}
         </Popover>
         <Popover letGo label="Theme" button={<Palette size={19} aria-hidden />} className="icon-btn" align="end">{() => <div className="menu-form rd-themes"><Switch label="Another theme for books" checked={!!bookTheme} onChange={(on) => set({ bookTheme: on ? s.theme : '' })} />{bookTheme ? <ThemePicker value={bookTheme} onChange={(t) => set({ bookTheme: t })} /> : <ThemePicker />}</div>}</Popover>
         <IconButton label={full ? 'Leave the full screen' : 'Full screen'} shortcut="fullScreen" onClick={toggleFull}>{full ? <Minimize size={19} /> : <Maximize size={19} />}</IconButton>
