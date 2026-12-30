@@ -16,8 +16,8 @@ function Preview({ theme }: { theme: ThemeId }) {
   )
 }
 
-/** `value` and `onChange`: for a choice other than the theme of the app. */
-export function ThemePicker({ value, onChange }: { value?: ThemeChoice; onChange?: (id: ThemeChoice) => void } = {}) {
+/** `value` and `onChange`: for a choice other than the theme of the app. `only`: just these, without groups. */
+export function ThemePicker({ value, onChange, only }: { value?: ThemeChoice; only?: readonly ThemeChoice[]; onChange?: (id: ThemeChoice) => void } = {}) {
   const { settings: s, set } = useApp()
   const now = value ?? s.theme
   const choose = onChange ?? ((theme: ThemeChoice) => void set({ theme }))
@@ -28,6 +28,13 @@ export function ThemePicker({ value, onChange }: { value?: ThemeChoice; onChange
       <span>{name}</span>
     </label>
   )
+  if (only) {
+    return (
+      <div className="theme-cards" role="radiogroup" aria-label="Theme">
+        {only.map((id) => { const t = THEMES.find((x) => x.id === id); return card(id, t?.name ?? 'Same as system', t?.group === 'Catppuccin' ? `Catppuccin ${t.name}` : undefined) })}
+      </div>
+    )
+  }
   return (
     <div className="themes" role="radiogroup" aria-label="Theme">
       <span className="field-label">Theme</span>

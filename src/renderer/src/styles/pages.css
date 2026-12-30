@@ -100,12 +100,31 @@ textarea.code { font-family: ui-monospace, 'JetBrains Mono', monospace; font-siz
 .mic-test-problem { color: var(--error-text); justify-items: start; }
 
 .onboarding { flex: 1; overflow: auto; display: grid; place-items: center; padding: 2rem; }
-.onboarding-card { width: min(38rem, 100%); min-height: 32rem; display: flex; flex-direction: column; gap: 1.1rem; }
+.onboarding-card { width: min(46rem, 100%); min-height: 38rem; display: flex; flex-direction: column; gap: 1.1rem; }
 .onboarding h1 { margin-top: 1rem; }
 .onboarding p svg { vertical-align: -0.25em; color: var(--original-text); }
 .onboarding-pick { display: grid; gap: 0.75rem; justify-items: start; }
 .onboarding-pick .btn { min-height: var(--large); }
 .onboarding footer { display: flex; align-items: center; gap: 0.75rem; margin-top: auto; padding-top: 1.5rem; }
+.ob-wants { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-top: 0.5rem; }
+.ob-want { position: relative; display: grid; align-content: start; gap: 0.5rem; padding: 1.4rem 1.2rem; min-height: 11.5rem; border-radius: var(--round-m); background: var(--raised); box-shadow: inset 0 0 0 1.5px var(--control); cursor: pointer; }
+.ob-want:hover { background: color-mix(in srgb, var(--raised) 90%, var(--text)); }
+.ob-want > svg { color: var(--original-text); }
+.ob-want strong { font-size: var(--size-3); }
+.ob-want span { color: var(--muted); font-size: var(--size-2); line-height: 1.55; }
+.ob-want i { position: absolute; top: 1.1rem; right: 1.1rem; display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 99px; box-shadow: inset 0 0 0 1.5px var(--control); color: transparent; }
+.ob-want:has(:checked) { box-shadow: inset 0 0 0 2px var(--original-text); }
+.ob-want:has(:checked) i { background: var(--original); box-shadow: none; color: var(--on-original); }
+.ob-want:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 3px; }
+.ob-more { align-self: flex-start; }
+.onboarding .theme-cards { grid-template-columns: repeat(4, 1fr); gap: 1.1rem; }
+.ob-scroll { max-height: 24rem; overflow: auto; padding: 0.4rem; margin: -0.4rem; }
+.ob-rows { display: grid; }
+.ob-rows > li { padding-block: 0.9rem; border-top: 1px solid var(--line); }
+.ob-rows > li:last-child { border-bottom: 1px solid var(--line); }
+.ob-open { display: grid; gap: 1rem; padding-top: 1rem; }
+.ob-done { display: inline-flex; align-items: center; gap: 0.4rem; min-height: var(--usual); color: var(--original-text); font-weight: 700; }
+.ob-rows strong svg { vertical-align: -0.2em; color: var(--original-text); }
 .steps { display: flex; gap: 0.45rem; margin-right: auto; }
 .steps i { width: 0.6rem; height: 0.6rem; border-radius: 99px; background: var(--line); }
 .steps .is-on { width: 1.8rem; background: var(--original); }
@@ -164,3 +183,6 @@ textarea.code { font-family: ui-monospace, 'JetBrains Mono', monospace; font-siz
 .dialog-shortcuts { width: min(60rem, calc(100vw - 3rem)); }
 .dialog-shortcuts .shortcuts { columns: 2; column-gap: 3rem; padding-inline: 0.6rem; }
 .dialog-shortcuts .dialog-body > .btn { justify-self: start; }
+
+.ob-two { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.onboarding h1:focus { outline: none; }
