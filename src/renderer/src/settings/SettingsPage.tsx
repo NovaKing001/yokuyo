@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Search } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Button, Dialog, Progress, Segmented, Select, Slider, Switch } from '@/components/ui'
 import { Calibrate } from '@/components/Calibrate'
@@ -206,32 +207,61 @@ export function SettingsOver({ section, request }: { section?: string; /** a new
   return <Dialog title="Settings" onClose={close} className="settings-over"><SettingsPage over /></Dialog>
 }
 
+/** The sections in groups, so that each is found by what it is for. */
+const GROUPS: [string, string[]][] = [
+  ['Practice', ['microphone', 'grading', 'practice']],
+  ['Watch and read', ['watching', 'books', 'jellyfin', 'jimaku', 'whisper']],
+  ['Words', ['popup', 'known', 'dictionaries', 'anki']],
+  ['Yokuyo', ['look', 'shortcuts', 'parts', 'voice', 'downloads', 'memory', 'css']],
+]
+const NAMES: Record<string, string> = { popup: 'Pop-up', known: 'Word statuses', whisper: 'Whisper', downloads: 'YouTube', parts: 'Parts on or off' }
+
+/** Leaves only the rows that have the words in them. A section whose name fits stays whole. */
+function useFind(page: React.RefObject<HTMLDivElement | null>, text: string) {
+  const [none, setNone] = useState(false)
+  useEffect(() => {
+    const words = text.trim().toLowerCase().split(/\s+/).filter(Boolean)
+    const has = (el: Element) => { const t = (el.textContent ?? '').toLowerCase(); return words.every((w) => t.includes(w)) }
+    let any = false
+    for (const section of page.current?.querySelectorAll<HTMLElement>('.set-section') ?? []) {
+      const whole = !words.length || has(section.querySelector('h2')!)
+      let seen = whole
+      for (const row of section.querySelectorAll<HTMLElement>(':scope > :not(h2), .pop-look > *')) {
+        if (row.matches('.pop-look')) { row.hidden = false; continue }
+        const on = whole || (!row.matches('p, h3') && has(row))
+        row.toggleAttribute('data-unfound', !on)
+        seen ||= on
+      }
+      section.toggleAttribute('data-unfound', !seen)
+      any ||= seen
+    }
+    setNone(!any)
+  }, [text, page])
+  return none
+}
+
 export function SettingsPage({ section, over }: { section?: string; over?: boolean }) {
   const books = usePart('books')
-  const SECTIONS = useMemo(() => SETTINGS_SECTIONS.filter(([id]) => id !== 'books' || books), [books])
-  const [current, setCurrent] = useState<string>(section ?? SECTIONS[0][0])
+  const names = useMemo(() => new Map<string, string>(SETTINGS_SECTIONS.filter(([id]) => id !== 'books' || books).map(([id, name]) => [id, NAMES[id] ?? name])), [books])
+  const [current, setCurrent] = useState<string>(section ?? 'practice')
+  const [find, setFind] = useState('')
   const page = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (section) show(section)
-  }, [section])
-  useEffect(() => {
-    const el = page.current!
-    const onScroll = () => {
-      const line = el.getBoundingClientRect().top + 120
-      const atEnd = el.scrollTop + el.clientHeight >= el.scrollHeight - 4 && el.scrollTop > 0
-      const seen = SECTIONS.filter(([id]) => (document.getElementById(`set-${id}`)?.getBoundingClientRect().top ?? Infinity) <= line)
-      setCurrent(atEnd ? SECTIONS[SECTIONS.length - 1][0] : seen[seen.length - 1]?.[0] ?? SECTIONS[0][0])
-    }
-    el.addEventListener('scroll', onScroll)
-    return () => el.removeEventListener('scroll', onScroll)
-  }, [SECTIONS])
-  const goTo = (id: string) => { show(id); setCurrent(id) }
-  const sections = <><Microphone /><Grading /><Practice /><Look /><PartsSettings Section={Section} /><ShortcutSettings Section={Section} /><WatchSettings Section={Section} />{books && <BooksSettings Section={Section} />}<PopupSettings Section={Section} /><KnownSettings Section={Section} /><DictionarySettings Section={Section} /><JellyfinSettings Section={Section} /><JimakuSettings Section={Section} /><WhisperSettings Section={Section} /><Voice /><Downloads /><AnkiSettings Section={Section} /><Memory /><CustomCss /></>
+  const none = useFind(page, find)
+  useEffect(() => { if (section) { setCurrent(section); setFind('') } }, [section])
+  const all: Record<string, ReactNode> = {
+    microphone: <Microphone />, grading: <Grading />, practice: <Practice />, look: <Look />, parts: <PartsSettings Section={Section} />, shortcuts: <ShortcutSettings Section={Section} />, watching: <WatchSettings Section={Section} />,
+    books: <BooksSettings Section={Section} />, popup: <PopupSettings Section={Section} />, known: <KnownSettings Section={Section} />, dictionaries: <DictionarySettings Section={Section} />, jellyfin: <JellyfinSettings Section={Section} />, jimaku: <JimakuSettings Section={Section} />,
+    whisper: <WhisperSettings Section={Section} />, voice: <Voice />, downloads: <Downloads />, anki: <AnkiSettings Section={Section} />, memory: <Memory />, css: <CustomCss />,
+  }
+  const finding = !!find.trim()
+  const ids = finding ? GROUPS.flatMap(([, l]) => l).filter((id) => names.has(id)) : [current]
+  const main = <div className="settings-main">{none && <p className="quiet">No setting has “{find.trim()}”.</p>}{ids.map((id) => <Fragment key={id}>{all[id]}</Fragment>)}</div>
+  const search = <label className="set-find"><Search size={17} aria-hidden /><span className="sr-only">Search the settings</span><input type="search" value={find} placeholder="Search" onChange={(e) => setFind(e.target.value)} /></label>
   if (over) {
     return (
       <>
-        <Select hideLabel label="Section" value={current} options={SECTIONS.map(([value, label]) => ({ value, label }))} onChange={goTo} />
-        <div className="settings-main" ref={page}>{sections}</div>
+        <Select hideLabel label="Section" value={current} options={[...names].map(([value, label]) => ({ value, label }))} onChange={setCurrent} />
+        <div ref={page} className="settings-main">{main}</div>
       </>
     )
   }
@@ -239,9 +269,10 @@ export function SettingsPage({ section, over }: { section?: string; over?: boole
     <main className="page settings-page" ref={page}>
       <h1>Settings</h1>
       <nav aria-label="Settings sections" className="settings-nav">
-        {SECTIONS.map(([id, name]) => <button key={id} type="button" aria-current={current === id || undefined} onClick={() => goTo(id)}>{name}</button>)}
+        {search}
+        {GROUPS.map(([group, list]) => <div key={group} role="group" aria-label={group}><h2>{group}</h2>{list.filter((id) => names.has(id)).map((id) => <button key={id} type="button" aria-current={(!finding && current === id) || undefined} onClick={() => { setFind(''); setCurrent(id); page.current?.scrollTo(0, 0) }}>{names.get(id)}</button>)}</div>)}
       </nav>
-      <div className="settings-main">{sections}</div>
+      {main}
     </main>
   )
 }

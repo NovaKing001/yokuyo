@@ -151,3 +151,14 @@ textarea.code { font-family: ui-monospace, 'JetBrains Mono', monospace; font-siz
 .dialog-shortcuts { width: min(60rem, calc(100vw - 3rem)); }
 .dialog-shortcuts .shortcuts { columns: 2; column-gap: 3rem; padding-inline: 0.6rem; }
 .dialog-shortcuts .dialog-body > .btn { justify-self: start; }
+
+.settings-nav { gap: 1.1rem; }
+.settings-nav > div { display: grid; }
+.settings-nav h2 { margin: 0 0 0.2rem; padding-left: 0.9rem; color: var(--text); font-size: var(--size-1); font-weight: 700; }
+.set-find { display: flex; align-items: center; gap: 0.5rem; min-height: 2.4rem; padding-inline: 0.8rem; border: 1px solid var(--control); border-radius: 99px; color: var(--muted); }
+.set-find input { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font: inherit; outline: none; }
+.set-find:focus-within { border-color: var(--original); }
+[data-unfound] { display: none !important; }
+.settings-page .settings-nav { gap: 0.7rem; margin-top: 1rem; }
+.settings-page .settings-nav button { padding-block: 0.12rem; }
+.settings-page:has(.set-find input:not(:placeholder-shown)) .set-section:first-of-type { border-top: 0; }

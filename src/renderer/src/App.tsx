@@ -69,6 +69,12 @@ class Boundary extends Component<{ children: ReactNode; reset: string }, { error
   }
 }
 
+const PRACTICE: string[] = ['review', 'playlist', 'lessons', 'say', 'speakers']
+function PracticeTabs() {
+  const { route, go, settings } = useApp()
+  return <nav className="practice-tabs" aria-label="Practice">{(['review', 'playlist', 'lessons', 'say', 'speakers'] as const).filter((n) => pageOn(settings, n)).map((n) => <button key={n} type="button" aria-current={route.name === n ? 'page' : undefined} onClick={() => go({ name: n })}>{PARTS[n].name}</button>)}</nav>
+}
+
 function TopNav() {
   const route = useApp((s) => s.route)
   const go = useApp((s) => s.go)
@@ -79,9 +85,9 @@ function TopNav() {
     <header className="top-nav">
       <button type="button" className="brand" onClick={() => go({ name: 'library' })} aria-label="Yokuyo, library"><Logo /><span>Yokuyo</span></button>
       <nav aria-label="Main">
-        {(['library', 'books', 'review', 'playlist', 'dictionary', 'lessons', 'say', 'speakers', 'progress', 'help', 'settings'] as const).filter((name) => pageOn(settings, name)).map((name) => (
-          <button key={name} type="button" className={name === 'help' ? 'nav-help' : undefined} aria-label={name === 'help' ? 'Help' : undefined} data-tip={name === 'help' ? 'Help' : undefined} aria-current={route.name === name || ((route.name === 'asbplayer' || route.name === 'jellyfin') && name === 'library') || (route.name === 'book' && name === 'books') ? 'page' : undefined} onClick={() => go({ name })}>
-            {name === 'help' ? <CircleHelp size={20} aria-hidden /> : name === 'library' ? 'Library' : name === 'settings' ? 'Settings' : PARTS[name === 'lessons' && !partOn(settings, 'lessons') ? 'sounds' : name].name}
+        {(['library', 'books', 'review', 'dictionary', 'progress', 'help', 'settings'] as const).filter((name) => pageOn(settings, name)).map((name) => (
+          <button key={name} type="button" className={name === 'help' ? 'nav-help' : undefined} aria-label={name === 'help' ? 'Help' : undefined} data-tip={name === 'help' ? 'Help' : undefined} aria-current={route.name === name || ((route.name === 'asbplayer' || route.name === 'jellyfin') && name === 'library') || (route.name === 'book' && name === 'books') || (name === 'review' && PRACTICE.includes(route.name)) ? 'page' : undefined} onClick={() => go({ name })}>
+            {name === 'help' ? <CircleHelp size={20} aria-hidden /> : name === 'library' ? 'Library' : name === 'review' ? 'Practice' : name === 'settings' ? 'Settings' : PARTS[name].name}
             {name === 'review' && due > 0 && <span className="nav-count" aria-label={`${due} due today`}>{due}</span>}
             {name === 'library' && running > 0 && <span className="nav-count" aria-label={`${running} running`}>{running}</span>}
           </button>
@@ -220,6 +226,7 @@ export function App() {
       {onboarding ? <Boundary reset="onboarding"><Onboarding /></Boundary> : (
         <>
           {route.name !== 'studio' && route.name !== 'watch' && route.name !== 'read' && <TopNav />}
+          {PRACTICE.includes(route.name) && <PracticeTabs />}
           <Boundary reset={route.name}><Suspense fallback={null}>
             {route.name === 'library' && <Library />}
             {route.name === 'books' && <BooksPage />}

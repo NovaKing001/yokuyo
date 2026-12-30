@@ -271,3 +271,9 @@
 
 .watch-stop { display: grid; gap: 0.7rem; }
 .watch-stop-levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.1rem 0.8rem; }
+
+.play-menu { display: grid; gap: 0.15rem; min-width: 17rem; }
+.play-menu button { display: grid; padding: 0.5rem 0.75rem; border: 0; border-radius: var(--round-s); background: none; text-align: left; line-height: 1.4; }
+.play-menu button:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.play-menu button[aria-pressed='true'] strong { color: var(--original); }
+.play-menu small { color: var(--muted); }

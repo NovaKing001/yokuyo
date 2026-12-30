@@ -176,3 +176,9 @@ kbd { display: inline-block; min-width: 1.6em; padding: 0 0.4em; border-radius: 
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 .dialog:focus, .popover:focus { outline: none; }
+
+.practice-tabs { flex: none; display: flex; gap: 0.4rem; padding: 0.4rem var(--side) 0; }
+.practice-tabs button { padding: 0.4rem 0.9rem; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); font-weight: 700; }
+.practice-tabs button:first-child { margin-left: -0.9rem; }
+.practice-tabs button:hover { color: var(--text); }
+.practice-tabs [aria-current] { border-color: var(--original); color: var(--text); }

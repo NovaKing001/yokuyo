@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Captions, ChevronLeft, ChevronRight, Eye, Keyboard, ListVideo, Maximize, Mic, Minimize, Minus, Pause, Play, Plus, RotateCcw, Settings, SquareStack } from 'lucide-react'
-import { Button, IconButton, Popover, Segmented, Select, Slider, Switch } from '@/components/ui'
+import { ChevronDown, ArrowLeft, Captions, ChevronLeft, ChevronRight, Eye, Keyboard, ListVideo, Maximize, Mic, Minimize, Minus, Pause, Play, Plus, RotateCcw, Settings, SquareStack } from 'lucide-react'
+import { Button, IconButton, Popover, Select, Slider, Switch } from '@/components/ui'
 import { engine } from '@/lib/engine'
 import { clock } from '@/lib/format'
 import { useFullscreen } from '@/lib/fullscreen'
@@ -183,8 +183,9 @@ function WatchView() {
         <IconButton label={back ? 'Back to Jellyfin' : 'Back to the library'} onClick={() => go(back ? { name: 'jellyfin' } : { name: 'library' })}><ArrowLeft size={20} /></IconButton>
         <h1 lang="ja" title={item.title}>{item.title}</h1>
         </div>
-        {count > 0 ? <Segmented label="How to play" value={wayOf(s)} options={PLAY} onChange={play} /> : <span />}
+        <span />
         <div className="watch-bar-side watch-bar-right">
+        {count > 0 && <Popover label="How to play" button={<><span>{PLAY.find((w) => w.value === wayOf(s))!.label}</span><ChevronDown size={16} aria-hidden /></>} className="btn btn-plain" align="end">{(close) => <div className="play-menu">{PLAY.map((w) => <button key={w.value} type="button" aria-pressed={w.value === wayOf(s)} onClick={() => { play(w.value); close() }}><strong>{w.label}</strong><small>{w.tip}</small></button>)}</div>}</Popover>}
         {count > 0 && <Button variant="voice" shortcut="practiceLine" tip={loopKey ? `Say this line yourself, or loop it (${loopKey})` : 'Say this line yourself, or loop it'} onClick={() => c.practice()}><Mic size={18} aria-hidden />Practice</Button>}
         <Popover label="Subtitles" button={<><Captions size={18} aria-hidden /><span>Subtitles</span></>} className="btn btn-plain" align="end">{(close) => <SubtitlesPanel close={close} />}</Popover>
         <View />
