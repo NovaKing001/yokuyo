@@ -2,7 +2,7 @@
 import type { DictWord, WordEntry, WordQuery } from '@shared/types'
 import { accentByHand, inflecting } from './analyze'
 import { EXTRA } from './extra-words'
-import { isSuffix, meantBy, OWN_WORDS } from './kana-words'
+import { isSuffix, meantBy, OBVIOUS, OWN_WORDS } from './kana-words'
 import { isKana, romajiToKana, splitMorae, toHira } from './kana'
 
 /** Words that JMdict doesn't count as common come after all of those that it does. */
@@ -109,13 +109,25 @@ export class WordIndex {
   kanaOf(words: string[]): [kana: string, word: string][] {
     const out: [string, string][] = []
     for (const word of words) for (const r of this.get(this.byWord, word) ?? []) {
-      const usual = meantBy(r.hira)
-      const all = this.get(this.byKana, r.hira) ?? []
-      const common = all.filter((x) => x.common)
-      const sure = usual ? usual.sure && this.get(this.byWord, usual.word)?.includes(r) : all.length === 1 || (common.length === 1 && common[0] === r)
-      if (sure) out.push([r.hira, word])
+      if (this.alone(r)) out.push([r.hira, word])
     }
     return out
+  }
+  /** Whether these kana mean this word unless something in the text says otherwise: いく is 行く, but きる is 切る or 着る. A rare word is more likely another piece of text that sounds like it. */
+  private plainly(r: Row): boolean {
+    const usual = meantBy(r.hira)
+    if (usual) return usual.sure
+    if (OBVIOUS.has(r.word)) return true
+    const sort = (x: Row) => (x.kind === 'v' || x.kind === 'a' ? x.kind : '')
+    return !!r.common && !(this.get(this.byKana, r.hira) ?? []).some((x) => x.word !== r.word && x.common && sort(x) === sort(r) && x.order < r.order + 3)
+  }
+  /** Whether its kana can hardly mean any other word. */
+  private alone(r: Row): boolean {
+    const usual = meantBy(r.hira)
+    if (usual) return usual.sure && !!this.get(this.byWord, usual.word)?.some((x) => x.word === r.word && x.hira === r.hira)
+    const all = this.get(this.byKana, r.hira) ?? []
+    const common = all.filter((x) => x.common)
+    return all.length === 1 || (common.length === 1 && common[0].word === r.word)
   }
   /** Only a word that is written just like this; the reading decides between several. */
   exact(word: string, reading: string): WordEntry | null {
@@ -139,6 +151,7 @@ export class WordIndex {
     // 行く is both いく and ゆく: the reading decides. Without one it is the commonest.
     let row = written && best(kana && !inflects ? written.filter((r) => r.hira === kana) : written)
     let sure = true
+    const heard = !written
     if (meant) ({ row, sure } = meant)
     else if (!row) {
       // Written in kana here, but with kanji in the dictionary: きれい is 綺麗.
@@ -150,7 +163,8 @@ export class WordIndex {
     }
     if (!row) return null
     const others = (this.get(this.byKana, row.hira) ?? []).filter((r) => r !== row && r.word !== row.word).sort((a, b) => a.order - b.order)
-    return { word: plain(row), others: others.slice(0, 12).map(plain), sure }
+    const guess = heard && row.word !== word && !this.plainly(row)
+    return { word: plain(row), others: others.slice(0, 12).map(plain), sure, ...(guess ? { guess } : {}) }
   }
 }
 const plain = ({ hira: _, order: __, long: ___, ...w }: Row): DictWord => ({ ...w, morae: splitMorae(w.kana) })

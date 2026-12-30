@@ -2,6 +2,8 @@ import { useEffect, useMemo } from 'react'
 import { create } from 'zustand'
 import type { KnownLevel, KnownStatus, KnownWords, LineText } from '@shared/types'
 import { knownName } from '@shared/known'
+import { usualParent } from '@shared/parents'
+import { ownInUse } from '@/dictionary/own'
 import { engine } from '@/lib/engine'
 import { findLevel, lineLevels, markOf, type Found, type KnownMark } from '@/lib/known'
 import { onThemeChange } from '@/lib/theme'
@@ -36,7 +38,7 @@ async function learnKana(): Promise<void> {
 /** For whatever shows levels. The dictionary is only loaded once there is something to show them on. */
 export function useKana(on: boolean): void {
   const words = useKnownWords((s) => s.words)
-  useEffect(() => { if (on && words) waiting ??= learnKana().finally(() => { waiting = null }) }, [on, words])
+  useEffect(() => { if (on && words) waiting ??= moveMarks().then(learnKana).finally(() => { waiting = null }) }, [on, words])
 }
 
 /** Keeps the levels up to date, for as long as the app is open. The words themselves are only here while they are shown. */
@@ -93,9 +95,43 @@ export function useLevel(forms: string[]): Found | null {
   return useMemo(() => (words ? findLevel(words, forms) : null), [words, key])
 }
 
-/** Marks every spelling, so that the word is recognized however it is written. null takes the mark away. */
+/** Marks every spelling, so that the word is recognized however it is written. null takes the mark away.
+ *  A form given along with its word, 駆け回れる with 駆け回る, keeps no status of its own: it shows the one of the word. */
 export async function markWord(forms: string[], level: KnownLevel | null): Promise<void> {
-  try { for (const f of new Set(forms)) await window.yokuyo.known.mark(f, level) } catch (e) { useApp.getState().fail(e) }
+  const { words } = useKnownWords.getState()
+  const { known } = window.yokuyo
+  const list = [...new Set(forms)]
+  try {
+    for (const f of list) {
+      const base = useApp.getState().settings.knownParents ? usualParent(f) : undefined
+      if (!base || !list.includes(base)) { await known.mark(f, level); continue }
+      if (words && Object.hasOwn(words.own, f)) await known.mark(f, null)
+      if (words?.parents && Object.hasOwn(words.parents, f)) await known.link(f, null)
+    }
+  } catch (e) { useApp.getState().fail(e) }
+}
+/** Marks that forms like 駆け回れる got while they opened as words of their own go to their word, if that has none. Else they stay until it is marked again. */
+let moving = false
+async function moveMarks(): Promise<void> {
+  const { words } = useKnownWords.getState()
+  const { settings, dictionaries, fail } = useApp.getState()
+  if (moving || !words || !settings.knownParents) return
+  const list = Object.keys(words.own).flatMap((w) => { const base = usualParent(w); return base && !Object.hasOwn(words.parents ?? {}, w) && !findLevel(words, [base]) ? [{ w, base }] : [] })
+  if (!list.length) return
+  moving = true
+  try {
+    const own = new Set<string>()
+    if (ownInUse(dictionaries)) for (let i = 0; i < list.length; i += 20) for (const w of await window.yokuyo.dictionaries.known(list.slice(i, i + 20).flatMap((x) => [x.w, x.base]))) own.add(w)
+    for (const { w, base } of list) {
+      // A form that a dictionary explains by itself may well have its own.
+      if (own.has(w) || (await engine.wordEntry({ surface: w }))?.word.meaning || !(own.has(base) || (await engine.wordEntry({ surface: base })))) continue
+      const now = useKnownWords.getState().words
+      if (!now || !Object.hasOwn(now.own, w) || findLevel(now, [base])) continue
+      const level = now.own[w]
+      await window.yokuyo.known.mark(base, level) // first, so that nothing is lost in between
+      await window.yokuyo.known.mark(w, null)
+    }
+  } catch (e) { fail(e) } finally { moving = false }
 }
 const off = () => useApp.getState().toast('Switch on Known words in Settings to mark words.', 'info', { label: 'Settings', run: () => useApp.getState().go({ name: 'settings', section: 'known' }) })
 let said: number | undefined

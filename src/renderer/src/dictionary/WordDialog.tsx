@@ -9,11 +9,13 @@ import { cardOf } from '@/lib/review'
 import { pickText } from '@/lib/wordgraph'
 import { saveWord } from '@/review/due'
 import { KnownPicker } from '@/known/KnownPicker'
-import { ParentRow } from '@/known/ParentRow'
+import { formNames } from '@engine/text/forms'
+import { usualParent } from '@shared/parents'
 import { useApp } from '@/store/app'
 import { DefineDialog } from './Define'
 import { openOwn, ownWord } from './own'
 import { WordCard } from './WordCard'
+import { WordForm } from './WordForm'
 import { lookable, wholeWord, wordPattern } from './words'
 
 /** The word as it is said in this line, where other rules can move its fall: 食べる, but 食べます. */
@@ -43,6 +45,18 @@ async function ownEntry(t: LineText['tokens'][number]): Promise<WordEntry | null
   return { word: ownWord({ word, kana: first.reading || (word === t.surface ? t.reading : '') }, found), others: [], sure: true }
 }
 
+/** The entry of a word in a line, and whether that is the word it is made from: 駆け回る for 駆け回れる, unless a dictionary explains that by itself. */
+async function entryOf(t: LineText['tokens'][number]): Promise<{ entry: WordEntry | null; made: boolean }> {
+  const word = t.dictionaryForm ?? t.surface
+  const e = await engine.wordEntry({ surface: t.surface, lemma: t.dictionaryForm, reading: t.reading, pos: t.pos })
+  if (e?.word.meaning) return { entry: e, made: false }
+  const own = await ownEntry(t)
+  if (own) return { entry: e ?? own, made: false }
+  const base = usualParent(word)
+  const made = base ? (await engine.wordEntry({ surface: base, lemma: base, reading: t.reading, pos: t.pos })) ?? (await ownEntry({ ...t, surface: base, dictionaryForm: base, reading: '' })) : null
+  return made ? { entry: made, made: true } : { entry: e, made: false }
+}
+
 /** The entry with exactly this spelling, from the pitch accent dictionary or else from the added ones. */
 export async function findExactly(word: string): Promise<WordEntry | null> {
   const e = await engine.wordEntry({ surface: word })
@@ -60,6 +74,8 @@ export function WordDialog({ mediaId, cue, text, pick, onClose }: { mediaId: str
   const [entry, setEntry] = useState<WordEntry | null | undefined>()
   /** a word opened from the list of others is no longer the one in the line */
   const [away, setAway] = useState(false)
+  /** the entry is that of the word it is made from */
+  const [made, setMade] = useState(false)
   const [writing, setWriting] = useState(false)
   /** goes up when a definition may have been written, to look again */
   const [again, setAgain] = useState(0)
@@ -67,7 +83,7 @@ export function WordDialog({ mediaId, cue, text, pick, onClose }: { mediaId: str
     let live = true
     setAway(false)
     const t = text.tokens[token]
-    engine.wordEntry({ surface: t.surface, lemma: t.dictionaryForm, reading: t.reading, pos: t.pos }).then(async (e) => e ?? ownEntry(t)).then((e) => { if (live) setEntry(e) }, (e: unknown) => { fail(e); if (live) setEntry(null) })
+    entryOf(t).then(({ entry: e, made }) => { if (live) { setEntry(e); setMade(made) } }, (e: unknown) => { fail(e); if (live) setEntry(null) })
     return () => { live = false }
   }, [text, token, fail, again])
   const open = (w: DictWord) => { engine.wordEntry({ surface: w.word, reading: w.kana }).then((e) => { setEntry(e ?? { word: w, others: [], sure: true }); setAway(true) }, fail) }
@@ -76,6 +92,7 @@ export function WordDialog({ mediaId, cue, text, pick, onClose }: { mediaId: str
 
   const missing = text.tokens[token].dictionaryForm ?? text.tokens[token].surface
   const range = wholeWord(text, { from: token, to: token })
+  const forms = [...(made ? ['potential'] : []), ...formNames(text.tokens, token, range.to)]
   const said = pickText(text, range)
   const card = cardOf(said, text.tokens.slice(range.from, range.to + 1).map((t) => t.reading).join(''))
   const save = { card, run: () => saveWord(card, { mediaId, cueId: cue.id, cueText: cue.text, cueStart: cue.start, cueEnd: cue.end, range }) }
@@ -85,12 +102,11 @@ export function WordDialog({ mediaId, cue, text, pick, onClose }: { mediaId: str
         <div className="word-choices" role="group" aria-label="Words">{choices.map((i) => <Button key={i} lang="ja" data-on={i === token} aria-pressed={i === token} onClick={() => setToken(i)}>{text.tokens[i].surface}</Button>)}</div>
       )}
       {entry === undefined ? <p className="quiet" role="status">Looking it up</p>
-        : entry ? <WordCard word={entry.word} others={entry.others} sure={away || entry.sure} onOpen={open} onLook={look} save={away ? undefined : save} form={away ? undefined : text.tokens[token].dictionaryForm ?? text.tokens[token].surface}>{!away && <InLine text={text} range={range} entry={entry.word} />}</WordCard>
+        : entry ? <WordCard word={entry.word} others={entry.others} sure={away || entry.sure} guess={!away && entry.guess} onOpen={open} onLook={look} save={away ? undefined : save} form={away ? undefined : text.tokens[token].dictionaryForm ?? text.tokens[token].surface}>{!away && <WordForm forms={forms} />}{!away && <InLine text={text} range={range} entry={entry.word} />}</WordCard>
           : (
             <div className="word-none">
               <p>The dictionary doesn’t have <span lang="ja">{missing}</span>. Names and new words are often missing.</p>
               <KnownPicker forms={[missing]} missing />
-              <ParentRow name={missing} forms={[missing]} look={look} />
               <Button onClick={() => setWriting(true)}><PenLine size={17} aria-hidden />Write a definition</Button>
               {writing && <DefineDialog word={missing} kana={text.tokens[token].dictionaryForm ? '' : text.tokens[token].reading} onClose={() => { setWriting(false); setAgain((n) => n + 1) }} />}
             </div>

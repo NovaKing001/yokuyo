@@ -1,7 +1,9 @@
 /** Which words stand at one character of a text: what the pop-up dictionary shows. */
 import type { LineText, ScanWord, TextToken } from '@shared/types'
 import { inflecting } from './analyze'
+import { usualParent } from '@shared/parents'
 import { isVerbEnding } from './endings'
+import { formNames } from './forms'
 import type { WordIndex } from './lookup'
 
 /** the longest phrase that is looked up as one, in tokens */
@@ -28,12 +30,12 @@ export function scanLine(line: LineText, at: number, index: WordIndex): ScanWord
     while (k > 0 && ending(tokens[k], tokens[k - 1])) k--
     if (inflecting(tokens[k].pos)) i = k
   }
-  const withEndings = (k: number): number => {
-    if (!inflecting(tokens[k].pos)) return end(k)
+  const lastOf = (k: number): number => {
     let j = k
-    while (ending(tokens[j + 1], tokens[j])) j++
-    return end(j)
+    if (inflecting(tokens[k].pos)) while (ending(tokens[j + 1], tokens[j])) j++
+    return j
   }
+  const withEndings = (k: number): number => end(lastOf(k))
   const out: ScanWord[] = []
   const seen = new Set<string>()
   const add = (w: ScanWord): void => {
@@ -54,14 +56,17 @@ export function scanLine(line: LineText, at: number, index: WordIndex): ScanWord
     const head = run.slice(0, -1)
     const last = run[run.length - 1]
     const before = head.map((t) => t.surface).join('')
-    for (const [word, reading, to] of [
+    for (const [word, reading, to, can] of [
       [before + last.surface, run.map((t) => t.reading).join(''), end(b)],
       ...(last.dictionaryForm ? [[before + last.dictionaryForm, '', withEndings(b)]] : []),
-    ] as [string, string, number][]) {
+      // 引き起こせる, which is cut in two, is 引き起こす
+      ...(usualParent(last.dictionaryForm ?? last.surface) ? [[before + usualParent(last.dictionaryForm ?? last.surface)!, '', withEndings(b), 'potential']] : []),
+    ] as [string, string, number, string?][]) {
       // Short runs of kana look like words by chance: はい in 日本にはいる
       if (!KANJI.test(word) && word.length < 4) continue
       const entry = index.exact(word, reading)
-      if (entry || (KANJI.test(word) && out.length < MOST)) add({ from: starts[a], to, word, reading, entry })
+      const forms = to === end(b) && !can && word === before + last.surface ? [] : [...(can ? [can] : []), ...formNames(tokens, b, lastOf(b))]
+      if (entry || (KANJI.test(word) && out.length < MOST)) add({ from: starts[a], to, word, reading, entry, ...(forms.length ? { forms } : {}), ...(can ? { of: before + (last.dictionaryForm ?? last.surface) } : {}) })
     }
   }
 
@@ -73,7 +78,11 @@ export function scanLine(line: LineText, at: number, index: WordIndex): ScanWord
   // A cry only has an entry under just this spelling: う is not 卯.
   const cry = t.kind === 'cry'
   const own = particle || cry ? index.exact(word, t.reading) : index.entry({ surface: t.surface, lemma: t.dictionaryForm, reading: t.reading, pos: t.pos || undefined })
-  add({ from: starts[i], to: withEndings(i), word, reading: t.dictionaryForm ? '' : t.reading, entry: own, ...(particle ? {} : { whole: true }), ...(cry ? { cry } : {}) })
+  const names = particle || cry ? [] : formNames(tokens, i, lastOf(i))
+  add({ from: starts[i], to: withEndings(i), word, reading: t.dictionaryForm ? '' : t.reading, entry: own, ...(particle ? {} : { whole: true }), ...(cry ? { cry } : {}), ...(names.length ? { forms: names } : {}) })
+  // 駆け回れる is only a form of 駆け回る. Which of the two is shown first depends on what the dictionaries have.
+  const base = usualParent(word)
+  if (base) add({ from: starts[i], to: withEndings(i), word: base, reading: '', entry: index.entry({ surface: base, lemma: base, reading: t.reading, pos: t.pos }), whole: true, of: word, forms: ['potential', ...names] })
 
   // 3. smaller words and the single kanji under the pointer: 能力 and 力 in 日本語能力試験
   const inside = Math.min(Math.max(at, starts[i]), end(i) - 1) - starts[i]

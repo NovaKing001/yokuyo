@@ -23,9 +23,8 @@ import { useApp } from '@/store/app'
 import { FuriganaPicker } from '@/known/FuriganaPicker'
 import { furiganaOff, setFurigana } from '@/known/furigana'
 import { canHaveFurigana, ruleOf } from '@/lib/furigana'
-import { parentOf } from '@/lib/known'
 import { KnownPicker } from '@/known/KnownPicker'
-import { ParentRow } from '@/known/ParentRow'
+import { WordForm } from '@/dictionary/WordForm'
 import { setLevel, toggleKnown, useKnownWords } from '@/known/marks'
 import { PicturePanel, type PictureStep } from '@/pictures/PicturePanel'
 import { usePicture, useTakesPictures } from '@/pictures/store'
@@ -73,8 +72,14 @@ export function sendOpenWord(check?: boolean): boolean {
   return true
 }
 
-/** The word as its entry has it, and as it stands in the text. */
-const knownForms = ({ found, pick }: Pick<Open, 'found' | 'pick'>): string[] => { const { scan, entry: { word } } = found[pick]; return [...new Set([word.word, scan.word, ...(word.also ?? [])])] }
+/** The word as its entry has it, and as it stands in the text. When the entry is only a guess at what the kana mean, the kana alone. */
+const knownForms = ({ found, pick }: Pick<Open, 'found' | 'pick'>): string[] => {
+  const { scan, entry: { word, guess } } = found[pick]
+  // 駆け回れる goes first: a status that only it had before still shows, until the word gets one.
+  const form = scan.of ? [scan.of] : []
+  if (scan.of && !useApp.getState().settings.knownParents) return form
+  return [...new Set([...form, ...(guess ? [scan.word] : [word.word, scan.word, ...(word.also ?? [])])])]
+}
 /** The word just as the text has it, 食べた, when that is another form of it. Short kana could be anything, so they get no status alone. */
 const exactForm = ({ found, pick, where }: Pick<Open, 'found' | 'pick' | 'where'>): string | undefined => {
   const { scan, led } = found[pick]
@@ -88,7 +93,7 @@ const levelForms = (o: Pick<Open, 'found' | 'pick' | 'where'>): string[] => {
   return exact && Object.hasOwn(useKnownWords.getState().words?.own ?? {}, exact) ? [exact] : knownForms(o)
 }
 /** Only the spelling in the text and the usual one: the list in Settings shows each of them. */
-const furiganaForms = ({ found, pick }: Pick<Open, 'found' | 'pick'>): string[] => { const { scan, entry: { word } } = found[pick]; return [...new Set([word.word, scan.word])] }
+const furiganaForms = ({ found, pick }: Pick<Open, 'found' | 'pick'>): string[] => { const { scan, entry: { word, guess } } = found[pick]; return [...new Set([...(guess ? [] : [word.word]), scan.word, ...(scan.of ? [scan.of] : [])])] }
 const hasRuby = (ranges: Range[]): boolean => ranges.some((r) => {
   const at = r.startContainer.parentElement
   return !!at?.closest('.rd-point') || !!at?.closest('ruby')?.querySelector('rt')?.textContent?.trim()
@@ -204,20 +209,8 @@ function Actions({ open, own, adding, onAdd }: { open: Open; own: OwnFound[] | u
 }
 
 /** In place of an entry, for a word that no dictionary has. */
-function Missing({ open, depth, look }: { open: Open; depth: number; look: (word: string) => void }) {
-  // 書ける is explained by 書く
-  const above = useKnownWords((s) => (s.words && parentOf(s.words, knownForms(open))?.word) ?? '')
-  const [parent, setParent] = useState<DictWord | null>(null)
-  useEffect(() => {
-    let live = true
-    setParent(null)
-    if (above) findExactly(above).then((e) => { if (live) setParent(e?.word ?? null) }, () => {})
-    return () => { live = false }
-  }, [above])
-  const others = useMemo(() => [
-    ...(parent ? [{ word: parent, go: () => look(above) }] : []),
-    ...open.found.flatMap((f, i) => (f.missing || f.entry.word.word === parent?.word ? [] : [{ word: f.entry.word, go: () => usePopup.getState().choose(depth, i) }])),
-  ].slice(0, 4), [open, parent, above, depth, look])
+function Missing({ open, depth }: { open: Open; depth: number }) {
+  const others = useMemo(() => open.found.flatMap((f, i) => (f.missing ? [] : [{ word: f.entry.word, go: () => usePopup.getState().choose(depth, i) }])).slice(0, 4), [open, depth])
   const gloss = useGlosses(useMemo(() => others.map((o) => o.word), [others]))
   return (
     <div className="word-pop-missing" data-no-scan>
@@ -230,7 +223,7 @@ function Missing({ open, depth, look }: { open: Open; depth: number; look: (word
 
 /** What a pop-up shows about a word. */
 export function Card({ open, own, depth, sample, children }: { open: Open; /** what the added dictionaries say */ own: OwnFound[] | undefined; depth: number; /** only to look at, with this picture */ sample?: string; /** stays in view at the bottom, above the statuses */ children?: ReactNode }) {
-  const { entry, missing } = open.found[open.pick]
+  const { entry, missing, scan } = open.found[open.pick]
   const { word, sure } = entry
   const dictionaries = useApp((s) => s.dictionaries)
   const pictures = useApp((s) => s.settings.wordPictures)
@@ -243,17 +236,17 @@ export function Card({ open, own, depth, sample, children }: { open: Open; /** w
   const add = (s: PictureStep | null) => setStep(s && { at, step: s })
   useEffect(() => { if (adding) { usePopup.setState({ adding: true, pinned: true }); return () => usePopup.setState({ adding: false }) } }, [adding])
   useKnownWords((s) => s.words) // a form may get a status of its own
-  const onTyping = useCallback((on: boolean) => usePopup.setState(on ? { adding: true, pinned: true } : { adding: false }), [])
   const box = useRef<HTMLElement>(null)
   useTakesPictures(pictures && !sample ? word : null, () => box.current?.closest('.word-pop') ?? null, () => add(null))
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const look = useCallback((name: string) => { findExactly(name).then((e) => { if (e) usePopup.getState().show(depth, { ...open, pick: 0, found: [{ scan: { ...open.found[open.pick].scan, word: name }, entry: e, led: true }] }, true); else useApp.getState().toast(`None of the dictionaries has “${name}”.`) }, useApp.getState().fail) }, [open, depth])
+  const look = useCallback((name: string) => { findExactly(name).then((e) => { if (e) usePopup.getState().show(depth, { ...open, pick: 0, found: [{ scan: { ...open.found[open.pick].scan, word: name, forms: undefined, of: undefined }, entry: e, led: true }] }, true); else useApp.getState().toast(`None of the dictionaries has “${name}”.`) }, useApp.getState().fail) }, [open, depth])
   return (
     <>
       <header ref={box}>
         <div className="word-pop-head">
           <strong lang="ja">{word.word}</strong>
           {word.kana && <span className="word-pop-kana">{hasAccent(word) ? word.accents.slice(0, 3).map((a) => <span key={a}><KanaMarks word={word} accent={a} /><PatternName id={wordPattern(word, a)} /></span>) : word.kana !== word.word && <span lang="ja">{word.kana}</span>}</span>}
+          <WordForm forms={scan.forms} />
         </div>
         <Actions open={open} own={own} adding={!!adding} onAdd={() => add(adding ? null : 'menu')} />
       </header>
@@ -265,11 +258,10 @@ export function Card({ open, own, depth, sample, children }: { open: Open; /** w
           {open.found.map((f, i) => <button key={wordKey(f.entry.word) + i} type="button" lang="ja" aria-pressed={i === open.pick} onClick={() => usePopup.getState().choose(depth, i)}>{f.entry.word.word}</button>)}
         </div>
       )}
-      {!sample && <ParentRow key={`parent ${at}`} name={word.word} forms={knownForms(open)} exact={exactForm(open)} look={look} onTyping={onTyping} />}
       <FuriganaPicker forms={furiganaForms(open)} />
       <div className="word-body">
         <div className="word-body-text">
-      {missing && <Missing open={open} depth={depth} look={look} />}
+      {missing && <Missing open={open} depth={depth} />}
       {!sure && <p className="quiet">Several words sound like this. This is the most common one.</p>}
       {word.meaning && englishPlace(dictionaries) === 'head' && <p data-def={ENGLISH}>{word.meaning}</p>}
       {!missing && <Definitions key={wordKey(word)} word={word} found={own} look={look} />}
@@ -279,7 +271,7 @@ export function Card({ open, own, depth, sample, children }: { open: Open; /** w
       </>}
       <div className="word-pop-foot">
         {children}
-        {adding !== 'search' && <KnownPicker forms={levelForms(open)} keys missing={missing} cry={open.found[open.pick].scan.cry} />}
+        {adding !== 'search' && <KnownPicker forms={levelForms(open)} keys missing={missing} cry={scan.cry} />}
       </div>
     </>
   )

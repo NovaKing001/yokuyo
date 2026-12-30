@@ -1,6 +1,6 @@
 import { isVerbEnding } from '@engine/text/endings'
 import { toHira } from '@engine/text/kana'
-import { DEEPEST, parentIn, parentsOf, type Parent } from '@shared/parents'
+import { DEEPEST, parentIn, parentsOf, usualParent, type Parent } from '@shared/parents'
 import type { KnownLevel, KnownWords, LineText, TextToken } from '@shared/types'
 
 export type KnownSource = 'own' | 'asb' | 'anki'
@@ -32,6 +32,8 @@ export function findLevel(words: KnownWords, forms: string[], phrase = false, de
   return look('own', words.own) ?? (parent?.chosen ? above() : null) ?? look('asb', words.asb, words.asbBase) ?? look('anki', words.anki) ?? (parent && !parent.chosen ? above() : null)
 }
 
+/** Whether another word explains it, so that it isn't missing when no dictionary has it. */
+export const hasBase = (words: KnownWords, forms: string[]): boolean => !!parentOf(words, forms) || plainForms(forms).some(usualParent)
 export const formsOf = (t: TextToken): string[] => (t.dictionaryForm ? [t.surface, t.dictionaryForm] : [t.surface])
 /** Particles are not words to learn. */
 const small = (t: TextToken): boolean => t.pos === '助詞' || t.pos === '助動詞'
@@ -74,7 +76,8 @@ export function phrases<T>({ tokens }: LineText, find: (forms: string[]) => T | 
     if (small(first) || !JAPANESE.test(first.surface)) return
     let before = first.surface
     for (let b = a + 1; b < tokens.length && b < a + LONGEST && JAPANESE.test(tokens[b].surface); b++) {
-      const forms = formsOf(tokens[b]).map((f) => before + f).filter((f) => f.length > 3 || KANJI.test(f))
+      const base = usualParent(tokens[b].dictionaryForm ?? tokens[b].surface) // 引き起こせる is cut in two, and belongs to 引き起こす
+      const forms = [...formsOf(tokens[b]), ...(base ? [base] : [])].map((f) => before + f).filter((f) => f.length > 3 || KANJI.test(f))
       before += tokens[b].surface
       const hit = forms.length ? find(forms) : null
       if (!hit) continue
@@ -92,7 +95,7 @@ export function lineLevels(text: LineText, words: KnownWords, heads = wordHeads(
   heads.forEach((h, i) => {
     const t = text.tokens[i]
     if (h < 0) return out.push(null)
-    if (h === i) return out.push(findLevel(words, formsOf(t))?.level ?? ((t.kind === 'cry' && words.skipCries) || missing?.(t) && !parentOf(words, formsOf(t)) ? -1 : 0))
+    if (h === i) return out.push(findLevel(words, formsOf(t))?.level ?? ((t.kind === 'cry' && words.skipCries) || missing?.(t) && !hasBase(words, formsOf(t)) ? -1 : 0))
     // The する of 勉強する and the いる of ている go with the word before them, but the pop-up opens them as words of their own, so a level of their own shows.
     // られる is no word to learn, so only a mark made by hand shows on it.
     const own = t.pos !== '動詞' ? null : findLevel(isVerbEnding(t, text.tokens[i - 1]) ? { ...NOTHING, own: words.own } : words, [t.dictionaryForm ?? t.surface])

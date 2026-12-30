@@ -81,6 +81,7 @@
 .word-pop header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.75rem; padding: 0; }
 .word-pop-head { flex: 1 1 5rem; display: grid; gap: 0.25rem; min-width: 0; }
 .word-pop-head > strong { font-size: 1.6rem; font-weight: 900; line-height: 1.25; overflow-wrap: anywhere; }
+.word-form { display: inline-flex; align-items: center; gap: 0.35rem; justify-self: start; color: var(--muted); font-size: var(--size-2); }
 .word-pop-kana { display: grid; gap: 0.3rem; color: var(--text); font-size: 1rem; }
 .word-pop-kana > span { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 0.8rem; }
 .word-pop-actions { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; max-width: 100%; margin: -0.2rem -0.3rem 0 0; }
@@ -134,13 +135,15 @@
 .word-pop[data-compact] .word-pop-say .btn { min-height: 2rem; padding-block: 0.1rem; }
 .word-pop[data-hide~='word'] .word-pop-head > strong,
 .word-pop[data-hide~='pitch'] :is(.word-pop-kana, .def-accents),
-.word-pop[data-hide~='word'][data-hide~='pitch'] .word-pop-head,
+.word-pop[data-hide~='word'][data-hide~='pitch'] .word-pop-head:not(:has(> .word-form)),
+.word-pop[data-hide~='word'][data-hide~='pitch'][data-hide~='form'] .word-pop-head,
 .word-pop[data-hide~='patterns'] .pattern-name,
 .word-pop[data-hide~='buttons'] .word-pop-actions,
-.word-pop[data-hide~='word'][data-hide~='pitch'][data-hide~='buttons'] header,
+.word-pop[data-hide~='word'][data-hide~='pitch'][data-hide~='buttons'] header:not(:has(.word-form)),
+.word-pop[data-hide~='word'][data-hide~='pitch'][data-hide~='buttons'][data-hide~='form'] header,
 .word-pop[data-hide~='others'] .word-pop-more,
 .word-pop[data-hide~='status'] .known-picker,
-.word-pop[data-hide~='parent'] .parent-row,
+.word-pop[data-hide~='form'] .word-form,
 .word-pop[data-hide~='furigana'] .furigana-picker,
 .word-pop[data-hide~='titles'] .def-source > h3,
 .word-pop[data-hide~='tags'] .def-tags,

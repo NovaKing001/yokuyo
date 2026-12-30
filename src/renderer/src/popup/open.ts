@@ -14,7 +14,7 @@ async function wordIn(root: HTMLElement, at: number, names: string[]): Promise<O
   const where: Pointed = { root, text: all.text.slice(s.from, s.to), at: at - s.from, from: s.from, pieces: all.pieces, ...aroundOf(all.text, s) }
   const found = await lookUpAt(where)
   if (!found.length) return null
-  const own = found.findIndex(({ scan, entry }) => names.includes(scan.word) || names.includes(entry.word.word))
+  const own = found.findIndex(({ scan, entry }) => names.includes(scan.word) || names.includes(scan.of ?? '') || names.includes(entry.word.word))
   const cue = root.dataset.scanCue
   return { found, pick: Math.max(0, own), where, cue: cue === undefined ? undefined : getHost()?.cue(cue, at) }
 }

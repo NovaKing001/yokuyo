@@ -30,6 +30,8 @@ interface Props {
   word: DictWord
   others: DictWord[]
   sure?: boolean
+  /** the text has it in kana, and may mean something else, so only the kana get a status */
+  guess?: boolean
   onOpen: (w: DictWord) => void
   /** follows a link inside a definition */
   onLook: (word: string) => void
@@ -41,7 +43,7 @@ interface Props {
   save?: { card: string; run: () => Promise<void> }
 }
 /** Everything about one word: the same on the dictionary page and over a subtitle. */
-export function WordCard({ word, others, sure = true, onOpen, onLook, children, save, form }: Props) {
+export function WordCard({ word, others, sure = true, onOpen, onLook, children, save, form, guess }: Props) {
   const { voice, refreshVoice, fail, toast, settings, dictionaries } = useApp()
   const [clip, setClip] = useState<Clip | null>(null)
   const [playing, setPlaying] = useState<'real' | 'voice' | null>(null)
@@ -116,7 +118,7 @@ export function WordCard({ word, others, sure = true, onOpen, onLook, children, 
       </div>
         {pictures && had && <WordImage key={had.file} word={word.word} src={pictureUrl(had)} from={had.from} />}
       </div>
-      <KnownPicker forms={[...new Set([word.word, ...(form ? [form] : []), ...(word.also ?? [])])]} />
+      <KnownPicker forms={guess && form ? [form] : [...new Set([...(form ? [form] : []), word.word, ...(word.also ?? [])])]} />
       {children}
       {!sure && <p className="word-unsure">Several words sound like this, and their pitch differs. This is the most common one. Compare the others below.</p>}
       {sayable && pattern ? <div className="word-accent">

@@ -26,7 +26,7 @@ export function KnownPicker({ forms, keys, missing, cry }: { forms: string[]; ke
       {KNOWN_LEVELS.map(({ level }) => {
         const name = knownName(names, level)
         // Where the level comes from is only told for the one that counts.
-        const label = found && now === level ? `${name}. ${found.via ? `Follows ${found.via}` : SOURCE_NAMES[found.source]}` : skipped && level === -1 ? `${name}. ${quiet ? 'Cries are, by themselves' : 'No dictionary has it'}` : name
+        const label = found && now === level ? `${name}. ${found.via ? `The same as ${found.via}` : SOURCE_NAMES[found.source]}` : skipped && level === -1 ? `${name}. ${quiet ? 'Cries are, by themselves' : 'No dictionary has it'}` : name
         return (
           <button key={level} type="button" data-known={markOf(level, true)} aria-pressed={now === level} aria-label={label} data-tip={label} data-shortcut={shortcuts ? keyFor(level) : undefined}
             onClick={() => void markWord(forms, found?.source === 'own' && !found.via && now === level ? null : level)}>{level === -1 ? <Ban size={15} aria-hidden /> : level}</button>

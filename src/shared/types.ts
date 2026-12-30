@@ -730,6 +730,8 @@ export interface WordEntry {
   others: DictWord[]
   /** false when the word was only heard as kana, and words with other accents sound the same */
   sure: boolean
+  /** the text has it in kana, and it could be another word or a rare one, so what is said about the kana isn't said about this word */
+  guess?: boolean
 }
 
 /** A word found at a place in a text; the longest that fits comes first. */
@@ -747,6 +749,10 @@ export interface ScanWord {
   whole?: boolean
   /** a cry, a sigh or a laugh */
   cry?: boolean
+  /** which form the text has: 'potential', 'negative', 'past' */
+  forms?: string[]
+  /** the word of the text when this is the one it is made from: 書ける for 書く */
+  of?: string
 }
 
 /** A dictionary the learner has added, or (builtIn) the English meanings that come with the app. In the order they are shown. */

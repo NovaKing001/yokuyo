@@ -93,6 +93,40 @@ function fixDare(ps: Piece[]) {
   })
 }
 
+/** Pieces of common grammar that IPADIC takes for a rare word, or cuts in the wrong place: くればいいんだ is no 売淫. `after`: what stands before them.
+ *  Every new piece is copied from a sentence in which it is cut well. Found by cutting 5,000 made-up sentences. */
+const CUTS: { cut: string[]; after?: RegExp; before?: RegExp; into: [surface: string, like: string][] }[] = [
+  { cut: ['ばいいん'], after: /./, into: [['ば', '行けばいいんだ'], ['いい', '行けばいいんだ'], ['ん', '行けばいいんだ']] },
+  { cut: ['いたん'], after: /[てで]$/, before: /^(だ|です|でしょ|じゃ|で)/, into: [['い', 'していた'], ['た', 'していた'], ['ん', '行けばいいんだ']] },
+  { cut: ['くるん'], after: /[てで]$/, before: /^(だ|です|でしょ|じゃ|で)/, into: [['くる', '連れてくる'], ['ん', '行けばいいんだ']] },
+  { cut: ['すると', 'ころ'], into: [['する', '勉強する'], ['ところ', '行くところだ']] },
+  { cut: ['すると', 'か'], after: /./, into: [['する', '勉強する'], ['とか', '行くとか']] },
+  { cut: ['すると'], after: /./, into: [['する', '勉強する'], ['と', '食べると']] },
+  { cut: ['たわけ'], after: /[っいし]$/, into: [['た', '行った'], ['わけ', '行くわけだ']] },
+  { cut: ['た', 'いし'], after: /./, into: [['たい', '行きたい'], ['し', '行くし']] },
+  { cut: ['もんじゃ'], before: /^(ない|ねえ|ねぇ|なかっ|なく)/, into: [['もん', '行くもんだ'], ['じゃ', '行くんじゃない']] },
+]
+function fixCuts(ps: Piece[], { tokenizer }: TextTools): Piece[] {
+  const out: Piece[] = []
+  const word = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー々]$/u
+  for (let i = 0; i < ps.length;) {
+    const last = out.at(-1)
+    const rule = CUTS.find(({ cut, after, before }) => cut.every((c, k) => ps[i + k]?.surface === c && !ps[i + k].chosen)
+      && (!after || (!!last && word.test(last.surface) && after.test(last.surface))) && (!before || before.test(ps[i + cut.length]?.surface ?? '')))
+    let at = ps[i].at
+    const made: Piece[] = []
+    for (const [s, like] of rule?.into ?? []) {
+      const t = tokenizer.tokenize(like).find((x) => x.surface_form === s)
+      if (!t) break
+      const reading = toHira(t.reading ?? s)
+      made.push({ surface: s, pos: t.pos, sub1: t.pos_detail_1, sub2: t.pos_detail_2, ctype: t.conjugated_type, cform: t.conjugated_form, lemma: t.basic_form === '*' ? s : t.basic_form, reading, said: said(s, reading, t.pronunciation, t.pos), kind: kindOf(t.pos, t.pos_detail_1), at })
+      at += s.length
+    }
+    if (rule && made.length === rule.into.length) { out.push(...made); i += rule.cut.length } else out.push(ps[i++])
+  }
+  return out
+}
+
 /** Puts cries together again, and gives a word that is cut off with っ back to itself: はいっ is はい, not 入る. Only for words that stand alone between two signs. */
 function fixCries(ps: Piece[], tools: TextTools): Piece[] {
   const out: Piece[] = []
@@ -206,7 +240,7 @@ export function analyzeLine(text: string, tools: TextTools, chosen?: Reading[]):
 
 /** The same, with the ways in which each word could be read as well; the first is always the one in use. */
 export function analyze(text: string, tools: TextTools, ask: Ask): { line: LineText; options: Option[][]; starts: number[] } {
-  const raw = fixCries(pieces(text, tools, ask), tools)
+  const raw = fixCries(fixCuts(pieces(text, tools, ask), tools), tools)
   fixNani(raw)
   fixDare(raw)
   // (笑) is a stage direction, not a word

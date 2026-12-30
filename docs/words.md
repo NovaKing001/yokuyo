@@ -87,21 +87,17 @@ To mark a word yourself, point at it in Watch, Practice or a book and press its 
 
 A word that the subtitles write in kana is matched to your card in kanji if nothing else could be meant: かばん shows the status of 鞄, but あめ could be 雨 or 飴, so it doesn't. The first time, this takes a few seconds.
 
-### Parent words
+### Forms of a word
 
 All forms of a word share one status: 食べた, 食べない and 食べられる show the one of 食べる, and marking any of them marks 食べる.
 
-A word can also follow another one, its parent. It then shows the parent's status, also when that changes, until you give it a status of its own. Yokuyo links verbs like 書ける to 書く by itself. You can link any other word:
+The pop-up dictionary opens the dictionary form, and a small label below it says which form the text has: 駆け回れなかった opens 駆け回る with "potential · negative · past". You can hide the label in **Settings, Pop-up dictionary**.
 
-1. Open the word in the pop-up dictionary and press **Link to a parent word**.
-2. Type the parent in its dictionary form and press Enter.
+Some dictionaries explain a potential form such as 書ける by itself. Then that entry opens, and 書く is one click away beside it. 書ける shows the status of 書く until you give it its own. Verbs with a meaning of their own, such as 見える, are always separate words.
 
-- **Its own status:** press a number on a word that follows another one. Press **Follow it** to go back.
-- **Change or remove the parent:** use the pencil or the cross beside it.
-- **One form only:** press **Only 食べた** to give just that form its own status. Press it again to undo that.
-- **No status yet:** if only the word you link has a status, the parent takes it over.
+If you turn off **One status for a word and its potential form** in **Settings, Known words**, 書ける and 書く are marked separately.
 
-A parent you choose counts before asbplayer and Anki. One that Yokuyo found counts after them. **Follow parent words** in **Settings, Known words** turns all of this off, and your links are kept.
+A word written in kana can mean several kanji words. When the entry is only a guess, a status you give is for the kana alone.
 
 ## Furigana
 

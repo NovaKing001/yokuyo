@@ -1,4 +1,5 @@
 import type { FuriganaRule, FuriganaWords } from '@shared/furigana'
+import { usualParent } from '@shared/parents'
 import type { KnownLevel, LineText } from '@shared/types'
 import { formsOf, phrases, wordHeads } from './known'
 
@@ -18,12 +19,14 @@ export function withRule(words: FuriganaWords, forms: string[], rule: FuriganaRu
   return out
 }
 
+/** 書ける has the furigana that was chosen for 書く. */
+const withBase = (forms: string[]): string[] => { const base = usualParent(forms.at(-1)!); return base ? [...forms, base] : forms }
 const NONE: undefined[] = []
 /** What was chosen for each token of a line, by its word. As with the levels, the longest phrase wins, and endings go with their word. */
 export function furiganaRules(line: LineText, words: FuriganaWords, heads = wordHeads(line)): (FuriganaRule | undefined)[] {
   if (!Object.keys(words).length) return NONE
   const out: (FuriganaRule | undefined)[] = []
-  line.tokens.forEach((t, i) => out.push(heads[i] >= 0 && heads[i] < i ? out[heads[i]] : ruleOf(words, formsOf(t))))
+  line.tokens.forEach((t, i) => out.push(heads[i] >= 0 && heads[i] < i ? out[heads[i]] : ruleOf(words, withBase(formsOf(t)))))
   const taken = new Set<number>()
   for (const { from, to, hit } of phrases(line, (forms) => ruleOf(words, forms), heads)) {
     const at = Array.from({ length: to - from + 1 }, (_, k) => from + k)

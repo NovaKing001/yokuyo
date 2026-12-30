@@ -5,13 +5,13 @@ import type { KnownWords, LineText } from '@shared/types'
 import { useKana, useKnownWords } from '@/known/marks'
 import { missingOf } from '@/known/missing'
 import { useApp } from '@/store/app'
-import { findLevel, parentOf, rootOf, wordHeads } from '@/lib/known'
+import { findLevel, hasBase, rootOf, wordHeads } from '@/lib/known'
 import { engine } from '@/lib/engine'
 import { message } from '@/lib/format'
 import { BATCH, pieces } from './analyze'
 
 /** Goes up when words are cut or sorted in another way, so that every book is counted again. */
-export const VERSION = 4
+export const VERSION = 5
 /** Between two batches, in ms, so that the computer stays free for whatever else is going on. */
 const PAUSE = 30
 /** After a mark, in ms, so that several in a row are one change. */
@@ -45,7 +45,7 @@ export function coverageOf({ words }: BookWords, levels: KnownWords, missing?: M
   const different = new Map<string, boolean>()
   for (const [surface, form, n, kind] of words) {
     if (kind) continue
-    const level = findLevel(levels, forms(surface, form))?.level ?? (missing?.(surface, form) && !parentOf(levels, forms(surface, form)) ? -1 : 0)
+    const level = findLevel(levels, forms(surface, form))?.level ?? (missing?.(surface, form) && !hasBase(levels, forms(surface, form)) ? -1 : 0)
     if (level === -1) continue
     all += n
     if (level === 5) known += n

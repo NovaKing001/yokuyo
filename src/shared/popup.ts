@@ -7,7 +7,7 @@ export const POPUP_PARTS = {
   patterns: 'Names of the pitch patterns',
   buttons: 'Buttons at the top',
   others: 'Other words in the same place',
-  parent: 'Parent word',
+  form: 'Form of the word, such as past or potential',
   furigana: 'Furigana of this word',
   titles: 'Names of the dictionaries',
   tags: 'Tags, such as the kind of word',

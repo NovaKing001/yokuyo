@@ -107,11 +107,17 @@ export async function lookUpAt({ text, at, from, root, before = '', after = '' }
   const n = before.length
   const scans = (await engine.scanText(whole, at + n, line && shifted(lineReadings(line), (from ?? 0) - n - (line.from ?? 0), whole))).map((s) => (n ? { ...s, from: s.from - n, to: s.to - n } : s))
   // The word itself goes first: only so many can be asked for at once.
-  const unknown = [...new Set(scans.filter((s) => !s.entry).sort((a, b) => +!!b.whole - +!!a.whole).map((s) => s.word))]
+  const bare = (s: ScanWord): boolean => !s.entry?.word.meaning // the accent alone explains nothing
+  const unknown = [...new Set(scans.filter((s) => !s.entry || (s.whole && bare(s))).sort((a, b) => +!!b.whole - +!!a.whole).map((s) => s.word))]
   const own = unknown.length && ownInUse(useApp.getState().dictionaries) ? new Set(await window.yokuyo.dictionaries.known(unknown)) : new Set<string>()
+  // As in Yomitan, 駆け回れる opens 駆け回る. Only a form that a dictionary explains by itself, such as 書ける in some, comes first.
+  const bases = new Set(scans.filter((s) => s.of && (s.entry || own.has(s.word))).map((s) => s.of))
+  const forms = new Set(scans.filter((s) => s.whole && bases.has(s.word) && bare(s) && !own.has(s.word)).map((s) => s.word))
   const out: Found[] = []
-  for (const scan of scans) {
+  for (const found of scans) {
     if (out.length >= MOST) break
+    if (forms.has(found.word) || (found.of && !bases.has(found.of))) continue
+    const scan = found.of && !forms.has(found.of) ? { ...found, of: undefined } : found
     if (scan.entry) out.push({ scan, entry: scan.entry })
     else if (own.has(scan.word)) {
       const found = await window.yokuyo.dictionaries.lookup([scan.word], scan.reading)
