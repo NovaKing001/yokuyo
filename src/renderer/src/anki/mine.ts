@@ -88,12 +88,14 @@ export async function mineAll(count: number, request: (i: number) => Promise<Ank
     n.had && `${plural(n.had, 'word')} ${n.had === 1 ? 'is' : 'are'} in Anki already`, n.none && `no sentence was found for ${plural(n.none, 'word')}`,
   ].filter(Boolean).join('. ')
   const back = async () => {
+    // Many take a while, and the message with Undo is gone as soon as it is pressed.
+    if (undos.length > 5) say(`Taking back ${plural(undos.length + waits.length, 'card')}`, 'info', undefined, undefined, 10 * LONG)
     const still = new Set((await window.yokuyo.anki.waiting()).map((w) => w.id))
     const gone = waits.filter((id) => !still.has(id)).length
     try {
       for (const id of waits) if (still.has(id)) await window.yokuyo.anki.dropWaiting(id)
       for (const t of undos.reverse()) await window.yokuyo.anki.undo(t)
-    } finally { changed() }
+    } finally { clear(); changed() }
     app().toast(gone ? `Undone, except for ${plural(gone, 'card')} that reached Anki in the meantime` : undos.length ? 'Undone in Anki' : 'The waiting cards are gone')
   }
   if (text) say(`${text[0].toUpperCase()}${text.slice(1)}.`, n.added ? 'good' : 'info', undos.length || waits.length ? { label: 'Undo', run: () => void back().catch(app().fail) } : undefined, n.waiting ? { label: 'See the list', run: openAnkiSettings } : undefined, count > 1 ? LONG : undefined)
