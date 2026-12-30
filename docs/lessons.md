@@ -2,7 +2,7 @@
 
 ## Lessons
 
-Short rounds that train your ear: listen, and pick the melody you heard. Four lessons use real recordings. Two use a synthetic voice, and say so.
+Press **Practice** at the top, then **Lessons**. They are short rounds that train your ear: listen, and pick the melody you heard. Four lessons use real recordings. Two use a synthetic voice, and say so.
 
 The four pitch patterns have the same colors everywhere:
 
@@ -36,6 +36,6 @@ The mouth pictures are simplified.
 
 ## Say anything
 
-Type a sentence of up to 300 characters, and a synthetic voice says it on your own computer. You see the accents it will use and can move them, then practice the sentence like any other line.
+Under **Practice** at the top, **Say anything** lets you type a sentence of up to 300 characters, and a synthetic voice says it on your own computer. You see the accents it will use and can move them, then practice the sentence like any other line.
 
 The voice, VOICEVOX Nemo, is downloaded once (109 MB) in **Settings, Synthetic voice**. It can guess an accent or a reading wrong. If it reads a word wrong, write that word in kana.

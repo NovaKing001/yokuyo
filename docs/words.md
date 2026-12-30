@@ -60,7 +60,7 @@ If Google asks whether you are a robot, answer it once in that window. It is rem
 
 ## Review
 
-The words you scored lowest on come back as cards, at most five new ones a day. You hear the word in its own line and say it. If it goes well (80 or more), it comes back after 1, 3, 7, 16 and 35 days, and then counts as learned. Under 65 it starts over. Only the first try of a day counts.
+Under **Practice** at the top, **Review** brings back the words you scored lowest on as cards, at most five new ones a day. You hear the word in its own line and say it. If it goes well (80 or more), it comes back after 1, 3, 7, 16 and 35 days, and then counts as learned. Under 65 it starts over. Only the first try of a day counts.
 
 **Save to review** in the dictionary adds a word yourself. These come on top of the five.
 

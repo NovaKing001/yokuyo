@@ -2,6 +2,8 @@
 
 ![A graded take, with the score at the right and your pitch over the original](images/practice.png)
 
+To practice a video, open it from the library. **Practice** at the top holds Review, Loops, Lessons, Say anything and Speakers.
+
 ## Three ways to practice
 
 - **Listen, then repeat**: the line plays, then you say it on your own.
@@ -22,7 +24,7 @@ A loop runs 20 times, for some minutes, or until you stop it. The round before s
 - **Before and after**: records you once before and once after the loop and compares the two. These takes don't count anywhere else.
 - **Hide the graph in some rounds**: every third round shows only the text, and its melody when it is over.
 
-The **Loops** page does this with many lines: each comes round 10 times, then the next one starts. Press P to put a line into the list, or let Yokuyo take the ten lines you score lowest on.
+The **Loops** page, under **Practice** at the top, does this with many lines: each comes round 10 times, then the next one starts. Press P to put a line into the list, or let Yokuyo take the ten lines you score lowest on.
 
 ## See your pitch while you listen
 
@@ -63,7 +65,7 @@ Press H and the text disappears, with only the melody and a dot for each kana le
 
 Normally only the shape of the melody counts. To copy one particular speaker, a "language parent", press V. Then the height, range and pace of your voice count too, and a voice that is far off costs up to 40%. If their voice is more than seven semitones from yours, you aim whole octaves below or above them; **Always their real height** turns that off. Tone of voice, such as breathy or nasal, is not judged.
 
-**Speakers** follows someone across several videos: give them a name, add their recordings, and see how close your latest lines came.
+**Speakers**, under **Practice** at the top, follows someone across several videos: give them a name, add their recordings, and see how close your latest lines came.
 
 **Check their accent**, on the same page, compares the nouns someone says with the Tokyo dictionary. It needs 40 words and Japanese subtitles that fit the sound. In a test, standard speech came out as "mostly matches Tokyo" about four times in five and was never said to differ. It was only tested on clean recordings of one speaker, and pitch alone can't tell which region someone is from.
 
@@ -119,4 +121,4 @@ The Progress page has your daily goal, your scores and old recordings. **Habits*
 | ? | List of shortcuts |
 | Ctrl+, | Settings, without leaving the video |
 
-The gear at the top right opens all settings beside the video, and closing them brings you back to the same moment. All shortcuts can be changed in **Settings, Shortcuts**. The side buttons and the middle button of a mouse can be shortcuts too. The keys for Watch are under [Watching](watching.md#shortcuts).
+The gear at the top right opens all settings beside the video, and closing them brings you back to the same moment. They are in groups, and the search field above them finds a setting by a word. All shortcuts can be changed in **Settings, Shortcuts**. The side buttons and the middle button of a mouse can be shortcuts too. The keys for Watch are under [Watching](watching.md#shortcuts).
