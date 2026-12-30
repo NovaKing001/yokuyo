@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { DEFAULT_SETTINGS } from '@shared/defaults'
 import { fontCss } from '@shared/popup'
 import { mergeSettings } from '../../src/main/settings'
-import { placeAt } from '../../src/renderer/src/popup/place'
+import { pictureRoom, placeAt } from '../../src/renderer/src/popup/place'
 
 const word = [{ left: 100, top: 100, right: 140, bottom: 130 }]
 const view = { width: 1280, height: 1000 }
@@ -36,4 +36,16 @@ test('it stays on its side of the word when something opens in it', () => {
   const p = placeAt(low, 400, 470, view, false, 480, false)
   expect(p.top).toBe(648)
   expect(p.top + p.maxHeight).toBeLessThanOrEqual(1000)
+})
+test('a picture that arrives later has room on the side it opens on', () => {
+  const low = [{ left: 100, top: 560, right: 140, bottom: 600 }]
+  const small = { width: 1180, height: 760 }
+  expect(placeAt(low, 400, 140, small, false, 320).up).toBe(false)
+  const p = placeAt(low, 400, 140, small, false, 320, undefined, 140 + pictureRoom({ width: 360, height: 60 }, false, 16))
+  expect(p.up).toBe(true)
+  // Until then it is as high as it is, right above the word.
+  expect(p.top).toBe(560 - 140 - 8)
+  expect(pictureRoom({ width: 360, height: 60 }, false, 16)).toBe(11 * 16 - 60)
+  expect(pictureRoom({ width: 360, height: 300 }, false, 16)).toBeGreaterThan(0)
+  expect(pictureRoom({ width: 360, height: 300 }, true, 16)).toBe(15.5 * 16)
 })
