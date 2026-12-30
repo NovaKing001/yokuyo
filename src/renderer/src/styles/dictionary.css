@@ -11,6 +11,7 @@
 .dict-patterns button:hover { border-color: var(--control); }
 .dict-patterns [aria-pressed='true'], .dict-patterns [aria-pressed='true']:hover { border-color: var(--solid); background: var(--solid); color: var(--on-solid); }
 .dict-patterns [aria-pressed='true'] .pattern-name { color: inherit; }
+.dict-patterns [aria-pressed='true'] .pattern-name i { box-shadow: 0 0 0 1.5px currentColor; }
 .dict-body { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 2.5rem; min-height: 0; }
 .dict-list, .dict-detail { min-height: 0; overflow: auto; scrollbar-gutter: stable; }
 .dict-list h2 { margin-bottom: 0.4rem; color: var(--muted); font-size: 1rem; }
