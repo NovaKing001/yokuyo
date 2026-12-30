@@ -1,0 +1,1 @@
+This wiki describes the newest released version. The same guide is in the app: press the question mark at the top right. Something wrong or missing here? [Tell us](https://github.com/NovaKing001/yokuyo/issues).
