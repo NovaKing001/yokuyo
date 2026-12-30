@@ -181,10 +181,8 @@ function WatchView() {
     earlier: () => void c.nudge(-100).catch(fail), later: () => void c.nudge(100).catch(fail), beginsHere: () => void c.startsNow().catch(fail),
     stop: () => (full ? toggleFull() : false), fullScreen: toggleFull, list: () => setKeys(true), settings: openSettings,
   })
-  const play = (way: PlayWay) => {
-    void set(playWay(way))
-    if (way === 'words' && !now().knownWords) useApp.getState().toast('This needs Known words, which is off.', 'info', { label: 'Turn on Known words', run: () => void set({ knownWords: true }) })
-  }
+  // When “Pause for certain words” lacks Known words, the menu says so itself and has the button.
+  const play = (way: PlayWay) => void set(playWay(way))
   const loopKey = useShortcutName('loopLine')
 
   if (loadError) return <main className="crash"><h1>This can’t be opened</h1><p>{loadError}</p><Button variant="solid" onClick={() => go({ name: 'library' })}>Go to the library</Button></main>

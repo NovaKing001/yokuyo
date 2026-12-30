@@ -235,7 +235,7 @@ export function KnownSettings({ Section }: { Section: SectionType }) {
   const { asb, anki } = status ?? {}
   return (
     <Section id="known" title="Known words">
-      <Switch label="Show how well I know each word" hint="In Watch, Practice, Loops and books" checked={s.knownWords} onChange={(v) => set({ knownWords: v })} />
+      <Switch label="Show how well I know each word" hint="Every word gets a status, in Watch, Practice, Loops and books" checked={s.knownWords} onChange={(v) => set({ knownWords: v })} />
       {s.knownWords && (
         <>
           <Segmented label="How words are marked" value={s.knownLook} onChange={(v) => set({ knownLook: v })} options={[{ value: 'line', label: 'Line under the word' }, { value: 'text', label: 'Colored word' }, { value: 'both', label: 'Both' }]} />

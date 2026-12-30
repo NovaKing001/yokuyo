@@ -60,7 +60,8 @@
 .is-full:not(.is-idle) .watch-subs { bottom: 7.5rem; }
 .is-idle { cursor: none; }
 .is-idle .watch-bar, .is-idle .watch-foot { opacity: 0; pointer-events: none; }
-.route-watch .toasts { bottom: auto; top: 3.75rem; }
+/* At the left, where they cover neither the menu with the ways to play, nor the lines, nor Settings over the video. */
+.route-watch .toasts, .route-studio .toasts[popover] { inset: 3.75rem auto auto 1rem; translate: none; justify-items: start; }
 @media (max-width: 1180px) {
   .watch-bar .popover-btn:not(.play-ways) span { display: none; }
   .watch-controls { gap: 0.5rem; padding-inline: 0.75rem; }

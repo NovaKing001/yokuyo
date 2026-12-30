@@ -25,6 +25,17 @@ describe('the words under the pointer', () => {
     expect(words.find((w) => w.entry)?.word).toBe('能力')
     expect(words.map((w) => w.word)).toEqual(expect.arrayContaining(['日本語能力試験', '能力', '能']))
   })
+  it('opens the word and not a rare one that is written like it with its particle', async () => {
+    const first = async (line: string, on: string) => (await known(line, on))[0].word
+    expect(await first('今日はいい天気ですね。', '今')).toBe('今日')
+    expect((await known('今日はいい天気ですね。', '今')).map((w) => w.word)).toContain('今日は')
+    expect(await first('本の表紙がきれいだ。', '本')).toBe('本')
+    expect(await first('寝る時に読む。', '時')).toBe('時')
+    expect(await first('彼の名前は？', '彼')).toBe('彼')
+    // These are words of their own.
+    expect(await first('実は知らない。', '実')).toBe('実は')
+    expect(await first('次に行こう。', '次')).toBe('次に')
+  })
   it('takes が for the particle and not for a moth', async () => {
     expect((await at('雨が降る', 'が')).map((w) => w.entry?.word.word)).not.toContain('蛾')
   })

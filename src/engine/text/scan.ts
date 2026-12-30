@@ -10,6 +10,8 @@ import type { WordIndex } from './lookup'
 const LONGEST = 7
 /** phrases that may only be in an added dictionary; there are at most 54 of them around a word */
 const MOST = 40
+/** A word and its particle, far more often than the word a dictionary writes the same way: こんにちは, ほんの, ものの, ときに (by the way), あの and ねえや. */
+const TWO_WORDS = new Set(['今日は', '本の', '物の', '時に', '彼の', '姉や'])
 const JAPANESE = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー々〆ヶ]+$/u
 const KANJI = /[\p{Script=Han}々]/u
 
@@ -68,7 +70,7 @@ export function scanLine(line: LineText, at: number, index: WordIndex): ScanWord
       if (!KANJI.test(word) && word.length < 4) continue
       const entry = index.exact(word, reading)
       const forms = to === end(b) && !can && word === before + last.surface ? [] : [...(can ? [can] : []), ...formNames(tokens, b, lastOf(b))]
-      const onlyForm = inflecting(tokens[a].pos) && lastOf(a) >= b
+      const onlyForm = (inflecting(tokens[a].pos) && lastOf(a) >= b) || TWO_WORDS.has(word)
       if (entry || (KANJI.test(word) && out.length < MOST)) (onlyForm ? (w: ScanWord) => void later.push(w) : add)({ from: starts[a], to, word, reading, entry, ...(forms.length ? { forms } : {}), ...(can ? { of: before + (last.dictionaryForm ?? last.surface) } : {}) })
     }
   }
