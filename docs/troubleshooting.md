@@ -300,7 +300,7 @@ Open the video, then drop the subtitle file on the window.
 > Jimaku has nothing by this name
 
 - Type the Japanese title, or only its first words, and leave out signs such as ! and :.
-- Look at the episode number. Some files count on from the season before. **Show all files** shows everything for that title.
+- Look at the episode number. Some files count on from the season before. The button **Show all**, with the number of files, shows everything for that title.
 - Not everything is there. Whisper can write subtitles instead.
 
 ### Jimaku refuses the key or asks to wait
