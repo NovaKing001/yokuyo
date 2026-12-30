@@ -68,7 +68,7 @@ The words you scored lowest on come back as cards, at most five new ones a day. 
 
 ## Known words
 
-Turn this on in **Settings, Known words** to mark the words of subtitles and [books](reading.md) by how well you know them: with a line under the word, a colored word, or both. The lists of lines beside the video show it too; **Also in the list of lines** turns that off. A longer expression that you mark, such as お疲れさまでした, shows its own status over the words in it.
+Turn on **Show how well I know each word** in **Settings, Known words** to mark the words of subtitles and [books](reading.md) by how well you know them: with a line under the word, a colored word, or both. The lists of lines beside the video show it too; **Also in the list of lines** turns that off. A longer expression that you mark, such as お疲れさまでした, shows its own status over the words in it.
 
 | Key | Level | When a word gets there by itself |
 |---|---|---|
@@ -110,7 +110,7 @@ A word written in kana can mean several kanji words. When the entry is only a gu
 
 ## Furigana
 
-Furigana can depend on the status of a word. Choose **By word status** in **Settings, Watching** for Watch, and in **Settings, Books** for books. Then tick the statuses that get furigana, for example Ignored, if those are mostly names. The ticks count for both.
+Furigana can depend on the status of a word. Choose **By word status** in **Settings, Watching** for Watch, and in **Settings, Books** for books. **Known words** has to be on for this. Then tick the statuses that get furigana, for example Ignored, if those are mostly names. The ticks count for both.
 
 In books, furigana that the book itself prints shows whatever the status, and is used instead of Yokuyo's own reading. To let the status decide about it too, turn off **Always show what the book prints**.
 

@@ -57,7 +57,7 @@ du -sh ~/.config/Yokuyo/* | sort -h
 
 The dictionary and the pitch model take a few hundred MB. Yokuyo loads them when something needs them and gives the memory back about two minutes after they were last used. The next look-up or practice then takes about two seconds longer to start. **Free memory when resting** in **Settings, Memory** turns this off.
 
-To use less, switch off what you don't need in **Settings, Parts of Yokuyo**, choose the Small Whisper model, and use Watch instead of Practice when you only want to watch.
+To use less, turn off what you don't need in **Settings, Parts of Yokuyo**, choose the Small Whisper model, and use Watch instead of Practice when you only want to watch.
 
 ## Privacy
 
