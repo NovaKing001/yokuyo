@@ -31,7 +31,7 @@ Listen and repeat, speak along, or loop one line while your pitch appears live o
 melody, rhythm and sound, and Yokuyo tells you where your pitch went another way. A deep voice can match a high one,
 because only the shape of the melody counts. [More about practicing](docs/practice.md)
 
-<img src="docs/images/practice.png" alt="A graded take: 71 points, with bars for melody, rhythm and sound, and a hint where the pitch fell although the original rises" width="100%">
+<img src="docs/images/practice.png" alt="A graded take: 70 points, with bars for melody, rhythm and sound, and a hint where the pitch fell although the original rises" width="100%">
 
 ### Watch, and look words up as you go
 
@@ -41,7 +41,7 @@ subtitles keep their own look. Works with your files, YouTube downloads and your
 Japanese subtitles on [Jimaku](https://jimaku.cc), and takes
 lines from [asbplayer](https://github.com/asbplayer/asbplayer). [More about watching](docs/watching.md)
 
-<img src="docs/images/watch.png" alt="Watching a video with Japanese and English subtitles. The word 発音 is looked up, with its reading, its flat pitch pattern and its meaning." width="100%">
+<img src="docs/images/watch.png" alt="Watching a video with Japanese subtitles. The word 発音 is looked up, with its reading, its flat pitch pattern and its meaning." width="100%">
 
 ### Read books, and see which words you know
 
