@@ -49,3 +49,10 @@ test('a picture that arrives later has room on the side it opens on', () => {
   expect(pictureRoom({ width: 360, height: 300 }, false, 16)).toBeGreaterThan(0)
   expect(pictureRoom({ width: 360, height: 300 }, true, 16)).toBe(15.5 * 16)
 })
+test('it opens above a line with something to read under it, where that fits', () => {
+  const low = [{ left: 100, top: 500, right: 140, bottom: 540 }]
+  expect(placeAt(low, 400, 300, view, false).up).toBe(false)
+  expect(placeAt(low, 400, 300, view, false, 480, undefined, 300, true).up).toBe(true)
+  // Too little room above: still below.
+  expect(placeAt(word, 400, 300, view, false, 480, undefined, 300, true).up).toBe(false)
+})

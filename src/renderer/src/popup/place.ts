@@ -11,8 +11,8 @@ const LEAST = 120
 const USUAL = 480
 const SHARE = 0.55
 
-/** `width` and `height`: what the pop-up would like to have. `most`: the height the user allows it. `was`: the side it is on already, true above. `later`: the height it may still get, when a picture is on its way. */
-export function placeAt(rows: Box[], width: number, height: number, view: { width: number; height: number }, vertical: boolean, most = USUAL, was?: boolean, later = height): Place & { up?: boolean } {
+/** `width` and `height`: what the pop-up would like to have. `most`: the height the user allows it. `was`: the side it is on already, true above. `later`: the height it may still get, when a picture is on its way. `under`: something to read stands right under the line, such as its translation. */
+export function placeAt(rows: Box[], width: number, height: number, view: { width: number; height: number }, vertical: boolean, most = USUAL, was?: boolean, later = height, under = false): Place & { up?: boolean } {
   const word: Box = { left: Math.min(...rows.map((r) => r.left)), top: Math.min(...rows.map((r) => r.top)), right: Math.max(...rows.map((r) => r.right)), bottom: Math.max(...rows.map((r) => r.bottom)) }
   const limit = Math.min(view.height * Math.min(0.9, SHARE * Math.max(1, most / USUAL)), most)
   const inside = (v: number, most: number) => Math.max(EDGE, Math.min(v, most - EDGE))
@@ -27,8 +27,9 @@ export function placeAt(rows: Box[], width: number, height: number, view: { widt
   }
   const above = word.top - 14
   const below = view.height - word.bottom - 14
-  // Above a subtitle, below a word in a text: wherever it fits.
-  const up = was ?? (below < Math.min(Math.max(height, later), limit) && above > below)
+  // Above a subtitle, below a word in a text: wherever it fits. Above too if it would cover the translation.
+  const wants = Math.min(Math.max(height, later), limit)
+  const up = was ?? ((under && above >= wants) || (below < wants && above > below))
   const maxHeight = Math.max(LEAST, Math.min(limit, up ? above : below))
   return { left: inside(rows[0].left - 12, view.width - width), top: up ? word.top - Math.min(height, maxHeight) - 8 : word.bottom + 8, maxHeight, up }
 }
