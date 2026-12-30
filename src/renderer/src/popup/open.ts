@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useKnownWords } from '@/known/marks'
 import { useApp } from '@/store/app'
-import { rangesAt, readText, sentenceAt, type Pointed } from './point'
+import { aroundOf, rangesAt, readText, sentenceAt, type Pointed } from './point'
 import { pointer } from './pointer'
 import { getHost, lookUpAt, usePopup, type Aim, type Open } from './store'
 
@@ -11,7 +11,7 @@ async function wordIn(root: HTMLElement, at: number, names: string[]): Promise<O
   const all = readText(root)
   if (at < 0 || at >= all.text.length) return null
   const s = sentenceAt(all.text, at)
-  const where: Pointed = { root, text: all.text.slice(s.from, s.to), at: at - s.from, from: s.from, pieces: all.pieces }
+  const where: Pointed = { root, text: all.text.slice(s.from, s.to), at: at - s.from, from: s.from, pieces: all.pieces, ...aroundOf(all.text, s) }
   const found = await lookUpAt(where)
   if (!found.length) return null
   const own = found.findIndex(({ scan, entry }) => names.includes(scan.word) || names.includes(entry.word.word))

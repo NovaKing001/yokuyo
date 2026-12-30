@@ -79,6 +79,8 @@ To mark a word yourself, point at it in Watch, Practice or a book and press its 
 
 **Ignore words without a dictionary entry**, in **Settings, Known words**, treats all of those as ignored at once. Nothing is saved for them, so they are back when you turn it off, add a dictionary with them, or write a definition. A status you gave a word yourself always counts first.
 
+**Ignore cries, sighs and laughs** does the same for うわっ, はぁ, えへへ and the like. It is on from the start.
+
 **From asbplayer**: in its settings, go to Annotation and press **Export Words**, then choose that file in **Settings, Known words**. Do the same again later to bring it up to date.
 
 **From Anki**: your cards are only read, never changed.

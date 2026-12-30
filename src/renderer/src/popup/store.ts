@@ -100,10 +100,12 @@ export const usePopup = create<PopupState>((set, get) => ({
 
 const MOST = 6
 /** Looks up what is under the pointer: phrases first, then the word, then smaller words in it. The word is there even when no dictionary has it, so that it can be given a level or a definition. */
-export async function lookUpAt({ text, at, from, root }: Pick<Pointed, 'text' | 'at'> & Partial<Pointed>): Promise<Found[]> {
+export async function lookUpAt({ text, at, from, root, before = '', after = '' }: Pick<Pointed, 'text' | 'at'> & Partial<Pointed>): Promise<Found[]> {
   const id = root?.dataset.scanCue
   const line = id === undefined || from === undefined ? undefined : host?.cue(id, from + at)
-  const scans = await engine.scanText(text, at, line && shifted(lineReadings(line), (from ?? 0) - (line.from ?? 0), text))
+  const whole = before + text + after
+  const n = before.length
+  const scans = (await engine.scanText(whole, at + n, line && shifted(lineReadings(line), (from ?? 0) - n - (line.from ?? 0), whole))).map((s) => (n ? { ...s, from: s.from - n, to: s.to - n } : s))
   // The word itself goes first: only so many can be asked for at once.
   const unknown = [...new Set(scans.filter((s) => !s.entry).sort((a, b) => +!!b.whole - +!!a.whole).map((s) => s.word))]
   const own = unknown.length && ownInUse(useApp.getState().dictionaries) ? new Set(await window.yokuyo.dictionaries.known(unknown)) : new Set<string>()

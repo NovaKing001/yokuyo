@@ -380,6 +380,8 @@ export interface KnownWords {
   parents?: Record<string, string>
   /** whether words follow their parents at all; only false turns it off */
   follow?: boolean
+  /** cries such as うわっ count as ignored as long as they have no level */
+  skipCries?: boolean
   /** hiragana: the words with a level that are surely meant by it, かばん: 鞄 */
   kana?: Record<string, string[]>
 }
@@ -626,6 +628,8 @@ export interface Settings {
   knownWords: boolean
   /** words that no dictionary in use has count as ignored. Nothing is saved for them */
   knownSkipMissing: boolean
+  /** cries, sighs and laughs count as ignored. Nothing is saved for them */
+  knownSkipCries: boolean
   /** a word without a status of its own shows the one of its parent */
   knownParents: boolean
   /** how it is shown: a line under the word, the word in color, or both */
@@ -693,8 +697,8 @@ export interface TextToken {
   dictionaryForm?: string
   /** downstep position (0 = heiban) of the word */
   accent?: number
-  /** what isn't a word to learn: こと, さん and other words that only go with others, names, numbers */
-  kind?: 'grammar' | 'name' | 'number'
+  /** what isn't a word to learn: こと, さん and other words that only go with others, names, numbers, cries such as うわっ */
+  kind?: 'grammar' | 'name' | 'number' | 'cry'
   moraStart: number
   moraCount: number
 }
@@ -741,6 +745,8 @@ export interface ScanWord {
   entry: WordEntry | null
   /** the word of the text itself, and neither a phrase around it nor a part of it. Never for particles and endings */
   whole?: boolean
+  /** a cry, a sigh or a laugh */
+  cry?: boolean
 }
 
 /** A dictionary the learner has added, or (builtIn) the English meanings that come with the app. In the order they are shown. */

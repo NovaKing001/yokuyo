@@ -11,7 +11,7 @@ import { message } from '@/lib/format'
 import { BATCH, pieces } from './analyze'
 
 /** Goes up when words are cut or sorted in another way, so that every book is counted again. */
-export const VERSION = 3
+export const VERSION = 4
 /** Between two batches, in ms, so that the computer stays free for whatever else is going on. */
 const PAUSE = 30
 /** After a mark, in ms, so that several in a row are one change. */
@@ -20,7 +20,7 @@ const SETTLE = 300
 /** Shares by how often the words come up, 0..1; `words`: how many of them there are. */
 export interface Coverage { words: number; known: number; learning: number; different: number; differentKnown: number }
 type Counts = Map<string, number>
-const KINDS: Record<string, BookWordKind> = { grammar: 1, name: 2, number: 3 }
+const KINDS: Record<string, BookWordKind> = { grammar: 1, name: 2, number: 3, cry: 1 }
 
 /** Adds the words of a text, each once with all its endings. */
 export function countWords(line: LineText, into: Counts): void {

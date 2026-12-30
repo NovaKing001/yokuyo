@@ -70,8 +70,10 @@ export function scanLine(line: LineText, at: number, index: WordIndex): ScanWord
   const word = t.dictionaryForm ?? t.surface
   const particle = t.pos === '助詞' || t.pos === '助動詞'
   // が the particle is not 蛾
-  const own = particle ? index.exact(word, t.reading) : index.entry({ surface: t.surface, lemma: t.dictionaryForm, reading: t.reading, pos: t.pos || undefined })
-  add({ from: starts[i], to: withEndings(i), word, reading: t.dictionaryForm ? '' : t.reading, entry: own, ...(particle ? {} : { whole: true }) })
+  // A cry only has an entry under just this spelling: う is not 卯.
+  const cry = t.kind === 'cry'
+  const own = particle || cry ? index.exact(word, t.reading) : index.entry({ surface: t.surface, lemma: t.dictionaryForm, reading: t.reading, pos: t.pos || undefined })
+  add({ from: starts[i], to: withEndings(i), word, reading: t.dictionaryForm ? '' : t.reading, entry: own, ...(particle ? {} : { whole: true }), ...(cry ? { cry } : {}) })
 
   // 3. smaller words and the single kanji under the pointer: 能力 and 力 in 日本語能力試験
   const inside = Math.min(Math.max(at, starts[i]), end(i) - 1) - starts[i]

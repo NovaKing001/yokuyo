@@ -1,5 +1,6 @@
 import type { LineText, Mora, Reading, TextToken } from '@shared/types'
 import { accentPhrases, type AccentDict, type Word } from './accent'
+import { CLOSES_CRY, isCry, OPENS_CRY } from './cries'
 import type { TextTools } from './dict'
 import { furigana } from './furigana'
 import { isKana, latinToKana, splitMorae, toHira } from './kana'
@@ -92,6 +93,36 @@ function fixDare(ps: Piece[]) {
   })
 }
 
+/** Puts cries together again, and gives a word that is cut off with っ back to itself: はいっ is はい, not 入る. Only for words that stand alone between two signs. */
+function fixCries(ps: Piece[], tools: TextTools): Piece[] {
+  const out: Piece[] = []
+  for (let i = 0; i < ps.length;) {
+    let j = i
+    while (j < ps.length && /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー々]+$/u.test(ps[j].surface)) j++
+    if (j === i) { out.push(ps[i++]); continue }
+    const run = ps.slice(i, j)
+    const closed = j === ps.length || CLOSES_CRY.test(ps[j].surface)
+    i = j
+    const surface = run.map((p) => p.surface).join('')
+    if (!closed || run.some((p) => p.chosen)) { out.push(...run); continue }
+    const [first] = run
+    if ((!out.length || OPENS_CRY.test(out[out.length - 1].surface)) && isCry(surface)) {
+      const reading = toHira(surface)
+      out.push({ surface, pos: '感動詞', sub1: '*', sub2: '*', ctype: '*', cform: '*', lemma: surface, reading, said: surface, kind: 'cry', at: first.at })
+      continue
+    }
+    const last = run[run.length - 1]
+    const bare = surface.replace(/[っッ]+$/, '')
+    if (bare === surface || !bare || (run.length === 1 && !inflecting(last.pos))) { out.push(...run); continue }
+    const again = pieces(bare, tools, {}).map((p) => ({ ...p, at: p.at + first.at }))
+    const end = again[again.length - 1]
+    const cut = surface.slice(bare.length)
+    if (end.reading) { end.surface += cut; end.reading += toHira(cut); end.said += cut }
+    out.push(...(end.reading ? again : run))
+  }
+  return out
+}
+
 /** Joins digits with their counter, and neighbours that the accent dictionary lists as one word. */
 function joinWords(ps: Piece[], dict: AccentDict, { chosen, options }: Ask): Piece[] {
   const picked = (at: number, surface: string) => chosen?.find((c) => c.at === at && c.text === surface)
@@ -175,7 +206,7 @@ export function analyzeLine(text: string, tools: TextTools, chosen?: Reading[]):
 
 /** The same, with the ways in which each word could be read as well; the first is always the one in use. */
 export function analyze(text: string, tools: TextTools, ask: Ask): { line: LineText; options: Option[][]; starts: number[] } {
-  const raw = pieces(text, tools, ask)
+  const raw = fixCries(pieces(text, tools, ask), tools)
   fixNani(raw)
   fixDare(raw)
   // (笑) is a stage direction, not a word

@@ -279,7 +279,7 @@ export function Card({ open, own, depth, sample, children }: { open: Open; /** w
       </>}
       <div className="word-pop-foot">
         {children}
-        {adding !== 'search' && <KnownPicker forms={levelForms(open)} keys missing={missing} />}
+        {adding !== 'search' && <KnownPicker forms={levelForms(open)} keys missing={missing} cry={open.found[open.pick].scan.cry} />}
       </div>
     </>
   )

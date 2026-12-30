@@ -14,6 +14,9 @@ export interface Pointed {
   /** where `text` begins in all the text of the root */
   from: number
   pieces: Piece[]
+  /** what stands right before and after `text`: 「うわっ」 and 「うわっ！」 are not taken apart in the same way */
+  before?: string
+  after?: string
 }
 
 const inline = (display: string): boolean => /^(inline|ruby|contents)/.test(display)
@@ -82,6 +85,13 @@ export function sentenceAt(text: string, at: number): { from: number; to: number
   return { from, to }
 }
 
+/** The rest of the stretch that the analysis of the whole line looks at in one go, so that the same words come out of a sentence alone. */
+export function aroundOf(text: string, { from, to }: { from: number; to: number }): { before: string; after: string } {
+  const before = text.slice(Math.max(0, from - REACH), from)
+  const after = text.slice(to, to + REACH)
+  return { before: /[^\s、。]*$/.exec(before)![0], after: /^[^\s、。]*[、。]?/.exec(after)![0] }
+}
+
 /** The character next to the pointer, also when the pointer is only near it. `at`: in all the text of the root. */
 function caretAt(x: number, y: number, target: Element | null): { root: HTMLElement; text: string; pieces: Piece[]; piece: Piece; offset: number; reading: boolean } | null {
   const root = target?.closest<HTMLElement>('[data-scan]')
@@ -120,5 +130,5 @@ export function pointAt(x: number, y: number, target: Element | null): Pointed |
   const all = piece.at + hit
   if (!/[\p{L}\p{N}々〆ー]/u.test(text[all])) return null
   const s = sentenceAt(text, all)
-  return { root, text: text.slice(s.from, s.to), at: all - s.from, from: s.from, pieces }
+  return { root, text: text.slice(s.from, s.to), at: all - s.from, from: s.from, pieces, ...aroundOf(text, s) }
 }

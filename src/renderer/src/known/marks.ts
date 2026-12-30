@@ -15,8 +15,8 @@ const KANJI = /\p{Script=Han}/u
 const asked = new Set<string>()
 let kana: Record<string, string[]> = {}
 let waiting: Promise<void> | null = null
-/** What the main process doesn't know: whether words follow their parents, and which kana stand for them. */
-const dressed = (words: KnownWords): KnownWords => ({ ...words, follow: useApp.getState().settings.knownParents, kana })
+/** What the main process doesn't know: whether words follow their parents and cries count, and which kana stand for them. */
+const dressed = (words: KnownWords): KnownWords => ({ ...words, follow: useApp.getState().settings.knownParents, skipCries: useApp.getState().settings.knownSkipCries, kana })
 /** Finds out which words with a level are surely meant when a text has them in kana. Each is only asked for once. */
 async function learnKana(): Promise<void> {
   const { words } = useKnownWords.getState()
@@ -70,7 +70,8 @@ export function useKnownSync(): void {
     window.yokuyo.known.words().then((words) => useKnownWords.setState({ words: dressed(words) }), useApp.getState().fail)
   }, [on])
   const follow = useApp((s) => s.settings.knownParents)
-  useEffect(() => { const { words } = useKnownWords.getState(); if (words) useKnownWords.setState({ words: dressed(words) }) }, [follow])
+  const cries = useApp((s) => s.settings.knownSkipCries)
+  useEffect(() => { const { words } = useKnownWords.getState(); if (words) useKnownWords.setState({ words: dressed(words) }) }, [follow, cries])
 }
 
 const NONE: (KnownMark | undefined)[] = []

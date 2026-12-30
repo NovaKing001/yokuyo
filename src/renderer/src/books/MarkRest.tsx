@@ -22,7 +22,7 @@ export function restOf(lines: LineText[], levels: KnownWords, missing?: (t: Text
     const t = line.tokens[i]
     const root = rootOf(levels, formsOf(t))
     const word = root ?? (t.dictionaryForm || t.surface)
-    if (h !== i || t.kind === 'grammar' || t.kind === 'number' || /^[ぁ-ゖァ-ヺー]$/.test(word) || out.has(word) || findLevel(levels, formsOf(t)) || (!root && missing?.(t))) return
+    if (h !== i || t.kind === 'grammar' || t.kind === 'cry' || t.kind === 'number' || /^[ぁ-ゖァ-ヺー]$/.test(word) || out.has(word) || findLevel(levels, formsOf(t)) || (!root && missing?.(t))) return
     out.set(word, t.kind === 'name')
   })
   return [...out].map(([word, name]) => ({ word, name })).sort((a, b) => +a.name - +b.name)

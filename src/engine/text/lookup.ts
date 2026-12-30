@@ -127,8 +127,10 @@ export class WordIndex {
   /** The entry of a word in a sentence; `lemma` is its dictionary form when it is inflected. */
   entry({ surface, lemma, reading, pos }: { surface: string; lemma?: string; reading?: string; pos?: string }): WordEntry | null {
     const word = lemma ?? surface
-    const kana = toHira(reading ?? '')
+    let kana = toHira(reading ?? '')
     const inflects = inflecting(pos)
+    // はいっ is said with a っ that its entry はい doesn't have.
+    if (lemma && !inflects && !/[っッ]$/.test(lemma)) kana = kana.replace(/っ+$/, '')
     const shared = (r: Row) => { let n = 0; while (n < kana.length && r.hira[n] === kana[n]) n++; return n }
     const best = (list: Row[]) => [...list].sort((a, b) => (kana ? shared(b) - shared(a) || a.hira.length - b.hira.length : 0) || a.order - b.order)[0]
     if (isSuffix(surface, pos)) return null
