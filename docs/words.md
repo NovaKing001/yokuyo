@@ -75,7 +75,7 @@ You can rename every level and give it a color of your own, under **What they me
 
 If a word is in several places, what you marked in Yokuyo counts first, then asbplayer, then Anki.
 
-To mark a word yourself, point at it in Watch, Practice or a book and press its key. K marks it as known, or takes that back. In the pop-up dictionary you can click the numbers. That also works for names and other words that no dictionary has.
+To mark a word yourself, point at it in Watch, Practice or a book and press its key. K marks it as known, or takes that back. In the pop-up dictionary you can click the numbers, which stay in view at the bottom. That also works for names and other words that no dictionary has.
 
 **Ignore words without a dictionary entry**, in **Settings, Known words**, treats all of those as ignored at once. Nothing is saved for them, so they are back when you turn it off, add a dictionary with them, or write a definition. A status you gave a word yourself always counts first.
 

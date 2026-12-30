@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import { ImagePlus, BookmarkCheck, BookmarkPlus, BookOpen, Mic, PenLine, Square, SquareStack, Volume2 } from 'lucide-react'
 import type { AnkiWord, Cue, DictWord, KnownLevel, OwnFound, WordEntry, WordRange } from '@shared/types'
@@ -229,7 +229,7 @@ function Missing({ open, depth, look }: { open: Open; depth: number; look: (word
 }
 
 /** What a pop-up shows about a word. */
-export function Card({ open, own, depth, sample }: { open: Open; /** what the added dictionaries say */ own: OwnFound[] | undefined; depth: number; /** only to look at, with this picture */ sample?: string }) {
+export function Card({ open, own, depth, sample, children }: { open: Open; /** what the added dictionaries say */ own: OwnFound[] | undefined; depth: number; /** only to look at, with this picture */ sample?: string; /** stays in view at the bottom, above the statuses */ children?: ReactNode }) {
   const { entry, missing } = open.found[open.pick]
   const { word, sure } = entry
   const dictionaries = useApp((s) => s.dictionaries)
@@ -265,7 +265,6 @@ export function Card({ open, own, depth, sample }: { open: Open; /** what the ad
           {open.found.map((f, i) => <button key={wordKey(f.entry.word) + i} type="button" lang="ja" aria-pressed={i === open.pick} onClick={() => usePopup.getState().choose(depth, i)}>{f.entry.word.word}</button>)}
         </div>
       )}
-      <KnownPicker forms={levelForms(open)} keys missing={missing} />
       {!sample && <ParentRow key={`parent ${at}`} name={word.word} forms={knownForms(open)} exact={exactForm(open)} look={look} onTyping={onTyping} />}
       <FuriganaPicker forms={furiganaForms(open)} />
       <div className="word-body">
@@ -278,6 +277,10 @@ export function Card({ open, own, depth, sample }: { open: Open; /** what the ad
         {src && <WordImage key={src} word={word.word} src={src} from={had?.from} />}
       </div>
       </>}
+      <div className="word-pop-foot">
+        {children}
+        {adding !== 'search' && <KnownPicker forms={levelForms(open)} keys missing={missing} />}
+      </div>
     </>
   )
 }
@@ -290,6 +293,8 @@ function Panel({ open: next, depth, dialog }: { open: Open; depth: number; dialo
   const [view, setView] = useState<{ open: Open; own: OwnFound[] } | null>(null)
   if (own && (view?.open !== next || view.own !== own)) setView({ open: next, own })
   const [pos, setPos] = useState<Place | null>(null)
+  /** the part that stays in view at the bottom: how high it is, and whether only the statuses can stay */
+  const [foot, setFoot] = useState({ high: 0, tight: false })
   const side = useRef<{ id: number; up?: boolean } | null>(null)
   useLayoutEffect(() => { if (!box.current?.matches(':popover-open')) box.current?.showPopover() }, [dialog])
   useLayoutEffect(() => {
@@ -305,6 +310,11 @@ function Panel({ open: next, depth, dialog }: { open: Open; depth: number; dialo
       const { up, ...at } = placeAt(rows, el.offsetWidth, el.scrollHeight + 2, { width: innerWidth, height: innerHeight }, isVertical(where.root), useApp.getState().settings.popupHeight, side.current?.id === id ? side.current.up : undefined)
       side.current = { id, up }
       setPos((p) => (p && p.left === at.left && p.top === at.top && p.maxHeight === at.maxHeight ? p : at))
+      const high = (s: string) => el.querySelector(`.word-pop-foot ${s}`)?.getBoundingClientRect().height ?? 0
+      const [say, status] = [high('> .word-pop-say'), high('> .known-picker')]
+      const tight = say > 0 && say + status > at.maxHeight * 0.4
+      const now = Math.round((tight ? 0 : say) + status)
+      setFoot((f) => (f.high === now && f.tight === tight ? f : { high: now, tight }))
     }
     place()
     // At once, or the new content would be seen for a moment in the old place.
@@ -313,8 +323,8 @@ function Panel({ open: next, depth, dialog }: { open: Open; depth: number; dialo
     return () => ro.disconnect()
   }, [view])
   return (
-    <div ref={box} popover="manual" className="word-pop" {...look} role="dialog" aria-label={(view?.open ?? next).found[(view?.open ?? next).pick].entry.word.word} data-depth={depth} style={{ ...look.style, ...(pos ?? { visibility: 'hidden' }) }}>
-      <div className="word-pop-in">{view && <><Card open={view.open} own={view.own} depth={depth} />{view.open.cue && <Sentence cue={view.open.cue} />}</>}</div>
+    <div ref={box} popover="manual" className="word-pop" {...look} role="dialog" aria-label={(view?.open ?? next).found[(view?.open ?? next).pick].entry.word.word} data-depth={depth} data-tight={foot.tight || undefined} style={{ ...look.style, ['--foot' as string]: `${foot.high}px`, ...(pos ?? { visibility: 'hidden' }) }}>
+      <div className="word-pop-in">{view && <Card open={view.open} own={view.own} depth={depth}>{view.open.cue && <Sentence cue={view.open.cue} />}</Card>}</div>
       {view && <CardWithBold open={view.open} />}
     </div>
   )

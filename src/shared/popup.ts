@@ -7,12 +7,12 @@ export const POPUP_PARTS = {
   patterns: 'Names of the pitch patterns',
   buttons: 'Buttons at the top',
   others: 'Other words in the same place',
-  status: 'Word status',
   parent: 'Parent word',
   furigana: 'Furigana of this word',
   titles: 'Names of the dictionaries',
   tags: 'Tags, such as the kind of word',
   sentence: 'Buttons for the sentence, in books',
+  status: 'Word status, at the bottom',
 } as const
 export type PopupPart = keyof typeof POPUP_PARTS
 

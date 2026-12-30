@@ -71,14 +71,14 @@
 ::highlight(looked-up), ::highlight(aimed) { background-color: color-mix(in srgb, var(--gold) 55%, transparent); }
 .word-pop { position: fixed; inset: auto; margin: 0; padding: 0; width: min(var(--pop-width, 26rem), calc(100vw - 1rem)); border: 1px solid var(--line); border-radius: var(--round-m); background: color-mix(in srgb, var(--raised) var(--pop-solid, 100%), transparent); color: var(--text); box-shadow: var(--lift); overflow: auto; overscroll-behavior: contain; font-family: var(--pop-font, inherit); font-size: var(--size-2); }
 .word-pop-in { --t: 0.8rem; --r: 0.9rem; --b: 0.9rem; --l: 1.1rem; display: grid; /* without this, one long line makes everything as wide as itself */ grid-template-columns: minmax(0, 1fr); gap: 0.65rem; padding: var(--t) var(--r) var(--b) var(--l); zoom: var(--pop-text, 1); }
-.word-pop-bold { position: sticky; bottom: 0; height: 0; }
-.word-pop-bold .btn { position: absolute; right: 0.7rem; bottom: 0.7rem; box-shadow: var(--lift); }
-.word-pop header { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; padding: 0; }
-.word-pop-head { display: grid; gap: 0.25rem; min-width: 0; }
+.word-pop-bold { position: sticky; bottom: 0; z-index: 2; height: 0; }
+.word-pop-bold .btn { position: absolute; right: 0.7rem; /* above the part that stays at the bottom */ bottom: calc(var(--foot, 0px) + 2.2rem); box-shadow: var(--lift); }
+.word-pop header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.75rem; padding: 0; }
+.word-pop-head { flex: 1 1 5rem; display: grid; gap: 0.25rem; min-width: 0; }
 .word-pop-head > strong { font-size: 1.6rem; font-weight: 900; line-height: 1.25; overflow-wrap: anywhere; }
 .word-pop-kana { display: grid; gap: 0.3rem; color: var(--text); font-size: 1rem; }
 .word-pop-kana > span { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 0.8rem; }
-.word-pop-actions { flex: none; display: flex; margin: -0.2rem -0.3rem 0 0; }
+.word-pop-actions { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; max-width: 100%; margin: -0.2rem -0.3rem 0 0; }
 .word-pop .icon-btn { width: 2.1rem; height: 2.1rem; }
 .word-pop .icon-btn:hover:not([aria-pressed='true']) { background: var(--ground); }
 .word-pop-more { display: flex; flex-wrap: wrap; gap: 0.3rem; }
@@ -95,7 +95,14 @@
 .define { width: min(30rem, calc(100vw - 3rem)); }
 .define-word { font-size: var(--size-4); font-weight: 900; overflow-wrap: anywhere; }
 .define textarea { width: 100%; resize: vertical; }
-.word-pop-say { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 calc(-1 * var(--r)) calc(-1 * var(--b)) calc(-1 * var(--l)); padding: 0.5rem var(--r) calc(var(--b) - 0.1rem) var(--l); background: var(--raised); }
+/* In view however long the entry is: the statuses, and in books what can be done with the sentence. */
+.word-pop-foot { position: sticky; bottom: 0; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; margin: 0 calc(-1 * var(--r)) calc(-1 * var(--b)) calc(-1 * var(--l)); padding: 0.55rem var(--r) calc(var(--b) - 0.2rem) var(--l); border-top: 1px solid var(--line); background: var(--raised); }
+.word-pop-foot:empty { display: none; }
+.word-pop-foot .known-picker button { flex: 1 1 1.4rem; width: auto; max-width: 2rem; }
+/* Large letters in a low pop-up: the sentence scrolls with the entry, or there would be no room left to read. */
+.word-pop[data-tight] .word-pop-foot { display: contents; }
+.word-pop[data-tight] .known-picker { position: sticky; bottom: 0; z-index: 1; margin: 0 calc(-1 * var(--r)) calc(-1 * var(--b)) calc(-1 * var(--l)); padding: 0.55rem var(--r) calc(var(--b) - 0.2rem) var(--l); border-top: 1px solid var(--line); background: var(--raised); }
+.word-pop-say { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .word-pop-say .btn { flex: 1 1 auto; gap: 0.45rem; padding: 0.3rem 0.6rem; font-size: var(--size-2); }
 .word-pop .btn { max-width: 100%; white-space: normal; }
 .word-pop .definitions { gap: 0.8rem; }
@@ -112,6 +119,7 @@
 .word-pop[data-compact] .word-pop-actions { margin: 0; }
 .word-pop[data-compact] .icon-btn { width: 1.75rem; height: 1.75rem; }
 .word-pop[data-compact] .word-pop-more button { padding: 0 0.55rem; }
+.word-pop[data-compact] .word-pop-foot { gap: 0.35rem; padding-top: 0.35rem; }
 .word-pop[data-compact] .known-picker { gap: 0.25rem; }
 .word-pop[data-compact] .known-picker button { width: 1.6rem; height: 1.5rem; border-radius: 6px; font-size: var(--size-1); }
 .word-pop[data-compact] .definitions, .word-pop[data-compact] .def-entries { gap: 0.4rem; line-height: 1.5; }
@@ -131,7 +139,10 @@
 .word-pop[data-hide~='furigana'] .furigana-picker,
 .word-pop[data-hide~='titles'] .def-source > h3,
 .word-pop[data-hide~='tags'] .def-tags,
-.word-pop[data-hide~='sentence'] .word-pop-say { display: none; }
+.word-pop[data-hide~='sentence'] .word-pop-say,
+.word-pop[data-hide~='sentence'][data-hide~='status'] .word-pop-foot,
+.word-pop[data-hide~='status'] .word-pop-foot:not(:has(> .word-pop-say)),
+.word-pop[data-hide~='sentence'] .word-pop-foot:not(:has(> .known-picker)) { display: none; }
 .word-pop[data-hide~='word'][data-hide~='pitch'] header { justify-content: flex-end; }
 /* The one in Settings, which only shows what the choices do. */
 .pop-look { display: grid; gap: 1.1rem; min-width: 0; }
