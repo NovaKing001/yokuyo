@@ -201,12 +201,14 @@ export function TooltipLayer() {
   }, [])
   useLayoutEffect(() => {
     if (!tip || !ref.current) return
+    // The top layer keeps it in front of the pop-up dictionary and of dialogs, which are there as well.
+    if (!ref.current.matches(':popover-open')) ref.current.showPopover()
     const half = ref.current.offsetWidth / 2
     setDx(Math.max(8 - (tip.x - half), Math.min(0, innerWidth - 8 - (tip.x + half))))
   }, [tip])
   if (!tip) return null
   return (
-    <div ref={ref} className="tooltip" role="tooltip" style={{ left: tip.x + dx, top: tip.y, transform: `translate(-50%, ${tip.below ? '0' : '-100%'})` }}>
+    <div ref={ref} popover="manual" className="tooltip" role="tooltip" style={{ left: tip.x + dx, top: tip.y, transform: `translate(-50%, ${tip.below ? '0' : '-100%'})` }}>
       {tip.text}{tip.keys && <kbd>{tip.keys}</kbd>}
     </div>
   )

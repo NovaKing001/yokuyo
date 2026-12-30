@@ -32,6 +32,9 @@ export class PictureWeb {
     const web = (url: string): boolean => /^https?:\/\//i.test(url)
     wc.setWindowOpenHandler(({ url }) => { if (web(url)) void wc.loadURL(url).catch(() => undefined); return { action: 'deny' } })
     const stay = (e: { preventDefault(): void; url: string }): void => { if (!web(e.url)) e.preventDefault() }
+    // Every page of Yokuyo is kept from leaving, see lockNavigation. This one has to move: Google opens an empty page first and goes on from there.
+    wc.removeAllListeners('will-navigate')
+    wc.removeAllListeners('will-redirect')
     wc.on('will-navigate', stay)
     wc.on('will-redirect', stay)
     const state = (): void => { if (this.view === view) this.tell({ type: 'state', loading: wc.isLoadingMainFrame(), back: wc.navigationHistory.canGoBack() }) }
