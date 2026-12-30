@@ -39,6 +39,8 @@ export interface WatchState {
   /** the word that made the video stop after this line, until it goes on */
   stoppedFor: Hit | null
   playing: boolean
+  /** it has played to its end and is still there */
+  ended: boolean
   waiting: boolean
   /** a card is being made */
   sending: boolean
@@ -50,7 +52,7 @@ const app = () => useApp.getState()
 export class WatchController {
   readonly media = document.createElement('video')
   readonly store = createStore<WatchState>(() => ({
-    item: null, loadError: null, mediaError: null, cues: [], cuesState: 'loading', translations: [], signs: null, hidden: new Set(), index: -1, shown: false, text: null, times: null, stoppedFor: null, playing: false, waiting: false, sending: false,
+    item: null, loadError: null, mediaError: null, cues: [], cuesState: 'loading', translations: [], signs: null, hidden: new Set(), index: -1, shown: false, text: null, times: null, stoppedFor: null, playing: false, ended: false, waiting: false, sending: false,
   }))
   private disposed = false
   private detach = () => {}
@@ -146,8 +148,9 @@ export class WatchController {
       this.media.addEventListener(type, f)
       this.cleanup.push(() => this.media.removeEventListener(type, f))
     }
-    on('seeking', () => this.goOn())
-    on('play', () => { this.goOn(); this.set({ playing: true }); this.report(this.started ? 'progress' : 'start'); this.started = true })
+    on('seeking', () => { this.goOn(); this.set({ ended: false }) })
+    on('ended', () => this.set({ ended: true }))
+    on('play', () => { this.goOn(); this.set({ playing: true, ended: false }); this.report(this.started ? 'progress' : 'start'); this.started = true })
     on('pause', () => { this.set({ playing: false }); this.savePosition(); this.report('progress') })
     on('waiting', () => this.set({ waiting: true }))
     on('playing', () => this.set({ waiting: false }))
@@ -399,6 +402,8 @@ export class WatchController {
     this.seek(Math.max(0, cue.start - 0.05))
     this.play()
   }
+  /** From the beginning. */
+  again() { this.seek(0); this.play() }
   step(d: 1 | -1) {
     const { cues, index } = this.s
     const t = this.media.currentTime

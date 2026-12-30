@@ -59,11 +59,14 @@ export async function mine(mined: Mined, check = false): Promise<void> {
   try { await deliver(request) } catch (e) { app().fail(e) }
 }
 
-/** The most cards that are made in one go, because one Undo has to take all of them back. */
-export const MOST_CARDS = 20
-/** Several cards one after the other, with one message at the end. Stops at the first that Anki refuses. */
+/** The most cards that are made in one go, because one Undo has to take all of them back (MOST_UNDOS in main/anki.ts). */
+export const MOST_CARDS = 200
+/** Time to look at so many cards before they can no longer be taken back, in ms. */
+const LONG = 60_000
+/** Several cards one after the other, with one message at the end. Words that have a card are left out, whatever the setting says about a single one. Stops at the first that Anki refuses. */
 export async function mineAll(count: number, request: (i: number) => Promise<AnkiRequest | null>, step?: (done: number) => boolean): Promise<void> {
   const undos: string[] = []
+  const waits: string[] = []
   const n = { added: 0, waiting: 0, had: 0, none: 0 }
   let failed: unknown
   try {
@@ -71,19 +74,29 @@ export async function mineAll(count: number, request: (i: number) => Promise<Ank
       if (step && !step(i)) break
       const r = await request(i)
       if (!r) { n.none++; continue }
-      const { status, undo: token } = await window.yokuyo.anki.send(r)
+      const { status, undo: token, waitingId } = await window.yokuyo.anki.send({ ...r, duplicates: 'stop' })
       if (token) undos.push(token)
+      if (waitingId) waits.push(waitingId)
       if (status === 'waiting') n.waiting++
       else if (status === 'duplicate') n.had++
       else n.added++
     }
   } catch (e) { failed = e }
+  if (undos.length || waits.length) changed()
   const text = [
     n.added && `Added ${plural(n.added, 'card')} to Anki`, n.waiting && `${plural(n.waiting, 'card')} ${n.waiting === 1 ? 'waits' : 'wait'} until Anki is open`,
     n.had && `${plural(n.had, 'word')} ${n.had === 1 ? 'is' : 'are'} in Anki already`, n.none && `no sentence was found for ${plural(n.none, 'word')}`,
   ].filter(Boolean).join('. ')
-  const back = async () => { for (const t of undos.reverse()) await window.yokuyo.anki.undo(t); app().toast('Undone in Anki') }
-  if (text) say(`${text[0].toUpperCase()}${text.slice(1)}.`, n.added ? 'good' : 'info', undos.length ? { label: 'Undo', run: () => void back().catch(app().fail) } : n.waiting ? { label: 'See the list', run: openAnkiSettings } : undefined)
+  const back = async () => {
+    const still = new Set((await window.yokuyo.anki.waiting()).map((w) => w.id))
+    const gone = waits.filter((id) => !still.has(id)).length
+    try {
+      for (const id of waits) if (still.has(id)) await window.yokuyo.anki.dropWaiting(id)
+      for (const t of undos.reverse()) await window.yokuyo.anki.undo(t)
+    } finally { changed() }
+    app().toast(gone ? `Undone, except for ${plural(gone, 'card')} that reached Anki in the meantime` : undos.length ? 'Undone in Anki' : 'The waiting cards are gone')
+  }
+  if (text) say(`${text[0].toUpperCase()}${text.slice(1)}.`, n.added ? 'good' : 'info', undos.length || waits.length ? { label: 'Undo', run: () => void back().catch(app().fail) } : undefined, n.waiting ? { label: 'See the list', run: openAnkiSettings } : undefined, count > 1 ? LONG : undefined)
   if (failed) app().fail(failed)
 }
 

@@ -527,6 +527,7 @@ async function start(): Promise<void> {
       dropWaiting: (id) => anki.dropWaiting(id),
       show: (id) => anki.show(id),
       find: (words) => anki.find(words),
+      findAll: (words) => anki.findAll(words),
     },
     known: {
       words: async () => known.words(),

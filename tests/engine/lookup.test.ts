@@ -19,6 +19,7 @@ describe('the dictionary', () => {
     expect(means('だれですか。', 'だれ')!.word.meaning).toBe('who')
     expect(means('この本', 'この')!.word.meaning).toMatch(/^this/)
     expect(means('あれは何ですか。', 'あれ')!.word.meaning).toMatch(/^that/)
+    expect(means('天気がいいですね。', 'いい')!.word.meaning).toMatch(/^good/)
     expect(means('田中さんです。', 'さん')).toBeNull()
     // the kanji decide where there are any
     expect(means('桃が生る。', '生る')!.word.meaning).toBe('to bear fruit')

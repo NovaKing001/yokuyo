@@ -153,6 +153,18 @@ If nothing in a field could be filled in, the whole field stays empty. `{frequen
 
 **Suggest from my cards** fills in all fields again. Your cards are only read for that, and Undo brings your own text back.
 
+### Many cards at once
+
+**Make Anki cards** makes cards of the words you don't know yet, from a whole video or book in one go. You find it on top of the list of lines in Watch, on the card that shows when a video ends, and on the page of a book. **Send lines to Anki** and **Known words** have to be on for this.
+
+The window lists every word that has neither a status nor a card, the most common first. Names, numbers, particles, ignored words and words that no dictionary has are left out. The first 20 are ticked. Choose another number at the top, up to 200, or tick and untick single words.
+
+- The arrow at the end of a row shows the sentence the card gets, with its picture from the video. **Hear it** plays the sound, and **Another sentence** takes a different line with the same word.
+- **Mark as “Known”** gives a word that status and takes it off the list. The message that follows has an Undo.
+- For a book you have begun, choose between **What I've read** and **Whole book**.
+
+**Stop** keeps the cards that are made already. Afterwards, one **Undo** takes back all of them; the message stays for a minute. A word that turns out to have a card is skipped. While Anki is closed, the cards wait like any others and are added once it is open.
+
 ### Text in bold
 
 Drag over the text that matters in a definition in the pop-up dictionary, then press **Card with this in bold** or C. It is bold in every field that has that definition, and `{main-definition}` takes the dictionary you highlighted it in. **Bold what I highlight**, in **Settings, Anki**, turns this off.

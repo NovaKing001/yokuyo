@@ -50,7 +50,7 @@ const api: YokuyoApi = {
   looped: remote('looped', ['log', 'save']),
   wordTries: remote('wordTries', ['list', 'save']),
   playlist: remote('playlist', ['list', 'save']),
-  anki: { ...remote('anki', ['ping', 'decks', 'noteTypes', 'fields', 'suggestFields', 'send', 'preview', 'undo', 'setUp', 'check', 'waiting', 'sendWaiting', 'dropWaiting', 'show', 'find']), onChange: on('anki:change') },
+  anki: { ...remote('anki', ['ping', 'decks', 'noteTypes', 'fields', 'suggestFields', 'send', 'preview', 'undo', 'setUp', 'check', 'waiting', 'sendWaiting', 'dropWaiting', 'show', 'find', 'findAll']), onChange: on('anki:change') },
   known: { ...remote('known', ['words', 'status', 'mark', 'link', 'importAsb', 'forgetAsb', 'refreshAnki']), onChange: on('known:change') },
   jellyfin: { ...remote('jellyfin', ['status', 'signIn', 'quickStart', 'quickWait', 'quickStop', 'signOut', 'home', 'browse', 'open', 'prepare', 'report', 'sound']), onChange: on('jellyfin:change') },
   jimaku: { ...remote('jimaku', ['status', 'setKey', 'forgetKey', 'find', 'files', 'add', 'auto']), onChange: on('jimaku:change') },

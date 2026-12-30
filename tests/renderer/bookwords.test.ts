@@ -8,7 +8,7 @@ let read: (t: string) => LineText
 vi.mock('@/lib/engine', () => ({ engine: { analyzeText: async (t: string) => { calls.push(t); return read(t) } }, useAwake: () => {} }))
 const { countWords, coverageOf, unmarked, wordList } = await import('../../src/renderer/src/books/count')
 const { percents } = await import('../../src/renderer/src/books/Coverage')
-const { exampleOf, findForm } = await import('../../src/renderer/src/books/example')
+const { examplesOf, findForm } = await import('../../src/renderer/src/books/example')
 const { restOf } = await import('../../src/renderer/src/books/MarkRest')
 const { bookFurigana, inKana, misread } = await import('../../src/renderer/src/books/spoken')
 const { findInCues } = await import('../../src/renderer/src/books/speak')
@@ -42,6 +42,8 @@ describe('the words of a book', () => {
     expect(of).toMatchObject({ words: 5, known: 0.4, learning: 0.4, different: 3, differentKnown: 1 })
     expect(coverageOf({ version: 1, words: list }, words({ 雨: 5, 降る: 2, 来る: -1 }))).toMatchObject({ words: 4, known: 0.5 })
     expect(unmarked({ version: 1, words: list }, words({ 雨: 5 })).map((w) => [w.form, w.count])).toEqual([['降る', 2], ['来る', 1]])
+    // “Not seen” is still to be learned, “New” is not.
+    expect(unmarked({ version: 1, words: list }, words({ 雨: 0, 降る: 1 })).map((w) => w.form)).toEqual(['雨', '来る'])
   })
   it('without an entry are left out when asked to, unless they have a level', () => {
     const list: [string, string, number, 0][] = [['雨', '', 2, 0], ['竈門', '', 2, 0]]
@@ -127,10 +129,13 @@ describe('cards from a book', () => {
   it('take a sentence that really has the word', async () => {
     const chapter = { blocks: [block] }
     vi.stubGlobal('window', { yokuyo: { books: { search: async () => [{ place: { chapter: 0, block: 0, at: 5 }, before: '', hit: '傘', after: '' }], chapter: async () => chapter } } })
-    const e = await exampleOf({ id: 'b' }, { form: '傘', surface: '傘', count: 2 })
+    const [e] = await examplesOf({ id: 'b' }, { form: '傘', surface: '傘' })
     expect(e?.said.text).toBe('私は傘を持って出掛けたのである。')
     expect(e?.said.text.slice(...e.at)).toBe('傘')
     expect(findForm(read('傘を持って出掛けた。'), '持つ')).toEqual([2, 5])
+    expect(await examplesOf({ id: 'b' }, { form: '傘', surface: '傘' }, 8)).toHaveLength(1)
+    // Only what was read: the reader stopped before that sentence.
+    expect(await examplesOf({ id: 'b' }, { form: '傘', surface: '傘' }, 8, { chapter: 0, block: 0, at: 3 })).toEqual([])
     vi.unstubAllGlobals()
   })
   it('review the word with its endings', () => {

@@ -103,6 +103,11 @@ const CLIPS = Object.keys(EXTENSION) as Clip[]
 const CLIP_OF = new Map<string, Clip>(Object.entries({ 'sentence-audio': 'sentenceAudio', screenshot: 'picture', 'word-picture': 'wordPicture', audio: 'wordAudio' }))
 /** How often a waiting card is tried again, in ms. */
 const RETRY = 15_000
+/** Words that are looked for in Anki, in all and in one search. */
+const MOST_ASKED = 1000
+const ASKED_AT_ONCE = 50
+/** Cards that can be taken back; many can be made in one go. */
+const MOST_UNDOS = 250
 
 export class Anki {
   readonly call: AnkiCall
@@ -201,14 +206,44 @@ export class Anki {
     const list = [...new Set((Array.isArray(words) ? words : []).filter((w) => typeof w === 'string' && w.trim()).map((w) => w.trim()))].slice(0, 6)
     if (!cfg.enabled || !cfg.noteType || !list.length) return null
     try {
-      const fields = await this.fields(cfg.noteType)
-      const filled = Object.entries(cfg.fields).some(([, t]) => t) ? Object.entries(cfg.fields).filter(([f]) => fields.includes(f)) : Object.entries(guessFields(fields))
-      const own = filled.filter(([, t]) => /^\s*\{expression\}\s*$/.test(t)).map(([f]) => f)
-      // On Anki's own "Basic" the word is in bold in front, with its sentence below.
-      const query = own.length ? own.flatMap((f) => list.map((w) => searchTerm(f, escapeHtml(w)))) : fields[0] ? list.map((w) => `${searchTerm(fields[0], `<div><b>${escapeHtml(w)}</b></div>`).slice(0, -1)}*"`) : []
+      const { query } = this.wordSearch(await this.fields(cfg.noteType), list)
       if (!query.length) return null
       const found = await this.call<number[]>('findNotes', { query: `(${query.join(' OR ')})` })
       return found.length ? found.reduce((a, b) => Math.max(a, b)) : null
+    } catch { return null }
+  }
+
+  /** The fields that hold nothing but the word, and what to search for to find the cards of these words. */
+  private wordSearch(fields: string[], words: string[]): { own: string[]; query: string[] } {
+    const cfg = this.settings()
+    const filled = Object.entries(cfg.fields).some(([, t]) => t) ? Object.entries(cfg.fields).filter(([f]) => fields.includes(f)) : Object.entries(guessFields(fields))
+    const own = filled.filter(([, t]) => /^\s*\{expression\}\s*$/.test(t)).map(([f]) => f)
+    // On Anki's own "Basic" the word is in bold in front, with its sentence below.
+    const query = own.length ? own.flatMap((f) => words.map((w) => searchTerm(f, escapeHtml(w)))) : fields[0] ? words.map((w) => `${searchTerm(fields[0], `<div><b>${escapeHtml(w)}</b></div>`).slice(0, -1)}*"`) : []
+    return { own, query }
+  }
+  /** Those of these words that have a card. null when Anki can't be asked. A search for many words at once reads the collection only once, so Anki hardly notices. */
+  async findAll(words: string[]): Promise<string[] | null> {
+    const cfg = this.settings()
+    const list = [...new Set((Array.isArray(words) ? words : []).filter((w) => typeof w === 'string' && w.trim()))].slice(0, MOST_ASKED)
+    if (!cfg.enabled || !cfg.noteType) return null
+    try {
+      const fields = await this.fields(cfg.noteType)
+      const out = new Set<string>()
+      for (let i = 0; i < list.length; i += ASKED_AT_ONCE) {
+        const some = list.slice(i, i + ASKED_AT_ONCE)
+        const { own, query } = this.wordSearch(fields, some)
+        if (!query.length) return []
+        const ids = await this.call<number[]>('findNotes', { query: `(${query.join(' OR ')})` })
+        const notes = ids.length ? await this.call<Note[]>('notesInfo', { notes: ids }) : []
+        // The search doesn't say which word it found.
+        for (const { fields: has } of notes) for (const f of has ? (own.length ? own : [fields[0]]) : []) {
+          const html = has[f]?.value ?? ''
+          const text = plain(own.length ? html : /<b>(.*?)<\/b>/s.exec(html)?.[1] ?? '')
+          for (const w of some) if (text === plain(escapeHtml(w))) out.add(w)
+        }
+      }
+      return [...out]
     } catch { return null }
   }
 
@@ -321,7 +356,7 @@ export class Anki {
         throw e
       }
       await this.keep(draft)
-      return { noteId: 0, status: 'waiting', reason: e.message, title: req.word?.word || req.sentence }
+      return { noteId: 0, status: 'waiting', waitingId: draft.id, reason: e.message, title: req.word?.word || req.sentence }
     }
   })
 
@@ -509,7 +544,7 @@ export class Anki {
   private remember(u: Undo): string {
     const token = randomUUID()
     this.undos.set(token, u)
-    if (this.undos.size > 20) this.undos.delete(this.undos.keys().next().value!)
+    if (this.undos.size > MOST_UNDOS) this.undos.delete(this.undos.keys().next().value!)
     return token
   }
   undo = (token: string): Promise<void> => this.inTurn(async () => {

@@ -30,8 +30,8 @@ const act = (action: string, p: any): unknown => {
     const q = p.query as string
     if (q.includes('-"tag:')) return notes.map((n) => n.noteId)
     const file = /yokuyo\\_([^*]+)\*/.exec(q)?.[1].replace(/\\/g, '')
-    const first = /"Expression:([^"_]*)"/.exec(q)?.[1]
-    return notes.filter((n) => (file ? n.fields.SentenceAudio.includes(file) : first !== undefined ? n.fields.Expression === first : true)).map((n) => n.noteId)
+    const first = [...q.matchAll(/"Expression:([^"_]*)"/g)].map((m) => m[1])
+    return notes.filter((n) => (file ? n.fields.SentenceAudio.includes(file) : first.length ? first.includes(n.fields.Expression) : true)).map((n) => n.noteId)
   }
   if (action === 'notesInfo') return p.notes.map((id: number) => { const n = notes.find((x) => x.noteId === id); return n ? { ...n, fields: Object.fromEntries(FIELDS.map((f, order) => [f, { value: n.fields[f], order }])) } : {} })
   if (action === 'notesModTime') return p.notes.map((noteId: number) => ({ noteId, mod: notes.find((n) => n.noteId === noteId)!.mod }))
@@ -85,6 +85,15 @@ describe('whether a word has a card', () => {
     expect(await anki.find(['雨'])).toBeNull()
     cfg.url = 'http://127.0.0.1:1'
     expect(await anki.find(['雨'])).toBeNull()
+    expect(await anki.findAll(['雨'])).toBeNull()
+  })
+  it('can be asked for many words at once', async () => {
+    const { anki } = maker()
+    for (const w of ['雨', '傘', '橋']) await anki.send(line(w))
+    calls = []
+    const many = Array.from({ length: 120 }, (_, i) => `語${i}`)
+    expect(await anki.findAll([...many.slice(0, 60), '傘', ...many.slice(60), '雨', '雨だ'])).toEqual(['傘', '雨'])
+    expect(calls.filter((c) => c === 'findNotes')).toHaveLength(3)
   })
 })
 describe('how common a word is', () => {

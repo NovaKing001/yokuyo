@@ -348,7 +348,7 @@ export function createMockApi(): YokuyoApi {
       preview: async () => { await sleep(300); return { audio: WAV } }, undo: async () => {}, check: async () => [], onChange: () => () => {},
       setUp: async () => ({ deck: 'Yokuyo', noteType: 'Yokuyo', fields: {} }),
       waiting: async () => (q.has('waiting') ? [{ id: '1', title: '雨', sentence: '雨が降る', at: now - 9e5 }, { id: '2', title: '飴', sentence: '飴をなめる', at: now - 9e6, problem: 'This card is in Anki already.', duplicate: true }] : []), sendWaiting: async () => {}, dropWaiting: async () => {},
-      show: async () => {}, find: async (words) => (words.includes('傘') ? 1 : null),
+      show: async () => {}, find: async (words) => (words.includes('傘') ? 1 : null), findAll: async (words) => words.filter((w) => w === '傘'),
     },
     known: {
       words: async () => ({ own: { ...ownKnown }, asb: { 雨: 5 }, asbBase: { 降る: 2 }, anki: { 今日: 4 }, parents: { ...parents } }), status: async () => ({ own: 0, asb: { words: 10412, at: now - DAY }, anki: { words: 3120, at: now - 6e4, fields: [['Kiku', 'Expression']] }, busy: false }),

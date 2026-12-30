@@ -68,7 +68,6 @@
 .new-words b { font-size: 1.05rem; }
 .new-words b, .new-words [lang='ja'] { overflow-wrap: anywhere; }
 .new-word-mean { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.new-cards { display: grid; gap: 0.1rem; max-height: min(24rem, 45vh); margin: 0; padding: 0; overflow-y: auto; list-style: none; }
 
 /* The words of a page that are marked in one step */
 .rest-words { display: flex; flex-wrap: wrap; gap: 0.45rem; max-height: min(20rem, 45vh); margin: 0; padding: 2px; overflow-y: auto; list-style: none; }

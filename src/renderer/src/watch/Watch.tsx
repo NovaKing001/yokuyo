@@ -14,6 +14,8 @@ import { WatchStop } from '@/settings/WatchStop'
 import { useJimaku } from '@/jimaku/open'
 import { useApp } from '@/store/app'
 import { RATES, Volume, stepRate, stepVolume, toggleMute } from '@/studio/Controls'
+import { MakeCards } from '@/learn/MakeCards'
+import { EndCard, ToLearnLine, useEndCard, useToLearn } from './ToLearn'
 import { WatchContext, useWatch, useWatcher } from './context'
 import { WatchController } from './controller'
 import { pauseOnHover } from './hover'
@@ -166,6 +168,17 @@ function WatchView() {
     c.hold('jimaku')
     return () => c.release('jimaku')
   }, [c, finding])
+  const learn = useToLearn()
+  const end = useEndCard(learn.count)
+  // The words as they were when it was opened: the count goes on meanwhile.
+  const [cards, setCards] = useState<typeof learn.source | null>(null)
+  const makeCards = () => { usePopup.getState().close(); setCards(learn.source) }
+  const making = !!cards
+  useEffect(() => {
+    if (!making) return
+    c.hold('cards')
+    return () => c.release('cards')
+  }, [c, making])
   const hoverPause = s.watchHoverPause
   useEffect(() => (hoverPause ? pauseOnHover({ hold: () => c.hold('hover'), release: () => c.release('hover'), playing: () => !c.media.paused }) : undefined), [c, hoverPause])
   const openSettings = () => go({ name: 'settings', section: 'watching' })
@@ -179,7 +192,7 @@ function WatchView() {
     subtitles: () => setOff((v) => !v), translation: () => void set({ showTranslation: !now().showTranslation }), lines: () => void set({ watchList: !now().watchList }),
     signs: () => void set({ watchSigns: now().watchSigns === 'off' ? 'all' : 'off' }),
     earlier: () => void c.nudge(-100).catch(fail), later: () => void c.nudge(100).catch(fail), beginsHere: () => void c.startsNow().catch(fail),
-    stop: () => (full ? toggleFull() : false), fullScreen: toggleFull, list: () => setKeys(true), settings: openSettings,
+    stop: () => (end.shown ? end.close() : full ? toggleFull() : false), fullScreen: toggleFull, list: () => setKeys(true), settings: openSettings,
   })
   // When “Pause for certain words” lacks Known words, the menu says so itself and has the button.
   const play = (way: PlayWay) => void set(playWay(way))
@@ -208,8 +221,9 @@ function WatchView() {
       <div className="watch-video" ref={video} onClick={(e) => { if (e.target === c.media || e.target === e.currentTarget) { if (usePopup.getState().stack.length) return; c.toggle() } }} onDoubleClick={(e) => { if (e.target === c.media) toggleFull() }}>
         {mediaError ? <Failed /> : waiting && <span className="watch-waiting" role="status">Loading</span>}
         <Subtitle off={off} both={s.showTranslation} />
+        {end.shown && <EndCard count={learn.count} close={end.close} again={end.again} make={makeCards} />}
       </div>
-      {list && <Lines />}
+      {list && <Lines top={<ToLearnLine count={learn.count} make={makeCards} />} />}
       <footer className="watch-foot">
         <Position />
         <div className="transport watch-controls">
@@ -233,6 +247,7 @@ function WatchView() {
           </div>
         </div>
       </footer>
+      {cards && <MakeCards sources={{ all: cards }} onClose={() => setCards(null)} />}
       {keys && <ShortcutsDialog screen="watch" onClose={() => setKeys(false)} />}
     </main>
   )

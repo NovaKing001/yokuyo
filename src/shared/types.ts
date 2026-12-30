@@ -356,6 +356,8 @@ export interface AnkiResult {
   title?: string
   /** for anki.undo, until Yokuyo is closed */
   undo?: string
+  /** by which it can be dropped while it is waiting */
+  waitingId?: string
   /** why it is waiting */
   reason?: string
 }
@@ -531,6 +533,8 @@ export interface Settings {
   watchBlur: boolean
   /** the video waits while the pointer is on the subtitles */
   watchHoverPause: boolean
+  /** when a video ends, it says how many words there are to learn and offers cards for them */
+  watchEndCards: boolean
   /** the video stops after a line with words of the statuses in `watchStopLevels` */
   watchStop: boolean
   watchStopLevels: KnownLevel[]
@@ -1311,6 +1315,8 @@ export interface YokuyoApi {
     dropWaiting(id: string): Promise<void>
     /** the newest card of a word written like one of these; null when there is none, or Anki is closed */
     find(words: string[]): Promise<number | null>
+    /** those of many words that have a card; null when Anki can't be asked */
+    findAll(words: string[]): Promise<string[] | null>
     /** `sent`: how many of them have just reached Anki */
     onChange(cb: (e: { waiting: AnkiWaiting[]; sent: number }) => void): () => void
     /** shows the card in Anki's own window */

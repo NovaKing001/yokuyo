@@ -35,6 +35,9 @@ export class WordIndex {
       const [w, k, rank, kind, meaning] = line.split('\t')
       if (meaning) about.set(`${w}\t${toHira(k || w)}`, { rank: rank === 'x' ? RARE : Number(rank), kind: kind as DictWord['kind'], meaning })
     }
+    // いい is only listed as よい, so without this the commonest of all adjectives has no meaning.
+    const good = about.get('良い\tよい')
+    if (good) about.set('良い\tいい', good)
     for (const [w, kind, , meaning] of OWN_WORDS) about.set(`${w}\t${w}`, { rank: 0, kind, meaning })
     // The same word in another spelling is one entry: 押し入れ, 押入れ, 押入
     const same = new Map<string, Row>()

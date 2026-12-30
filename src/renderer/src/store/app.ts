@@ -43,7 +43,8 @@ interface AppState {
   closeSettings(): void
   start(): Promise<void>
   set(patch: Partial<Settings>): Promise<void>
-  toast(text: string, tone?: Toast['tone'], action?: ToastAction, also?: ToastAction): void
+  /** `ms`: how long it stays, when the usual time is too short for it */
+  toast(text: string, tone?: Toast['tone'], action?: ToastAction, also?: ToastAction, ms?: number): void
   dismissToast(id: number): void
   fail(e: unknown): void
   putItem(item: MediaItem): void
@@ -141,10 +142,10 @@ export const useApp = create<AppState>((set, get) => ({
     }
   },
 
-  toast(text, tone = 'info', action, also) {
+  toast(text, tone = 'info', action, also, ms) {
     const id = ++toastId
     set({ toasts: [...get().toasts.filter((t) => t.text !== text).slice(-2), { id, text, tone, action, also }] })
-    setTimeout(() => get().dismissToast(id), tone === 'error' || action || also ? 12000 : 6000)
+    setTimeout(() => get().dismissToast(id), ms ?? (tone === 'error' || action || also ? 12000 : 6000))
   },
   dismissToast: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
   fail(e) {

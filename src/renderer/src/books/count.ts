@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { create } from 'zustand'
-import { blockText, type BookWordKind, type BookWords } from '@shared/books'
+import { blockText, type BookPlace, type BookWordKind, type BookWords } from '@shared/books'
 import type { KnownWords, LineText } from '@shared/types'
 import { useKana, useKnownWords } from '@/known/marks'
 import { missingOf } from '@/known/missing'
@@ -54,17 +54,19 @@ export function coverageOf({ words }: BookWords, levels: KnownWords, missing?: M
   }
   return { words: all, known: all && known / all, learning: all && learning / all, different: different.size, differentKnown: [...different.values()].filter(Boolean).length }
 }
-export interface NewWord { form: string; /** the way it stands in the text most often */ surface: string; count: number }
-/** The words nobody has marked, the most frequent first. */
+export interface NewWord { form: string; /** the way it stands in the text most often */ surface: string; count: number; /** its dictionary forms in the text: 書ける for 書く */ forms: string[] }
+/** The words without a status, the most frequent first. “Not seen”, given by hand, is no other than none. */
 export function unmarked({ words }: BookWords, levels: KnownWords, missing?: Missing): NewWord[] {
   const out = new Map<string, NewWord>()
   for (const [surface, form, count, kind] of words) {
     // 書ける is as new as 書く, which it follows.
     const root = rootOf(levels, forms(surface, form))
     const name = root ?? (form || surface)
-    if (kind || /^[ぁ-ゖァ-ヺー]$/.test(name) || findLevel(levels, forms(surface, form)) || (!root && missing?.(surface, form))) continue
+    if (kind || /^[ぁ-ゖァ-ヺー]$/.test(name) || findLevel(levels, forms(surface, form))?.level || (!root && missing?.(surface, form))) continue
+    const own = form || surface
     const had = out.get(name)
-    if (had) had.count += count; else out.set(name, { form: name, surface, count })
+    if (!had) out.set(name, { form: name, surface, count, forms: [own] })
+    else { had.count += count; if (!had.forms.includes(own)) had.forms.push(own) }
   }
   return [...out.values()].sort((a, b) => b.count - a.count)
 }
@@ -87,6 +89,27 @@ let partial: { id: string; chapter: number; counts: Counts } | null = null
 let running = false
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+/** Adds the words of these texts in batches, with a pause after each. False when `go` said to stop. */
+async function addTexts(texts: string[], into: Counts, go: () => boolean): Promise<boolean> {
+  let batch: string[] = []
+  let n = 0
+  const flush = async () => {
+    const lines = await Promise.all(batch.map((t) => engine.analyzeText(t, true)))
+    for (const l of lines) countWords(l, into)
+    batch = []
+    n = 0
+    await sleep(PAUSE)
+  }
+  for (const p of texts) {
+    if (!p) continue
+    if (n && n + p.length > BATCH) await flush()
+    if (!go()) return false
+    batch.push(p)
+    n += p.length
+  }
+  if (batch.length) await flush()
+  return true
+}
 /** null when the page was left before it was done. */
 async function count(id: string, chapters: number): Promise<BookWords | null> {
   const own = (partial = partial?.id === id ? partial : { id, chapter: 0, counts: new Map() })
@@ -96,30 +119,24 @@ async function count(id: string, chapters: number): Promise<BookWords | null> {
     const { blocks } = await window.yokuyo.books.chapter(id, own.chapter)
     // Only a whole chapter is added, so that going on later counts nothing twice.
     const counts: Counts = new Map()
-    let batch: string[] = []
-    let n = 0
-    const flush = async () => {
-      const lines = await Promise.all(batch.map((t) => engine.analyzeText(t, true)))
-      for (const l of lines) countWords(l, counts)
-      batch = []
-      n = 0
-      await sleep(PAUSE)
-    }
-    for (const p of blocks.flatMap((b) => pieces(blockText(b)))) {
-      if (!p) continue
-      if (n && n + p.length > BATCH) await flush()
-      if (!shown.has(id)) return null
-      batch.push(p)
-      n += p.length
-      if (n >= BATCH) set({ busy: { id, done: Math.min(1, (own.chapter + 0.5) / chapters) } })
-    }
-    if (batch.length) await flush()
+    if (!(await addTexts(blocks.flatMap((b) => pieces(blockText(b))), counts, () => shown.has(id)))) return null
     for (const [k, v] of counts) own.counts.set(k, (own.counts.get(k) ?? 0) + v)
   }
   const words: BookWords = { version: VERSION, words: wordList(own.counts) }
   partial = null
   await window.yokuyo.books.saveWords(id, words)
   return words
+}
+/** The words up to a place, which nobody keeps because it moves. null when `step` said to stop. */
+export async function countUpTo(id: string, place: BookPlace, step: (done: number) => boolean): Promise<BookWords | null> {
+  const counts: Counts = new Map()
+  for (let c = 0; c <= place.chapter; c++) {
+    if (!step(c / (place.chapter + 1))) return null
+    const { blocks } = await window.yokuyo.books.chapter(id, c)
+    const read = c < place.chapter ? blocks.map(blockText) : blocks.slice(0, place.block + 1).map((b, i) => (i < place.block ? blockText(b) : blockText(b).slice(0, place.at)))
+    if (!(await addTexts(read.flatMap(pieces), counts, () => step(c / (place.chapter + 1))))) return null
+  }
+  return { version: VERSION, words: wordList(counts) }
 }
 /** The words of a book that was counted before. */
 export async function savedWords(id: string): Promise<BookWords | null> {

@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Cue } from '@shared/types'
 import { clock } from '@/lib/format'
 import { reducedMotion } from '@/lib/theme'
@@ -16,7 +16,7 @@ const Row = memo(function Row({ cue, index, current, near, go }: { cue: Cue; ind
 })
 
 /** All lines, with the one that is said in the middle. The page only draws the rows that can be seen. */
-export function Lines() {
+export function Lines({ top }: { top?: ReactNode }) {
   const c = useWatcher()
   const cues = useWatch((s) => s.cues)
   const index = useWatch((s) => s.index)
@@ -49,6 +49,7 @@ export function Lines() {
   const touch = () => { touched.current = performance.now() }
   return (
     <div className="watch-lines" ref={box} role="region" aria-label="Lines" tabIndex={-1} onWheel={touch} onPointerDown={touch}>
+      {top}
       <ol>{cues.map((cue, i) => <Row key={cue.id} cue={cue} index={i} current={i === index} near={near.has(i)} go={go} />)}</ol>
     </div>
   )
