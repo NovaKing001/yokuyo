@@ -155,7 +155,7 @@ If nothing in a field could be filled in, the whole field stays empty. `{frequen
 
 ### Many cards at once
 
-**Make Anki cards** makes cards of the words you don't know yet, from a whole video or book in one go. You find it on top of the list of lines in Watch, on the card that shows when a video ends, and on the page of a book. **Send lines to Anki** and **Known words** have to be on for this.
+**Make Anki cards** makes cards of the words you don't know yet, from a whole video or book in one go. You find it above the list of lines in Watch, on the card that shows when a video ends, and on the page of a book. **Send lines to Anki** and **Known words** have to be on for this.
 
 The window lists every word that has neither a status nor a card, the most common first. Names, numbers, particles, ignored words and words that no dictionary has are left out. The first 20 are ticked. Choose another number at the top, up to 200, or tick and untick single words.
 
