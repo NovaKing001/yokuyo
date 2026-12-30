@@ -103,7 +103,7 @@ export class Jellyfin {
     this.quickStop()
     const { client } = await this.find(url)
     const res = await client.raw('/QuickConnect/Initiate', { method: 'POST', timeoutMs: 15_000 })
-    if (!res.ok) throw new UserError('Quick Connect is switched off on this server. Sign in with your user name and password.')
+    if (!res.ok) throw new UserError('Quick Connect is turned off on this server. Sign in with your user name and password.')
     const { Secret, Code } = (await res.json()) as { Secret: string; Code: string }
     this.quick = { client, secret: Secret, stop: false }
     return { code: Code }

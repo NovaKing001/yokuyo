@@ -135,7 +135,7 @@ export const markOpenWordAs = (level: KnownLevel): boolean => withWord((name, fo
 export const switchFurigana = (): boolean => withWord((name, _, open, word, ruby) => {
   const forms = furiganaForms(word)
   const { toast, settings } = useApp.getState()
-  if (furiganaOff()) return toast('Furigana is off here. Switch it on first to choose it for single words.')
+  if (furiganaOff()) return toast('Furigana is off here. Turn it on first to choose it for single words.')
   if (!forms.some(canHaveFurigana)) return toast(`${name} is written in kana, so it has no furigana.`)
   const rule = ruleOf(settings.furiganaWords, forms) ? undefined : ruby() ? 'never' : 'always'
   void setFurigana(forms, rule)

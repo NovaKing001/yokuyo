@@ -7,7 +7,7 @@ export function PartsSettings({ Section }: { Section: ComponentType<{ id: string
   const { settings, set } = useApp()
   return (
     <Section id="parts" title="Parts of Yokuyo">
-      <p>Switch off what you don’t use. It leaves the menu, and nothing of it is loaded. Nothing you saved is deleted: switch it on again and everything is back.</p>
+      <p>Turn off what you don’t use. It leaves the menu, and nothing of it is loaded. Nothing you saved is deleted: turn it on again and everything is back.</p>
       {PART_IDS.map((id) => <Switch key={id} label={PARTS[id].name} hint={PARTS[id].about} checked={partOn(settings, id)} onChange={(on) => set(switchPart(useApp.getState().settings, id, on))} />)}
     </Section>
   )

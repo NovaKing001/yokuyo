@@ -45,7 +45,7 @@ export async function deliver(request: AnkiRequest): Promise<void> {
 /** Says what is missing before a card can be made. */
 export function ankiReady(mode: AnkiRequest['mode'] = 'new'): boolean {
   const { anki } = app().settings
-  if (!anki.enabled) app().toast('Cards need Anki. Switch it on in Settings.', 'info', { label: 'Settings', run: openAnkiSettings })
+  if (!anki.enabled) app().toast('Cards need Anki. Turn it on in Settings.', 'info', { label: 'Settings', run: openAnkiSettings })
   else if (!anki.noteType || (mode === 'new' && !anki.deck)) app().toast('Choose a deck and a note type for your cards first.', 'info', { label: 'Settings', run: openAnkiSettings })
   else return true
   return false
