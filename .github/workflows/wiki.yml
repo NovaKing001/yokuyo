@@ -1,0 +1,38 @@
+# Keeps the GitHub wiki the same as docs/ on main. Changes made in the wiki itself are replaced.
+name: Wiki
+on:
+  push:
+    branches: [main]
+    paths: ['docs/**', 'wiki/**', 'scripts/build-wiki.mjs', '.github/workflows/wiki.yml']
+  release:
+    types: [published, edited, deleted]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: wiki
+jobs:
+  wiki:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Make the pages
+        run: |
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+          node scripts/build-wiki.mjs "$RUNNER_TEMP/pages" "$RUNNER_TEMP/releases.json"
+      - name: Put them in the wiki
+        run: |
+          gh auth setup-git
+          git clone --depth 1 "https://github.com/$GITHUB_REPOSITORY.wiki.git" "$RUNNER_TEMP/wiki"
+          cd "$RUNNER_TEMP/wiki"
+          git rm -rq --ignore-unmatch .
+          cp "$RUNNER_TEMP"/pages/*.md .
+          git add -A
+          if git diff --cached --quiet; then echo "Nothing changed"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Update from docs/ (${GITHUB_SHA:0:7})"
+          git push
