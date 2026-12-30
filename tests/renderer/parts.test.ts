@@ -3,7 +3,7 @@ import { mergeSettings } from '../../src/main/settings'
 import { liveShortcuts } from '../../src/renderer/src/lib/parts'
 import { useApp } from '../../src/renderer/src/store/app'
 import { DEFAULT_SETTINGS } from '../../src/shared/defaults'
-import { pageOn, PART_IDS, PARTS, partOn, switchPart } from '../../src/shared/parts'
+import { changeWants, pageOn, PART_IDS, PARTS, partOn, switchPart, WANT_IDS, wantsOf } from '../../src/shared/parts'
 import { SHORTCUT_IDS } from '../../src/shared/shortcuts'
 import type { Settings } from '../../src/shared/types'
 
@@ -58,6 +58,34 @@ describe('the parts of the app', () => {
     expect(gone('sounds')).toEqual(['kana', 'mouth'])
     expect(gone('review')).toEqual([])
     expect(gone(...PART_IDS)).not.toContain('play')
+  })
+})
+
+describe('the wants of the welcome page', () => {
+  const after = (s: Settings, to: Parameters<typeof changeWants>[2], from = wantsOf(s), before = s): Settings => ({ ...s, ...changeWants(s, from, to, before) })
+  const off = (s: Settings) => PART_IDS.filter((id) => !partOn(s, id))
+  it('leave only what one of them needs, and what helps with all', () => {
+    expect(wantsOf(DEFAULT_SETTINGS)).toEqual(WANT_IDS)
+    expect(changeWants(DEFAULT_SETTINGS, WANT_IDS, WANT_IDS, DEFAULT_SETTINGS)).toEqual({})
+    expect(off(after(DEFAULT_SETTINGS, ['watch']))).toEqual(['review', 'books', 'playlist', 'lessons', 'sounds', 'say', 'speakers', 'progress', 'jellyfin', 'asbplayer'])
+    expect(off(after(DEFAULT_SETTINGS, ['speak']))).toEqual(['books', 'watch', 'jellyfin'])
+    expect(PART_IDS.filter((id) => partOn(after(DEFAULT_SETTINGS, ['read']), id))).toEqual(['books', 'dictionary', 'popup', 'help'])
+    for (const w of WANT_IDS) expect(wantsOf(after(DEFAULT_SETTINGS, [w]))).toEqual([w])
+  })
+  it('never touch a part that was turned off by itself while its want stays', () => {
+    const s = without('playlist', 'jimaku', 'dictionary')
+    expect(changeWants(s, wantsOf(s), wantsOf(s), s)).toEqual({})
+    expect(off(after(s, ['watch', 'speak']))).toEqual(['books', 'playlist', 'dictionary', 'jellyfin', 'jimaku'].sort((a, b) => PART_IDS.indexOf(a as never) - PART_IDS.indexOf(b as never)))
+  })
+  it('bring back what was there when somebody changes their mind on the way', () => {
+    const s: Settings = { ...without('playlist'), jellyfin: true }
+    const some = after(s, ['read'])
+    expect(some.jellyfin).toBe(false)
+    expect(off(after(some, WANT_IDS, ['read'], s))).toEqual(['playlist'])
+  })
+  it('bring all of a want that had nothing, but Jellyfin only with its sign-in', () => {
+    const s = after(DEFAULT_SETTINGS, ['read'])
+    expect(off(after(s, WANT_IDS))).toEqual(['jellyfin'])
   })
 })
 

@@ -62,7 +62,7 @@ export function PopupSettings({ Section }: { Section: SectionType }) {
   )
 }
 
-function SignIn({ done }: { done: (s: JellyfinStatus) => void }) {
+export function SignIn({ done }: { done: (s: JellyfinStatus) => void }) {
   const [url, setUrl] = useState('')
   const [user, setUser] = useState('')
   const [password, setPassword] = useState('')

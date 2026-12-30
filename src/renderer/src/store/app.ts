@@ -151,7 +151,7 @@ export const useApp = create<AppState>((set, get) => ({
     const text = message(e)
     get().toast(text, 'error')
     // Said at once; the way to the help follows when there is some.
-    helpWith(text).then((run) => { if (run) set({ toasts: get().toasts.map((t) => (t.text === text && t.tone === 'error' && !t.action ? { ...t, action: { label: 'Help', run } } : t)) }) }, () => {})
+    helpWith(text).then((run) => { if (run && !get().onboarding) set({ toasts: get().toasts.map((t) => (t.text === text && t.tone === 'error' && !t.action ? { ...t, action: { label: 'Help', run } } : t)) }) }, () => {})
   },
   putItem: (item) => set({ items: get().items.map((i) => (i.id === item.id ? item : i)) }),
   async addDictionaries(paths) {
@@ -160,7 +160,7 @@ export const useApp = create<AppState>((set, get) => ({
       if (!done) return
       for (const f of done.failed) get().toast(`${f.name}: ${f.error}`, 'error')
       const { added } = done
-      if (added.length) get().toast(added.length === 1 ? `“${added[0].title}” is ready` : `${added.length} dictionaries are ready`, 'good', get().route.name === 'dictionary' || !pageOn(get().settings, 'dictionary') ? undefined : { label: 'Look up a word', run: () => get().go({ name: 'dictionary' }) })
+      if (added.length) get().toast(added.length === 1 ? `“${added[0].title}” is ready` : `${added.length} dictionaries are ready`, 'good', get().onboarding || get().route.name === 'dictionary' || !pageOn(get().settings, 'dictionary') ? undefined : { label: 'Look up a word', run: () => get().go({ name: 'dictionary' }) })
     } catch (e) { get().fail(e) }
   },
   async refreshWhisper() {

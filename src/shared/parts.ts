@@ -55,6 +55,35 @@ const PRACTICE_PAGES = ['review', 'playlist', 'lessons', 'say', 'speakers'] as c
 export type PracticePage = (typeof PRACTICE_PAGES)[number]
 export const practicePages = (s: Settings): PracticePage[] => PRACTICE_PAGES.filter((p) => pageOn(s, p))
 
+/** What somebody can say on the welcome page that they want to do. A part belongs to each want that uses it, and goes when none of them is left.
+ *  The parts that aren't here help with all of them, and only their own switch turns them off. */
+export const WANTS = {
+  watch: ['watch', 'jellyfin', 'jimaku'],
+  read: ['books'],
+  speak: ['review', 'playlist', 'lessons', 'sounds', 'say', 'speakers', 'progress', 'jimaku', 'asbplayer'],
+} as const satisfies Record<string, readonly PartId[]>
+export type Want = keyof typeof WANTS
+export const WANT_IDS = Object.keys(WANTS) as Want[]
+/** What the parts that are on are for. Jimaku alone says nothing, because two wants share it. */
+export const wantsOf = (s: Settings): Want[] =>
+  WANT_IDS.filter((w) => (w === 'speak' ? WANTS.speak.some((id) => id !== 'jimaku' && partOn(s, id)) : partOn(s, WANTS[w][0])))
+/** The change to the settings that follows from other wants. Only parts of a want that comes or goes are touched, so a part that was
+ *  turned off by itself stays off. One that comes back gets its parts as they were in `before`, or all of them if it had none then.
+ *  Jellyfin only comes on with its own sign-in. */
+export const changeWants = (s: Settings, from: readonly Want[], to: readonly Want[], before: Settings): Partial<Settings> => {
+  let now = s
+  const turn = (id: PartId, on: boolean) => { if (partOn(now, id) !== on) now = { ...now, ...switchPart(now, id, on) } }
+  for (const w of WANT_IDS) {
+    if (from.includes(w) === to.includes(w)) continue
+    const had = wantsOf(before).includes(w)
+    for (const id of WANTS[w]) {
+      if (to.includes(w)) { if (had ? partOn(before, id) : id !== 'jellyfin') turn(id, true) }
+      else if (!to.some((other) => (WANTS[other] as readonly PartId[]).includes(id))) turn(id, false)
+    }
+  }
+  return Object.fromEntries(Object.entries(now).filter(([k, v]) => s[k as keyof Settings] !== v))
+}
+
 /** Whatever a settings file holds, made safe. Only what is off is kept, so a part that a later version brings is on.
  *  Names this version doesn't know are kept for the one that does. */
 export const cleanParts = (v: unknown): string[] =>
