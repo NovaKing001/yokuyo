@@ -63,7 +63,7 @@ In **Settings, Pop-up dictionary** you can make it open only with a key or a cli
 
 You can also change how it looks there, and see the result as you do:
 
-- the layout: the reading above the word, the reading under it, or every button and choice in sight, as it was before version 1.18
+- the layout: the reading above the word, the reading under it, or every button and choice in sight, as it was before version 1.17
 - **One dictionary at a time**. Without it, all of them are below each other
 - the size of the text, and how wide and how high the window may get
 - the font: Yokuyo's own, a plain one, one as in books, or any font on your computer
