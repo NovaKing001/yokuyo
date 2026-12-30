@@ -279,6 +279,8 @@ export interface AnkiSettings {
   waitForAnki: boolean
   /** shows each new card before it goes to Anki */
   checkFirst: boolean
+  /** the pop-up shows when a word has a card, and opens it */
+  showCards: boolean
   /** sound kept before and after the line, in ms */
   padBefore: number
   padAfter: number
@@ -286,6 +288,10 @@ export interface AnkiSettings {
 /** Where a picture came from, as far as that is known. */
 export interface PictureOrigin { title?: string; by?: string; license?: string; url?: string }
 export interface WordPicture { word: string; kana: string; /** at media://picture/ */ file: string; from?: PictureOrigin }
+/** A picture that Yokuyo found by itself; `file` as in WordPicture */
+export interface AutoPicture { file: string; from: PictureOrigin }
+/** Someone saying a word, and the site that has it */
+export interface WordRecording { bytes: ArrayBuffer; from: string }
 export interface FoundPicture { /** a data: address */ thumb: string; small: string; large: string; from: PictureOrigin }
 export type PictureSite = 'google' | 'bing' | 'irasutoya'
 export type PictureWebEvent =
@@ -403,6 +409,7 @@ export interface DrawnSigns { ass: string; fonts: string[]; lines: DrawnLine[] }
 export type WatchPlay = 'through' | 'pause' | 'skip'
 /** hover: over subtitles and definitions by pointing, elsewhere with Shift; shift: only with Shift; click: only by clicking */
 export type PopupTrigger = 'hover' | 'shift' | 'click'
+export type PopupLayout = 'above' | 'under' | 'full'
 export interface Settings {
   theme: ThemeChoice
   micDeviceId?: string
@@ -564,6 +571,10 @@ export interface Settings {
   popupCompact: boolean
   /** the word stays at the top while the rest scrolls */
   popupStick: boolean
+  /** above, under: the definition right below the word, whose reading is above or under it; full: every button and choice in sight */
+  popupLayout: PopupLayout
+  /** one dictionary at a time, with arrows to the next */
+  popupOneDict: boolean
   /** the parts that are left out, see shared/popup.ts */
   popupHide: string[]
   /** pictures for words, in the pop-up and in whole entries */
@@ -574,6 +585,10 @@ export interface Settings {
   pictureSuffix: string
   /** a card for a word gets its picture */
   pictureOnCards: boolean
+  /** words without a picture get one from いらすとや */
+  pictureAuto: boolean
+  /** words are said by real people, from JapanesePod101 and Wiktionary */
+  wordRecordings: boolean
   jellyfin: boolean
   /** fetches Japanese subtitles from Jimaku by itself for videos that have none */
   jimakuAuto: boolean
@@ -1236,7 +1251,7 @@ export interface YokuyoApi {
   }
   pictures: {
     list(): Promise<WordPicture[]>
-    /** a JPEG file, already as small as it should be */
+    /** a JPEG or PNG file, already as small as it should be */
     save(word: string, kana: string, jpeg: ArrayBuffer, from?: PictureOrigin): Promise<WordPicture>
     remove(word: string, kana: string): Promise<void>
     restore(picture: WordPicture): Promise<void>
@@ -1245,6 +1260,10 @@ export interface YokuyoApi {
     fetch(url: string): Promise<{ bytes: ArrayBuffer; type: string }>
     /** meaning: searched as well */
     search(text: string, meaning?: string): Promise<FoundPicture[]>
+    /** a drawing whose title has the word; null when there is none or it is switched off */
+    auto(word: string): Promise<AutoPicture | null>
+    /** that drawing isn't what the word means */
+    notThis(word: string): Promise<void>
     /** shows the picture search of a site over this part of the page */
     openWeb(o: { site: PictureSite; text: string; word: string; at: { x: number; y: number; width: number; height: number } }): Promise<void>
     placeWeb(at: { x: number; y: number; width: number; height: number }): Promise<void>
@@ -1253,6 +1272,10 @@ export interface YokuyoApi {
     closeWeb(): Promise<void>
     onChange(cb: (all: WordPicture[]) => void): () => void
     onWeb(cb: (e: PictureWebEvent) => void): () => void
+  }
+  recordings: {
+    /** null when nobody has recorded the word, or it is switched off */
+    find(word: string, kana: string, /** other spellings */ also?: string[]): Promise<WordRecording | null>
   }
   review: {
     log(): Promise<ReviewEntry[]>
@@ -1286,6 +1309,8 @@ export interface YokuyoApi {
     /** tries all of them, or one; `duplicates` in place of the setting */
     sendWaiting(id?: string, duplicates?: AnkiDuplicates): Promise<void>
     dropWaiting(id: string): Promise<void>
+    /** the newest card of a word written like one of these; null when there is none, or Anki is closed */
+    find(words: string[]): Promise<number | null>
     /** `sent`: how many of them have just reached Anki */
     onChange(cb: (e: { waiting: AnkiWaiting[]; sent: number }) => void): () => void
     /** shows the card in Anki's own window */

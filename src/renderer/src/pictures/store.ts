@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { create } from 'zustand'
-import type { PictureOrigin, WordPicture } from '@shared/types'
+import type { AutoPicture, PictureOrigin, WordPicture } from '@shared/types'
 import { findPicture } from '@shared/pictures'
 import { useApp } from '@/store/app'
 import { shrink } from './shrink'
@@ -19,6 +19,30 @@ export function usePictureSync(): void {
   }, [on])
 }
 export const usePicture = (w: PictureWord): WordPicture | undefined => usePictures((s) => findPicture(s.all, w.word, w.kana))
+
+/** What was found for words without a picture, by the word: null when nothing was. */
+const useAuto = create<Record<string, AutoPicture | null>>(() => ({}))
+/** A drawing for a word that has no picture of its own. `wanted`: false while it isn't known yet whether it needs one. */
+export function useAutoPicture({ word }: PictureWord, wanted: boolean): AutoPicture | null {
+  const on = useApp((s) => s.settings.wordPictures && s.settings.pictureAuto) && wanted
+  const found = useAuto((s) => (Object.hasOwn(s, word) ? s[word] : undefined))
+  useEffect(() => {
+    // One that wasn't found is asked for again: the site may have been out of reach. What it did answer is kept (main/word-web.ts).
+    if (!on || found) return
+    let live = true
+    window.yokuyo.pictures.auto(word).then((p) => { if (live) useAuto.setState({ [word]: p }) }, () => {})
+    return () => { live = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [word, on])
+  return on ? found ?? null : null
+}
+export async function notThisPicture({ word }: PictureWord): Promise<void> {
+  try {
+    await window.yokuyo.pictures.notThis(word)
+    useAuto.setState({ [word]: null })
+    useApp.getState().toast(`${word} gets no picture by itself anymore`)
+  } catch (e) { useApp.getState().fail(e) }
+}
 
 const undo = (had: WordPicture) => ({ label: 'Undo', run: () => void window.yokuyo.pictures.restore(had).catch(useApp.getState().fail) })
 /** Gives the word this picture, in place of the one it has. False when that didn't work, which is said then. */

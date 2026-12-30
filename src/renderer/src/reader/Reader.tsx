@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ALargeSmall, ArrowLeft, Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Keyboard, List, Maximize, Minimize, Palette, Search, Undo2 } from 'lucide-react'
+import { ALargeSmall, ArrowLeft, Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Focus, Keyboard, List, Maximize, Minimize, Palette, Search, Undo2 } from 'lucide-react'
 import type { Book, BookFurigana, BookPatch, BookPlace } from '@shared/books'
 import type { KnownLevel, LineText } from '@shared/types'
 import { currentSentence, markOpenWordAs, sendSentence, useBookHost } from '@/books/host'
@@ -13,6 +13,7 @@ import { useSize } from '@/lib/hooks'
 import { useShortcutName, useShortcuts } from '@/lib/shortcuts'
 import { onThemeChange } from '@/lib/theme'
 import { markOpenWord, sendOpenWord, switchFurigana } from '@/popup/PopupLayer'
+import { stepKeys } from '@/popup/step'
 import { usePopup } from '@/popup/store'
 import { BookLook, COUNT_OF } from '@/settings/Books'
 import { ShortcutsDialog } from '@/settings/Shortcuts'
@@ -167,6 +168,8 @@ function Opened({ book, place }: { book: Book; place?: BookPlace }) {
     return out
   }
   const statuses = s.bookStatuses && s.knownWords
+  /** Focused mode: the text without the marks of the words. Looking up and marking words works as always. */
+  const focus = () => void set(statuses ? { bookStatuses: false } : { bookStatuses: true, knownWords: true })
   const press = (shortcut: string) => () => main.current?.querySelector<HTMLElement>(`.rd-bar [data-shortcut="${shortcut}"]`)?.click()
   const vertical = s.bookDirection === 'vertical'
   const close = () => go({ name: 'book', id })
@@ -180,10 +183,10 @@ function Opened({ book, place }: { book: Book; place?: BookPlace }) {
   useShortcuts('read', {
     pageLeft: () => turn(vertical ? 1 : -1), pageRight: () => turn(vertical ? -1 : 1), pageNext: () => turn(1), pageBefore: () => turn(-1),
     hearSentence: withSentence(hearSentence), practiceSentence: withSentence(practiceSentence),
-    furigana: toggleFurigana, statuses: () => void set(statuses ? { bookStatuses: false } : { bookStatuses: true, knownWords: true }),
+    furigana: toggleFurigana, statuses: focus,
     bookmark: mark, contents: press('contents'), findInBook: press('findInBook'),
     markRest: () => setRest(seen()), undoMarks: () => void undoMarks().then((done) => { if (!done) toast('There are no marks to undo.') }, fail),
-    known: markOpenWord, wordFurigana: switchFurigana, ankiCard: () => card(), ankiCheck: () => card(true),
+    known: markOpenWord, ...stepKeys, wordFurigana: switchFurigana, ankiCard: () => card(), ankiCheck: () => card(true),
     level0: level(0), level1: level(1), level2: level(2), level3: level(3), level4: level(4), level5: level(5), levelIgnored: level(-1),
     stop: () => { if (full) toggleFull(); else close() }, fullScreen: toggleFull, list: () => setKeys(true), settings: () => go({ name: 'settings', section: 'books' }),
   })
@@ -236,6 +239,7 @@ function Opened({ book, place }: { book: Book; place?: BookPlace }) {
         <Popover letGo label="Search in the book" shortcut="findInBook" button={<Search size={19} aria-hidden />} className="icon-btn" align="end">
           {(shut) => <SearchPanel book={book} found={found} onFound={setFound} go={(h) => { shut(); hit.current = { place: h.place, length: h.hit.length }; jump(h.place) }} />}
         </Popover>
+        <IconButton label={statuses ? 'Focused mode: hide the word statuses' : 'Focused mode is on: show the word statuses'} shortcut="statuses" pressed={!statuses} onClick={focus}><Focus size={19} /></IconButton>
         <Popover letGo label="Text and furigana" button={<ALargeSmall size={21} aria-hidden />} className="icon-btn" align="end">
           {() => <div className="menu-form rd-look"><BookLook /><Button onClick={() => go({ name: 'settings', section: 'books' })}>Font, colors, CSS and more{settingsKey && <kbd>{settingsKey}</kbd>}</Button></div>}
         </Popover>

@@ -17,14 +17,15 @@ import { useApp } from '@/store/app'
 import { KnownPicker } from '@/known/KnownPicker'
 import { voiceStyle } from '@shared/voices'
 import { PicturePanel, type PictureStep } from '@/pictures/PicturePanel'
-import { usePicture, useTakesPictures } from '@/pictures/store'
+import { hasDrawing } from '@shared/pictures'
+import { useAutoPicture, usePicture, useTakesPictures } from '@/pictures/store'
 import { WebPicker, type Picking } from '@/pictures/WebPicker'
 import { WordImage, pictureUrl } from '@/pictures/WordImage'
 import { DefineDialog } from './Define'
 import { Definitions } from './Definitions'
 import { KanaMarks } from './KanaMarks'
 import { englishPlace, hasAccent, useGlosses, useOwn, writtenOf } from './own'
-import { cardOfWord, describeAccent, hearSynthetic, recordingOf, spoken, takesGa, wordIpa, wordKey, wordPattern } from './words'
+import { cardOfWord, describeAccent, hearOnline, hearSynthetic, recordingOf, spoken, takesGa, wordIpa, wordKey, wordPattern } from './words'
 
 interface Props {
   word: DictWord
@@ -75,7 +76,7 @@ export function WordCard({ word, others, sure = true, onOpen, onLook, children, 
   const hear = async (what: 'real' | 'voice') => {
     if (what === 'voice' && !ready) return setSetup(true)
     setPlaying(what)
-    try { await (what === 'real' ? play(clip!) : hearSynthetic(word)) } catch (e) { fail(e) } finally { setPlaying((p) => (p === what ? null : p)) }
+    try { await (what === 'voice' ? hearSynthetic(word) : clip ? play(clip) : hearOnline(word).then((ok) => { if (!ok) toast('Nobody has recorded this word there.') })) } catch (e) { fail(e) } finally { setPlaying((p) => (p === what ? null : p)) }
   }
   const keep = async () => {
     if (saving) return
@@ -100,9 +101,11 @@ export function WordCard({ word, others, sure = true, onOpen, onLook, children, 
   const missing = voice && !voice.ok
   const pictures = settings.wordPictures
   const had = usePicture(word)
+  const auto = useAutoPicture(word, !had && !!own && !hasDrawing(own))
   const [step, setStep] = useState<{ key: string; step: PictureStep } | null>(null)
   const adding = pictures && step?.key === key ? step.step : null
   const add = (s: PictureStep | null) => setStep(s && { key, step: s })
+  const image = pictures ? had ?? auto : undefined
   const [picking, setPicking] = useState<Picking | null>(null)
   const box = useRef<HTMLElement>(null)
   useTakesPictures(pictures ? word : null, () => box.current, () => add(null))
@@ -116,7 +119,7 @@ export function WordCard({ word, others, sure = true, onOpen, onLook, children, 
         {word.meaning && englishPlace(dictionaries) === 'head' && <p className="word-meaning">{word.meaning}</p>}
         {word.also && <p className="quiet">Also written <span lang="ja">{word.also.slice(0, 5).join('、')}</span></p>}
       </div>
-        {pictures && had && <WordImage key={had.file} word={word.word} src={pictureUrl(had)} from={had.from} />}
+        {image && <WordImage key={image.file} word={word.word} src={pictureUrl(image)} from={image.from} />}
       </div>
       <KnownPicker forms={guess && form ? [form] : [...new Set([...(form ? [form] : []), word.word, ...(word.also ?? [])])]} />
       {children}
@@ -130,8 +133,8 @@ export function WordCard({ word, others, sure = true, onOpen, onLook, children, 
           {word.accents.slice(1).map((a) => <li key={a}><span className="quiet">Some say</span><KanaMarks word={word} accent={a} /><PatternName id={wordPattern(word, a)} /></li>)}
         </ul>
       )}
-      {(sayable || save) && <div className="row">
-        {clip && <Button data-on={playing === 'real'} tip={SOURCE_TEXT[clip.source]} onClick={() => hear('real')}><Volume2 size={17} aria-hidden />Real recording</Button>}
+      {(sayable || save || (settings.wordRecordings && word.kana)) && <div className="row">
+        {(clip || (settings.wordRecordings && word.kana)) && <Button data-on={playing === 'real'} tip={clip ? SOURCE_TEXT[clip.source] : 'From JapanesePod101 or Wiktionary'} onClick={() => hear('real')}><Volume2 size={17} aria-hidden />Real recording</Button>}
         {!missing && sayable && <Button data-on={playing === 'voice'} tip="Synthetic voice, VOICEVOX Nemo" onClick={() => hear('voice')}><AudioLines size={17} aria-hidden />{ga ? <>Synthetic, with が</> : 'Synthetic voice'}</Button>}
         {review && (save || !missing) && (
           <Button variant={saved ? 'soft' : 'solid'} aria-pressed={saved} disabled={saving} tip={saved ? 'Take it out of the review' : undefined} onClick={keep}>
@@ -144,8 +147,8 @@ export function WordCard({ word, others, sure = true, onOpen, onLook, children, 
       {setup && !ready && <div className="word-setup"><p>The synthetic voice says the word with exactly this accent. It is downloaded once.</p><VoiceSetup /></div>}
       <Definitions key={key} word={word} found={own} look={onLook} />
       <div className="row"><Button variant="plain" className="word-write" onClick={() => setWriting(true)}><PenLine size={16} aria-hidden />{written ? 'Change your definition' : 'Write your own definition'}</Button>
-        {pictures && <Button variant="plain" className="word-write" aria-expanded={!!adding} onClick={() => add(adding ? null : 'menu')}><ImagePlus size={16} aria-hidden />{had ? 'Change the picture' : 'Add a picture'}</Button>}</div>
-      {adding && <PicturePanel key={key} word={word} meaning={word.meaning} had={had} step={adding} onStep={add} onDone={() => add(null)} onWeb={(site, text) => setPicking({ word: { word: word.word, kana: word.kana }, site, text })} />}
+        {pictures && <Button variant="plain" className="word-write" aria-expanded={!!adding} onClick={() => add(adding ? null : 'menu')}><ImagePlus size={16} aria-hidden />{image ? 'Change the picture' : 'Add a picture'}</Button>}</div>
+      {adding && <PicturePanel key={key} word={word} meaning={word.meaning} had={had} auto={!!auto} step={adding} onStep={add} onDone={() => add(null)} onWeb={(site, text) => setPicking({ word: { word: word.word, kana: word.kana }, site, text })} />}
       {picking && <WebPicker {...picking} onClose={() => { setPicking(null); add(null) }} />}
       {writing && <DefineDialog word={word.word} kana={word.kana} had={written} onClose={() => setWriting(false)} />}
       {others.length > 0 && (

@@ -81,4 +81,5 @@
 .def-text summary { cursor: pointer; }
 .def-text .text-link { color: var(--original-text); text-align: left; }
 .def-picture { max-width: 100%; vertical-align: text-bottom; border-radius: 3px; background: #fff; }
+.def-picture[data-clear] { background: none; }
 .def-sign { display: inline-block; width: 1em; height: 1em; vertical-align: text-bottom; background: currentColor; mask: center / contain no-repeat; }

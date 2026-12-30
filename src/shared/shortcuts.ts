@@ -73,6 +73,8 @@ export const SHORTCUTS = all({
   lines: { group: 'Watching', screens: ['watch'], label: 'List of lines', keys: ['V'] },
   fullScreen: { group: 'Watching', screens: ['watch', 'read'], label: 'Full screen', keys: ['F'] },
   pointWord: { group: 'Pop-up dictionary', screens: ['watch', 'studio', 'review', 'dictionary', 'read'], label: 'Look up the word under the pointer', hint: 'While it is held, pointing at words opens them', keys: ['Shift'], modifier: true },
+  wordNext: { group: 'Pop-up dictionary', screens: ['watch', 'studio', 'read'], label: 'Open the next word', hint: 'From the word that is open, or from the pointer', keys: ['Shift+ArrowRight'], repeat: true },
+  wordBefore: { group: 'Pop-up dictionary', screens: ['watch', 'studio', 'read'], label: 'Open the word before', keys: ['Shift+ArrowLeft'], repeat: true },
 
   level0: { group: 'Anki and known words', screens: LEVELS, label: 'Word under the pointer: not seen', keys: ['0'] },
   level1: { group: 'Anki and known words', screens: LEVELS, label: 'Word under the pointer: new', keys: ['1'] },
@@ -91,7 +93,7 @@ export const SHORTCUTS = all({
   hearSentence: { group: 'Reading', screens: ['read'], label: 'Hear the sentence', hint: 'The one with the open word, or the one under the pointer', keys: ['Space'] },
   practiceSentence: { group: 'Reading', screens: ['read'], label: 'Practice the sentence', keys: ['P'] },
   furigana: { group: 'Reading', screens: ['read'], label: 'Furigana on or off', keys: ['H'] },
-  statuses: { group: 'Reading', screens: ['read'], label: 'Word statuses on or off', keys: ['G'] },
+  statuses: { group: 'Reading', screens: ['read'], label: 'Focused mode: hide or show word statuses', keys: ['G'] },
   bookmark: { group: 'Reading', screens: ['read'], label: 'Bookmark this page, or take the bookmark away', keys: ['B'] },
   contents: { group: 'Reading', screens: ['read'], label: 'Contents and bookmarks', keys: ['V'] },
   findInBook: { group: 'Reading', screens: ['read'], label: 'Search in the book', keys: ['/', 'Ctrl+F'] },

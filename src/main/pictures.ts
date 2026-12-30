@@ -7,7 +7,7 @@ import type { PictureOrigin, WordPicture } from '@shared/types'
 import { UserError } from './errors'
 import { readJson, writeJson } from './store'
 
-const FILE = /^[0-9a-f-]{36}\.jpg$/
+const FILE = /^[0-9a-f-]{36}\.(jpg|png)$/
 const MOST = 5e6
 const short = (v: unknown, most: number): string => (typeof v === 'string' ? v.normalize('NFKC').trim().slice(0, most) : '')
 const origin = (v: unknown): PictureOrigin | undefined => {
@@ -16,7 +16,7 @@ const origin = (v: unknown): PictureOrigin | undefined => {
   return Object.keys(out).length ? out : undefined
 }
 
-/** One picture for each word that the learner gave one. The page has made them small JPEG files before they come here. */
+/** One picture for each word that the learner gave one. The page has made them small JPEG files before they come here, or PNG files where something shows through. */
 export class Pictures {
   private all: WordPicture[] = []
   private readonly listFile: string
@@ -49,8 +49,9 @@ export class Pictures {
     const [w, k] = [short(word, 100), short(kana, 100)]
     if (!w) throw new UserError('There is no word to give a picture.')
     const bytes = new Uint8Array(jpeg)
-    if (bytes.length > MOST || bytes[0] !== 0xff || bytes[1] !== 0xd8) throw new UserError('This isn’t a picture Yokuyo can use.')
-    const made: WordPicture = { word: w, kana: k, file: `${randomUUID()}.jpg`, ...(origin(from) ? { from: origin(from) } : {}) }
+    const ext = bytes[0] === 0xff && bytes[1] === 0xd8 ? 'jpg' : bytes[0] === 0x89 && bytes[1] === 0x50 ? 'png' : null
+    if (bytes.length > MOST || !ext) throw new UserError('This isn’t a picture Yokuyo can use.')
+    const made: WordPicture = { word: w, kana: k, file: `${randomUUID()}.${ext}`, ...(origin(from) ? { from: origin(from) } : {}) }
     await mkdir(this.dir, { recursive: true })
     await writeFile(join(this.dir, made.file), bytes)
     await this.put([...this.without(w, k), made])

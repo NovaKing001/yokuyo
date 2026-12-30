@@ -12,12 +12,13 @@ export type Mined =
   | { request: AnkiBookRequest; cues: Line[]; index: number; translationFor?: undefined }
 
 /** The card that is being looked at before it is sent, and those that wait for Anki. */
-export const useMining = create<{ open: Mined | null; waiting: AnkiWaiting[] }>(() => ({ open: null, waiting: [] }))
+export const useMining = create<{ open: Mined | null; waiting: AnkiWaiting[]; /** goes up with every card that was made or taken back */ changes: number }>(() => ({ open: null, waiting: [], changes: 0 }))
+const changed = () => useMining.setState((s) => ({ changes: s.changes + 1 }))
 
 const app = useApp.getState
 export const openAnkiSettings = () => app().go({ name: 'settings', section: 'anki' })
 const show = (noteId: number) => ({ label: 'Open in Anki', run: () => void window.yokuyo.anki.show(noteId).catch(app().fail) })
-const undo = (token: string) => ({ label: 'Undo', run: () => void window.yokuyo.anki.undo(token).then(() => app().toast('Undone in Anki'), app().fail) })
+const undo = (token: string) => ({ label: 'Undo', run: () => void window.yokuyo.anki.undo(token).then(() => { changed(); app().toast('Undone in Anki') }, app().fail) })
 
 /** What was said about the card before this one goes, so that Undo can't be taken for the wrong card. */
 let last: number | undefined
@@ -38,6 +39,7 @@ function tell(request: AnkiRequest, r: AnkiResult) {
 /** Sends it and says what became of it. Fails when Anki refuses it. */
 export async function deliver(request: AnkiRequest): Promise<void> {
   tell(request, await window.yokuyo.anki.send(request))
+  changed()
 }
 
 /** Says what is missing before a card can be made. */
@@ -91,6 +93,7 @@ export function useMiningSync(): void {
     window.yokuyo.anki.waiting().then((waiting) => useMining.setState({ waiting }), () => {})
     return window.yokuyo.anki.onChange(({ waiting, sent }) => {
       useMining.setState({ waiting })
+      if (sent) changed()
       if (sent) app().toast(`${plural(sent, 'card')} that waited ${sent === 1 ? 'is' : 'are'} in Anki now`, 'good')
       const stuck = waiting.filter((w) => w.problem).length
       if (stuck && !sent && app().route.name !== 'settings' && !app().settingsOver) app().toast(`${plural(stuck, 'waiting card')} couldn’t be added to Anki`, 'info', { label: 'See why', run: openAnkiSettings })

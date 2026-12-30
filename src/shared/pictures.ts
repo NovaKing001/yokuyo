@@ -1,4 +1,4 @@
-import type { PictureSite, WordPicture } from './types'
+import type { DefElement, DefNode, OwnFound, PictureSite, WordPicture } from './types'
 
 /** Where a picture can be looked for by hand, in a window inside of Yokuyo. */
 export const PICTURE_SITES: Record<PictureSite, { label: string; url: (text: string) => string }> = {
@@ -16,3 +16,12 @@ export const isPictureSite = (v: unknown): v is PictureSite => typeof v === 'str
 /** The reading tells 辛い (からい) from 辛い (つらい). A word whose reading nobody knew matches all of them. */
 export const findPicture = (all: WordPicture[], word: string, kana: string): WordPicture | undefined =>
   all.find((p) => p.word === word && p.kana === kana) ?? all.find((p) => p.word === word && (!p.kana || !kana))
+
+/** A picture of something, and not a sign or a logo in the text: those are drawn in one color or are about as large as a letter. */
+export const isDrawing = (i: NonNullable<DefElement['image']>): boolean => {
+  const size = Math.max(i.width ?? 0, i.height ?? 0)
+  return !i.mono && (!size || size >= (i.em ? 4 : 60))
+}
+const drawn = (nodes: DefNode[]): boolean => nodes.some((n) => typeof n !== 'string' && ((!!n.image && isDrawing(n.image)) || (!!n.content && drawn(n.content))))
+/** Whether an added dictionary shows a picture of the word. */
+export const hasDrawing = (found: OwnFound[]): boolean => found.some((f) => f.entries.some((e) => e.defs.some(drawn)))

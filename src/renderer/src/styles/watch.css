@@ -139,8 +139,8 @@
 .word-pop[data-hide~='word'][data-hide~='pitch'][data-hide~='form'] .word-pop-head,
 .word-pop[data-hide~='patterns'] .pattern-name,
 .word-pop[data-hide~='buttons'] .word-pop-actions,
-.word-pop[data-hide~='word'][data-hide~='pitch'][data-hide~='buttons'] header:not(:has(.word-form)),
-.word-pop[data-hide~='word'][data-hide~='pitch'][data-hide~='buttons'][data-hide~='form'] header,
+.word-pop[data-hide~='word'][data-hide~='pitch'][data-hide~='buttons'] header:not(.quiet-head, :has(.word-form)),
+.word-pop[data-hide~='word'][data-hide~='pitch'][data-hide~='buttons'][data-hide~='form'] header:not(.quiet-head),
 .word-pop[data-hide~='others'] .word-pop-more,
 .word-pop[data-hide~='status'] .known-picker,
 .word-pop[data-hide~='form'] .word-form,
@@ -148,10 +148,81 @@
 .word-pop[data-hide~='titles'] .def-source > h3,
 .word-pop[data-hide~='tags'] .def-tags,
 .word-pop[data-hide~='sentence'] .word-pop-say,
-.word-pop[data-hide~='sentence'][data-hide~='status'] .word-pop-foot,
-.word-pop[data-hide~='status'] .word-pop-foot:not(:has(> .word-pop-say)),
+.word-pop[data-hide~='sentence'][data-hide~='status'] .word-pop-foot:not(.quiet-foot),
+.word-pop[data-hide~='status'] .word-pop-foot:not(.quiet-foot, :has(> .word-pop-say)),
 .word-pop[data-hide~='sentence'] .word-pop-foot:not(:has(> .known-picker)) { display: none; }
 .word-pop[data-hide~='word'][data-hide~='pitch'] header { justify-content: flex-end; }
+/* The dictionary on show: its name, and arrows to the others. */
+.dict-bar { display: flex; align-items: center; gap: 0.1rem; min-width: 0; color: var(--muted); font-size: var(--size-1); }
+.dict-bar strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dict-bar .quiet { flex: none; margin-left: 0.35rem; }
+.word-pop .dict-bar .icon-btn { width: 1.5rem; height: 1.6rem; color: inherit; }
+.word-pop .dict-bar .icon-btn:hover { color: var(--text); }
+.word-pop .dict-bar ~ .definitions h3 { display: none; }
+.word-pop[data-hide~='titles'] .dict-bar strong { display: none; }
+/* Definition first: a low header, and the rest around the text in place of above it. */
+.word-pop:not([data-layout='full']) .word-pop-in { --t: 0.45rem; --b: 0.5rem; gap: 0.45rem; }
+.word-pop .quiet-head { gap: 0.2rem 0.7rem; padding-bottom: 0.35rem; border-bottom: 1px solid var(--line); }
+.quiet-head .word-pop-head { gap: 0.2rem; }
+.quiet-head .word-pop-head > strong { font-size: 1.5rem; line-height: 1.15; }
+.quiet-head .word-pop-kana { gap: 0.15rem; font-size: 0.95rem; }
+.quiet-head .word-form { font-size: var(--size-1); }
+.quiet-head .word-pop-head[data-above] { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.15rem 0.7rem; }
+.above-word { display: inline-grid; justify-items: center; min-width: 0; color: var(--known, inherit); }
+.above-word strong { font-size: 1.6rem; font-weight: 900; line-height: 1.12; overflow-wrap: anywhere; }
+.above-word strong .kana-marks { font-weight: inherit; line-height: 1.15; }
+.above-read { font-size: 0.8rem; line-height: 1.1; color: var(--text); }
+.above-read .kana-marks { line-height: 1.1; }
+.above-names { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 0.7rem; padding-bottom: 0.1rem; font-size: var(--size-1); }
+.above-names > span:has(.kana-marks) { display: inline-flex; align-items: center; gap: 0.35rem; }
+.quiet-side { flex: none; display: grid; justify-items: end; gap: 0.15rem; max-width: 100%; margin-left: auto; }
+.quiet-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; margin: 0 -0.35rem 0 0; }
+.quiet-say { display: contents; }
+.word-pop .quiet-head .icon-btn { width: 1.9rem; height: 1.8rem; }
+.word-pop .quiet-mic { color: var(--voice); }
+.quiet-more { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.25rem; max-width: 13rem; }
+.quiet-more button { max-width: 100%; padding: 0 0.5rem; border: 1px solid var(--line); border-radius: 99px; background: none; color: inherit; font-weight: 700; font-size: 0.8rem; line-height: 1.35rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quiet-more button:hover { border-color: var(--control); }
+.anki-has { position: relative; }
+.word-pop .anki-has, .word-pop .anki-has:hover { color: var(--known-3); }
+.anki-tick { position: absolute; right: 0.16rem; bottom: 0.16rem; padding: 1px; border-radius: 9px; background: var(--raised); }
+.quiet-menu { position: fixed; inset: auto; margin: 0; padding: 0.4rem; border: 1px solid var(--line); border-radius: 12px; background: var(--ground); color: var(--text); box-shadow: var(--lift); font-size: var(--size-2); position-area: block-end span-inline-start; position-try-fallbacks: flip-block; }
+.quiet-menu:popover-open { display: grid; gap: 0.1rem; }
+.quiet-menu > button { display: flex; align-items: center; gap: 0.6rem; padding: 0.35rem 0.6rem; border: 0; border-radius: 8px; background: none; color: inherit; text-align: left; }
+.quiet-menu > button:hover { background: var(--raised); }
+.quiet-menu .furigana-picker { flex-wrap: nowrap; margin-top: 0.2rem; padding: 0.45rem 0.6rem 0.2rem; font-size: var(--size-1); }
+.quiet-menu > * + .furigana-picker { border-top: 1px solid var(--line); }
+/* The text goes around the picture, so nothing in it may be a box of its own. */
+.quiet-body { min-width: 0; overflow-wrap: anywhere; }
+.quiet-body::after { content: ''; display: block; clear: both; }
+.quiet-body :is(.definitions, .def-source, .def-fold, .def-entries) { display: block; }
+.quiet-body > * + .definitions, .quiet-body .def-entry + .def-entry { margin-top: 0.6rem; }
+.quiet-body > .word-image + .definitions { margin-top: 0; }
+.word-pop .quiet-body .def-source { padding-top: 0; border-top: 0; }
+.word-pop .quiet-body .def-source + .def-source { margin-top: 0.6rem; padding-top: 0.55rem; border-top: 1px solid var(--line); }
+.quiet-body .def-entry { contain: none; overflow: clip; }
+.quiet-body .word-image:not([data-wide]) { float: right; width: min(6.6rem, 36%); margin: 0.1rem 0 0.3rem 0.8rem; }
+.quiet-body .word-image[data-wide] { margin-bottom: 0.5rem; }
+.word-pop:not([data-layout='full']):not(:has(.quiet-foot .dict-bar)) .def-source > h3 { font-size: var(--size-1); }
+.word-pop:has(.quiet-foot .dict-bar) .def-source > h3 { display: none; }
+.word-pop-foot.quiet-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.3rem 0.8rem; padding: 0.35rem 0.6rem 0.4rem var(--l); }
+.quiet-foot .known-picker { flex: none; gap: 0.25rem; max-width: 100%; }
+.word-pop .quiet-foot .known-picker button { flex: none; width: 1.55rem; height: 1.5rem; border-radius: 6px; font-size: var(--size-1); }
+.quiet-foot .dict-bar { flex: 1 1 6rem; justify-content: flex-end; }
+.word-pop[data-compact] .quiet-head { padding-bottom: 0.2rem; }
+.word-pop[data-compact] .quiet-head .icon-btn { width: 1.7rem; height: 1.6rem; }
+.word-pop[data-compact] .above-word strong { font-size: 1.35rem; }
+.word-pop[data-hide~='patterns'] .above-names:not(:has(.kana-marks)) { display: none; }
+.word-pop[data-hide~='word'] .quiet-head .word-pop-head > strong { display: none; }
+.word-pop[data-hide~='sentence'] .quiet-say { display: none; }
+.word-pop[data-hide~='status'] .quiet-foot:not(:has(.dict-bar)), .quiet-foot:empty { display: none; }
+.word-pop[data-hide~='status'] .quiet-foot:has(.dict-bar) { display: flex; }
+
+/* A picture in a definition, and what makes it the picture of the word. */
+.def-drawing { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.4rem 0.7rem; margin: 0.3rem 0; }
+.def-use, .def-used { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.05rem 0.7rem; border: 1.5px solid var(--control); border-radius: 99px; background: none; color: inherit; font-weight: 700; font-size: var(--size-1); white-space: nowrap; }
+.def-use:hover { background: var(--ground); }
+.def-used { border-color: transparent; background: color-mix(in srgb, var(--known-3) 20%, transparent); color: var(--known-3); }
 /* The one in Settings, which only shows what the choices do. */
 .pop-look { display: grid; gap: 1.1rem; min-width: 0; }
 .pop-look > .btn { justify-self: start; }

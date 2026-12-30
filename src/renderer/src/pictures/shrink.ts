@@ -7,20 +7,45 @@ export function fitted(width: number, height: number, most = MOST): { width: num
   const by = Math.min(1, most / Math.max(width, height))
   return { width: Math.max(1, Math.round(width * by)), height: Math.max(1, Math.round(height * by)) }
 }
+/** Whether a drawing can stand on the page as it is. Black lines on nothing would be lost on a dark theme, so those get white behind them. */
+export function standsAlone(rgba: Uint8ClampedArray): boolean {
+  let clear = 0, solid = 0, dark = 0
+  for (let i = 0; i < rgba.length; i += 4) {
+    if (rgba[i + 3] < 128) { clear++; continue }
+    solid++
+    if (Math.max(rgba[i], rgba[i + 1], rgba[i + 2]) < 90) dark++
+  }
+  return clear > (clear + solid) * 0.01 && solid > 0 && dark < solid * 0.6
+}
+/** The same for a picture on the page. One that can't be read counts as one that needs white behind it. */
+export function imageStandsAlone(image: HTMLImageElement): boolean {
+  try {
+    const { width, height } = fitted(image.naturalWidth, image.naturalHeight, 96)
+    const canvas = document.createElement('canvas')
+    Object.assign(canvas, { width, height })
+    const c = canvas.getContext('2d', { willReadFrequently: true })!
+    c.drawImage(image, 0, 0, width, height)
+    return standsAlone(c.getImageData(0, 0, width, height).data)
+  } catch { return false }
+}
 async function draw(source: CanvasImageSource, size: { width: number; height: number }): Promise<ArrayBuffer> {
   const canvas = document.createElement('canvas')
   Object.assign(canvas, size)
   const c = canvas.getContext('2d')!
   c.imageSmoothingQuality = 'high'
-  // JPEG knows no see-through, and black lines on nothing would be lost.
-  c.fillStyle = '#fff'
-  c.fillRect(0, 0, size.width, size.height)
   c.drawImage(source, 0, 0, size.width, size.height)
-  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/jpeg', 0.87))
+  const alone = standsAlone(c.getImageData(0, 0, size.width, size.height).data)
+  if (!alone) {
+    // JPEG knows no see-through.
+    c.globalCompositeOperation = 'destination-over'
+    c.fillStyle = '#fff'
+    c.fillRect(0, 0, size.width, size.height)
+  }
+  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, alone ? 'image/png' : 'image/jpeg', 0.87))
   if (!blob) throw new Error('This picture could not be saved.')
   return blob.arrayBuffer()
 }
-/** Any picture the window can show, as a small JPEG file. */
+/** Any picture the window can show, as a small JPEG file, or a PNG file when it has no background. */
 export async function shrink(file: Blob): Promise<ArrayBuffer> {
   const url = URL.createObjectURL(file)
   try {

@@ -1,18 +1,18 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal, flushSync } from 'react-dom'
-import { ImagePlus, BookmarkCheck, BookmarkPlus, BookOpen, Mic, PenLine, Square, SquareStack, Volume2 } from 'lucide-react'
+import { AudioLines, BookmarkCheck, BookmarkPlus, BookOpen, Check, Ellipsis, ImagePlus, Mic, PenLine, Square, SquareStack, Volume2 } from 'lucide-react'
 import type { AnkiWord, Cue, DictWord, KnownLevel, OwnFound, WordEntry, WordRange } from '@shared/types'
+import { useMining } from '@/anki/mine'
 import { useSpeaking } from '@/books/speak'
 import { Button, Dialog, IconButton, useTopDialog } from '@/components/ui'
 import { PatternName } from '@/components/PatternName'
 import { DefineDialog } from '@/dictionary/Define'
-import { Definitions, ENGLISH } from '@/dictionary/Definitions'
+import { Definitions, DictBar, ENGLISH, sourcesOf } from '@/dictionary/Definitions'
 import { KanaMarks } from '@/dictionary/KanaMarks'
 import { englishPlace, hasAccent, openOwn, useGlosses, useOwn, writtenOf } from '@/dictionary/own'
 import { WordCard } from '@/dictionary/WordCard'
 import { findExactly } from '@/dictionary/WordDialog'
-import { hearSynthetic, recordingOf, wordKey, wordPattern } from '@/dictionary/words'
-import { play } from '@/lessons/sound'
+import { hearWord, wordKey, wordPattern } from '@/dictionary/words'
 import { engine, useAwake } from '@/lib/engine'
 import { isTyping } from '@/lib/hooks'
 import { lineReadings } from '@/lib/readings'
@@ -23,11 +23,13 @@ import { useApp } from '@/store/app'
 import { FuriganaPicker } from '@/known/FuriganaPicker'
 import { furiganaOff, setFurigana } from '@/known/furigana'
 import { canHaveFurigana, ruleOf } from '@/lib/furigana'
+import { markOf } from '@/lib/known'
+import { hasDrawing } from '@shared/pictures'
 import { KnownPicker } from '@/known/KnownPicker'
 import { WordForm } from '@/dictionary/WordForm'
-import { setLevel, toggleKnown, useKnownWords } from '@/known/marks'
+import { setLevel, toggleKnown, useKnownWords, useLevel } from '@/known/marks'
 import { PicturePanel, type PictureStep } from '@/pictures/PicturePanel'
-import { usePicture, useTakesPictures } from '@/pictures/store'
+import { useAutoPicture, usePicture, useTakesPictures } from '@/pictures/store'
 import { WebPicker } from '@/pictures/WebPicker'
 import { WordImage, pictureUrl } from '@/pictures/WordImage'
 import { placeAt, type Place } from './place'
@@ -35,6 +37,7 @@ import { usePopupLook } from './look'
 import { isVertical, pointAt, rangesAt, reach, rowsOf } from './point'
 import { pickedIn, usePicked, usePickedDone, watchPicked } from './picked'
 import { pointer, underPointer } from './pointer'
+import { steppedHere } from './step'
 import { getHost, lookUpAt, usePopup, type Aim, type Line, type Open } from './store'
 import { ankiWordOf, reviewWord } from './word'
 
@@ -155,7 +158,7 @@ function write(open: Open, own: OwnFound[] | undefined): void {
   usePopup.getState().close()
 }
 
-function Actions({ open, own, adding, onAdd }: { open: Open; own: OwnFound[] | undefined; adding: boolean; onAdd: () => void }) {
+function Actions({ open, own, adding, auto, onAdd, quiet, children }: { open: Open; own: OwnFound[] | undefined; adding: boolean; /** it shows a picture that was found by itself */ auto: boolean; onAdd: () => void; quiet?: boolean; /** what can be done with the sentence */ children?: ReactNode }) {
   const { fail, toast, settings, voice, refreshVoice } = useApp()
   const { entry: { word }, missing } = open.found[open.pick]
   const host = getHost()
@@ -166,6 +169,7 @@ function Actions({ open, own, adding, onAdd }: { open: Open; own: OwnFound[] | u
   const review = usePart('review')
   const had = usePicture(word)
   const bold = !!usePicked(open) && settings.anki.boldPicked
+  const anki = useCard(open)
   useEffect(() => { if (!voice) void refreshVoice() }, [voice, refreshVoice])
   useEffect(() => {
     let live = true
@@ -175,9 +179,8 @@ function Actions({ open, own, adding, onAdd }: { open: Open; own: OwnFound[] | u
   }, [open])
   const hear = async () => {
     try {
-      const real = await recordingOf(word)
-      if (real) await play(real)
-      else if (voice?.installed) await hearSynthetic(word)
+      if (await hearWord(word)) return
+      if (!hasAccent(word)) toast('Nobody has recorded this word there.')
       else toast('To hear any word, set up the synthetic voice once.', 'info', { label: 'Set it up', run: () => useApp.getState().go({ name: 'settings', section: 'voice' }) })
     } catch (e) { fail(e) }
   }
@@ -196,16 +199,91 @@ function Actions({ open, own, adding, onAdd }: { open: Open; own: OwnFound[] | u
       toast(far ? `${word.word} will be in your review once its sound is here from Jellyfin` : `${word.word} is in your daily review`, 'good')
     } catch (e) { fail(e) }
   }
+  const size = quiet ? 17 : 18
+  const makes = lined && !!host?.card && settings.anki.enabled && settings.anki.wordCards
+  const names = {
+    write: writtenOf(own, word.word) ? 'Change your definition' : 'Write your own definition',
+    picture: had || auto ? 'Change the picture' : 'Add a picture',
+    card: bold ? 'Make an Anki card, with what you highlighted in bold' : 'Make an Anki card',
+  }
+  const wholeEntry = () => { usePopup.setState({ entry: open.found[open.pick].entry }); usePopup.getState().close() }
+  const cardKey = route === 'studio' ? 'ankiLine' : 'ankiCard'
+  const hearButton = (hasAccent(word) || (settings.wordRecordings && !!word.kana)) && <IconButton label="Hear it" onClick={hear}><Volume2 size={size} /></IconButton>
+  const reviewButton = card && review && (host?.mediaId || host?.save) && <IconButton label={saved ? 'Take it out of your review' : 'Save to review'} pressed={saved} onClick={keep}>{saved ? <BookmarkCheck size={size} /> : <BookmarkPlus size={size} />}</IconButton>
+  const inAnki = anki.id !== null && <IconButton className="anki-has" label="In Anki. Open the card" onClick={() => void anki.show()}><SquareStack size={size} aria-hidden /><Check size={10} strokeWidth={4} className="anki-tick" aria-hidden /></IconButton>
+  if (quiet) {
+    const hidden = settings.popupHide.includes('buttons')
+    return (
+      <div className="quiet-actions" data-no-scan>
+        {!hidden && hearButton}
+        {children}
+        {!hidden && <>
+          {inAnki || (makes && <IconButton label={names.card} pressed={bold} shortcut={cardKey} onClick={() => sendOpenWord()}><SquareStack size={size} /></IconButton>)}
+          {reviewButton}
+          <More>
+            {inAnki && makes && <button type="button" onClick={() => sendOpenWord()}><SquareStack size={16} aria-hidden />{bold ? 'Another card, with this in bold' : 'Make another card'}</button>}
+            {settings.wordPictures && <button type="button" onClick={onAdd}><ImagePlus size={16} aria-hidden />{names.picture}</button>}
+            {!missing && <button type="button" onClick={() => write(open, own)}><PenLine size={16} aria-hidden />{names.write}</button>}
+            {!missing && <button type="button" onClick={wholeEntry}><BookOpen size={16} aria-hidden />Whole entry</button>}
+            <FuriganaPicker forms={furiganaForms(open)} />
+          </More>
+        </>}
+      </div>
+    )
+  }
   return (
     <div className="word-pop-actions" data-no-scan>
-      {hasAccent(word) && <IconButton label="Hear it" onClick={hear}><Volume2 size={18} /></IconButton>}
-      {card && review && (host?.mediaId || host?.save) && <IconButton label={saved ? 'Take it out of your review' : 'Save to review'} pressed={saved} onClick={keep}>{saved ? <BookmarkCheck size={18} /> : <BookmarkPlus size={18} />}</IconButton>}
-      {lined && host?.card && settings.anki.enabled && settings.anki.wordCards && <IconButton label={bold ? 'Make an Anki card, with what you highlighted in bold' : 'Make an Anki card'} pressed={bold} shortcut={route === 'studio' ? 'ankiLine' : 'ankiCard'} onClick={() => sendOpenWord()}><SquareStack size={18} /></IconButton>}
-      {!missing && <IconButton label={writtenOf(own, word.word) ? 'Change your definition' : 'Write your own definition'} onClick={() => write(open, own)}><PenLine size={17} /></IconButton>}
-      {settings.wordPictures && <IconButton label={had ? 'Change the picture' : 'Add a picture'} pressed={adding} onClick={onAdd}><ImagePlus size={18} /></IconButton>}
-      {!missing && <IconButton label="Whole entry" onClick={() => { usePopup.setState({ entry: open.found[open.pick].entry }); usePopup.getState().close() }}><BookOpen size={18} /></IconButton>}
+      {hearButton}
+      {reviewButton}
+      {makes && <IconButton label={names.card} pressed={bold} shortcut={cardKey} onClick={() => sendOpenWord()}><SquareStack size={18} /></IconButton>}
+      {inAnki}
+      {!missing && <IconButton label={names.write} onClick={() => write(open, own)}><PenLine size={17} /></IconButton>}
+      {settings.wordPictures && <IconButton label={names.picture} pressed={adding} onClick={onAdd}><ImagePlus size={18} /></IconButton>}
+      {!missing && <IconButton label="Whole entry" onClick={wholeEntry}><BookOpen size={18} /></IconButton>}
     </div>
   )
+}
+
+/** What is wanted less often, behind three dots. It lies on top of everything, however low the pop-up is. */
+function More({ children }: { children: ReactNode }) {
+  const id = useId()
+  const [open, setOpen] = useState(false)
+  const menu = useRef<HTMLDivElement>(null)
+  return (
+    <>
+      <button type="button" className="icon-btn quiet-dots" aria-label="More" data-tip={open ? undefined : 'More'} popoverTarget={id} aria-expanded={open}><Ellipsis size={18} aria-hidden /></button>
+      <div ref={menu} id={id} popover="auto" className="quiet-menu" onToggle={(e) => setOpen(e.newState === 'open')} onClick={(e) => { if (!(e.target as Element).closest('.furigana-picker')) menu.current?.hidePopover() }}>{children}</div>
+    </>
+  )
+}
+const openMenu = (): HTMLElement | null => document.querySelector<HTMLElement>('.quiet-menu:popover-open')
+
+/** The card that Anki has of the open word. Asked for each time one is opened, and when the window comes to the front again: a card may be gone by then. */
+function useCard(open: Open): { id: number | null; show: () => Promise<void> } {
+  const on = useApp((s) => s.settings.anki.enabled && s.settings.anki.showCards)
+  const changes = useMining((s) => s.changes)
+  const [found, setFound] = useState<{ open: Open; id: number | null } | null>(null)
+  const mine = useRef(0)
+  const look = useCallback(async () => {
+    const turn = ++mine.current
+    const id = on && open.id ? await window.yokuyo.anki.find(furiganaForms(open)).catch(() => null) : null
+    if (turn === mine.current) setFound({ open, id })
+    return id
+  }, [open, on])
+  useEffect(() => {
+    void look()
+    const again = () => void look()
+    addEventListener('focus', again)
+    return () => { mine.current++; removeEventListener('focus', again) }
+  }, [look, changes])
+  const show = async () => {
+    try {
+      const id = await look()
+      if (id === null) useApp.getState().toast('This card is no longer in Anki, or Anki was closed.')
+      else await window.yokuyo.anki.show(id)
+    } catch (e) { useApp.getState().fail(e) }
+  }
+  return { id: found?.open === open ? found.id : null, show }
 }
 
 /** In place of an entry, for a word that no dictionary has. */
@@ -221,14 +299,44 @@ function Missing({ open, depth }: { open: Open; depth: number }) {
   )
 }
 
+/** How the word is said, each way in a row. */
+function Readings({ word }: { word: DictWord }) {
+  if (!word.kana) return null
+  return <span className="word-pop-kana">{hasAccent(word) ? word.accents.slice(0, 3).map((a) => <span key={a}><KanaMarks word={word} accent={a} /><PatternName id={wordPattern(word, a)} /></span>) : word.kana !== word.word && <span lang="ja">{word.kana}</span>}</span>
+}
+/** The word with its reading above it, in the color of its status. */
+function HeadAbove({ word, forms }: { word: DictWord; forms: string[] }) {
+  const hide = useApp((s) => s.settings.popupHide)
+  const colored = useApp((s) => s.settings.knownWords)
+  const level = useLevel(forms)?.level ?? 0
+  const pitch = hasAccent(word) && !hide.includes('pitch')
+  // A word in kana is its own reading, so the line for the pitch goes over the word itself.
+  const kana = word.kana === word.word && !hide.includes('word')
+  const [first, ...more] = word.accents.slice(0, 3)
+  return (
+    <>
+      <span className="above-word" data-known={colored ? markOf(level, true) : undefined}>
+        {!kana && word.kana && !hide.includes('pitch') && <span className="above-read">{pitch ? <KanaMarks word={word} /> : <span lang="ja">{word.kana}</span>}</span>}
+        {!hide.includes('word') && <strong lang="ja">{kana && pitch ? <KanaMarks word={word} /> : word.word}</strong>}
+      </span>
+      {pitch && <span className="above-names"><PatternName id={wordPattern(word, first)} />{more.map((a) => <span key={a}><KanaMarks word={word} accent={a} /><PatternName id={wordPattern(word, a)} /></span>)}</span>}
+    </>
+  )
+}
+
 /** What a pop-up shows about a word. */
 export function Card({ open, own, depth, sample, children }: { open: Open; /** what the added dictionaries say */ own: OwnFound[] | undefined; depth: number; /** only to look at, with this picture */ sample?: string; /** stays in view at the bottom, above the statuses */ children?: ReactNode }) {
   const { entry, missing, scan } = open.found[open.pick]
   const { word, sure } = entry
   const dictionaries = useApp((s) => s.dictionaries)
   const pictures = useApp((s) => s.settings.wordPictures)
+  const layout = useApp((s) => s.settings.popupLayout)
+  const oneDict = useApp((s) => s.settings.popupOneDict)
+  const hide = useApp((s) => s.settings.popupHide)
+  const quiet = layout !== 'full'
   const had = usePicture(word)
-  const src = !pictures ? undefined : sample ?? (had && pictureUrl(had))
+  const auto = useAutoPicture(word, !sample && !missing && !had && !!own && !hasDrawing(own))
+  const src = !pictures ? undefined : sample ?? (had ? pictureUrl(had) : auto ? pictureUrl(auto) : undefined)
   // Another word in the same pop-up starts without the panel.
   const at = `${open.id}/${wordKey(word)}`
   const [step, setStep] = useState<{ at: string; step: PictureStep } | null>(null)
@@ -240,20 +348,64 @@ export function Card({ open, own, depth, sample, children }: { open: Open; /** w
   useTakesPictures(pictures && !sample ? word : null, () => box.current?.closest('.word-pop') ?? null, () => add(null))
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const look = useCallback((name: string) => { findExactly(name).then((e) => { if (e) usePopup.getState().show(depth, { ...open, pick: 0, found: [{ scan: { ...open.found[open.pick].scan, word: name, forms: undefined, of: undefined }, entry: e, led: true }] }, true); else useApp.getState().toast(`None of the dictionaries has “${name}”.`) }, useApp.getState().fail) }, [open, depth])
+  const sources = useMemo(() => {
+    const all = missing || !own ? [] : sourcesOf({ dictionaries, word, found: own, look, quiet, whole: oneDict })
+    // A page of its own for what only gives the pitch comes last.
+    return oneDict ? [...all.filter((x) => !x.bare), ...all.filter((x) => x.bare)] : all
+  }, [missing, own, dictionaries, word, look, quiet, oneDict])
+  const [turned, setTurned] = useState({ at, n: 0 })
+  const page = turned.at === at && turned.n < sources.length ? turned.n : 0
+  const shown = useMemo(() => (oneDict ? sources.slice(page, page + 1) : sources), [oneDict, sources, page])
+  const bar = oneDict && sources.length > 0 && <DictBar sources={sources} at={page} go={(n) => setTurned({ at, n })} />
+  const actions = <Actions open={open} own={own} adding={!!adding} auto={!!auto} onAdd={() => add(adding ? null : 'menu')} quiet={quiet}>{quiet && children}</Actions>
+  const image = src && <WordImage key={src} word={word.word} src={src} from={(had ?? auto)?.from} />
+  const others = open.found.length > 1 && !missing
+  const panel = adding && <PicturePanel key={at} word={word} meaning={word.meaning} had={had} auto={!!auto} step={adding} onStep={add} onDone={() => add(null)}
+    onWeb={(site, text) => { usePopup.setState({ picking: { word: { word: word.word, kana: word.kana }, site, text } }); usePopup.getState().close() }} />
+  if (quiet) {
+    return (
+      <>
+        <header ref={box} className="quiet-head">
+          <div className="word-pop-head" data-above={layout === 'above' || undefined}>
+            {layout === 'above' ? <HeadAbove word={word} forms={levelForms(open)} /> : <><strong lang="ja">{word.word}</strong><Readings word={word} /></>}
+            <WordForm forms={scan.forms} />
+          </div>
+          <div className="quiet-side">
+            {actions}
+            {others && !hide.includes('others') && (
+              <div className="quiet-more" role="group" aria-label="Other words here" data-no-scan>
+                {open.found.map((f, i) => i !== open.pick && <button key={wordKey(f.entry.word) + i} type="button" lang="ja" onClick={() => usePopup.getState().choose(depth, i)}>{f.entry.word.word}</button>)}
+              </div>
+            )}
+          </div>
+        </header>
+        {panel}
+        {adding !== 'search' && (
+          <div className="quiet-body">
+            {!missing && image}
+            {missing && <Missing open={open} depth={depth} />}
+            {!sure && <p className="quiet">Several words sound like this. This is the most common one.</p>}
+            {word.meaning && englishPlace(dictionaries) === 'head' && <p data-def={ENGLISH}>{word.meaning}</p>}
+            {!missing && <Definitions key={wordKey(word)} word={word} found={own} look={look} sources={shown} />}
+          </div>
+        )}
+        {adding !== 'search' && <div className="word-pop-foot quiet-foot"><KnownPicker forms={levelForms(open)} keys missing={missing} cry={scan.cry} />{bar}</div>}
+      </>
+    )
+  }
   return (
     <>
       <header ref={box}>
         <div className="word-pop-head">
           <strong lang="ja">{word.word}</strong>
-          {word.kana && <span className="word-pop-kana">{hasAccent(word) ? word.accents.slice(0, 3).map((a) => <span key={a}><KanaMarks word={word} accent={a} /><PatternName id={wordPattern(word, a)} /></span>) : word.kana !== word.word && <span lang="ja">{word.kana}</span>}</span>}
+          <Readings word={word} />
           <WordForm forms={scan.forms} />
         </div>
-        <Actions open={open} own={own} adding={!!adding} onAdd={() => add(adding ? null : 'menu')} />
+        {actions}
       </header>
-      {adding && <PicturePanel key={at} word={word} meaning={word.meaning} had={had} step={adding} onStep={add} onDone={() => add(null)}
-        onWeb={(site, text) => { usePopup.setState({ picking: { word: { word: word.word, kana: word.kana }, site, text } }); usePopup.getState().close() }} />}
+      {panel}
       {adding !== 'search' && <>
-      {open.found.length > 1 && !missing && (
+      {others && (
         <div className="word-pop-more" role="group" aria-label="Words here" data-no-scan>
           {open.found.map((f, i) => <button key={wordKey(f.entry.word) + i} type="button" lang="ja" aria-pressed={i === open.pick} onClick={() => usePopup.getState().choose(depth, i)}>{f.entry.word.word}</button>)}
         </div>
@@ -264,9 +416,10 @@ export function Card({ open, own, depth, sample, children }: { open: Open; /** w
       {missing && <Missing open={open} depth={depth} />}
       {!sure && <p className="quiet">Several words sound like this. This is the most common one.</p>}
       {word.meaning && englishPlace(dictionaries) === 'head' && <p data-def={ENGLISH}>{word.meaning}</p>}
-      {!missing && <Definitions key={wordKey(word)} word={word} found={own} look={look} />}
+      {bar}
+      {!missing && <Definitions key={wordKey(word)} word={word} found={own} look={look} sources={shown} />}
         </div>
-        {src && <WordImage key={src} word={word.word} src={src} from={had?.from} />}
+        {image}
       </div>
       </>}
       <div className="word-pop-foot">
@@ -305,7 +458,7 @@ function Panel({ open: next, depth, dialog }: { open: Open; depth: number; dialo
       const high = (s: string) => el.querySelector(`.word-pop-foot ${s}`)?.getBoundingClientRect().height ?? 0
       const [say, status] = [high('> .word-pop-say'), high('> .known-picker')]
       const tight = say > 0 && say + status > at.maxHeight * 0.4
-      const now = Math.round((tight ? 0 : say) + status)
+      const now = Math.round(el.querySelector('.quiet-foot')?.getBoundingClientRect().height ?? (tight ? 0 : say) + status)
       setFoot((f) => (f.high === now && f.tight === tight ? f : { high: now, tight }))
     }
     place()
@@ -334,10 +487,19 @@ function CardWithBold({ open }: { open: Open }) {
 
 /** What can be done with the sentence of a book. */
 function Sentence({ cue }: { cue: Line }) {
+  const quiet = useApp((s) => s.settings.popupLayout !== 'full')
   const host = getHost()
   const busy = useSpeaking((s) => (s.key ? s.state : null))
   const [hear, practice] = [useShortcutName('hearSentence'), useShortcutName('practiceSentence')]
   if (!host?.hear && !host?.practice) return null
+  if (quiet) {
+    return (
+      <span className="quiet-say">
+        {host.hear && <IconButton label={busy === 'say' ? 'Stop' : busy === 'wait' ? 'Getting ready' : 'Hear the sentence'} shortcut="hearSentence" disabled={busy === 'practice'} onClick={() => void host.hear?.(cue)}>{busy === 'say' ? <Square size={15} aria-hidden /> : <AudioLines size={17} aria-hidden />}</IconButton>}
+        {host.practice && <IconButton className="quiet-mic" label={busy === 'practice' ? 'Getting ready' : 'Practice the sentence'} shortcut="practiceSentence" disabled={busy === 'practice'} onClick={() => void host.practice?.(cue)}><Mic size={17} aria-hidden /></IconButton>}
+      </span>
+    )
+  }
   return (
     <div className="word-pop-say" data-no-scan>
       {host.hear && <Button disabled={busy === 'practice'} onClick={() => void host.hear?.(cue)}>{busy === 'say' ? <Square size={16} aria-hidden /> : <Volume2 size={17} aria-hidden />}{busy === 'say' ? 'Stop' : busy === 'wait' ? 'Getting ready' : 'Hear the sentence'}{hear && <kbd>{hear}</kbd>}</Button>}
@@ -454,6 +616,7 @@ export function PopupLayer() {
       rest = window.setTimeout(() => void look(target, 'point'), held ? 15 : REST)
     }
     const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && openMenu()) { e.stopPropagation(); e.preventDefault(); return openMenu()!.hidePopover() }
       if ((e.key === 'Escape' || (!isTyping(e.target) && isShortcut('stop', e))) && state().stack.length) {
         e.stopPropagation()
         e.preventDefault()
@@ -461,7 +624,7 @@ export function PopupLayer() {
         return state().close(state().stack.length - 1)
       }
       const points = modifierOf(e) ? holds('pointWord', { shiftKey: e.key === 'Shift', ctrlKey: e.key === 'Control', altKey: e.key === 'Alt' }) : isShortcut('pointWord', e)
-      if (points && !e.repeat && !isTyping(e.target)) void look(document.elementFromPoint(x, y), 'point')
+      if (points && !e.repeat && !isTyping(e.target) && !steppedHere()) void look(document.elementFromPoint(x, y), 'point')
     }
     const click = (e: MouseEvent) => {
       const target = e.target instanceof Element ? e.target : null

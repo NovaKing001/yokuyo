@@ -71,6 +71,8 @@ It goes online only for these:
 | You install or update yt-dlp | GitHub |
 | You download a Whisper model | Hugging Face |
 | You download the synthetic voice | GitHub |
+| You hear or make a card of a word, with **Real recordings of words** on | JapanesePod101 and Wiktionary |
+| You open a word without a picture, with **Find a picture by itself** on | いらすとや |
 | You search for a picture of a word | Wikimedia Commons, and Google, Bing or いらすとや if you open them |
 | You paste the address of a picture, or drop one from a browser | The site it is on |
 | You look for subtitles on Jimaku, or let Yokuyo do it by itself | jimaku.cc, with the title and your key |

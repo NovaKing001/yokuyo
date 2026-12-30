@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { ClipboardPaste, Film, FolderOpen, Search, Trash2 } from 'lucide-react'
+import { ClipboardPaste, Film, FolderOpen, ImageOff, Search, Trash2 } from 'lucide-react'
 import { PICTURE_SITES } from '@shared/pictures'
 import type { FoundPicture, PictureSite, WordPicture } from '@shared/types'
 import { Button } from '@/components/ui'
 import { message } from '@/lib/format'
 import { useApp } from '@/store/app'
-import { dropPicture, givePicture, type PictureWord } from './store'
+import { dropPicture, givePicture, notThisPicture, type PictureWord } from './store'
 import { frameOf, videoHere } from './shrink'
 
 export type PictureStep = 'menu' | 'search'
@@ -14,6 +14,8 @@ interface Props {
   /** the English one, to search by */
   meaning?: string
   had?: WordPicture
+  /** it shows one that was found by itself */
+  auto?: boolean
   step: PictureStep
   onStep: (s: PictureStep) => void
   onDone: () => void
@@ -26,7 +28,7 @@ export function PicturePanel(p: Props) {
   return <div className="picture-panel" data-no-scan>{p.step === 'search' ? <PictureSearch {...p} /> : <Menu {...p} />}</div>
 }
 
-function Menu({ word, had, onStep, onDone }: Props) {
+function Menu({ word, had, auto, onStep, onDone }: Props) {
   const { toast, fail } = useApp.getState()
   const file = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
@@ -50,6 +52,7 @@ function Menu({ word, had, onStep, onDone }: Props) {
         {video && <button type="button" disabled={busy} onClick={() => void run(async () => givePicture(word, { bytes: await frameOf(video), type: 'image/jpeg' }))}><Film size={17} aria-hidden />Use this moment of the video</button>}
         <button type="button" disabled={busy} onClick={() => file.current?.click()}><FolderOpen size={17} aria-hidden />Choose a file</button>
         {had && <button type="button" disabled={busy} onClick={() => void run(async () => { await dropPicture(word, had); return true })}><Trash2 size={17} aria-hidden />Remove the picture</button>}
+        {auto && !had && <button type="button" disabled={busy} onClick={() => void run(async () => { await notThisPicture(word); return true })}><ImageOff size={17} aria-hidden />Not this picture, and no other by itself</button>}
       </div>
       <p className="picture-drop">or drop a picture here</p>
       <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { const [f] = e.target.files ?? []; e.target.value = ''; if (f) void run(() => givePicture(word, f)) }} />

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Mic, Volume2 } from 'lucide-react'
+import { AudioLines, Mic, Volume2 } from 'lucide-react'
 import { OWN_FONT, POPUP_FONTS, POPUP_LOOK, POPUP_PARTS, type PopupPart } from '@shared/popup'
-import type { DictWord } from '@shared/types'
-import { Button, Select, Slider, Switch } from '@/components/ui'
+import type { DictWord, PopupLayout } from '@shared/types'
+import { Button, IconButton, Select, Slider, Switch } from '@/components/ui'
 import { usePart } from '@/lib/parts'
 import { useOwn } from '@/dictionary/own'
 import { usePopupLook } from '@/popup/look'
@@ -28,11 +28,12 @@ function Sample({ books }: { books: boolean }) {
   const { style, ...look } = usePopupLook()
   const own = useOwn(SAMPLE.found[0].entry.word)
   const height = useApp((s) => s.settings.popupHeight)
+  const full = useApp((s) => s.settings.popupLayout === 'full')
   return (
     <div className="pop-sample" role="img" aria-label="How the pop-up will look">
       <div inert className="word-pop" {...look} style={{ ...style, maxHeight: `min(${height}px, 32vh)` }}>
         <div className="word-pop-in">
-          <Card open={SAMPLE} own={own} depth={0} sample={SAMPLE_PICTURE}>{books && <div className="word-pop-say"><Button><Volume2 size={17} aria-hidden />Hear the sentence</Button><Button variant="voice"><Mic size={17} aria-hidden />Practice it</Button></div>}</Card>
+          <Card open={SAMPLE} own={own} depth={0} sample={SAMPLE_PICTURE}>{books && (full ? <div className="word-pop-say"><Button><Volume2 size={17} aria-hidden />Hear the sentence</Button><Button variant="voice"><Mic size={17} aria-hidden />Practice it</Button></div> : <span className="quiet-say"><IconButton label="Hear the sentence"><AudioLines size={17} aria-hidden /></IconButton><IconButton className="quiet-mic" label="Practice the sentence"><Mic size={17} aria-hidden /></IconButton></span>)}</Card>
         </div>
       </div>
     </div>
@@ -67,6 +68,9 @@ export function PopupLook() {
   return (
     <div className="pop-look">
       <h3>How it looks</h3>
+      <Select label="Layout" value={s.popupLayout} onChange={(v) => set({ popupLayout: v as PopupLayout })}
+        options={[{ value: 'above', label: 'Definition first, reading above the word' }, { value: 'under', label: 'Definition first, reading under the word' }, { value: 'full', label: 'Every button and choice in sight' }]} />
+      <Switch label="One dictionary at a time" hint="With arrows to the next one" checked={s.popupOneDict} onChange={(v) => set({ popupOneDict: v })} />
       <Slider label="Size of the text" min={0.7} max={1.8} step={0.05} value={s.popupText} format={percent} onChange={(v) => set({ popupText: v })} />
       <Slider label="Width" min={16} max={48} step={1} value={s.popupWidth} format={(v) => percent(v / POPUP_LOOK.popupWidth)} onChange={(v) => set({ popupWidth: v })} />
       <Slider label="Height at most" min={160} max={1000} step={20} value={s.popupHeight} format={(v) => `${v} pixels`} onChange={(v) => set({ popupHeight: v })} />

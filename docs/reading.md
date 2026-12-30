@@ -19,7 +19,7 @@ Text runs from top to bottom or from left to right, in pages or as one long scro
 
 Furigana can show as the book prints it, on every word, by [word status](words.md#furigana), only when you point at a word, or never. Click a picture to see it larger.
 
-Point at a word to open the pop-up dictionary, with its meaning, its pitch and its status. **Hear the sentence** lets the [synthetic voice](lessons.md#say-anything) say it, with the readings of the book. **Practice it** opens it in Practice, and Esc brings you back to the page.
+Point at a word to open the pop-up dictionary, with its meaning, its pitch and its status. The button with the sound wave lets the [synthetic voice](lessons.md#say-anything) say the sentence, with the readings of the book. The microphone opens it in Practice, and Esc brings you back to the page.
 
 ### How much a page holds
 
@@ -49,6 +49,8 @@ rt { color: var(--gold); }
 
 A book shows the same statuses as your videos. Point at a word and press 0 to 5, or I to ignore it. More about them is under [Known words](words.md#known-words).
 
+To read without the lines and colors, press **Focused mode** at the top of the book, or G. The pop-up dictionary and the number keys work as always, and Watch and Practice keep their colors. Press it again to bring the statuses back.
+
 Press Shift+K to mark all words on the page that have no status yet as known. You see them first and can leave some out. Ctrl+Z takes it back. Turning a page never marks anything.
 
 The page of a book says how many of its words you know, counted as you read: a word that comes up ten times counts ten times. Particles, numbers, names and ignored words are left out. Below it are new words that come up often, and you can make Anki cards of them.
@@ -61,13 +63,14 @@ The page of a book says how many of its words you know, counted as you read: a w
 | ↑ ↓ | Page before, next page |
 | Space | Hear the sentence |
 | P | Practice the sentence |
+| Shift+← Shift+→ | Open the word before or the next word |
 | 0 to 5, I | Status of the word under the pointer, or ignore it |
 | K | I know this word, or not anymore |
 | Shift+K, Ctrl+Z | Mark the rest of the page, take it back |
 | C | Anki card |
 | H | Furigana on or off |
 | J | Furigana of the word under the pointer: never, always, or as set |
-| G | Word statuses on or off |
+| G | Focused mode: hide or show word statuses |
 | B | Bookmark |
 | V | Contents and bookmarks |
 | / | Search in the book |

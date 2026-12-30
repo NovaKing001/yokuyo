@@ -64,7 +64,7 @@ let dictionaries: ReturnType<typeof DICT>[] = []
 let found: OwnFound[] = []
 let common: Frequency[] = []
 beforeEach(() => { dictionaries = []; found = []; common = [] })
-const maker = (over = {}, dir = mkdtempSync(join(tmpdir(), 'yokuyo-anki-')), say?: (text: string) => Promise<Buffer | null>, picture?: (word: string, kana: string) => string | undefined, sayWord?: (w: VoiceWord) => Promise<Buffer | null>) => {
+const maker = (over = {}, dir = mkdtempSync(join(tmpdir(), 'yokuyo-anki-')), say?: (text: string) => Promise<Buffer | null>, picture?: (word: string, kana: string) => string | undefined, sayWord?: (w: Omit<VoiceWord, 'accent'> & { accent?: number }) => Promise<Buffer | null>) => {
   const cfg = { ...DEFAULT_SETTINGS.anki, enabled: true, url: `http://127.0.0.1:${port}`, deck: 'Mining', noteType: 'Kiku', fields: { Expression: '{expression}', Sentence: '{cloze-prefix}<b>{cloze-body}</b>{cloze-suffix}', SentenceAudio: '{sentence-audio}', Picture: '{screenshot}' }, ...over }
   const library = { get: () => ({ title: 'Film' }), playable: () => ({ path: '/film.mp4', kind: 'video' }), shotOf: async () => null }
   const ffmpeg = { exec: async (args: string[]) => { await writeFile(args.at(-1)!, 'x') } }
@@ -75,6 +75,18 @@ const maker = (over = {}, dir = mkdtempSync(join(tmpdir(), 'yokuyo-anki-')), say
 const line = (word: string, over: Partial<AnkiMediaRequest> = {}): AnkiMediaRequest => ({ mode: 'new', mediaId: 'm', start: 1, end: 2, sentence: `${word}だ`, word: { word, kana: word, furigana: word, accents: [], patterns: [], meaning: '', spellings: [word], at: [0, word.length] }, ...over })
 const sentence = (word: string, over: Partial<AnkiBookRequest> = {}): AnkiBookRequest => ({ ...line(word), mediaId: undefined, start: undefined, end: undefined, book: { title: 'こころ', chapter: '上' }, ...over } as AnkiBookRequest)
 
+describe('whether a word has a card', () => {
+  it('is asked of Anki each time, and nothing is said while it is closed', async () => {
+    const { anki, cfg } = maker()
+    expect(await anki.find(['雨'])).toBeNull()
+    await anki.send(line('雨'))
+    expect([await anki.find(['雨']), await anki.find(['傘']), await anki.find([])]).toEqual([notes[0].noteId, null, null])
+    notes = []
+    expect(await anki.find(['雨'])).toBeNull()
+    cfg.url = 'http://127.0.0.1:1'
+    expect(await anki.find(['雨'])).toBeNull()
+  })
+})
 describe('how common a word is', () => {
   const map = { fields: { Expression: '{expression}', Picture: '{frequencies}', Sentence: '{frequency-harmonic-rank}' } }
   it('goes on the card as a list and as one number', async () => {

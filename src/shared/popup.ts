@@ -19,7 +19,7 @@ export type PopupPart = keyof typeof POPUP_PARTS
 export const POPUP_RANGES: Record<string, [number, number]> = { popupCloseSec: [0.5, 10], popupText: [0.7, 1.8], popupWidth: [16, 48], popupHeight: [160, 1000], popupSolid: [0.6, 1] }
 
 /** Everything about how it looks, as it is without any changes. */
-export const POPUP_LOOK = { popupText: 1, popupWidth: 26, popupHeight: 480, popupSolid: 1, popupFont: '', popupCompact: false, popupStick: false, popupHide: [] } satisfies Partial<Settings>
+export const POPUP_LOOK = { popupText: 1, popupWidth: 26, popupHeight: 480, popupSolid: 1, popupFont: '', popupCompact: false, popupStick: false, popupLayout: 'above', popupHide: [] } satisfies Partial<Settings>
 
 /** Fonts that need no name from the user's computer. */
 export const POPUP_FONTS: { value: string; label: string; css: string }[] = [

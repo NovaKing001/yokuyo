@@ -112,6 +112,7 @@ export function AnkiSettings({ Section }: { Section: SectionType }) {
               onChange={(f, v) => { const { [f]: _, ...rest } = useApp.getState().settings.anki.fields; return patch({ fields: v ? { ...rest, [f]: v } : rest }) }} />
           )}
           <Switch label="Cards for single words" hint="From the pop-up dictionary: the word, its reading, meaning and pitch, with the line, its sound and a picture" checked={a.wordCards} onChange={(v) => patch({ wordCards: v })} />
+          <Switch label="Show which words have a card" hint="In the pop-up dictionary the card button is green with a check then, and opens the card in Anki" checked={a.showCards} onChange={(v) => patch({ showCards: v })} />
           <Switch label="Bold what I highlight" hint="Text you select in a definition in the pop-up dictionary is bold on the card. The field for the main definition then takes the dictionary you selected it in." checked={a.boldPicked} onChange={(v) => patch({ boldPicked: v })} />
           <Switch label="Check each card first" hint={`Shows the sentence, sound and picture before they go to Anki, so you can change them or take in the next line.${checkKey ? ` ${checkKey} does that for one card.` : ''}`} checked={a.checkFirst} onChange={(v) => patch({ checkFirst: v })} />
           <Select label="When the card is in Anki already" value={a.duplicates} onChange={(v) => patch({ duplicates: v as AnkiDuplicates })}

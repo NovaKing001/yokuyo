@@ -20,22 +20,31 @@ You can add any dictionary made for Yomitan or Yomichan, such as Japanese ones t
 - Frequency dictionaries say how common a word is, which goes on [Anki cards](#anki-cards). Add yours again if you added it before Yokuyo 1.15.
 - Yokuyo comes with no such dictionaries.
 
+## Real recordings
+
+Turn on **Real recordings of words** in **Settings, Pop-up dictionary**, and **Hear it** plays a person saying the word, from JapanesePod101 or else Wiktionary. The same sound goes on Anki cards that have `{audio}`. The synthetic voice says words that nobody recorded.
+
+It is off at first, because Yokuyo then asks these sites for each word you want to hear. A recording is kept, so it is asked for only once.
+
 ## Your own definitions
 
-You can write a definition yourself, for a word that no dictionary has or as a note to one that has an entry already. Press the pen in the pop-up dictionary, or **Write your own definition** in a whole entry. The reading is optional.
+You can write a definition yourself, for a word that no dictionary has or as a note to one that has an entry already. Choose **Write your own definition** behind the three dots of the pop-up dictionary, or in a whole entry. The reading is optional.
 
-It then works like any other entry: in the pop-up dictionary, on the Dictionary page and on Anki cards. The pen changes or removes it. In **Settings, Dictionaries**, **Your definitions** can be moved, turned off, or removed all at once.
+It then works like any other entry: in the pop-up dictionary, on the Dictionary page and on Anki cards. The same button changes or removes it. In **Settings, Dictionaries**, **Your definitions** can be moved, turned off, or removed all at once.
 
 ## Pictures
 
-A word can have a picture of your own, which then shows whenever you look it up. Press **Add a picture** in the pop-up dictionary or in a whole entry, and take one from:
+A word can have a picture of your own, which then shows whenever you look it up. Choose **Add a picture** behind the three dots of the pop-up dictionary, or in a whole entry, and take one from:
 
 - **The clipboard.** Copy a picture anywhere. Ctrl+V works while the pop-up is open, without opening the menu.
 - **A search.** Free pictures from Wikimedia Commons show right there. **Google**, **Bing** and **いらすとや** open in a window inside Yokuyo: right-click a picture and choose **Use for** your word. To always search with another word after it, such as 傘 **イラスト**, type it in the field beside the sites or in Settings. It counts for Google and Bing.
 - **The video**, as it is at that moment.
 - **A file**, or a picture you drop on the pop-up.
+- **A dictionary.** Some have pictures in their definitions. **Use this picture** beside one makes it the picture of the word, so it can go on Anki cards too.
 
 A click on the picture shows it large. The same button changes or removes it, and **Undo** brings back the one before.
+
+**Find a picture by itself**, in **Settings, Pop-up dictionary**, gives a drawing from いらすとや to words that have no picture from you or in your dictionaries. It only takes one with the word in its title, so many words get none. If it doesn't fit, choose **Change the picture** and **Not this picture, and no other by itself**. It is off at first, because Yokuyo then asks the site for each word you open.
 
 In **Settings, Pop-up dictionary** you can choose a small or a wide picture, or turn pictures off. Your pictures are kept while they are off. On [Anki cards](#anki-cards) the picture goes in the field that has `{word-picture}`. If there is none, it goes below the meaning.
 
@@ -107,7 +116,7 @@ In books, furigana that the book itself prints shows whatever the status, and is
 
 Numbers, and small words that only go with others, such as the 校 in モデル校, have a tick of their own. They are never marked by themselves, so by default they have no furigana.
 
-For a single word, open it in the pop-up dictionary and pick **Always** or **Never** next to Furigana, or point at it and press J. That goes before its status, in Watch and in books. If you turn furigana off altogether, no word has it. **Settings, Watching** lists the words you chose this for.
+For a single word, open it in the pop-up dictionary, press the three dots and pick **Always** or **Never** next to Furigana, or point at it and press J. That goes before its status, in Watch and in books. If you turn furigana off altogether, no word has it. **Settings, Watching** lists the words you chose this for.
 
 Practice shows furigana on every word, so that you can read the line aloud. **Furigana in Practice** in **Settings, Look** turns it off.
 
@@ -121,6 +130,8 @@ Any line, or any word in it, can become a card with its sentence, sound, picture
 
 Then press Shift+C in Practice, or C in Watch. Alt+C shows the card first, so you can change it. If a card with the same word exists, Yokuyo asks what to do. Cards made while Anki is closed wait and are added once it is open.
 
+When a word already has a card, the card button in the pop-up dictionary is green with a check, and opens that card in Anki. Yokuyo asks Anki each time you open a word, so the mark is gone when you deleted the card. To make another card, press C or the three dots. **Show which words have a card**, in **Settings, Anki**, turns this off.
+
 ### What goes in each field
 
 You can type anything in a field, also HTML, or a single letter that the design of your card looks for, such as the f that Kiku wants in IsWordAndSentenceCard. The plus beside a field adds what Yokuyo fills in. The names are those of Yomitan, so you can copy your fields from there:
@@ -128,13 +139,13 @@ You can type anything in a field, also HTML, or a single letter that the design 
 | Text in the field | What ends up on the card |
 | --- | --- |
 | `{expression}`, `{reading}`, `{furigana-plain}` | The word and how it is read |
-| `{audio}` | The word, said by the synthetic voice |
+| `{audio}` | The word, from a [real recording](#real-recordings) if you turned them on, otherwise the synthetic voice |
 | `{main-definition}` | The dictionary you highlighted text in, otherwise the first one |
 | `{single-glossary-name}` | Only the dictionary with that name. The plus lists yours |
 | `{glossary}` | All dictionaries you have turned on |
 | `{cloze-prefix}<b>{cloze-body}</b>{cloze-suffix}` | The sentence with the word in bold |
 | `{sentence-audio}`, `{screenshot}` | Sound and picture of the line |
-| `{word-picture}` | Your picture of the word |
+| `{word-picture}` | The picture of the word |
 | `{frequencies}` | How common the word is, in each frequency dictionary |
 | `{frequency-harmonic-rank}` | The same as one number, to sort new cards by |
 

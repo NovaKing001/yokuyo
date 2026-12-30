@@ -6,6 +6,7 @@ import { useApp } from '@/store/app'
 export function usePopupLook() {
   const s = useApp((x) => x.settings)
   return {
+    'data-layout': s.popupLayout,
     'data-compact': s.popupCompact || undefined,
     'data-stick': s.popupStick || undefined,
     'data-glass': s.popupSolid < 1 || undefined,

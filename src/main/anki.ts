@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { extname, join } from 'node:path'
 import { BOLD_SENTENCE, fillTemplate, markersIn, oneFrequency, readMarker, type Frequency, type MarkerGroup, type Read } from '@shared/anki'
 import type { AnkiBookRequest, AnkiDuplicates, AnkiRequest, AnkiResult, AnkiSettings, AnkiWaiting, AnkiWord, VoiceWord } from '@shared/types'
 import { AnkiAway, ankiConnect, searchTerm, type AnkiCall } from './anki-connect'
@@ -121,8 +121,8 @@ export class Anki {
       remote: (mediaId: string) => Promise<string>
       /** a sentence of a book as the synthetic voice says it, as a WAV file; null when there is no voice */
       say?: (text: string) => Promise<Buffer | null>
-      /** a word as the synthetic voice says it, with its accent; null when there is no voice */
-      sayWord?: (word: VoiceWord) => Promise<Buffer | null>
+      /** a word as someone or the synthetic voice says it; null when there is neither */
+      sayWord?: (word: Omit<VoiceWord, 'accent'> & { accent?: number; also?: string[] }) => Promise<Buffer | null>
       /** the picture the learner gave this word */
       picture?: (word: string, kana: string) => string | undefined
       /** a folder for cards that wait for Anki */
@@ -195,6 +195,23 @@ export class Anki {
     await this.call('guiBrowse', { query: `nid:${noteId}` })
   }
 
+  /** The newest card of a word, in any note type that has the same field for it. Nothing is said when Anki is closed: this is asked for each word that is opened. */
+  async find(words: string[]): Promise<number | null> {
+    const cfg = this.settings()
+    const list = [...new Set((Array.isArray(words) ? words : []).filter((w) => typeof w === 'string' && w.trim()).map((w) => w.trim()))].slice(0, 6)
+    if (!cfg.enabled || !cfg.noteType || !list.length) return null
+    try {
+      const fields = await this.fields(cfg.noteType)
+      const filled = Object.entries(cfg.fields).some(([, t]) => t) ? Object.entries(cfg.fields).filter(([f]) => fields.includes(f)) : Object.entries(guessFields(fields))
+      const own = filled.filter(([, t]) => /^\s*\{expression\}\s*$/.test(t)).map(([f]) => f)
+      // On Anki's own "Basic" the word is in bold in front, with its sentence below.
+      const query = own.length ? own.flatMap((f) => list.map((w) => searchTerm(f, escapeHtml(w)))) : fields[0] ? list.map((w) => `${searchTerm(fields[0], `<div><b>${escapeHtml(w)}</b></div>`).slice(0, -1)}*"`) : []
+      if (!query.length) return null
+      const found = await this.call<number[]>('findNotes', { query: `(${query.join(' OR ')})` })
+      return found.length ? found.reduce((a, b) => Math.max(a, b)) : null
+    } catch { return null }
+  }
+
   // ───────── sound and picture ─────────
   /** The synthetic voice, for a sentence nobody has recorded. A card without sound is still a card. */
   private async speech(id: string, { sentence, book }: AnkiBookRequest, dir: string): Promise<Clips> {
@@ -204,7 +221,7 @@ export class Anki {
     const said = await sound?.catch((e) => { if (isCancelled(e)) throw e; return null })
     if (!said) return {}
     const file = join(dir, fileName(id, clip))
-    const wav = `${file}.wav`
+    const wav = `${file}.sound` // a WAV or MP3 file; ffmpeg sees which
     const out: Clips = { [clip]: file }
     try {
       await mkdir(dir, { recursive: true })
@@ -222,12 +239,11 @@ export class Anki {
     const out = await this.cut(id, req, wanted, dir)
     const own = req.word && wanted('wordPicture') && this.more.picture?.(req.word.word, req.word.kana)
     if (own) {
-      const file = join(dir, fileName(id, 'wordPicture'))
+      const file = join(dir, fileName(id, 'wordPicture').replace(/\.jpg$/, extname(own)))
       await copyFile(own, file).then(() => { out.wordPicture = file }, () => undefined) // a card without a picture is still a card
     }
     const { word, kana, accents } = req.word ?? { accents: [] }
-    // Without its accent the voice would have to guess.
-    if (word && kana && accents.length && wanted('wordAudio')) Object.assign(out, await this.spoken(id, 'wordAudio', dir, this.more.sayWord?.({ word, kana, accent: accents[0], particle: false })))
+    if (word && kana && wanted('wordAudio')) Object.assign(out, await this.spoken(id, 'wordAudio', dir, this.more.sayWord?.({ word, kana, accent: accents[0], particle: false, also: req.word?.spellings })))
     return out
   }
   private async cut(id: string, req: AnkiRequest, wanted: (s: Clip) => boolean, dir: string): Promise<Clips> {
@@ -483,7 +499,7 @@ export class Anki {
       if (!file) continue
       const data = await readFile(file).catch(() => null)
       if (!data) continue
-      const name = fileName(d.id, s)
+      const name = fileName(d.id, s).replace(/\.\w+$/, extname(file))
       out[s] = (await this.call<string>('storeMediaFile', { filename: name, data: data.toString('base64') })) || name
     }
     return out

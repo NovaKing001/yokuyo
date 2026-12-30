@@ -73,7 +73,7 @@ export function BookLook() {
         hint={!byStatus ? 'Only does something with “By word status”' : s.bookKeepPrinted ? 'On: the statuses ticked above only count for words the book prints no furigana for. Words you set to “Never” stay without' : 'Off: the statuses ticked above count for every word'} />
       {s.bookFurigana !== 'none' && <FuriganaOwn />}
       <h3>Words</h3>
-      <Switch label="Show word statuses" checked={s.bookStatuses && s.knownWords} onChange={(v) => set(v ? { bookStatuses: true, knownWords: true } : { bookStatuses: false })} />
+      <Switch label="Show word statuses" hint="Off is Focused mode, also a button at the top of the book" checked={s.bookStatuses && s.knownWords} onChange={(v) => set(v ? { bookStatuses: true, knownWords: true } : { bookStatuses: false })} />
       <Switch label="Also mark the words you know" hint="Off keeps the page calm" disabled={!s.bookStatuses || !s.knownWords} checked={s.bookKnownAll} onChange={(v) => set({ bookKnownAll: v })} />
     </>
   )

@@ -4,7 +4,7 @@ import { voiceStyle } from '@shared/voices'
 import { cardOf } from '@/lib/review'
 import { patternOf, wordPatterns, type PatternId } from '@/lib/patterns'
 import { isReal, type Clip, type LessonBook } from '@/lib/lessons'
-import { hush, loadBook, playBytes } from '@/lessons/sound'
+import { hush, loadBook, play, playBytes } from '@/lessons/sound'
 import { useApp } from '@/store/app'
 
 export const wordPattern = (w: DictWord, accent = w.accents[0]): PatternId => patternOf(accent, w.morae.length)
@@ -46,6 +46,24 @@ export async function hearSynthetic(w: DictWord, particle = takesGa(w)): Promise
     if (said.size > 200) said.delete(said.keys().next().value!)
   }
   await playBytes(await sound)
+}
+
+/** Someone on JapanesePod101 or Wiktionary; false when nobody there has said the word, or that is switched off. */
+export async function hearOnline(w: DictWord): Promise<boolean> {
+  if (!useApp.getState().settings.wordRecordings || !w.kana) return false
+  const found = await window.yokuyo.recordings.find(w.word, w.kana, w.also)
+  if (found) await playBytes(found.bytes)
+  return !!found
+}
+/** The best that there is: a recording of exactly this accent, any other person, the synthetic voice. False when there is nothing. */
+export async function hearWord(w: DictWord): Promise<boolean> {
+  const known = w.accents.length > 0
+  const real = known ? await recordingOf(w) : null
+  if (real) { await play(real); return true }
+  if (await hearOnline(w)) return true
+  if (!known || !useApp.getState().voice?.installed) return false
+  await hearSynthetic(w)
+  return true
 }
 
 /** The word around a token as the daily review counts it: 食べています is one. */

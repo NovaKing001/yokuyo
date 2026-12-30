@@ -7,7 +7,8 @@ import { getHost, lookUpAt, usePopup, type Aim, type Open } from './store'
 
 const frame = () => new Promise((r) => requestAnimationFrame(r))
 
-async function wordIn(root: HTMLElement, at: number, names: string[]): Promise<Omit<Open, 'id'> | null> {
+/** The word around a character of a text, as a pop-up shows it. */
+export async function wordIn(root: HTMLElement, at: number, names: string[]): Promise<Omit<Open, 'id'> | null> {
   const all = readText(root)
   if (at < 0 || at >= all.text.length) return null
   const s = sentenceAt(all.text, at)

@@ -46,6 +46,7 @@ The fonts come from the video file, or else from your computer. Nothing is fetch
 | X | Add this line to the last Anki card |
 | 0 to 5, I | Status of the word under the pointer, or ignore it |
 | Shift (hold) | Look up the word under the pointer |
+| Shift+← Shift+→ | Open the word before or the next word |
 | F | Full screen |
 | ? | List of shortcuts |
 | Ctrl+, | Settings, without leaving the video |
@@ -54,10 +55,16 @@ The fonts come from the video file, or else from your computer. Nothing is fetch
 
 Point at a word, and its meaning and pitch open beside it while the video waits. It works inside definitions too, and in Practice while you hold Shift. Every dictionary you added is used.
 
+The word is in the color of its [status](words.md#known-words), with its reading and pitch above it, and the definition starts right below. At the bottom are the statuses and the name of the dictionary. **‹** and **›** go to the next dictionary. At the top you can hear the word, make an [Anki card](words.md#anki-cards) and save it for the review. The three dots hold what is needed less often: a picture, your own definition, the whole entry and the furigana of the word.
+
+Shift+→ opens the next word of the line and Shift+← the one before, without the mouse. Particles are passed over. In a book they go on into the next paragraph on the page.
+
 In **Settings, Pop-up dictionary** you can make it open only with a key or a click, or keep the video running. **Close it by itself when I leave it** closes it after the time you choose, also when you clicked it. Without that, a click keeps it open until you click somewhere else.
 
 You can also change how it looks there, and see the result as you do:
 
+- the layout: the reading above the word, the reading under it, or every button and choice in sight, as it was before version 1.18
+- **One dictionary at a time**. Without it, all of them are below each other
 - the size of the text, and how wide and how high the window may get
 - the font: Yokuyo's own, a plain one, one as in books, or any font on your computer
 - **Compact**, which leaves less space between everything

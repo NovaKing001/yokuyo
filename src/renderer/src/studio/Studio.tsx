@@ -7,6 +7,7 @@ import { partOn } from '@shared/parts'
 import { ShortcutsDialog } from '@/settings/Shortcuts'
 import { toggleInList } from '@/playlist/AddToList'
 import { levelKeys, markOpenWord, sendOpenWord } from '@/popup/PopupLayer'
+import { stepKeys } from '@/popup/step'
 import { setHost } from '@/popup/store'
 import { jobText } from '@/library/Jobs'
 import { useApp, type Route } from '@/store/app'
@@ -108,7 +109,7 @@ function StudioView({ from }: { from?: From }) {
     },
     byEar: toggleByEar, lookUp: () => c.lookUp(), addToList: () => toggleInList(c), graph: () => setView(view === 'words' ? 'curve' : 'words'),
     edit: () => openLine('edit'), split: () => openLine('split'), focus: () => setFocus(!focus), list: () => setSheet('keys'), settings: openSettings,
-    ankiLine: () => { if (!sendOpenWord()) void c.card().catch(useApp.getState().fail) }, ankiCheck: () => { if (!sendOpenWord(true)) void c.card({ check: true }).catch(useApp.getState().fail) }, known: markOpenWord, ...levelKeys,
+    ankiLine: () => { if (!sendOpenWord()) void c.card().catch(useApp.getState().fail) }, ankiCheck: () => { if (!sendOpenWord(true)) void c.card({ check: true }).catch(useApp.getState().fail) }, known: markOpenWord, ...levelKeys, ...stepKeys,
   })
 
   if (loadError) {

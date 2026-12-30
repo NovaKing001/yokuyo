@@ -15,4 +15,4 @@ export function WordImage({ word, src, from }: { word: string; src: string; from
     </button>
   )
 }
-export const pictureUrl = (p: WordPicture): string => `media://picture/${p.file}`
+export const pictureUrl = (p: Pick<WordPicture, 'file'>): string => `media://picture/${p.file}`

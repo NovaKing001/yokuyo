@@ -23,6 +23,7 @@ import { Jobs, type JobContext, type JobOutcome, type JobSpec } from './jobs'
 import { Lessons } from './lessons'
 import { PictureWeb } from './picture-web'
 import { fetchPicture, searchPictures } from './picture-search'
+import { Drawings, Recordings, WordCache } from './word-web'
 import { Pictures } from './pictures'
 import { Playlist } from './playlist'
 import { Looped } from './looped'
@@ -115,6 +116,10 @@ async function start(): Promise<void> {
   await dictionaries.load()
   const pictures = new Pictures(at('pictures'), (all) => send('pictures:change', all))
   await pictures.load()
+  const web = (url: string, init?: RequestInit): Promise<Response> => net.fetch(url, { ...init, credentials: 'omit' })
+  const drawings = new Drawings(new WordCache(at('drawings'), 500), web)
+  const recordings = new Recordings(new WordCache(at('recordings'), 3000), web)
+  await Promise.all([drawings.load(), recordings.load()])
   const pictureWeb = new PictureWeb(() => win, (e) => send('pictures:web', e))
   const whisper = new Whisper(
     programs('whisper'),
@@ -188,8 +193,14 @@ async function start(): Promise<void> {
   const anki = new Anki(() => settings.get().anki, library, ffmpeg, app.getPath('temp'), {
     dictionaries, remote: (id) => jellyfin.localUrl(id),
     say: async (text) => { const s = await voice.status(); return s.ok && s.installed ? (await voice.say(text, voiceStyle(settings.get().voiceStyle))).wav : null },
-    sayWord: async (w) => { const s = await voice.status(); return s.ok && s.installed ? (await voice.sayWord(cleanWord(w), voiceStyle(settings.get().voiceStyle))).wav : null },
-    picture: (word, kana) => { const s = settings.get(); return s.wordPictures && s.pictureOnCards ? pictures.pathFor(word, kana) : undefined },
+    sayWord: async (w) => {
+      const real = settings.get().wordRecordings ? await recordings.find(w.word, w.kana, w.also) : null
+      if (real) return Buffer.from(real.bytes)
+      if (w.accent === undefined) return null // the voice would have to guess
+      const said = { ...w, accent: w.accent }
+      const s = await voice.status(); return s.ok && s.installed ? (await voice.sayWord(cleanWord(said), voiceStyle(settings.get().voiceStyle))).wav : null
+    },
+    picture: (word, kana) => { const s = settings.get(); return s.wordPictures && s.pictureOnCards ? pictures.pathFor(word, kana) ?? (s.pictureAuto ? drawings.pathFor(word) : undefined) : undefined },
     dir: at('anki-waiting'), changed: (e) => send('anki:change', e), touched: () => known.touched(),
   })
   const known = new Known({
@@ -206,7 +217,7 @@ async function start(): Promise<void> {
   await followSettings()
   await seedSample(importer, library, at('state.json'))
 
-  serveMedia({ item: (id, name) => library.filePath(id, name), take: (id) => takes.audioPath(id), picture: (id, path) => dictionaries.image(id, path), book: (id, name) => books.image(id, name), font: (id) => signs.font(id), wordPicture: (file) => pictures.path(file), jellyfin: (...a) => jellyfin.serve(...a) })
+  serveMedia({ item: (id, name) => library.filePath(id, name), take: (id) => takes.audioPath(id), picture: (id, path) => dictionaries.image(id, path), book: (id, name) => books.image(id, name), font: (id) => signs.font(id), wordPicture: (file) => pictures.path(file) ?? drawings.path(file), jellyfin: (...a) => jellyfin.serve(...a) })
   if (DEV_URL) devPolicy(session.defaultSession, DEV_URL)
   else serveApp(join(import.meta.dirname, '../renderer'))
   lockPermissions()
@@ -483,12 +494,15 @@ async function start(): Promise<void> {
       },
       fetch: (url) => fetchPicture((u, init) => net.fetch(u, init), String(url)),
       search: (text, meaning) => searchPictures((u, init) => net.fetch(u, init), inlineImage, String(text), String(meaning ?? '')),
+      auto: async (word) => { const s = settings.get(); return s.wordPictures && s.pictureAuto ? drawings.find(String(word)) : null },
+      notThis: (word) => drawings.never(String(word)),
       openWeb: (o) => pictureWeb.open(o),
       placeWeb: async (rect) => pictureWeb.place(rect),
       goWeb: (site, text) => pictureWeb.go(site, text),
       backWeb: async () => pictureWeb.back(),
       closeWeb: async () => pictureWeb.close(),
     },
+    recordings: { find: async (word, kana, also) => (settings.get().wordRecordings ? recordings.find(String(word), String(kana), also) : null) },
     review: {
       log: async () => review.log(),
       save: (entry) => review.save(entry),
@@ -512,6 +526,7 @@ async function start(): Promise<void> {
       sendWaiting: (id, duplicates) => anki.sendWaiting(id, duplicates),
       dropWaiting: (id) => anki.dropWaiting(id),
       show: (id) => anki.show(id),
+      find: (words) => anki.find(words),
     },
     known: {
       words: async () => known.words(),

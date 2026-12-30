@@ -6,6 +6,7 @@ import { clock } from '@/lib/format'
 import { useFullscreen } from '@/lib/fullscreen'
 import { useShortcutName, useShortcuts } from '@/lib/shortcuts'
 import { levelKeys, markOpenWord, sendOpenWord, switchFurigana } from '@/popup/PopupLayer'
+import { stepKeys } from '@/popup/step'
 import { setHost, usePopup } from '@/popup/store'
 import { ShortcutsDialog } from '@/settings/Shortcuts'
 import { WatchFurigana } from '@/settings/Furigana'
@@ -159,7 +160,7 @@ function WatchView() {
     louder: () => stepVolume(1), quieter: () => stepVolume(-1), mute: toggleMute, slower: () => stepRate(-1), faster: () => stepRate(1),
     // Without word statuses no line would pause for its words.
     watchPlay: () => { const ways = PLAY.filter((p) => p.value !== 'words' || now().knownWords); void set(playWay(ways[(ways.findIndex((p) => p.value === wayOf(now())) + 1) % ways.length].value)) },
-    ankiCard: () => { if (!sendOpenWord()) void c.card() }, ankiCheck: () => { if (!sendOpenWord(true)) void c.card({ check: true }) }, known: markOpenWord, wordFurigana: switchFurigana, ...levelKeys, ankiAdd: () => void c.card({ last: true }), practiceLine: () => c.practice(), loopLine: () => c.practice(true),
+    ankiCard: () => { if (!sendOpenWord()) void c.card() }, ankiCheck: () => { if (!sendOpenWord(true)) void c.card({ check: true }) }, known: markOpenWord, wordFurigana: switchFurigana, ...levelKeys, ...stepKeys, ankiAdd: () => void c.card({ last: true }), practiceLine: () => c.practice(), loopLine: () => c.practice(true),
     subtitles: () => setOff((v) => !v), translation: () => void set({ showTranslation: !now().showTranslation }), lines: () => void set({ watchList: !now().watchList }),
     signs: () => void set({ watchSigns: now().watchSigns === 'off' ? 'all' : 'off' }),
     earlier: () => void c.nudge(-100).catch(fail), later: () => void c.nudge(100).catch(fail), beginsHere: () => void c.startsNow().catch(fail),
