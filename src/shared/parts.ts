@@ -50,6 +50,11 @@ export const switchPart = (s: Settings, id: PartId, on: boolean): Partial<Settin
 export const pageOn = (s: Settings, route: string): boolean =>
   route === 'book' || route === 'read' ? partOn(s, 'books') : route === 'lessons' ? partOn(s, 'lessons') || partOn(s, 'sounds') : !Object.hasOwn(PARTS, route) || partOn(s, route as PartId)
 
+/** The pages behind “Practice” in the menu, in order. */
+const PRACTICE_PAGES = ['review', 'playlist', 'lessons', 'say', 'speakers'] as const
+export type PracticePage = (typeof PRACTICE_PAGES)[number]
+export const practicePages = (s: Settings): PracticePage[] => PRACTICE_PAGES.filter((p) => pageOn(s, p))
+
 /** Whatever a settings file holds, made safe. Only what is off is kept, so a part that a later version brings is on.
  *  Names this version doesn't know are kept for the one that does. */
 export const cleanParts = (v: unknown): string[] =>

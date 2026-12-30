@@ -12,7 +12,7 @@ export const playOf = (s: Ways): WatchPlay => (s.watchStop && s.watchPlay === 'p
 export const PLAY: { value: PlayWay; label: string; tip: string }[] = [
   { value: 'through', label: 'Straight through', tip: 'Plays like any video' },
   { value: 'pause', label: 'Stop after each line', tip: 'Play goes on to the next one' },
-  { value: 'words', label: 'Pause for certain words', tip: 'Choose which words in the menu with the eye' },
+  { value: 'words', label: 'Pause for certain words', tip: 'After lines with words you don’t know well yet, for example' },
   { value: 'skip', label: 'Skip the gaps', tip: 'Jumps over the parts where nobody speaks' },
 ]
 

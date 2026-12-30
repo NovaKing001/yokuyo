@@ -394,13 +394,13 @@ The file arrived damaged and was thrown away. Try again.
 
 > Download the voice first
 
-Get it once in **Settings, Voice**. It is about 109 MB.
+Get it once in **Settings, Synthetic voice**. It is about 109 MB.
 
 > The voice couldn't be started
 
 > The voice stopped unexpectedly
 
-Remove the voice in **Settings, Voice** and download it again.
+Remove the voice in **Settings, Synthetic voice** and download it again.
 
 > The voice couldn't be unpacked
 

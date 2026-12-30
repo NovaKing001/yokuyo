@@ -5,7 +5,7 @@ import { Button, Select, Slider, Switch } from '@/components/ui'
 import { message } from '@/lib/format'
 import { useShortcutName } from '@/lib/shortcuts'
 import { useTyped } from './Books'
-import { FuriganaOwn, WatchFurigana } from './Furigana'
+import { PartOff } from './PartOff'
 import { PopupLook } from './PopupLook'
 import { useApp } from '@/store/app'
 import { PLAY, SIGNS, playWay, wayOf, type PlayWay } from '@/watch/play'
@@ -18,19 +18,16 @@ export function WatchSettings({ Section }: { Section: SectionType }) {
   const { settings: s, set } = useApp()
   return (
     <Section id="watching" title="Watching">
-      <Switch label="Watch mode" hint="Adds a Watch button to your videos: a big picture, with subtitles you can look words up in. Practice stays as it is." checked={s.watchMode} onChange={(v) => set({ watchMode: v })} />
-      {s.watchMode && (
+      {!s.watchMode ? <PartOff id="watch" /> : (
         <>
           <Select label="How to play" value={wayOf(s)} onChange={(v) => set(playWay(v as PlayWay))} options={PLAY.map(({ value, label }) => ({ value, label }))} />
+          <WatchStop />
           <Slider label="Size of the subtitles" min={0.6} max={2} step={0.1} value={s.watchSize} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set({ watchSize: v })} />
-          <WatchFurigana />
-          {s.watchFurigana && <FuriganaOwn />}
           <Switch label="Light up words as they’re spoken" hint="Each word fills with color while it is said, as in Practice" checked={s.watchSpoken} onChange={(v) => set({ watchSpoken: v })} />
           {s.watchSpoken && <SpokenColor />}
           {s.watchSpoken && s.jellyfin && <Switch label="Listen to Jellyfin videos for it" hint="Yokuyo reads the video from your server a second time to hear when each word is said. Off, it guesses, and words can light up noticeably early or late." checked={s.watchSpokenJellyfin} onChange={(v) => set({ watchSpokenJellyfin: v })} />}
           <Switch label="Blur the translation" hint="It gets clear when you point at it" checked={s.watchBlur} onChange={(v) => set({ watchBlur: v })} />
           <Switch label="Pause while I point at the subtitles" hint="The video plays on when the pointer leaves them" checked={s.watchHoverPause} onChange={(v) => set({ watchHoverPause: v })} />
-          <WatchStop />
           <Select label="Signs and songs in the video" value={s.watchSigns} onChange={(v) => set({ watchSigns: v as Settings['watchSigns'] })} options={SIGNS} />
           <p className="quiet">For .ass subtitles, which can place translated signs and song texts in the picture, with their own fonts and colors. What people say stays in Yokuyo’s look, so you can point at the words.</p>
         </>
@@ -44,8 +41,7 @@ export function PopupSettings({ Section }: { Section: SectionType }) {
   const held = useShortcutName('pointWord')
   return (
     <Section id="popup" title="Pop-up dictionary">
-      <Switch label="Look words up where they stand" hint="Meaning and pitch in a small window beside the word, from the same dictionaries as everywhere. Also for words inside a definition." checked={s.popupDictionary} onChange={(v) => set({ popupDictionary: v })} />
-      {s.popupDictionary && (
+      {!s.popupDictionary ? <PartOff id="popup" /> : (
         <>
           <Select label="Opens when I" value={s.popupTrigger} onChange={(v) => set({ popupTrigger: v as PopupTrigger })}
             options={[{ value: 'hover', label: 'Point at a word' }, { value: 'shift', label: held ? `Hold ${held} and point at a word` : 'Hold a key and point at a word' }, { value: 'click', label: 'Click a word' }]} />
@@ -120,7 +116,7 @@ export function JellyfinSettings({ Section }: { Section: SectionType }) {
   }, [fail])
   return (
     <Section id="jellyfin" title="Jellyfin">
-      <Switch label="Watch from my Jellyfin server" hint="Browse your own server in Yokuyo and play from it, with its subtitles. Nothing is downloaded until you practice a video." checked={s.jellyfin} onChange={(v) => set({ jellyfin: v })} />
+      {!s.jellyfin && <PartOff id="jellyfin" />}
       {s.jellyfin && status && (status.signedIn ? (
         <>
           <div className="tool">

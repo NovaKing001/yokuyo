@@ -145,7 +145,7 @@ function End({ totals: { rounds, lines, gone }, onAgain, onClose }: { totals: To
   useShortcuts('playlist', { stop: onClose, main: () => (lines.size ? onAgain() : false) })
   return (
     <main className="page">
-      <h1>Loop playlist</h1>
+      <h1>Loops</h1>
       <section className="round-end">
         {lines.size > 0 ? <p className="round-total"><b>{plural(rounds, 'round')}</b> of {plural(lines.size, 'line')}</p> : <p>None of these lines could be played.</p>}
         {gone.size > 0 && (

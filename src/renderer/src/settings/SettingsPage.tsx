@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Search, X } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Button, Dialog, Progress, Segmented, Select, Slider, Switch } from '@/components/ui'
+import { Button, Dialog, IconButton, Progress, Segmented, Select, Slider, Switch } from '@/components/ui'
 import { Calibrate } from '@/components/Calibrate'
 import { MicTest } from '@/components/MicTest'
 import { engine } from '@/lib/engine'
@@ -13,7 +14,9 @@ import { BooksSettings } from './Books'
 import { JimakuSettings } from './Jimaku'
 import { DictionarySettings } from './Dictionaries'
 import { PartsSettings } from './Parts'
-import { SETTINGS_SECTIONS } from './sections'
+import { fits, useFind, wordsOf } from './find'
+import { FuriganaSettings } from './Furigana'
+import { SETTINGS_GROUPS, SETTINGS_SECTIONS, type SectionId } from './sections'
 import { ShortcutSettings } from './Shortcuts'
 import { ThemePicker } from './Themes'
 import { WhisperSettings } from './Whisper'
@@ -84,9 +87,6 @@ function Practice() {
       <BackingSetting />
       {!s.backing && <GuideVolume />}
       <LivePitchSetting />
-      <LoopSetting />
-      <Switch label="Loop playlist" hint="Collects lines and loops them one after the other. Has a page of its own, “Loops”" checked={s.playlist} onChange={(v) => set({ playlist: v })} />
-      {s.playlist && <PlaylistRounds />}
       <Switch label="Try a word in sentences" hint="Adds a button in the dictionary and at picked words. You say the word alone, with が and in up to three sentences, and see whether its accent holds" checked={s.wordSentences} onChange={(v) => set({ wordSentences: v })} />
       <LiveFeedbackSetting />
       <MetronomeSetting />
@@ -97,6 +97,11 @@ function Practice() {
   )
 }
 
+function Loops() {
+  const list = usePart('playlist')
+  return <Section id="loops" title="Loops"><LoopSetting />{list && <PlaylistRounds />}</Section>
+}
+
 function Look() {
   const { settings: s, set } = useApp()
   return (
@@ -104,8 +109,6 @@ function Look() {
       <ThemePicker />
       <SpokenColor />
       <Switch label="Highlight the word I point at" hint="In books, Watch and Practice, also without the pop-up. It is the word that the number keys mark" checked={s.hoverWord} onChange={(v) => set({ hoverWord: v })} />
-      <Switch label="Furigana in Practice" hint="On every word of the line. Watch and books have their own choice, in their sections" checked={s.showFurigana} onChange={(v) => set({ showFurigana: v })} />
-      <Switch label="Listen for readings" hint="When a word can be read in several ways, like 方 (ほう or かた), Yokuyo uses the one it hears in the original" checked={s.hearReadings} onChange={(v) => set({ hearReadings: v })} />
       <Switch label="Dictionary accent" hint="A line over the high kana, with a hook where the pitch drops, in the color of its pattern" checked={s.showAccent} onChange={(v) => set({ showAccent: v })} />
       <Switch label="Romaji" checked={s.showRomaji} onChange={(v) => set({ showRomaji: v })} />
       <Switch label="IPA" hint="The line in phonetic script: how each sound is really said" checked={s.showIpa} onChange={(v) => set({ showIpa: v })} />
@@ -118,7 +121,7 @@ function Voice() {
   const { settings: s, set, voice } = useApp()
   const say = usePart('say')
   return (
-    <Section id="voice" title="Voice">
+    <Section id="voice" title="Synthetic voice">
       <p>{say ? 'A synthetic voice says the sentences you type under “Say anything”.' : 'A synthetic voice says words that have no real recording.'}</p>
       <VoiceSetup />
       {voice?.installed && <Select label="Who speaks" value={String(voiceStyle(s.voiceStyle))} onChange={(v) => set({ voiceStyle: +v })} options={VOICES.map((v) => ({ value: String(v.style), label: v.name }))} />}
@@ -196,42 +199,54 @@ function CustomCss() {
   )
 }
 
-const show = (section: string) => document.getElementById(`set-${section}`)?.scrollIntoView()
-
 /** Settings beside the video that is open. It waits meanwhile and shows at once what a change does to it. */
 export function SettingsOver({ section, request }: { section?: string; /** a new one goes to its section again */ request: object }) {
   const close = useApp((s) => s.closeSettings)
-  // After the dialog has opened: before that there is nothing to scroll.
-  useEffect(() => { if (section) show(section) }, [section, request])
-  return <Dialog title="Settings" onClose={close} className="settings-over"><SettingsPage over /></Dialog>
+  return <Dialog title="Settings" onClose={close} className="settings-over"><SettingsPage over section={section} request={request} /></Dialog>
 }
 
-export function SettingsPage({ section, over }: { section?: string; over?: boolean }) {
+const isSection = (id: string | undefined): id is SectionId => SETTINGS_SECTIONS.some(([s]) => s === id)
+/** The section seen last, until Yokuyo is closed. */
+let last: SectionId = SETTINGS_SECTIONS[0][0]
+
+/** One section at a time, or while something is searched for, what fits from all of them. */
+export function SettingsPage({ section, over, request }: { section?: string; over?: boolean; /** a new one goes to its section again */ request?: object }) {
   const books = usePart('books')
-  const SECTIONS = useMemo(() => SETTINGS_SECTIONS.filter(([id]) => id !== 'books' || books), [books])
-  const [current, setCurrent] = useState<string>(section ?? SECTIONS[0][0])
+  const groups = useMemo(() => SETTINGS_GROUPS.map(([group, list]) => [group, list.filter(([id]) => id !== 'books' || books)] as const), [books])
+  const [chosen, setCurrent] = useState<SectionId>(isSection(section) ? section : last)
+  const current = chosen === 'books' && !books ? SETTINGS_SECTIONS[0][0] : chosen
+  const [find, setFind] = useState('')
   const page = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (section) show(section)
-  }, [section])
-  useEffect(() => {
-    const el = page.current!
-    const onScroll = () => {
-      const line = el.getBoundingClientRect().top + 120
-      const atEnd = el.scrollTop + el.clientHeight >= el.scrollHeight - 4 && el.scrollTop > 0
-      const seen = SECTIONS.filter(([id]) => (document.getElementById(`set-${id}`)?.getBoundingClientRect().top ?? Infinity) <= line)
-      setCurrent(atEnd ? SECTIONS[SECTIONS.length - 1][0] : seen[seen.length - 1]?.[0] ?? SECTIONS[0][0])
-    }
-    el.addEventListener('scroll', onScroll)
-    return () => el.removeEventListener('scroll', onScroll)
-  }, [SECTIONS])
-  const goTo = (id: string) => { show(id); setCurrent(id) }
-  const sections = <><Microphone /><Grading /><Practice /><Look /><PartsSettings Section={Section} /><ShortcutSettings Section={Section} /><WatchSettings Section={Section} />{books && <BooksSettings Section={Section} />}<PopupSettings Section={Section} /><KnownSettings Section={Section} /><DictionarySettings Section={Section} /><JellyfinSettings Section={Section} /><JimakuSettings Section={Section} /><WhisperSettings Section={Section} /><Voice /><Downloads /><AnkiSettings Section={Section} /><Memory /><CustomCss /></>
+  const field = useRef<HTMLInputElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
+  const none = useFind(page, find)
+  const goTo = (id: SectionId) => { setFind(''); setCurrent(id); page.current?.scrollTo(0, 0) }
+  useEffect(() => { if (isSection(section)) goTo(section) }, [section, request])
+  useEffect(() => { last = current; menu.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }) }, [current])
+  const all: Record<SectionId, () => ReactNode> = {
+    microphone: () => <Microphone />, grading: () => <Grading />, practice: () => <Practice />, loops: () => <Loops />, voice: () => <Voice />,
+    watching: () => <WatchSettings Section={Section} />, books: () => <BooksSettings Section={Section} />, jellyfin: () => <JellyfinSettings Section={Section} />, jimaku: () => <JimakuSettings Section={Section} />, whisper: () => <WhisperSettings Section={Section} />, downloads: () => <Downloads />,
+    popup: () => <PopupSettings Section={Section} />, known: () => <KnownSettings Section={Section} />, furigana: () => <FuriganaSettings Section={Section} />, dictionaries: () => <DictionarySettings Section={Section} />, anki: () => <AnkiSettings Section={Section} />,
+    look: () => <Look />, shortcuts: () => <ShortcutSettings Section={Section} />, parts: () => <PartsSettings Section={Section} />, memory: () => <Memory />, css: () => <CustomCss />,
+  }
+  const finding = !!find.trim()
+  // The sections that are called what was searched for come first.
+  const words = wordsOf(find)
+  const shown = finding ? groups.flatMap(([, list]) => [...list]).sort((a, b) => +fits(b[1], words) - +fits(a[1], words)).map(([id]) => id) : [current]
+  const content = <>{finding && none && <p className="quiet set-none" role="status">No setting has “{find.trim()}”.</p>}{shown.map((id) => <Fragment key={id}>{all[id]()}</Fragment>)}</>
+  const search = (
+    <div className="search set-find"><Search size={16} aria-hidden />
+      <input ref={field} type="search" aria-label="Search the settings" value={find} placeholder="Search" onChange={(e) => { setFind(e.target.value); page.current?.scrollTo(0, 0) }} />
+      {find && <IconButton label="Clear" onClick={() => { setFind(''); field.current?.focus() }}><X size={16} /></IconButton>}</div>
+  )
   if (over) {
     return (
       <>
-        <Select hideLabel label="Section" value={current} options={SECTIONS.map(([value, label]) => ({ value, label }))} onChange={goTo} />
-        <div className="settings-main" ref={page}>{sections}</div>
+        <div className="settings-over-tools">
+          <Select hideLabel label="Section" value={current} options={groups.flatMap(([, list]) => list.map(([value, label]) => ({ value, label })))} onChange={(v) => goTo(v as SectionId)} />
+          {search}
+        </div>
+        <div className="settings-main" ref={page}>{content}</div>
       </>
     )
   }
@@ -239,9 +254,17 @@ export function SettingsPage({ section, over }: { section?: string; over?: boole
     <main className="page settings-page" ref={page}>
       <h1>Settings</h1>
       <nav aria-label="Settings sections" className="settings-nav">
-        {SECTIONS.map(([id, name]) => <button key={id} type="button" aria-current={current === id || undefined} onClick={() => goTo(id)}>{name}</button>)}
+        {search}
+        <div className="settings-list" ref={menu}>
+          {groups.map(([group, list]) => (
+            <div key={group} role="group" aria-label={group}>
+              <h2>{group}</h2>
+              {list.map(([id, name]) => <button key={id} type="button" aria-current={(!finding && current === id) || undefined} onClick={() => goTo(id)}>{name}</button>)}
+            </div>
+          ))}
+        </div>
       </nav>
-      <div className="settings-main">{sections}</div>
+      <div className="settings-main">{content}</div>
     </main>
   )
 }

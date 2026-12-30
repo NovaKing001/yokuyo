@@ -74,7 +74,7 @@ export function EmulateMenu() {
   const theirs = ((speaker && profileOf(speaker)) ?? voice)?.hz
   return (
     <Popover align="end" shortcut="emulate" label={on ? 'Emulating this voice' : 'Emulate this voice'} className={`btn btn-plain emulate-btn ${on ? 'is-on' : ''}`}
-      button={<><UserRound size={18} aria-hidden /><span lang={speaker ? 'ja' : undefined}>{speaker?.name ?? 'Voice'}</span></>}>
+      button={<><UserRound size={18} aria-hidden /><span lang={speaker ? 'ja' : undefined}>{speaker?.name ?? 'Emulate'}</span></>}>
       {() => (
         <div className="menu-form">
           <Switch label="Emulate this voice" hint="Besides the melody, compares how high, how lively and how fast you speak with this speaker" checked={on} onChange={(v) => c.setEmulating(v).catch(fail)} />

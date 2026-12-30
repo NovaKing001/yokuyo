@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Captions, ChevronLeft, ChevronRight, Eye, Keyboard, ListVideo, Maximize, Mic, Minimize, Minus, Pause, Play, Plus, RotateCcw, Settings, SquareStack } from 'lucide-react'
-import { Button, IconButton, Popover, Segmented, Select, Slider, Switch } from '@/components/ui'
+import { ArrowLeft, Captions, Check, ChevronDown, ChevronLeft, ChevronRight, Eye, Keyboard, ListVideo, Maximize, Mic, Minimize, Minus, Pause, Play, Plus, RotateCcw, Settings, SquareStack } from 'lucide-react'
+import { Button, IconButton, Popover, Select, Slider, Switch } from '@/components/ui'
 import { engine } from '@/lib/engine'
 import { clock } from '@/lib/format'
 import { useFullscreen } from '@/lib/fullscreen'
@@ -72,10 +72,25 @@ function View() {
           <Switch label="Translation" checked={s.showTranslation} onChange={(v) => set({ showTranslation: v })} />
           {s.showTranslation && <Switch label="Blur the translation" hint="Until you point at it" checked={s.watchBlur} onChange={(v) => set({ watchBlur: v })} />}
           <Switch label="Pause while I point at the subtitles" checked={s.watchHoverPause} onChange={(v) => set({ watchHoverPause: v })} />
-          <WatchStop />
           <Select label="Signs and songs in the video" value={s.watchSigns} options={SIGNS} onChange={(v) => set({ watchSigns: v as typeof s.watchSigns })} />
           <Switch label="List of lines" checked={s.watchList} onChange={(v) => set({ watchList: v })} />
         </div>
+      )}
+    </Popover>
+  )
+}
+
+/** How the video plays: the button shows the way it is on now. */
+function PlayWays({ way, play }: { way: PlayWay; play: (way: PlayWay) => void }) {
+  return (
+    <Popover label="How to play" button={<><span>{PLAY.find((w) => w.value === way)!.label}</span><ChevronDown size={16} aria-hidden /></>} className="btn btn-plain play-ways" align="end">
+      {(close) => (
+        <>
+          <div className="menu" role="group" aria-label="How to play">
+            {PLAY.map((w) => <button key={w.value} type="button" aria-pressed={w.value === way} onClick={() => { play(w.value); if (w.value !== 'words') close() }}><span>{w.label}{w.value === way && <Check size={16} aria-hidden />}</span><small>{w.tip}</small></button>)}
+          </div>
+          {way === 'words' && <div className="menu-form"><WatchStop /></div>}
+        </>
       )}
     </Popover>
   )
@@ -183,8 +198,8 @@ function WatchView() {
         <IconButton label={back ? 'Back to Jellyfin' : 'Back to the library'} onClick={() => go(back ? { name: 'jellyfin' } : { name: 'library' })}><ArrowLeft size={20} /></IconButton>
         <h1 lang="ja" title={item.title}>{item.title}</h1>
         </div>
-        {count > 0 ? <Segmented label="How to play" value={wayOf(s)} options={PLAY} onChange={play} /> : <span />}
         <div className="watch-bar-side watch-bar-right">
+        {count > 0 && <PlayWays way={wayOf(s)} play={play} />}
         {count > 0 && <Button variant="voice" shortcut="practiceLine" tip={loopKey ? `Say this line yourself, or loop it (${loopKey})` : 'Say this line yourself, or loop it'} onClick={() => c.practice()}><Mic size={18} aria-hidden />Practice</Button>}
         <Popover label="Subtitles" button={<><Captions size={18} aria-hidden /><span>Subtitles</span></>} className="btn btn-plain" align="end">{(close) => <SubtitlesPanel close={close} />}</Popover>
         <View />

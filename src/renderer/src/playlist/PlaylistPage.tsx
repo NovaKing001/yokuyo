@@ -41,7 +41,7 @@ export function PlaylistPage() {
   const waiting = which === 'mine' ? !ready : !takes
   return (
     <main className="page playlist-page">
-      <h1>Loop playlist</h1>
+      <h1>Loops</h1>
       <p className="page-lead">Loops one line after the other without a click in between, so you can keep shadowing. {s.loopHide ? 'You see your pitch in two rounds out of three' : 'You see your pitch the whole time'}, and nothing is graded.</p>
       <div className="playlist-which">
         <Segmented label="Which lines" value={which} onChange={setWhich} options={[{ value: 'mine', label: 'My lines' }, { value: 'weak', label: 'Lowest scores' }]} />
@@ -50,7 +50,7 @@ export function PlaylistPage() {
       {waiting ? <p className="quiet playlist-none" role="status">Loading the lines</p> : !list.length ? (
         <div className="playlist-none">
           <h2>{which === 'mine' ? 'No lines yet' : takes!.length ? 'No weak lines' : 'No scores yet'}</h2>
-          <p>{which === 'mine' ? <>Open a recording and press <ListPlus size={17} className="inline-icon" aria-label="Add to the loop playlist" /> next to a line, or next to words you picked. Lines from different recordings can be in the same list.</>
+          <p>{which === 'mine' ? <>Open a recording and press <ListPlus size={17} className="inline-icon" aria-label="Add to Loops" /> next to a line, or next to words you picked. Lines from different recordings can be in the same list.</>
             : takes!.length ? `Every line you said in the last two months scores ${FINE} or more.` : 'Practice a few lines with “Listen, then repeat” first. The ones you score lowest on show up here.'}</p>
           <Button variant="solid" onClick={() => go({ name: 'library' })}>Go to the library</Button>
         </div>
@@ -88,7 +88,7 @@ export function PlaylistPage() {
               )
             })}
           </ol>
-          <p className="quiet playlist-more">The pause between rounds, “Fade the original out”, “Start slow” and “Hide the graph in some rounds” work here as they do in Loop. <Button variant="plain" onClick={() => go({ name: 'settings', section: 'practice' })}>Change them</Button></p>
+          <p className="quiet playlist-more">The pause between rounds, “Fade the original out”, “Start slow” and “Hide the graph in some rounds” work here as they do in Loop. <Button variant="plain" onClick={() => go({ name: 'settings', section: 'loops' })}>Change them</Button></p>
         </>
       )}
     </main>

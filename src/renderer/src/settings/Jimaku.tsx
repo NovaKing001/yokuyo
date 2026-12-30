@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import type { ComponentType, ReactNode } from 'react'
-import { partOn, switchPart } from '@shared/parts'
+import { partOn } from '@shared/parts'
 import type { JimakuStatus } from '@shared/types'
 import { Button, Switch } from '@/components/ui'
 import { JimakuKey } from '@/jimaku/Key'
 import { useApp } from '@/store/app'
+import { PartOff } from './PartOff'
 
 export function JimakuSettings({ Section }: { Section: ComponentType<{ id: string; title: string; children: ReactNode }> }) {
   const { settings: s, set, fail } = useApp()
@@ -16,7 +17,7 @@ export function JimakuSettings({ Section }: { Section: ComponentType<{ id: strin
   }, [fail])
   return (
     <Section id="jimaku" title="Jimaku">
-      <Switch label="Find subtitles on Jimaku" hint="Adds a button under Subtitles, in Watch and in Practice. It looks for Japanese subtitles for the anime or drama you have open. Only its title and episode are sent." checked={on} onChange={(v) => set(switchPart(useApp.getState().settings, 'jimaku', v))} />
+      {on ? <p className="quiet">Under Subtitles, in Watch and in Practice. Only the title and episode of what you have open are sent.</p> : <PartOff id="jimaku" />}
       {on && status && (status.ready ? (
         <>
           <Switch label="Get them by itself" hint="When you open an episode or film without Japanese subtitles, from a file or Jellyfin, and Jimaku surely has it" checked={s.jimakuAuto} onChange={(v) => set({ jimakuAuto: v })} />

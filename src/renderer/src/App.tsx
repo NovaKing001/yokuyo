@@ -16,7 +16,8 @@ import { PopupLayer } from './popup/PopupLayer'
 import { SettingsOver, SettingsPage } from './settings/SettingsPage'
 import { useReviewCount } from './review/due'
 import { Onboarding } from './onboarding/Onboarding'
-import { pageOn, PARTS, partOn } from '@shared/parts'
+import { pageOn, PARTS, partOn, practicePages, type PracticePage } from '@shared/parts'
+import type { Settings } from '@shared/types'
 import { useApp } from './store/app'
 import { engine, useAwake } from './lib/engine'
 import { findYoutubeUrl } from './lib/youtube'
@@ -69,25 +70,46 @@ class Boundary extends Component<{ children: ReactNode; reset: string }, { error
   }
 }
 
+/** The page of Practice seen last, until Yokuyo is closed. */
+let lastPractice: PracticePage | undefined
+const nameOf = (settings: Settings, page: PracticePage) => PARTS[page === 'lessons' && !partOn(settings, 'lessons') ? 'sounds' : page].name
+
 function TopNav() {
   const route = useApp((s) => s.route)
   const go = useApp((s) => s.go)
   const settings = useApp((s) => s.settings)
   const due = useReviewCount(partOn(settings, 'review'))
   const running = useApp((s) => s.jobs.filter((j) => !['done', 'error', 'cancelled'].includes(j.stage)).length)
+  const pages = practicePages(settings)
+  const here = pages.find((p) => p === route.name)
+  useEffect(() => { if (here) lastPractice = here }, [here])
+  const dueCount = due > 0 && <span className="nav-count" aria-label={`${due} due today`}>{due}</span>
+  const item = (name: 'library' | 'books' | 'dictionary' | 'progress') => pageOn(settings, name) && (
+    <button type="button" aria-current={route.name === name || ((route.name === 'asbplayer' || route.name === 'jellyfin') && name === 'library') || (route.name === 'book' && name === 'books') ? 'page' : undefined} onClick={() => go({ name })}>
+      {name === 'library' ? 'Library' : PARTS[name].name}
+      {name === 'library' && running > 0 && <span className="nav-count" aria-label={`${running} running`}>{running}</span>}
+    </button>
+  )
   return (
-    <header className="top-nav">
-      <button type="button" className="brand" onClick={() => go({ name: 'library' })} aria-label="Yokuyo, library"><Logo /><span>Yokuyo</span></button>
-      <nav aria-label="Main">
-        {(['library', 'books', 'review', 'playlist', 'dictionary', 'lessons', 'say', 'speakers', 'progress', 'help', 'settings'] as const).filter((name) => pageOn(settings, name)).map((name) => (
-          <button key={name} type="button" className={name === 'help' ? 'nav-help' : undefined} aria-label={name === 'help' ? 'Help' : undefined} data-tip={name === 'help' ? 'Help' : undefined} aria-current={route.name === name || ((route.name === 'asbplayer' || route.name === 'jellyfin') && name === 'library') || (route.name === 'book' && name === 'books') ? 'page' : undefined} onClick={() => go({ name })}>
-            {name === 'help' ? <CircleHelp size={20} aria-hidden /> : name === 'library' ? 'Library' : name === 'settings' ? 'Settings' : PARTS[name === 'lessons' && !partOn(settings, 'lessons') ? 'sounds' : name].name}
-            {name === 'review' && due > 0 && <span className="nav-count" aria-label={`${due} due today`}>{due}</span>}
-            {name === 'library' && running > 0 && <span className="nav-count" aria-label={`${running} running`}>{running}</span>}
-          </button>
-        ))}
-      </nav>
-    </header>
+    <>
+      <header className="top-nav">
+        <button type="button" className="brand" onClick={() => go({ name: 'library' })} aria-label="Yokuyo, library"><Logo /><span>Yokuyo</span></button>
+        <nav aria-label="Main">
+          {item('library')}
+          {item('books')}
+          {pages.length > 0 && <button type="button" aria-current={here ? 'page' : undefined} onClick={() => go({ name: pages.find((p) => p === lastPractice) ?? pages[0] })}>{pages.length > 1 ? 'Practice' : nameOf(settings, pages[0])}{dueCount}</button>}
+          {item('dictionary')}
+          {item('progress')}
+          {pageOn(settings, 'help') && <button type="button" className="nav-help" aria-label="Help" data-tip="Help" aria-current={route.name === 'help' ? 'page' : undefined} onClick={() => go({ name: 'help' })}><CircleHelp size={20} aria-hidden /></button>}
+          <button type="button" aria-current={route.name === 'settings' ? 'page' : undefined} onClick={() => go({ name: 'settings' })}>Settings</button>
+        </nav>
+      </header>
+      {here && pages.length > 1 && (
+        <nav className="practice-nav" aria-label="Practice">
+          {pages.map((p) => <button key={p} type="button" aria-current={p === here ? 'page' : undefined} onClick={() => go({ name: p })}>{nameOf(settings, p)}{p === 'review' && dueCount}</button>)}
+        </nav>
+      )}
+    </>
   )
 }
 
@@ -235,7 +257,7 @@ export function App() {
             {route.name === 'speakers' && <SpeakersPage />}
             {route.name === 'progress' && <ProgressPage />}
             {route.name === 'help' && <HelpPage page={route.page} at={route.at} back={route.back} />}
-            {route.name === 'settings' && <SettingsPage section={route.section} />}
+            {route.name === 'settings' && <SettingsPage section={route.section} request={route} />}
             {route.name === 'studio' && <Studio key={route.mediaId} mediaId={route.mediaId} at={route.at} loop={route.loop} from={route.from} />}
             {route.name === 'watch' && <Watch key={route.mediaId} mediaId={route.mediaId} at={route.at} />}
             {route.name === 'jellyfin' && <JellyfinPage path={route.path} />}

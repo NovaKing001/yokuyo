@@ -39,7 +39,7 @@ export const SHORTCUTS = all({
   stop: { group: 'Everywhere you practice', screens: [...PRACTICE, 'listen', 'playlist', 'watch', 'read'], label: 'Stop, let go of the picked words, or go back', keys: ['Escape'] },
 
   loop: { group: 'Practice', screens: ['studio'], label: 'Loop this line or the picked words', keys: ['L'] },
-  addToList: { group: 'Practice', screens: ['studio'], label: 'Put this line or the picked words into the loop playlist, or take them out', keys: ['P'] },
+  addToList: { group: 'Practice', screens: ['studio'], label: 'Put this line or the picked words into Loops, or take them out', keys: ['P'] },
   slower: { group: 'Sound and speed', screens: ['studio', 'playlist', 'watch'], label: 'Slower', keys: ['['] },
   faster: { group: 'Sound and speed', screens: ['studio', 'playlist', 'watch'], label: 'Faster', keys: [']'] },
   louder: { group: 'Sound and speed', screens: ['studio', 'playlist', 'watch'], label: 'Original louder', keys: ['ArrowUp'], repeat: true },
@@ -47,7 +47,7 @@ export const SHORTCUTS = all({
   mute: { group: 'Sound and speed', screens: ['studio', 'playlist', 'watch'], label: 'Mute the original', keys: ['M'] },
   metronome: { group: 'Practice', screens: ['studio'], label: 'Metronome on or off', keys: ['T'] },
   emulate: { group: 'Practice', screens: ['studio'], label: 'Emulate this voice, or the melody only', keys: ['V'] },
-  byEar: { group: 'Practice', screens: ['studio'], label: 'Practice by ear: hide or show the text', keys: ['H'] },
+  byEar: { group: 'Practice', screens: ['studio'], label: 'By ear: hide or show the text', keys: ['H'] },
   lookUp: { group: 'Practice', screens: ['studio'], label: 'Look up the picked words', keys: ['W'] },
   graph: { group: 'Practice', screens: ['studio'], label: 'Curve, or word by word', keys: ['G'] },
   edit: { group: 'Practice', screens: ['studio'], label: 'Edit this line', keys: ['E'] },

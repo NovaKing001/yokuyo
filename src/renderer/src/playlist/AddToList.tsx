@@ -23,7 +23,7 @@ export function toggleInList(c: StudioController) {
   const had = usePlaylist.getState().lines.some((l) => sameSpot(l, spot))
   const what = spot.part ? `“${spot.part.text}”` : 'This line'
   const done = had ? removeSpot(spot) : addSpots([spot])
-  done.then(() => toast(had ? `${what} is out of the loop playlist` : `${what} is in the loop playlist`, had ? 'info' : 'good', had ? undefined : { label: 'Open the playlist', run: () => go({ name: 'playlist' }) }), fail)
+  done.then(() => toast(had ? `${what} is out of Loops` : `${what} is in Loops`, had ? 'info' : 'good', had ? undefined : { label: 'Open Loops', run: () => go({ name: 'playlist' }) }), fail)
 }
 
 /** Puts the line, or the picked words, into the playlist or takes them out again. */
@@ -38,7 +38,7 @@ export function AddToList({ className }: { className?: string }) {
   if (!spot) return null
   const inside = lines.some((l) => sameSpot(l, spot))
   return (
-    <IconButton className={className} label={inside ? 'Take it out of the loop playlist' : 'Add to the loop playlist'} shortcut="addToList" pressed={inside} onClick={() => toggleInList(c)}>
+    <IconButton className={className} label={inside ? 'Take it out of Loops' : 'Add to Loops'} shortcut="addToList" pressed={inside} onClick={() => toggleInList(c)}>
       {inside ? <ListChecks size={18} /> : <ListPlus size={18} />}
     </IconButton>
   )

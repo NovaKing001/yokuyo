@@ -1,9 +1,12 @@
+import type { ComponentType, ReactNode } from 'react'
 import { KNOWN_LEVELS, knownName } from '@shared/known'
 import type { FuriganaRule } from '@shared/furigana'
 import { X } from 'lucide-react'
 import { Button, IconButton, Segmented, Switch } from '@/components/ui'
 import { setFurigana } from '@/known/furigana'
+import { usePart } from '@/lib/parts'
 import { useApp } from '@/store/app'
+import { BookFuriganaChoice } from './Books'
 
 /** Which statuses get furigana: one choice for Watch and books. */
 export function FuriganaLevels() {
@@ -20,7 +23,7 @@ export function FuriganaLevels() {
 }
 
 /** Furigana in Watch. */
-export function WatchFurigana() {
+export function WatchFurigana({ levels = true }: { /** with the statuses to tick */ levels?: boolean }) {
   const { settings: s, set } = useApp()
   return (
     <>
@@ -28,7 +31,7 @@ export function WatchFurigana() {
       {s.watchFurigana && (
         <div className="furigana-choice">
           <Segmented<'all' | 'status'> label="Furigana on" value={s.furiganaByStatus ? 'status' : 'all'} options={[{ value: 'all', label: 'Every word' }, { value: 'status', label: 'By word status' }]} onChange={(v) => set({ furiganaByStatus: v === 'status' })} />
-          {s.furiganaByStatus && <FuriganaLevels />}
+          {levels && s.furiganaByStatus && <FuriganaLevels />}
         </div>
       )}
     </>
@@ -51,5 +54,24 @@ export function FuriganaOwn() {
         ))}
       </ul>
     </details>
+  )
+}
+
+/** All that decides about furigana, in one place. The menus in Watch and in a book have the part for that screen. */
+export function FuriganaSettings({ Section }: { Section: ComponentType<{ id: string; title: string; children: ReactNode }> }) {
+  const { settings: s, set } = useApp()
+  const watch = usePart('watch')
+  const books = usePart('books')
+  const byStatus = (watch && s.watchFurigana && s.furiganaByStatus) || (books && s.bookFurigana === 'unknown')
+  return (
+    <Section id="furigana" title="Furigana">
+      <Switch label="Furigana in Practice" hint="On every word of the line, so that you can read it aloud" checked={s.showFurigana} onChange={(v) => set({ showFurigana: v })} />
+      {watch && <><h3>In Watch</h3><WatchFurigana levels={false} /></>}
+      {books && <><h3>In books</h3><BookFuriganaChoice /></>}
+      {byStatus && <><h3>Statuses with furigana</h3><FuriganaLevels /></>}
+      <h3>Single words</h3>
+      <FuriganaOwn />
+      <Switch label="Listen for readings" hint="When a word can be read in several ways, like 方 (ほう or かた), Yokuyo uses the one it hears in the original" checked={s.hearReadings} onChange={(v) => set({ hearReadings: v })} />
+    </Section>
   )
 }

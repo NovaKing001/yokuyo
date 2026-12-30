@@ -118,7 +118,7 @@ export function Library() {
               }}
             />
             {field && <IconButton label="Clear" onClick={() => { setField(''); setLink(null); input.current?.focus() }}><X size={18} /></IconButton>}
-            <Button type="submit" variant="solid" disabled={!field.trim()}>Look it up</Button>
+            <Button type="submit" variant="solid" disabled={!field.trim()}>Open</Button>
           </div>
           <Button onClick={openFiles}><FileVideo size={18} aria-hidden />Open files</Button>
           <Button onClick={browse}><FolderOpen size={18} aria-hidden />Browse a folder</Button>

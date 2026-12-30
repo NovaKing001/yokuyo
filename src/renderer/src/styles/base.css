@@ -179,3 +179,8 @@ kbd { display: inline-block; min-width: 1.6em; padding: 0 0.4em; border-radius: 
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 .dialog:focus, .popover:focus { outline: none; }
+/* The pages of Practice, under the menu and in its look. */
+.practice-nav { flex: none; display: flex; flex-wrap: wrap; gap: 0.2rem; padding: 0 var(--side) 0.25rem; margin-left: -0.75rem; }
+.practice-nav button { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.75rem; border: 0; border-radius: 99px; background: none; color: var(--muted); font-size: var(--size-2); font-weight: 700; white-space: nowrap; }
+.practice-nav button:hover { color: var(--text); }
+.practice-nav [aria-current] { background: var(--raised); color: var(--text); }

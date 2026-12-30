@@ -3,11 +3,9 @@
 .watch.has-list { grid-template-columns: minmax(0, 1fr) clamp(17rem, 26vw, 26rem); }
 .watch-bar, .watch-foot { grid-column: 1 / -1; }
 .watch-bar .popover-btn { background: none; }
-/* The ways to play stand in the middle as long as there is room for that. */
-.watch-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr); gap: 0.9rem; }
+.watch-bar { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: 0.9rem; }
 .watch-bar-side { display: flex; align-items: center; gap: 0.35rem; min-width: 0; }
 .watch-bar-right { justify-content: flex-end; }
-.watch-bar .segmented span { padding: 0.25rem 0.8rem; }
 .watch-bar .btn-voice, .watch-bar .btn-voice:hover { margin-right: 0.4rem; color: var(--on-voice); }
 .watch-video { position: relative; container: watch / size; display: grid; min-height: 0; overflow: hidden; background: #050b0b; }
 .watch-video .media-el { grid-area: 1 / 1; }
@@ -64,10 +62,9 @@
 .is-idle .watch-bar, .is-idle .watch-foot { opacity: 0; pointer-events: none; }
 .route-watch .toasts { bottom: auto; top: 3.75rem; }
 @media (max-width: 1180px) {
-  .watch-bar .popover-btn span { display: none; }
+  .watch-bar .popover-btn:not(.play-ways) span { display: none; }
   .watch-controls { gap: 0.5rem; padding-inline: 0.75rem; }
   .watch-bar { gap: 0.5rem; }
-  .watch-bar .segmented span { padding-inline: 0.5rem; font-size: var(--size-1); }
 }
 
 /* The pop-up dictionary */
@@ -271,3 +268,7 @@
 
 .watch-stop { display: grid; gap: 0.7rem; }
 .watch-stop-levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.1rem 0.8rem; }
+/* How to play */
+.play-ways { display: flex; align-items: center; gap: 0.3rem; white-space: nowrap; }
+.popover > .menu + .menu-form { border-top: 1px solid var(--line); }
+.menu button > span:has(svg) { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
