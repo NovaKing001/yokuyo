@@ -168,7 +168,7 @@ function WatchView() {
   })
   const play = (way: PlayWay) => {
     void set(playWay(way))
-    if (way === 'words' && !now().knownWords) useApp.getState().toast('This needs Known words, which is off.', 'info', { label: 'Turn them on', run: () => void set({ knownWords: true }) })
+    if (way === 'words' && !now().knownWords) useApp.getState().toast('This needs Known words, which is off.', 'info', { label: 'Turn on Known words', run: () => void set({ knownWords: true }) })
   }
   const loopKey = useShortcutName('loopLine')
 
