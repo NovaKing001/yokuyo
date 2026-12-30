@@ -21,6 +21,7 @@ export interface Jobs {
   search: { args: WordQuery; result: DictWord[] }
   /** for each word whether `entry` would find it */
   have: { args: { words: { surface: string; lemma?: string; reading?: string; pos?: string }[] }; result: boolean[] }
+  kana: { args: { words: string[] }; result: [kana: string, word: string][] }
   entry: { args: { surface: string; lemma?: string; reading?: string; pos?: string }; result: WordEntry | null }
   pair: { args: { take: Recording; short: string[]; long: string[]; kind: PairKind }; result: PairMeasure | null }
   melody: { args: { take: Recording; kana: string[]; inside?: { line: LineText; from: number } }; result: SpokenMelody | null }

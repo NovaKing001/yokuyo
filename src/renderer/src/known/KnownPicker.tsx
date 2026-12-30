@@ -2,9 +2,9 @@ import { Ban } from 'lucide-react'
 import { KNOWN_LEVELS, knownName } from '@shared/known'
 import type { KnownLevel } from '@shared/types'
 import type { ShortcutId } from '@shared/shortcuts'
-import { SOURCE_NAMES, markOf } from '@/lib/known'
+import { SOURCE_NAMES, markOf, parentOf } from '@/lib/known'
 import { useApp } from '@/store/app'
-import { markWord, useLevel } from './marks'
+import { markWord, useKnownWords, useLevel } from './marks'
 
 const keyFor = (level: KnownLevel): ShortcutId => (level === -1 ? 'levelIgnored' : `level${level}`)
 
@@ -14,7 +14,8 @@ export function KnownPicker({ forms, keys, missing }: { forms: string[]; keys?: 
   const names = useApp((s) => s.settings.knownNames)
   const route = useApp((s) => s.route.name)
   const found = useLevel(forms)
-  const skipped = useApp((s) => s.settings.knownSkipMissing) && missing && !found
+  const follows = useKnownWords((s) => !!s.words && !!parentOf(s.words, forms))
+  const skipped = useApp((s) => s.settings.knownSkipMissing) && missing && !found && !follows
   if (!on) return null
   const now = found?.level ?? (skipped ? -1 : 0)
   const shortcuts = keys && (route === 'read' || route === 'watch' || route === 'studio')
@@ -23,10 +24,10 @@ export function KnownPicker({ forms, keys, missing }: { forms: string[]; keys?: 
       {KNOWN_LEVELS.map(({ level }) => {
         const name = knownName(names, level)
         // Where the level comes from is only told for the one that counts.
-        const label = found && now === level ? `${name}. ${SOURCE_NAMES[found.source]}` : skipped && level === -1 ? `${name}. No dictionary has it` : name
+        const label = found && now === level ? `${name}. ${found.via ? `Follows ${found.via}` : SOURCE_NAMES[found.source]}` : skipped && level === -1 ? `${name}. No dictionary has it` : name
         return (
           <button key={level} type="button" data-known={markOf(level, true)} aria-pressed={now === level} aria-label={label} data-tip={label} data-shortcut={shortcuts ? keyFor(level) : undefined}
-            onClick={() => void markWord(forms, found?.source === 'own' && now === level ? null : level)}>{level === -1 ? <Ban size={15} aria-hidden /> : level}</button>
+            onClick={() => void markWord(forms, found?.source === 'own' && !found.via && now === level ? null : level)}>{level === -1 ? <Ban size={15} aria-hidden /> : level}</button>
         )
       })}
     </div>

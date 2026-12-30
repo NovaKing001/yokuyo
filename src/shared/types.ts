@@ -376,7 +376,14 @@ export interface KnownWords {
   /** in their dictionary form */
   asbBase: Record<string, KnownLevel>
   anki: Record<string, KnownLevel>
+  /** words that follow another one, as the user chose it: see shared/parents.ts */
+  parents?: Record<string, string>
+  /** whether words follow their parents at all; only false turns it off */
+  follow?: boolean
+  /** hiragana: the words with a level that are surely meant by it, かばん: 鞄 */
+  kana?: Record<string, string[]>
 }
+export interface KnownChange { status: KnownStatus; words?: KnownWords; mark?: { word: string; level: KnownLevel | null }; link?: { word: string; parent: string | null } }
 export interface KnownStatus {
   own: number
   asb: { words: number; at: number } | null
@@ -619,6 +626,8 @@ export interface Settings {
   knownWords: boolean
   /** words that no dictionary in use has count as ignored. Nothing is saved for them */
   knownSkipMissing: boolean
+  /** a word without a status of its own shows the one of its parent */
+  knownParents: boolean
   /** how it is shown: a line under the word, the word in color, or both */
   knownLook: KnownLook
   /** words of the best level are marked too */
@@ -1310,12 +1319,14 @@ export interface YokuyoApi {
     status(): Promise<KnownStatus>
     /** null takes the mark away again */
     mark(word: string, level: KnownLevel | null): Promise<void>
+    /** `parent`: the word that this one follows; '' for none, null to leave it to Yokuyo again */
+    link(word: string, parent: string | null): Promise<void>
     /** a file from asbplayer's Export Words; asks for one without a path. null when nothing was chosen */
     importAsb(path?: string): Promise<{ words: number; fresh: number } | null>
     forgetAsb(): Promise<void>
     refreshAnki(): Promise<void>
-    /** `words` only when more than a mark has changed */
-    onChange(cb: (e: { status: KnownStatus; words?: KnownWords; mark?: { word: string; level: KnownLevel | null } }) => void): () => void
+    /** `words` only when more than a mark or a link has changed */
+    onChange(cb: (e: KnownChange) => void): () => void
   }
   openExternal(url: string): Promise<void>
   /** for a report about a problem */
@@ -1420,6 +1431,8 @@ export interface EngineApi {
   wordEntry(w: { surface: string; /** dictionary form */ lemma?: string; reading?: string; pos?: string }): Promise<WordEntry | null>
   /** the words at one character of a text */
   scanText(text: string, at: number, readings?: Reading[]): Promise<ScanWord[]>
+  /** the kana that surely mean one of these words, written in kanji: [かばん, 鞄] */
+  kanaOf(words: string[]): Promise<[kana: string, word: string][]>
   /** for each word whether wordEntry has something, for many at once */
   haveEntry(words: { surface: string; lemma?: string; reading?: string; pos?: string }[]): Promise<boolean[]>
   /** when each mora is spoken, from acoustics plus word timings if present.

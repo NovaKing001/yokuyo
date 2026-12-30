@@ -2,16 +2,16 @@ import { useEffect } from 'react'
 import { create } from 'zustand'
 import { blockText, type BookWordKind, type BookWords } from '@shared/books'
 import type { KnownWords, LineText } from '@shared/types'
-import { useKnownWords } from '@/known/marks'
+import { useKana, useKnownWords } from '@/known/marks'
 import { missingOf } from '@/known/missing'
 import { useApp } from '@/store/app'
-import { findLevel, wordHeads } from '@/lib/known'
+import { findLevel, parentOf, rootOf, wordHeads } from '@/lib/known'
 import { engine } from '@/lib/engine'
 import { message } from '@/lib/format'
 import { BATCH, pieces } from './analyze'
 
 /** Goes up when words are cut or sorted in another way, so that every book is counted again. */
-export const VERSION = 2
+export const VERSION = 3
 /** Between two batches, in ms, so that the computer stays free for whatever else is going on. */
 const PAUSE = 30
 /** After a mark, in ms, so that several in a row are one change. */
@@ -45,7 +45,7 @@ export function coverageOf({ words }: BookWords, levels: KnownWords, missing?: M
   const different = new Map<string, boolean>()
   for (const [surface, form, n, kind] of words) {
     if (kind) continue
-    const level = findLevel(levels, forms(surface, form))?.level ?? (missing?.(surface, form) ? -1 : 0)
+    const level = findLevel(levels, forms(surface, form))?.level ?? (missing?.(surface, form) && !parentOf(levels, forms(surface, form)) ? -1 : 0)
     if (level === -1) continue
     all += n
     if (level === 5) known += n
@@ -59,8 +59,10 @@ export interface NewWord { form: string; /** the way it stands in the text most 
 export function unmarked({ words }: BookWords, levels: KnownWords, missing?: Missing): NewWord[] {
   const out = new Map<string, NewWord>()
   for (const [surface, form, count, kind] of words) {
-    const name = form || surface
-    if (kind || /^[ぁ-ゖァ-ヺー]$/.test(name) || findLevel(levels, forms(surface, form)) || missing?.(surface, form)) continue
+    // 書ける is as new as 書く, which it follows.
+    const root = rootOf(levels, forms(surface, form))
+    const name = root ?? (form || surface)
+    if (kind || /^[ぁ-ゖァ-ヺー]$/.test(name) || findLevel(levels, forms(surface, form)) || (!root && missing?.(surface, form))) continue
     const had = out.get(name)
     if (had) had.count += count; else out.set(name, { form: name, surface, count })
   }
@@ -164,6 +166,7 @@ useKnownWords.subscribe((s, before) => { if (s.words !== before.words) again(bef
 useApp.subscribe((s, before) => { if (s.settings.knownSkipMissing !== before.settings.knownSkipMissing || (s.settings.knownSkipMissing && s.dictionaries !== before.dictionaries)) again(SETTLE) })
 /** Counts the words of a book if nobody has yet, for as long as the page shows it. null: not known yet. */
 export function useCoverage(id: string, on: boolean): Coverage | null {
+  useKana(on)
   useEffect(() => {
     if (!on) return
     shown.set(id, (shown.get(id) ?? 0) + 1)

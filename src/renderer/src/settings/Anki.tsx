@@ -246,6 +246,7 @@ export function KnownSettings({ Section }: { Section: SectionType }) {
           <Switch label="Also in the list of lines" hint="Beside the video in Watch and Practice" checked={s.knownInList} onChange={(v) => set({ knownInList: v })} />
           <Switch label={`Also mark “${knownName(s.knownNames, 5)}”`} checked={s.knownAll} onChange={(v) => set({ knownAll: v })} />
           <Switch label="Ignore words without a dictionary entry" hint="They get no mark and don’t count in books. They come back when you turn this off or a dictionary has them. Statuses you gave stay" checked={s.knownSkipMissing} onChange={(v) => set({ knownSkipMissing: v })} />
+          <Switch label="Follow parent words" hint="書ける shows the status of 書く until you give it its own. Yokuyo links the clear ones, and you can link any word in its pop-up" checked={s.knownParents} onChange={(v) => set({ knownParents: v })} />
           <p className="quiet">Open a word to say how well you know it.{key ? ` ${key} marks the open word as “${knownName(s.knownNames, 5)}”.` : ''} What you mark in Yokuyo comes first, then asbplayer, then Anki.{status?.own ? ` You have marked ${plural(status.own, 'word')}.` : ''}</p>
           <div className="tool">
             <div><strong>asbplayer</strong><span className="quiet">{asb ? `${asb.words.toLocaleString()} words, brought over ${ago(asb.at)}` : 'In asbplayer, open the settings, go to Annotation and press Export Words. Then choose that file here.'}</span></div>

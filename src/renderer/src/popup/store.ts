@@ -38,7 +38,7 @@ export function setHost<L extends Line>(own: Host<L>): () => void {
   return () => { if (host === next) { host = null; usePopup.getState().close() } }
 }
 
-export interface Found { scan: ScanWord; entry: WordEntry; /** no dictionary has it, so the entry is empty */ missing?: boolean }
+export interface Found { scan: ScanWord; entry: WordEntry; /** no dictionary has it, so the entry is empty */ missing?: boolean; /** opened from the entry of the word in the text, so it doesn't stand there itself */ led?: boolean }
 export interface Open {
   id: number
   found: Found[]

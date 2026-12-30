@@ -4,7 +4,7 @@ import type { KnownWords, LineText, TextToken } from '@shared/types'
 import { Button, Dialog } from '@/components/ui'
 import { useKnownWords } from '@/known/marks'
 import { missingIn } from '@/known/missing'
-import { findLevel, formsOf, wordHeads } from '@/lib/known'
+import { findLevel, formsOf, rootOf, wordHeads } from '@/lib/known'
 import { plural } from '@/lib/format'
 import { useApp } from '@/store/app'
 import { readTexts } from './words'
@@ -20,8 +20,9 @@ export function restOf(lines: LineText[], levels: KnownWords, missing?: (t: Text
   const out = new Map<string, boolean>()
   for (const line of lines) wordHeads(line).forEach((h, i) => {
     const t = line.tokens[i]
-    const word = t.dictionaryForm || t.surface
-    if (h !== i || t.kind === 'grammar' || t.kind === 'number' || /^[ぁ-ゖァ-ヺー]$/.test(word) || out.has(word) || findLevel(levels, formsOf(t)) || missing?.(t)) return
+    const root = rootOf(levels, formsOf(t))
+    const word = root ?? (t.dictionaryForm || t.surface)
+    if (h !== i || t.kind === 'grammar' || t.kind === 'number' || /^[ぁ-ゖァ-ヺー]$/.test(word) || out.has(word) || findLevel(levels, formsOf(t)) || (!root && missing?.(t))) return
     out.set(word, t.kind === 'name')
   })
   return [...out].map(([word, name]) => ({ word, name })).sort((a, b) => +a.name - +b.name)

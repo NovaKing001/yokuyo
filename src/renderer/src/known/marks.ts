@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react'
 import { create } from 'zustand'
 import type { KnownLevel, KnownStatus, KnownWords, LineText } from '@shared/types'
 import { knownName } from '@shared/known'
+import { engine } from '@/lib/engine'
 import { findLevel, lineLevels, markOf, type Found, type KnownMark } from '@/lib/known'
 import { onThemeChange } from '@/lib/theme'
 import { useApp } from '@/store/app'
@@ -9,6 +10,34 @@ import { useMissing } from './missing'
 import { applyKnownColors, applySpokenColor } from './colors'
 
 export const useKnownWords = create<{ words: KnownWords | null; status: KnownStatus | null }>(() => ({ words: null, status: null }))
+
+const KANJI = /\p{Script=Han}/u
+const asked = new Set<string>()
+let kana: Record<string, string[]> = {}
+let waiting: Promise<void> | null = null
+/** What the main process doesn't know: whether words follow their parents, and which kana stand for them. */
+const dressed = (words: KnownWords): KnownWords => ({ ...words, follow: useApp.getState().settings.knownParents, kana })
+/** Finds out which words with a level are surely meant when a text has them in kana. Each is only asked for once. */
+async function learnKana(): Promise<void> {
+  const { words } = useKnownWords.getState()
+  if (!words) return
+  const list: string[] = []
+  for (const map of [words.own, words.asb, words.asbBase, words.anki]) for (const w in map) if (!asked.has(w)) { asked.add(w); if (KANJI.test(w)) list.push(w) }
+  if (!list.length) return
+  try {
+    const found = await engine.kanaOf(list)
+    if (!found.length) return
+    kana = { ...kana }
+    for (const [k, w] of found) kana[k] = [...new Set([...(Object.hasOwn(kana, k) ? kana[k] : []), w])]
+    const now = useKnownWords.getState().words
+    if (now) useKnownWords.setState({ words: dressed(now) })
+  } catch { for (const w of list) asked.delete(w) } // Words in kana stay as they are until the next try.
+}
+/** For whatever shows levels. The dictionary is only loaded once there is something to show them on. */
+export function useKana(on: boolean): void {
+  const words = useKnownWords((s) => s.words)
+  useEffect(() => { if (on && words) waiting ??= learnKana().finally(() => { waiting = null }) }, [on, words])
+}
 
 /** Keeps the levels up to date, for as long as the app is open. The words themselves are only here while they are shown. */
 export function useKnownSync(): void {
@@ -20,20 +49,28 @@ export function useKnownSync(): void {
   useEffect(() => { applyKnownColors(colors); return onThemeChange(() => applyKnownColors(colors)) }, [colors])
   const spoken = useApp((s) => s.settings.spokenColor)
   useEffect(() => { applySpokenColor(spoken); return onThemeChange(() => applySpokenColor(spoken)) }, [spoken])
-  useEffect(() => window.yokuyo.known.onChange(({ status, words, mark }) => {
+  useEffect(() => window.yokuyo.known.onChange(({ status, words, mark, link }) => {
     const now = useKnownWords.getState().words
     const wanted = useApp.getState().settings.knownWords
     if (!now && !wanted) return useKnownWords.setState({ status })
-    if (words) return useKnownWords.setState({ status, words: wanted ? words : null })
-    if (!mark || !now) return useKnownWords.setState({ status })
+    if (words) return useKnownWords.setState({ status, words: wanted ? dressed(words) : null })
+    if (!now) return useKnownWords.setState({ status })
+    if (link) {
+      const parents = { ...now.parents }
+      if (link.parent === null) delete parents[link.word]; else parents[link.word] = link.parent
+      return useKnownWords.setState({ status, words: { ...now, parents } })
+    }
+    if (!mark) return useKnownWords.setState({ status })
     const own = { ...now.own }
     if (mark.level === null) delete own[mark.word]; else own[mark.word] = mark.level
     useKnownWords.setState({ status, words: { ...now, own } })
   }), [])
   useEffect(() => {
     if (!on) return useKnownWords.setState({ words: null })
-    window.yokuyo.known.words().then((words) => useKnownWords.setState({ words }), useApp.getState().fail)
+    window.yokuyo.known.words().then((words) => useKnownWords.setState({ words: dressed(words) }), useApp.getState().fail)
   }, [on])
+  const follow = useApp((s) => s.settings.knownParents)
+  useEffect(() => { const { words } = useKnownWords.getState(); if (words) useKnownWords.setState({ words: dressed(words) }) }, [follow])
 }
 
 const NONE: (KnownMark | undefined)[] = []
@@ -43,6 +80,7 @@ export function useKnown(text: LineText | null | undefined): (KnownMark | undefi
   const all = useApp((s) => s.settings.knownAll)
   const on = useApp((s) => s.settings.knownWords)
   const missing = useMissing(text)
+  useKana(on && !!text)
   // Until it is known whether a dictionary has it, a word has no mark that would only vanish again.
   return useMemo(() => (on && words && text ? lineLevels(text, words, undefined, missing && ((t) => missing(t) ?? true)).map((l) => markOf(l, all)) : NONE), [on, words, text, all, missing])
 }
@@ -80,7 +118,7 @@ export async function toggleKnown(name: string, forms: string[]): Promise<void> 
   if (!words) return off()
   const now = findLevel(words, forms)
   const known = now?.level === 5
-  if (known && now.source === 'own') await markWord(forms, null)
+  if (known && now.source === 'own' && !now.via) await markWord(forms, null)
   else await markWord(forms, known ? 1 : 5)
   const after = findLevel(useKnownWords.getState().words ?? words, forms)
   say(name, after?.level ?? 0)

@@ -1,7 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react'
 import type { FuriganaRule } from '@shared/furigana'
 import type { KnownLevel, KnownWords, LineText } from '@shared/types'
-import { useKnownWords } from '@/known/marks'
+import { useKana, useKnownWords } from '@/known/marks'
 import { useMissing } from '@/known/missing'
 import { furiganaRules, statusWants } from '@/lib/furigana'
 import { lineLevels, markOf, wordHeads, type KnownMark } from '@/lib/known'
@@ -113,6 +113,7 @@ export function useReadText(text: string): ReadText {
   const chosen = useApp((s) => s.settings.furiganaWords)
   const entry = useSyncExternalStore(useMemo(() => (f: () => void) => watch(text, f), [text]), () => done.get(text))
   const missing = useMissing(entry?.line, entry?.heads)
+  useKana(on && !!entry)
   return useMemo(() => {
     if (!entry) return NONE
     const { line, heads } = entry

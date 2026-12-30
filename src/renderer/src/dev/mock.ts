@@ -127,6 +127,7 @@ export function createMockApi(): YokuyoApi {
   const lessonAnswers: LessonAnswer[] = q.has('fresh') ? [] : Array.from({ length: 17 }, (_, i) => ({ lesson: i % 3 ? 'pairs' : 'two', clip: 'w000', right: i % 4 > 0, at: now - i * 1000 }))
 
   const ownKnown: KnownWords['own'] = {}
+  const parents: Record<string, string> = {}
   const knownCbs = new Set<Parameters<YokuyoApi['known']['onChange']>[0]>()
   let jelly: JellyfinStatus = { signedIn: q.has('jellyfin') }
 
@@ -349,8 +350,8 @@ export function createMockApi(): YokuyoApi {
       show: async () => {},
     },
     known: {
-      words: async () => ({ own: { ...ownKnown }, asb: { 雨: 5 }, asbBase: { 降る: 2 }, anki: { 今日: 4 } }), status: async () => ({ own: 0, asb: { words: 10412, at: now - DAY }, anki: { words: 3120, at: now - 6e4, fields: [['Kiku', 'Expression']] }, busy: false }),
-      mark: async (word, level) => { if (level === null) delete ownKnown[word]; else ownKnown[word] = level; knownCbs.forEach((f) => f({ status: { own: Object.keys(ownKnown).length, asb: null, anki: null, busy: false }, mark: { word, level } })) }, importAsb: async () => ({ words: 10412, fresh: 10412 }), forgetAsb: async () => {}, refreshAnki: async () => {}, onChange: (cb) => { knownCbs.add(cb); return () => void knownCbs.delete(cb) },
+      words: async () => ({ own: { ...ownKnown }, asb: { 雨: 5 }, asbBase: { 降る: 2 }, anki: { 今日: 4 }, parents: { ...parents } }), status: async () => ({ own: 0, asb: { words: 10412, at: now - DAY }, anki: { words: 3120, at: now - 6e4, fields: [['Kiku', 'Expression']] }, busy: false }),
+      mark: async (word, level) => { if (level === null) delete ownKnown[word]; else ownKnown[word] = level; knownCbs.forEach((f) => f({ status: { own: Object.keys(ownKnown).length, asb: null, anki: null, busy: false }, mark: { word, level } })) }, link: async (word, parent) => { if (parent === null) delete parents[word]; else parents[word] = parent; knownCbs.forEach((f) => f({ status: { own: Object.keys(ownKnown).length, asb: null, anki: null, busy: false }, link: { word, parent } })) }, importAsb: async () => ({ words: 10412, fresh: 10412 }), forgetAsb: async () => {}, refreshAnki: async () => {}, onChange: (cb) => { knownCbs.add(cb); return () => void knownCbs.delete(cb) },
     },
     jellyfin: {
       status: async () => jelly, signIn: async () => (jelly = { signedIn: true, server: 'Home', url: 'http://home:8096', user: 'me', locked: true }),

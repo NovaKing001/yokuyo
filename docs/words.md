@@ -83,7 +83,23 @@ To mark a word yourself, point at it in Watch, Practice or a book and press its 
 
 **From Anki**: your cards are only read, never changed.
 
-A word that the subtitles write in kana isn't matched to a card in kanji.
+A word that the subtitles write in kana is matched to your card in kanji if nothing else could be meant: かばん shows the status of 鞄, but あめ could be 雨 or 飴, so it doesn't. The first time, this takes a few seconds.
+
+### Parent words
+
+All forms of a word share one status: 食べた, 食べない and 食べられる show the one of 食べる, and marking any of them marks 食べる.
+
+A word can also follow another one, its parent. It then shows the parent's status, also when that changes, until you give it a status of its own. Yokuyo links verbs like 書ける to 書く by itself. You can link any other word:
+
+1. Open the word in the pop-up dictionary and press **Link to a parent word**.
+2. Type the parent in its dictionary form and press Enter.
+
+- **Its own status:** press a number on a word that follows another one. Press **Follow it** to go back.
+- **Change or remove the parent:** use the pencil or the cross beside it.
+- **One form only:** press **Only 食べた** to give just that form its own status. Press it again to undo that.
+- **No status yet:** if only the word you link has a status, the parent takes it over.
+
+A parent you choose counts before asbplayer and Anki. One that Yokuyo found counts after them. **Follow parent words** in **Settings, Known words** turns all of this off, and your links are kept.
 
 ## Furigana
 

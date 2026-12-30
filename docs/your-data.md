@@ -12,7 +12,7 @@ Everything Yokuyo saves is in `~/.config/Yokuyo`.
 | `takes` | Your recordings and grades |
 | `review.jsonl`, `looped.jsonl`, `lessons.jsonl`, `word-tries.jsonl` | Review, loops, lessons and words tried in sentences |
 | `speakers.json`, `playlist.json` | Speakers you follow, and the loop playlist |
-| `known` | Words you marked, and the ones from asbplayer and Anki |
+| `known` | Words you marked, their parent words, and the ones from asbplayer and Anki |
 | `pictures` | The pictures you gave to words |
 | `anki-waiting` | Cards that wait for Anki |
 | `dictionaries` | Dictionaries you added, and the definitions you wrote in `my-definitions.json` |

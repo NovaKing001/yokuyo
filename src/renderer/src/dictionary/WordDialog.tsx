@@ -4,12 +4,12 @@ import type { Cue, DictWord, LineText, WordEntry, WordRange } from '@shared/type
 import { Button, Dialog } from '@/components/ui'
 import { PatternName } from '@/components/PatternName'
 import { engine } from '@/lib/engine'
-import { formsOf } from '@/lib/known'
 import { moraPatterns, wordPatterns } from '@/lib/patterns'
 import { cardOf } from '@/lib/review'
 import { pickText } from '@/lib/wordgraph'
 import { saveWord } from '@/review/due'
 import { KnownPicker } from '@/known/KnownPicker'
+import { ParentRow } from '@/known/ParentRow'
 import { useApp } from '@/store/app'
 import { DefineDialog } from './Define'
 import { openOwn, ownWord } from './own'
@@ -89,7 +89,8 @@ export function WordDialog({ mediaId, cue, text, pick, onClose }: { mediaId: str
           : (
             <div className="word-none">
               <p>The dictionary doesn’t have <span lang="ja">{missing}</span>. Names and new words are often missing.</p>
-              <KnownPicker forms={formsOf(text.tokens[token])} missing />
+              <KnownPicker forms={[missing]} missing />
+              <ParentRow name={missing} forms={[missing]} look={look} />
               <Button onClick={() => setWriting(true)}><PenLine size={17} aria-hidden />Write a definition</Button>
               {writing && <DefineDialog word={missing} kana={text.tokens[token].dictionaryForm ? '' : text.tokens[token].reading} onClose={() => { setWriting(false); setAgain((n) => n + 1) }} />}
             </div>

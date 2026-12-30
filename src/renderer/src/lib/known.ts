@@ -1,33 +1,49 @@
+import { isVerbEnding } from '@engine/text/endings'
+import { toHira } from '@engine/text/kana'
+import { DEEPEST, parentIn, parentsOf, type Parent } from '@shared/parents'
 import type { KnownLevel, KnownWords, LineText, TextToken } from '@shared/types'
 
 export type KnownSource = 'own' | 'asb' | 'anki'
-export interface Found { level: KnownLevel; source: KnownSource }
+export interface Found { level: KnownLevel; source: KnownSource; /** the parent that it comes from */ via?: string }
 
 const get = (r: Record<string, KnownLevel>, w: string): KnownLevel | undefined => (Object.hasOwn(r, w) ? r[w] : undefined)
 
-/** `forms`: how the word is written, the way it stands in the text first. */
-export function findLevel(words: KnownWords, forms: string[]): Found | null {
-  const list = [...new Set(forms.map((f) => f.normalize('NFKC')))]
-  for (const [source, ...maps] of [['own', words.own], ['asb', words.asb, words.asbBase], ['anki', words.anki]] as [KnownSource, ...Record<string, KnownLevel>[]][]) {
-    for (const map of maps) for (const f of list) {
-      const level = get(map, f)
-      if (level !== undefined) return { level, source }
-    }
+const plainForms = (forms: string[]): string[] => [...new Set(forms.map((f) => f.normalize('NFKC')))]
+const KANA_ONLY = /^[\p{Script=Hiragana}\p{Script=Katakana}ー]+$/u
+/** The word that this one takes its status from as long as it has none of its own. */
+export const parentOf = (words: KnownWords, forms: string[]): Parent | null => (words.follow === false ? null : parentIn(words.parents ?? {}, plainForms(forms)))
+/** The word at the top, for what should happen once for all that follow it; undefined for a word that follows none. */
+export const rootOf = (words: KnownWords, forms: string[]): string | undefined => (words.follow === false ? undefined : parentsOf(words.parents ?? {}, plainForms(forms)).at(-1))
+
+/** `forms`: how the word is written, the way it stands in the text first. `phrase`: put together from neighbouring words, so kana may only look like a word.
+ *  What was marked by hand counts first, then a parent chosen by hand, then asbplayer and Anki, then the parent that a word has by itself. */
+export function findLevel(words: KnownWords, forms: string[], phrase = false, deep = 0): Found | null {
+  const list = plainForms(forms)
+  const last = list.at(-1)
+  // Written in kana here, with kanji on the card
+  const kanji = !phrase && last && words.kana && KANA_ONLY.test(last) ? words.kana[toHira(last)] : undefined
+  if (Array.isArray(kanji)) list.push(...kanji)
+  const look = (source: KnownSource, ...maps: Record<string, KnownLevel>[]): Found | null => {
+    for (const map of maps) for (const f of list) { const level = get(map, f); if (level !== undefined) return { level, source } }
+    return null
   }
-  return null
+  const parent = parentOf(words, forms)
+  const above = (): Found | null => { const f = parent && deep < DEEPEST ? findLevel(words, [parent.word], phrase, deep + 1) : null; return f && { ...f, via: parent!.word } }
+  return look('own', words.own) ?? (parent?.chosen ? above() : null) ?? look('asb', words.asb, words.asbBase) ?? look('anki', words.anki) ?? (parent && !parent.chosen ? above() : null)
 }
 
 export const formsOf = (t: TextToken): string[] => (t.dictionaryForm ? [t.surface, t.dictionaryForm] : [t.surface])
 /** Particles are not words to learn. */
 const small = (t: TextToken): boolean => t.pos === '助詞' || t.pos === '助動詞'
 const JOIN = /^(て|で|ちゃ|じゃ)$/
-/** What only goes on with the word before it: て and た, the いる of ている, and the する of 勉強する. */
+/** What only goes on with the word before it: て and た, られる, the いる of ている, and the する of 勉強する. */
 function goesOn(t: TextToken, before: TextToken | undefined, tied: boolean): boolean {
   if (!before) return false
   const verb = before.pos === '動詞' || before.pos === '形容詞' || tied
   if (t.pos === '助動詞') return verb
   if (t.pos === '助詞') return verb && /^(て|で|ば|ちゃ|じゃ|たり|だり|ながら)$/.test(t.surface)
   if (t.pos !== '動詞') return false
+  if (isVerbEnding(t, before)) return verb || before.pos === '名詞'
   if (tied && before.pos === '助詞' && JOIN.test(before.surface)) return /^(いる|る|ある|おる|しまう|くる|来る|いく|行く|おく|みる|くれる|もらう|あげる|いただく|くださる)$/.test(t.dictionaryForm ?? t.surface)
   return t.dictionaryForm === 'する' && before.pos === '名詞'
 }
@@ -76,9 +92,10 @@ export function lineLevels(text: LineText, words: KnownWords, heads = wordHeads(
   heads.forEach((h, i) => {
     const t = text.tokens[i]
     if (h < 0) return out.push(null)
-    if (h === i) return out.push(findLevel(words, formsOf(t))?.level ?? (missing?.(t) ? -1 : 0))
+    if (h === i) return out.push(findLevel(words, formsOf(t))?.level ?? (missing?.(t) && !parentOf(words, formsOf(t)) ? -1 : 0))
     // The する of 勉強する and the いる of ている go with the word before them, but the pop-up opens them as words of their own, so a level of their own shows.
-    const own = t.pos === '動詞' ? findLevel(words, [t.dictionaryForm ?? t.surface]) : null
+    // られる is no word to learn, so only a mark made by hand shows on it.
+    const own = t.pos !== '動詞' ? null : findLevel(isVerbEnding(t, text.tokens[i - 1]) ? { ...NOTHING, own: words.own } : words, [t.dictionaryForm ?? t.surface])
     out.push(own ? own.level : out[i - 1])
   })
   // Particles and です are nothing to learn, so only a mark made by hand shows on them, with their endings: でした.
@@ -89,7 +106,7 @@ export function lineLevels(text: LineText, words: KnownWords, heads = wordHeads(
     else if (t.pos === '助動詞' && text.tokens[i - 1]?.pos === '助動詞' && heads[i - 1] < 0) out[i] = out[i - 1]
   })
   const taken = new Set<number>()
-  for (const { from, to, hit: { level } } of phrases(text, (forms) => findLevel(words, forms), heads)) {
+  for (const { from, to, hit: { level } } of phrases(text, (forms) => findLevel(words, forms, true), heads)) {
     const at = Array.from({ length: to - from + 1 }, (_, k) => from + k)
     if (at.some((i) => taken.has(i))) continue
     for (const i of at) { taken.add(i); out[i] = level }

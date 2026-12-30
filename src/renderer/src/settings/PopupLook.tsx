@@ -62,7 +62,7 @@ export function PopupLook() {
   const fonts = useFonts()
   const own = s.popupFont.startsWith(OWN_FONT) ? s.popupFont.slice(OWN_FONT.length) : ''
   const names = own && !fonts.includes(own) ? [own, ...fonts] : fonts
-  const parts = (Object.keys(POPUP_PARTS) as PopupPart[]).filter((p) => (p !== 'status' || s.knownWords) && (p !== 'sentence' || books))
+  const parts = (Object.keys(POPUP_PARTS) as PopupPart[]).filter((p) => (p !== 'status' || s.knownWords) && (p !== 'parent' || (s.knownWords && s.knownParents)) && (p !== 'sentence' || books))
   const show = (p: PopupPart, on: boolean) => set({ popupHide: [...s.popupHide.filter((x) => x !== p), ...(on ? [] : [p])] })
   const changed = (Object.keys(POPUP_LOOK) as (keyof typeof POPUP_LOOK)[]).some((k) => String(s[k]) !== String(POPUP_LOOK[k]))
   return (

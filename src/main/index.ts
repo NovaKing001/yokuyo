@@ -517,6 +517,7 @@ async function start(): Promise<void> {
       words: async () => known.words(),
       status: async () => known.status(),
       mark: (word, level) => known.mark(word, level),
+      link: (word, parent) => known.link(word, parent),
       importAsb: async (path) => {
         const file = path ?? (await pick({ title: 'Words from asbplayer', properties: ['openFile'], filters: [{ name: 'Words from asbplayer', extensions: ['json'] }] }))[0]
         return file ? known.importAsb(checkPath(file)) : null

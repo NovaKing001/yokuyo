@@ -1,6 +1,7 @@
 /** Which words stand at one character of a text: what the pop-up dictionary shows. */
 import type { LineText, ScanWord, TextToken } from '@shared/types'
 import { inflecting } from './analyze'
+import { isVerbEnding } from './endings'
 import type { WordIndex } from './lookup'
 
 /** the longest phrase that is looked up as one, in tokens */
@@ -10,8 +11,8 @@ const MOST = 40
 const JAPANESE = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー々〆ヶ]+$/u
 const KANJI = /[\p{Script=Han}々]/u
 
-/** て and ば belong to the verb before them, and so do た, ない, ます. */
-const ending = (t?: TextToken): boolean => !!t && (t.pos === '助動詞' || (t.pos === '助詞' && /^(て|で|ば|ちゃ|じゃ|ながら|たり|だり)$/.test(t.surface)))
+/** て and ば belong to the verb before them, and so do た, ない, ます and られる. */
+const ending = (t?: TextToken, before?: TextToken): boolean => !!t && (t.pos === '助動詞' || (inflecting(before?.pos) && isVerbEnding(t, before)) || (t.pos === '助詞' && /^(て|で|ば|ちゃ|じゃ|ながら|たり|だり)$/.test(t.surface)))
 
 export function scanLine(line: LineText, at: number, index: WordIndex): ScanWord[] {
   const { tokens } = line
@@ -22,15 +23,15 @@ export function scanLine(line: LineText, at: number, index: WordIndex): ScanWord
   if (i < 0 || !tokens[i].reading && !JAPANESE.test(tokens[i].surface)) return []
   const end = (k: number): number => starts[k] + tokens[k].surface.length
   // Pointing at an ending means the word it belongs to: at た in 食べた, 食べる.
-  if (ending(tokens[i])) {
+  if (ending(tokens[i], tokens[i - 1])) {
     let k = i
-    while (k > 0 && ending(tokens[k])) k--
+    while (k > 0 && ending(tokens[k], tokens[k - 1])) k--
     if (inflecting(tokens[k].pos)) i = k
   }
   const withEndings = (k: number): number => {
     if (!inflecting(tokens[k].pos)) return end(k)
     let j = k
-    while (ending(tokens[j + 1])) j++
+    while (ending(tokens[j + 1], tokens[j])) j++
     return end(j)
   }
   const out: ScanWord[] = []

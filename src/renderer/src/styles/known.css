@@ -76,6 +76,20 @@
 .rest-words button[aria-pressed='true'] { border-color: var(--original); color: var(--text); text-decoration: none; }
 .rest-words button:hover { border-color: var(--control); }
 
+/* The word that another one takes its status from */
+.parent-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0.35rem; color: var(--muted); font-size: 0.85em; }
+.parent-row > svg { flex: none; }
+.parent-row > button { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.12rem 0.6rem; border: 0; border-radius: 999px; background: none; color: var(--muted); font: inherit; cursor: pointer; }
+.parent-row > button:first-child { margin-left: -0.6rem; }
+.parent-row > button:is(:hover, .parent-word) { color: var(--text); }
+.parent-row > .parent-word { padding-inline: 0.2rem; font-size: 1.15em; font-weight: 700; }
+.parent-row > .parent-word:hover { text-decoration: underline; text-underline-offset: 0.25em; }
+.parent-row > .parent-only { margin-left: auto; }
+.parent-row > button[aria-pressed='true'] { background: var(--sunken); color: var(--text); font-weight: 700; }
+.parent-row .icon-btn, .word-pop .parent-row .icon-btn { width: 1.6rem; height: 1.6rem; padding: 0; }
+.parent-box input { flex: 1 1 7rem; min-width: 0; min-height: 0; padding: 0.25rem 0.6rem; font-size: 1.1em; }
+.parent-box .is-error { flex-basis: 100%; }
+
 /* Which words have furigana */
 .furigana-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem; color: var(--muted); font-size: 0.85em; }
 .furigana-picker span { margin-right: 0.35rem; }

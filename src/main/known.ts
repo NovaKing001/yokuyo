@@ -1,6 +1,7 @@
 import { readFile, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
-import type { KnownLevel, KnownStatus, KnownWords, Settings } from '@shared/types'
+import type { KnownChange, KnownLevel, KnownStatus, KnownWords, Settings } from '@shared/types'
+import { parentsOf, type Parents } from '@shared/parents'
 import { plain } from './anki'
 import { AnkiAway, searchTerm, type AnkiCall } from './anki-connect'
 import { guessWordFields } from './anki-fields'
@@ -22,6 +23,7 @@ const higher = (map: Levels, word: string, level: KnownLevel): void => {
   const had = map.get(word)
   if (had === undefined || level > had) map.set(word, level)
 }
+const clean = (word: unknown): string => (typeof word === 'string' ? word.normalize('NFKC').trim().slice(0, 60) : '')
 const record = (map: Levels): Record<string, KnownLevel> => Object.fromEntries(map)
 
 /** The words in a field that holds a word: 食[た]べる is 食べる, and 観る・見る are two. */
@@ -64,6 +66,8 @@ export class Known {
   private again = false
   private timer?: NodeJS.Timeout
   private readonly marks: JsonLines<{ word: string; level: KnownLevel | null }>
+  private readonly parents = new Map<string, string>()
+  private readonly links: JsonLines<{ word: string; parent: string | null }>
   private readonly asbFile: string
   private readonly ankiFile: string
 
@@ -71,11 +75,15 @@ export class Known {
     dir: string
     call: AnkiCall
     settings: () => { on: boolean; anki: boolean; deck: string; fields: Record<string, string> }
-    changed: (e: { status: KnownStatus; words?: KnownWords; mark?: { word: string; level: KnownLevel | null } }) => void
+    changed: (e: KnownChange) => void
   }) {
     this.marks = new JsonLines(join(o.dir, 'marks.jsonl'), (raw) => {
       const r = raw as { word?: unknown; level?: unknown } | null
       return typeof r?.word === 'string' && r.word && (r.level === null || isLevel(r.level)) ? { word: r.word, level: r.level } : null
+    })
+    this.links = new JsonLines(join(o.dir, 'parents.jsonl'), (raw) => {
+      const r = raw as { word?: unknown; parent?: unknown } | null
+      return typeof r?.word === 'string' && r.word && (r.parent === null || typeof r.parent === 'string') ? { word: r.word, parent: r.parent } : null
     })
     this.asbFile = join(o.dir, 'asbplayer.json')
     this.ankiFile = join(o.dir, 'anki.json')
@@ -83,6 +91,7 @@ export class Known {
 
   async load(): Promise<void> {
     for (const { word, level } of await this.marks.load()) if (level === null) this.own.delete(word); else this.own.set(word, level)
+    for (const { word, parent } of await this.links.load()) if (parent === null) this.parents.delete(word); else this.parents.set(word, parent)
     const asb = await readJson<AsbWords>(this.asbFile)
     if (asb?.exact && asb.base) this.asb = asb
     const cache = await readJson<Cache>(this.ankiFile)
@@ -91,7 +100,8 @@ export class Known {
   }
   close(): void { clearTimeout(this.timer) }
 
-  words = (): KnownWords => ({ own: record(this.own), asb: this.asb?.exact ?? {}, asbBase: this.asb?.base ?? {}, anki: this.o.settings().anki ? this.cache?.words ?? {} : {} })
+  words = (): KnownWords => ({ own: record(this.own), asb: this.asb?.exact ?? {}, asbBase: this.asb?.base ?? {}, anki: this.o.settings().anki ? this.cache?.words ?? {} : {}, parents: this.linked() })
+  private linked = (): Parents => Object.fromEntries(this.parents)
   status = (): KnownStatus => ({
     own: this.own.size,
     asb: this.asb && { words: Object.keys(this.asb.exact).length, at: this.asb.at },
@@ -101,11 +111,20 @@ export class Known {
   private tell(words: boolean): void { this.o.changed({ status: this.status(), ...(words ? { words: this.words() } : {}) }) }
 
   async mark(word: string, level: KnownLevel | null): Promise<void> {
-    const w = typeof word === 'string' ? word.normalize('NFKC').trim().slice(0, 60) : ''
+    const w = clean(word)
     if (!w || !(level === null || isLevel(level))) throw new UserError('This word can’t be marked.')
     if (level === null) this.own.delete(w); else this.own.set(w, level)
     this.o.changed({ status: this.status(), mark: { word: w, level } })
     await this.marks.append({ word: w, level })
+  }
+
+  async link(word: string, parent: string | null): Promise<void> {
+    const [w, p] = [clean(word), parent === null ? null : clean(parent)]
+    if (!w || (parent && !p)) throw new UserError('This word can’t be linked.')
+    if (p && (p === w || parentsOf(this.linked(), [p]).includes(w))) throw new UserError(`${p} already follows ${w}.`)
+    if (p === null) this.parents.delete(w); else this.parents.set(w, p)
+    this.o.changed({ status: this.status(), link: { word: w, parent: p } })
+    await this.links.append({ word: w, parent: p })
   }
 
   // ───────── asbplayer ─────────

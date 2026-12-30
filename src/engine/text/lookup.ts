@@ -105,6 +105,18 @@ export class WordIndex {
     const hand = accentByHand(kana)
     return { row: hand === undefined || row.accents[0] === hand ? row : { ...row, accents: [hand, ...row.accents.filter((a) => a !== hand)] }, sure: usual.sure }
   }
+  /** For words written in kanji: the kana that can hardly mean any other word. かばん is 鞄, but あめ is 雨 or 飴. */
+  kanaOf(words: string[]): [kana: string, word: string][] {
+    const out: [string, string][] = []
+    for (const word of words) for (const r of this.get(this.byWord, word) ?? []) {
+      const usual = meantBy(r.hira)
+      const all = this.get(this.byKana, r.hira) ?? []
+      const common = all.filter((x) => x.common)
+      const sure = usual ? usual.sure && this.get(this.byWord, usual.word)?.includes(r) : all.length === 1 || (common.length === 1 && common[0] === r)
+      if (sure) out.push([r.hira, word])
+    }
+    return out
+  }
   /** Only a word that is written just like this; the reading decides between several. */
   exact(word: string, reading: string): WordEntry | null {
     const written = this.get(this.byWord, word)
