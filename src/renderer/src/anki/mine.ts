@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { create } from 'zustand'
 import type { AnkiBookRequest, AnkiMediaRequest, AnkiRequest, AnkiResult, AnkiWaiting, Cue } from '@shared/types'
-import { plural } from '@/lib/format'
+import { message, plural } from '@/lib/format'
 import type { Line } from '@/popup/store'
 import { useApp } from '@/store/app'
 
@@ -74,7 +74,9 @@ export async function mineAll(count: number, request: (i: number) => Promise<Ank
       if (step && !step(i)) break
       const r = await request(i)
       if (!r) { n.none++; continue }
-      const { status, undo: token, waitingId } = await window.yokuyo.anki.send({ ...r, duplicates: 'stop' })
+      const send = () => window.yokuyo.anki.send({ ...r, duplicates: 'stop' })
+      // While Anki shuts down it answers with odd errors. A moment later it is gone, and the cards wait for it.
+      const { status, undo: token, waitingId } = await send().catch(() => new Promise((go) => setTimeout(go, 2000)).then(send))
       if (token) undos.push(token)
       if (waitingId) waits.push(waitingId)
       if (status === 'waiting') n.waiting++
@@ -87,18 +89,28 @@ export async function mineAll(count: number, request: (i: number) => Promise<Ank
     n.added && `Added ${plural(n.added, 'card')} to Anki`, n.waiting && `${plural(n.waiting, 'card')} ${n.waiting === 1 ? 'waits' : 'wait'} until Anki is open`,
     n.had && `${plural(n.had, 'word')} ${n.had === 1 ? 'is' : 'are'} in Anki already`, n.none && `no sentence was found for ${plural(n.none, 'word')}`,
   ].filter(Boolean).join('. ')
+  let gone = 0
+  const again = { label: 'Undo', run: () => void back() }
   const back = async () => {
     // Many take a while, and the message with Undo is gone as soon as it is pressed.
     if (undos.length > 5) say(`Taking back ${plural(undos.length + waits.length, 'card')}`, 'info', undefined, undefined, 10 * LONG)
-    const still = new Set((await window.yokuyo.anki.waiting()).map((w) => w.id))
-    const gone = waits.filter((id) => !still.has(id)).length
+    const some = undos.length > 0
     try {
+      const still = new Set((await window.yokuyo.anki.waiting()).map((w) => w.id))
+      gone += waits.filter((id) => !still.has(id)).length
       for (const id of waits) if (still.has(id)) await window.yokuyo.anki.dropWaiting(id)
-      for (const t of undos.reverse()) await window.yokuyo.anki.undo(t)
-    } finally { clear(); changed() }
-    app().toast(gone ? `Undone, except for ${plural(gone, 'card')} that reached Anki in the meantime` : undos.length ? 'Undone in Anki' : 'The waiting cards are gone')
+      waits.length = 0
+      while (undos.length) { await window.yokuyo.anki.undo(undos.at(-1)!); undos.pop() }
+    } catch (e) {
+      // Whoever closed Anki can open it and take back the rest.
+      changed()
+      return say(undos.length ? `${plural(undos.length, 'card')} ${undos.length === 1 ? 'is' : 'are'} still in Anki. ${message(e)}` : message(e), 'error', again, undefined, LONG)
+    }
+    clear()
+    changed()
+    app().toast(gone ? `Undone, except for ${plural(gone, 'card')} that reached Anki in the meantime` : some ? 'Undone in Anki' : 'The waiting cards are gone')
   }
-  if (text) say(`${text[0].toUpperCase()}${text.slice(1)}.`, n.added ? 'good' : 'info', undos.length || waits.length ? { label: 'Undo', run: () => void back().catch(app().fail) } : undefined, n.waiting ? { label: 'See the list', run: openAnkiSettings } : undefined, count > 1 ? LONG : undefined)
+  if (text) say(`${text[0].toUpperCase()}${text.slice(1)}.`, n.added ? 'good' : 'info', undos.length || waits.length ? again : undefined, n.waiting ? { label: 'See the list', run: openAnkiSettings } : undefined, count > 1 ? LONG : undefined)
   if (failed) app().fail(failed)
 }
 
