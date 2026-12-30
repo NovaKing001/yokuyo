@@ -1,14 +1,14 @@
 import { createServer, type Server } from 'node:http'
 import { mkdtempSync } from 'node:fs'
-import { writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { Anki } from '../../src/main/anki'
 import { ankiConnect } from '../../src/main/anki-connect'
 import { Known, readAsb, wordField, wordsIn } from '../../src/main/known'
 import { DEFAULT_SETTINGS } from '../../src/shared/defaults'
-import type { AnkiBookRequest, AnkiMediaRequest } from '../../src/shared/types'
+import type { AnkiBookRequest, AnkiMediaRequest, OwnFound, VoiceWord } from '../../src/shared/types'
 
 /** As much of AnkiConnect as is needed; its answers were taken from the real one. */
 interface Note { noteId: number; mod: number; modelName: string; tags: string[]; fields: Record<string, string> }
@@ -19,7 +19,7 @@ let calls: string[] = []
 let silent = false
 let server: Server
 let port = 0
-const FIELDS = ['Expression', 'Sentence', 'SentenceAudio', 'Picture']
+let FIELDS = ['Expression', 'Sentence', 'SentenceAudio', 'Picture']
 const act = (action: string, p: any): unknown => {
   if (action === 'version') return 6
   if (action === 'deckNames') return ['Mining']
@@ -27,6 +27,7 @@ const act = (action: string, p: any): unknown => {
   if (action === 'modelFieldNames') return FIELDS
   if (action === 'findNotes') {
     const q = p.query as string
+    if (q.includes('-"tag:')) return notes.map((n) => n.noteId)
     const file = /yokuyo\\_([^*]+)\*/.exec(q)?.[1].replace(/\\/g, '')
     const first = /"Expression:([^"_]*)"/.exec(q)?.[1]
     return notes.filter((n) => (file ? n.fields.SentenceAudio.includes(file) : first !== undefined ? n.fields.Expression === first : true)).map((n) => n.noteId)
@@ -57,19 +58,23 @@ beforeAll(async () => {
 afterAll(() => void server.close())
 beforeEach(() => { notes = []; files = []; calls = []; silent = false })
 
-const maker = (over = {}, dir = mkdtempSync(join(tmpdir(), 'yokuyo-anki-')), say?: (text: string) => Promise<Buffer | null>, picture?: (word: string, kana: string) => string | undefined) => {
-  const cfg = { ...DEFAULT_SETTINGS.anki, enabled: true, url: `http://127.0.0.1:${port}`, deck: 'Mining', noteType: 'Kiku', fieldMap: { Expression: 'word', Sentence: 'sentence', SentenceAudio: 'sentenceAudio', Picture: 'picture' } as const, ...over }
+const DICT = (id: string, title: string, more = {}) => ({ id, title, enabled: true, entries: 1, pitches: 0, bytes: 0, ...more })
+let dictionaries: ReturnType<typeof DICT>[] = []
+let found: OwnFound[] = []
+beforeEach(() => { dictionaries = []; found = [] })
+const maker = (over = {}, dir = mkdtempSync(join(tmpdir(), 'yokuyo-anki-')), say?: (text: string) => Promise<Buffer | null>, picture?: (word: string, kana: string) => string | undefined, sayWord?: (w: VoiceWord) => Promise<Buffer | null>) => {
+  const cfg = { ...DEFAULT_SETTINGS.anki, enabled: true, url: `http://127.0.0.1:${port}`, deck: 'Mining', noteType: 'Kiku', fields: { Expression: '{expression}', Sentence: '{cloze-prefix}<b>{cloze-body}</b>{cloze-suffix}', SentenceAudio: '{sentence-audio}', Picture: '{screenshot}' }, ...over }
   const library = { get: () => ({ title: 'Film' }), playable: () => ({ path: '/film.mp4', kind: 'video' }), shotOf: async () => null }
   const ffmpeg = { exec: async (args: string[]) => { await writeFile(args.at(-1)!, 'x') } }
   const said: { sent: number; waiting: unknown[] }[] = []
-  const anki = new Anki(() => cfg as never, library as never, ffmpeg as never, dir, { dictionaries: { list: () => [], lookup: () => [] } as never, remote: async () => '', say, picture, dir: join(dir, 'waiting'), changed: (e) => said.push(e) })
+  const anki = new Anki(() => cfg as never, library as never, ffmpeg as never, dir, { dictionaries: { list: () => dictionaries, lookup: () => found } as never, remote: async () => '', say, picture, sayWord, dir: join(dir, 'waiting'), changed: (e) => said.push(e) })
   return { anki, cfg, dir, said }
 }
 const line = (word: string, over: Partial<AnkiMediaRequest> = {}): AnkiMediaRequest => ({ mode: 'new', mediaId: 'm', start: 1, end: 2, sentence: `${word}だ`, word: { word, kana: word, furigana: word, accents: [], patterns: [], meaning: '', spellings: [word], at: [0, word.length] }, ...over })
 const sentence = (word: string, over: Partial<AnkiBookRequest> = {}): AnkiBookRequest => ({ ...line(word), mediaId: undefined, start: undefined, end: undefined, book: { title: 'こころ', chapter: '上' }, ...over } as AnkiBookRequest)
 
 describe('cards from books', () => {
-  const map = { fieldMap: { Expression: 'word', Sentence: 'sentence', SentenceAudio: 'sentenceAudio', Picture: 'source' } }
+  const map = { fields: { Expression: '{expression}', Sentence: '{cloze-prefix}<b>{cloze-body}</b>{cloze-suffix}', SentenceAudio: '{sentence-audio}', Picture: '{source}' } }
   it('have the book and chapter as their source, and the synthetic voice as their sound', async () => {
     const said: string[] = []
     const { anki } = maker(map, undefined, async (t) => { said.push(t); return Buffer.from('wav') })
@@ -207,7 +212,7 @@ describe('the picture of a word', () => {
   it('goes in the field chosen for it, and Undo takes its file back', async () => {
     const { dir, file } = own()
     await writeFile(file, 'jpg')
-    const { anki } = maker({ fieldMap: { Expression: 'word', Sentence: 'sentence', SentenceAudio: 'sentenceAudio', Picture: 'wordPicture' } }, dir, undefined, (w) => (w === '雨' ? file : undefined))
+    const { anki } = maker({ fields: { Expression: '{expression}', Sentence: '{cloze-prefix}<b>{cloze-body}</b>{cloze-suffix}', SentenceAudio: '{sentence-audio}', Picture: '{word-picture}' } }, dir, undefined, (w) => (w === '雨' ? file : undefined))
     const r = await anki.send(line('雨'))
     expect(notes[0].fields.Picture).toMatch(/^<img src="yokuyo_m_1000_.*_word\.jpg">$/)
     expect(files).toHaveLength(2)
@@ -219,11 +224,89 @@ describe('the picture of a word', () => {
   it('goes below the meaning when no field is for it, and stays off cards that are only updated', async () => {
     const { dir, file } = own()
     await writeFile(file, 'jpg')
-    const { anki } = maker({ fieldMap: { Expression: 'word', Sentence: 'wordMeaning', SentenceAudio: 'sentenceAudio', Picture: 'picture' } }, dir, undefined, () => file)
+    dictionaries = [DICT('english', 'JMdict', { builtIn: true })]
+    const { anki } = maker({ fields: { Expression: '{expression}', Sentence: '{main-definition}', SentenceAudio: '{sentence-audio}', Picture: '{screenshot}' } }, dir, undefined, () => file)
     await anki.send(line('雨', { word: { ...line('雨').word!, meaning: 'rain' } }))
     expect(notes[0].fields.Sentence).toMatch(/<img src="yokuyo_m_1000_.*_word\.jpg" style="max-height: 240px">/)
     files = []
     await anki.send(line('雨', { mode: 'update', noteId: notes[0].noteId }))
     expect(files.some((f) => f.includes('_word'))).toBe(false)
+  })
+})
+
+describe('fields that hold any text', () => {
+  const was = FIELDS
+  afterEach(() => { FIELDS = was })
+  const KIKU = ['Expression', 'MainDefinition', 'Sentence', 'SentenceFurigana', 'Glossary', 'IsWordAndSentenceCard', 'IsSentenceCard', 'PitchPosition', 'SentenceAudio']
+  const fields = { Expression: '{expression}', MainDefinition: '{main-definition}', Sentence: '{cloze-prefix}<b>{cloze-body}</b>{cloze-suffix}', SentenceFurigana: '{sentence-furigana-bold}', Glossary: '{glossary}', IsWordAndSentenceCard: 'f', PitchPosition: '{pitch-accent-positions}', SentenceAudio: '{sentence-audio}' }
+  const entry = (...defs: OwnFound['entries'][number]['defs']) => ({ term: '化粧水', reading: 'けしょうすい', tags: [], defs })
+  const water = (over = {}) => line('化粧水', { sentence: '化粧水ってどれだけ', sentenceFurigana: '化粧水[けしょうすい]ってどれだけ', word: { ...line('化粧水').word!, accents: [2, 0], ...over } })
+  beforeEach(() => {
+    FIELDS = KIKU
+    dictionaries = [DICT('a', '新辞林'), DICT('b', '旺文社国語辞典 第十一版')]
+    found = [{ id: 'a', title: '新辞林', accents: [], entries: [entry(['化粧下に使う液。'])] }, { id: 'b', title: '旺文社国語辞典 第十一版', accents: [], entries: [entry(['【化粧水】\n', { tag: 'span', content: ['肌を整える', { tag: 'ruby', content: ['液', { tag: 'rt', content: ['えき'] }] }] }, '。'])] }]
+  })
+  it('make a card like one from Yomitan, with what was highlighted in bold in both places', async () => {
+    const { anki } = maker({ fields })
+    // 肌を整える液えき, from after the headword and its line break
+    await anki.send(water({ picked: { text: '肌を整える液', at: [{ dict: 'b', entry: 0, def: 0, from: 6, to: 14 }] } }))
+    const item = '<li data-dictionary="旺文社国語辞典 第十一版"><i>(旺文社国語辞典 第十一版)</i> 【化粧水】<br><span><b>肌を整える</b><ruby><b>液</b><rt><b>えき</b></rt></ruby></span>。</li>'
+    expect(notes[0].fields).toMatchObject({
+      Expression: '化粧水', Sentence: '<b>化粧水</b>ってどれだけ', SentenceFurigana: '<b>化粧水[けしょうすい]</b>ってどれだけ', IsWordAndSentenceCard: 'f', IsSentenceCard: '', PitchPosition: '2,0',
+      MainDefinition: `<div style="text-align: left;" class="yomitan-glossary"><ol>${item}</ol></div>`,
+      Glossary: `<div style="text-align: left;" class="yomitan-glossary"><ol><li data-dictionary="新辞林"><i>(新辞林)</i> 化粧下に使う液。</li>${item}</ol></div>`,
+    })
+  })
+  it('take the first dictionary, or the one that is asked for', async () => {
+    const { anki, cfg } = maker({ fields, duplicates: 'allow' })
+    await anki.send(water())
+    expect(notes[0].fields.MainDefinition).toContain('新辞林')
+    expect(notes[0].fields.Glossary).not.toContain('<b>')
+    Object.assign(cfg.fields, { MainDefinition: '<p>{single-glossary-旺文社国語辞典-第十一版-no-dictionary}</p>' })
+    await anki.send(water())
+    expect(notes[1].fields.MainDefinition).toMatch(/^<p>.*第十一版">【化粧水】.*<\/p>$/)
+    cfg.boldPicked = false
+    Object.assign(cfg.fields, { MainDefinition: '{main-definition}' })
+    await anki.send(water({ picked: { text: '肌', at: [{ dict: 'b', entry: 0, def: 0, from: 6, to: 7 }] } }))
+    expect(notes[2].fields.MainDefinition).toContain('新辞林')
+  })
+  it('leave marks for words off a card for a line, and marks alone when a card is updated', async () => {
+    const { anki } = maker({ fields })
+    await anki.send({ ...water(), word: undefined })
+    expect(notes[0].fields).toMatchObject({ Expression: '化粧水ってどれだけ', Sentence: '化粧水ってどれだけ', IsWordAndSentenceCard: '', IsSentenceCard: 'x', Glossary: '' })
+    Object.assign(notes[0].fields, { IsWordAndSentenceCard: 'mine', Glossary: 'mine', Sentence: '<b>液</b>' })
+    await anki.send({ ...water(), sentence: 'この液は', sentenceFurigana: 'この 液[えき]は', word: undefined, mode: 'update', noteId: notes[0].noteId })
+    expect(notes[0].fields).toMatchObject({ IsWordAndSentenceCard: 'mine', Glossary: 'mine', Sentence: 'この<b>液</b>は' })
+  })
+  it('are suggested by their names, and by what the newest cards have in common', async () => {
+    const { anki } = maker()
+    notes = Array.from({ length: 8 }, (_, i) => ({ noteId: i + 1, mod: 1, modelName: 'Kiku', tags: [], fields: { ...Object.fromEntries(KIKU.map((f) => [f, `${f}${i}`])), IsWordAndSentenceCard: 'f', IsSentenceCard: '' } }))
+    expect(await anki.suggestFields('Kiku')).toEqual(fields)
+  })
+  it('still make the cards that have waited since an older version', async () => {
+    const away = maker({ url: 'http://127.0.0.1:9', fields })
+    await away.anki.send(water())
+    away.anki.close()
+    const file = join(away.dir, 'waiting', 'waiting.json')
+    const [draft] = JSON.parse(await readFile(file, 'utf8'))
+    await writeFile(file, JSON.stringify([{ ...draft, text: { none: '', sentence: 'x', source: 'Film (0:01)', word: '化粧水' } }]))
+    const { anki } = maker({ fields }, away.dir)
+    await anki.load()
+    await anki.sendWaiting()
+    expect(notes[0].fields).toMatchObject({ Expression: '化粧水', Sentence: '<b>化粧水</b>ってどれだけ' })
+    expect(notes[0].fields.Glossary).toContain('新辞林')
+    anki.close()
+  })
+  it('get the word from the synthetic voice only when they ask for it', async () => {
+    const said: string[] = []
+    const { anki, cfg } = maker({ fields, duplicates: 'allow' }, undefined, undefined, undefined, async (w) => { said.push(w.word); return Buffer.from('wav') })
+    await anki.send(water())
+    expect(said).toEqual([])
+    Object.assign(cfg.fields, { IsWordAndSentenceCard: '{audio}' })
+    const r = await anki.send(water())
+    expect(notes[1].fields.IsWordAndSentenceCard).toMatch(/^\[sound:yokuyo_.*_said\.mp3\]$/)
+    const before = files.length
+    await anki.undo(r.undo!)
+    expect(before - files.length).toBe(2)
   })
 })

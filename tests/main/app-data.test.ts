@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { guessFieldMap, isWordField } from '../../src/main/anki-fields'
-import { keepBold } from '../../src/main/anki'
+import { boldIn } from '../../src/main/anki'
 import { Jobs, type JobContext, type JobOutcome, type JobSpec } from '../../src/main/jobs'
 import { mergeSettings } from '../../src/main/settings'
 import { Takes } from '../../src/main/takes'
@@ -31,20 +31,21 @@ describe('Anki fields', () => {
     for (const f of ['Sentence', 'SentenceAudio', 'Picture', 'MiscInfo']) expect(isWordField(f), f).toBe(false)
   })
   it('keeps the bold word', () => {
-    expect(keepBold('いい<b>天気</b>だ', '今日は天気がいい')).toBe('今日は<b>天気</b>がいい')
-    expect(keepBold('<b>雨</b>', 'a < b')).toBe('a &lt; b')
+    expect(boldIn('いい<b>天気</b>だ', '今日は天気がいい')).toEqual([3, 5])
+    expect(boldIn('いい<b> 天気[てんき]</b>だ', '今日は天気がいい')).toEqual([3, 5])
+    expect(boldIn('<b>雨</b>', 'a < b')).toBeUndefined()
   })
 })
 
 describe('settings', () => {
   it('fills gaps, ignores wrong types, clears optional values', () => {
     expect(mergeSettings(null)).toEqual(DEFAULT_SETTINGS)
-    const s = mergeSettings({ latencyMs: 'x', strictness: 0.9, micDeviceId: 'm', extra: 1, anki: { deck: '日本語', tags: 'no', fieldMap: { A: 'sentence' } } })
+    const s = mergeSettings({ latencyMs: 'x', strictness: 0.9, micDeviceId: 'm', extra: 1, anki: { deck: '日本語', tags: 'no', fields: { A: 'f' } } })
     expect(s).toMatchObject({ latencyMs: 0, strictness: 0.9, micDeviceId: 'm', anki: { deck: '日本語', tags: ['yokuyo'], url: DEFAULT_SETTINGS.anki.url } })
     expect(s).not.toHaveProperty('extra')
-    expect(mergeSettings(s, { micDeviceId: undefined, anki: { fieldMap: { B: 'picture' } } })).toMatchObject({ anki: { deck: '日本語', fieldMap: { B: 'picture' } } })
+    expect(mergeSettings(s, { micDeviceId: undefined, anki: { fields: { B: '{screenshot}' } } }).anki).toMatchObject({ deck: '日本語', fields: { B: '{screenshot}' } })
     expect(mergeSettings(s, { micDeviceId: undefined })).not.toHaveProperty('micDeviceId')
-    expect(DEFAULT_SETTINGS.anki.fieldMap).toEqual({})
+    expect(DEFAULT_SETTINGS.anki.fields).toEqual({})
   })
   it('gives settings saved before the countdown existed a 3 second one', () => {
     expect(mergeSettings({ repeatOriginal: 2 })).toMatchObject({ repeatOriginal: 2, countdown: true, countdownSec: 3 })

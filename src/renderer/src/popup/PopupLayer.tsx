@@ -6,7 +6,7 @@ import { useSpeaking } from '@/books/speak'
 import { Button, Dialog, IconButton, useTopDialog } from '@/components/ui'
 import { PatternName } from '@/components/PatternName'
 import { DefineDialog } from '@/dictionary/Define'
-import { Definitions } from '@/dictionary/Definitions'
+import { Definitions, ENGLISH } from '@/dictionary/Definitions'
 import { KanaMarks } from '@/dictionary/KanaMarks'
 import { englishPlace, hasAccent, openOwn, useGlosses, useOwn, writtenOf } from '@/dictionary/own'
 import { WordCard } from '@/dictionary/WordCard'
@@ -32,6 +32,7 @@ import { WordImage, pictureUrl } from '@/pictures/WordImage'
 import { placeAt, type Place } from './place'
 import { usePopupLook } from './look'
 import { isVertical, pointAt, rangesAt, reach, rowsOf } from './point'
+import { pickedIn, usePicked, usePickedDone, watchPicked } from './picked'
 import { pointer, underPointer } from './pointer'
 import { getHost, lookUpAt, usePopup, type Aim, type Line, type Open } from './store'
 import { ankiWordOf, reviewWord } from './word'
@@ -51,11 +52,12 @@ const placeIn = ({ found, pick, where }: Open, cue: Line): WordRange => {
 function ankiWord(open: Open): AnkiWord {
   const { found, pick, cue } = open
   const { word } = found[pick].entry
-  if (!cue) return ankiWordOf(word)
+  const picked = pickedIn(open)
+  if (!cue) return ankiWordOf(word, undefined, picked)
   const { from, to } = placeIn(open, cue)
   // Line breaks are left out of the sentence on the card.
   const breaks = (n: number) => (cue.text.slice(0, n).match(/\n/g) ?? []).length
-  return ankiWordOf(word, from < 0 || to > cue.text.length ? undefined : [from - breaks(from), to - breaks(to)])
+  return ankiWordOf(word, from < 0 || to > cue.text.length ? undefined : [from - breaks(from), to - breaks(to)], picked)
 }
 /** Makes a card for the word that is open; false when there is none. */
 export function sendOpenWord(check?: boolean): boolean {
@@ -144,6 +146,7 @@ function Actions({ open, own, adding, onAdd }: { open: Open; own: OwnFound[] | u
   const saved = useSaved(card?.card ?? null)
   const review = usePart('review')
   const had = usePicture(word)
+  const bold = !!usePicked(open) && settings.anki.boldPicked
   useEffect(() => { if (!voice) void refreshVoice() }, [voice, refreshVoice])
   useEffect(() => {
     let live = true
@@ -178,7 +181,7 @@ function Actions({ open, own, adding, onAdd }: { open: Open; own: OwnFound[] | u
     <div className="word-pop-actions" data-no-scan>
       {hasAccent(word) && <IconButton label="Hear it" onClick={hear}><Volume2 size={18} /></IconButton>}
       {card && review && (host?.mediaId || host?.save) && <IconButton label={saved ? 'Take it out of your review' : 'Save to review'} pressed={saved} onClick={keep}>{saved ? <BookmarkCheck size={18} /> : <BookmarkPlus size={18} />}</IconButton>}
-      {lined && host?.card && settings.anki.enabled && settings.anki.wordCards && <IconButton label="Make an Anki card" shortcut={route === 'studio' ? 'ankiLine' : 'ankiCard'} onClick={() => sendOpenWord()}><SquareStack size={18} /></IconButton>}
+      {lined && host?.card && settings.anki.enabled && settings.anki.wordCards && <IconButton label={bold ? 'Make an Anki card, with what you highlighted in bold' : 'Make an Anki card'} pressed={bold} shortcut={route === 'studio' ? 'ankiLine' : 'ankiCard'} onClick={() => sendOpenWord()}><SquareStack size={18} /></IconButton>}
       {!missing && <IconButton label={writtenOf(own, word.word) ? 'Change your definition' : 'Write your own definition'} onClick={() => write(open, own)}><PenLine size={17} /></IconButton>}
       {settings.wordPictures && <IconButton label={had ? 'Change the picture' : 'Add a picture'} pressed={adding} onClick={onAdd}><ImagePlus size={18} /></IconButton>}
       {!missing && <IconButton label="Whole entry" onClick={() => { usePopup.setState({ entry: open.found[open.pick].entry }); usePopup.getState().close() }}><BookOpen size={18} /></IconButton>}
@@ -239,7 +242,7 @@ export function Card({ open, own, depth, sample }: { open: Open; /** what the ad
         <div className="word-body-text">
       {missing && <Missing open={open} depth={depth} />}
       {!sure && <p className="quiet">Several words sound like this. This is the most common one.</p>}
-      {word.meaning && englishPlace(dictionaries) === 'head' && <p>{word.meaning}</p>}
+      {word.meaning && englishPlace(dictionaries) === 'head' && <p data-def={ENGLISH}>{word.meaning}</p>}
       {!missing && <Definitions key={wordKey(word)} word={word} found={own} look={look} />}
         </div>
         {src && <WordImage key={src} word={word.word} src={src} from={had?.from} />}
@@ -282,8 +285,19 @@ function Panel({ open: next, depth, dialog }: { open: Open; depth: number; dialo
   return (
     <div ref={box} popover="manual" className="word-pop" {...look} role="dialog" aria-label={(view?.open ?? next).found[(view?.open ?? next).pick].entry.word.word} data-depth={depth} style={{ ...look.style, ...(pos ?? { visibility: 'hidden' }) }}>
       <div className="word-pop-in">{view && <><Card open={view.open} own={view.own} depth={depth} />{view.open.cue && <Sentence cue={view.open.cue} />}</>}</div>
+      {view && <CardWithBold open={view.open} />}
     </div>
   )
+}
+
+/** Beside what was highlighted: the buttons at the top may be out of sight by then. It lies over the text, because nothing may move under the pointer. */
+function CardWithBold({ open }: { open: Open }) {
+  const { enabled, wordCards, boldPicked } = useApp((s) => s.settings.anki)
+  const lined = usePopup((s) => s.stack.some((o) => o.cue))
+  const done = usePickedDone(open)
+  const key = useShortcutName(useApp((s) => s.route.name) === 'studio' ? 'ankiLine' : 'ankiCard')
+  if (!done || !lined || !getHost()?.card || !enabled || !wordCards || !boldPicked) return null
+  return <div className="word-pop-bold" data-no-scan><Button variant="solid" onClick={() => sendOpenWord()}><SquareStack size={16} aria-hidden />Card with this in bold{key && <kbd>{key}</kbd>}</Button></div>
 }
 
 /** What can be done with the sentence of a book. */
@@ -325,6 +339,7 @@ export function PopupLayer() {
   useEffect(() => usePopup.getState().close(), [dialog])
 
   useEffect(() => {
+    const picking = watchPicked()
     let rest = 0
     let leave = 0
     let left = 0
@@ -373,6 +388,7 @@ export function PopupLayer() {
     }
     /** Closes what the pointer has left: everything deeper than the panel it is in. */
     const settle = (target: Element | null) => {
+      if (picking.dragging()) return // whoever highlights a definition may well go past its edge
       const { popupAutoClose: auto, popupCloseSec } = useApp.getState().settings
       const goes = (stay: number) => !state().adding && stay < state().stack.length && (auto || !state().pinned || stay > 0)
       const stay = staying(target)
@@ -400,6 +416,8 @@ export function PopupLayer() {
       if (e.buttons & 3) return
       const area = target?.closest<HTMLElement>('[data-scan]')
       const held = holds('pointWord', e)
+      // On the way to the button, a word in the same definitions would open on top of what is highlighted.
+      if (!held && target?.closest('.word-pop') && usePicked.getState().now) return
       if (!area || !(held || (trigger() === 'hover' && area.dataset.scan === 'hover'))) return
       rest = window.setTimeout(() => void look(target, 'point'), held ? 15 : REST)
     }
@@ -415,6 +433,7 @@ export function PopupLayer() {
     }
     const click = (e: MouseEvent) => {
       const target = e.target instanceof Element ? e.target : null
+      if (picking.justPicked()) return void usePopup.setState({ pinned: true }) // let go of outside the pop-up
       // A button may be gone by now, because of this very click.
       const within = (what: string) => e.composedPath().some((n) => n instanceof Element && n.matches(what))
       if (within('.word-pop') && !target?.closest('[data-scan]')) return void usePopup.setState({ pinned: true })
@@ -436,7 +455,7 @@ export function PopupLayer() {
     addEventListener('scroll', scroll, true)
     document.documentElement.addEventListener('pointerleave', out)
     return () => {
-      clearTimeout(rest); clearTimeout(leave); token++
+      clearTimeout(rest); clearTimeout(leave); token++; picking.stop()
       removeEventListener('pointermove', move); removeEventListener('keydown', key, true); removeEventListener('click', click); removeEventListener('scroll', scroll, true)
       document.documentElement.removeEventListener('pointerleave', out)
       state().close()

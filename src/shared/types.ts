@@ -6,6 +6,7 @@
  * Times are SECONDS on the media clock unless a name ends in Ms.
  */
 
+import type { Picked } from './anki'
 import type { OnsetTarget, OnsetVerdict } from '../engine/core/onset'
 import type { FuriganaWords } from './furigana'
 import type { Book, BookChapter, BookDirection, BookFont, BookFoot, BookPage, BookFlow, BookFurigana, BookPatch, BookPlace, BookWords, NewBook } from './books'
@@ -263,8 +264,10 @@ export interface AnkiSettings {
   url: string
   deck: string
   noteType: string
-  /** note field name -> what to put in it */
-  fieldMap: Record<string, AnkiFieldSource>
+  /** note field name -> its text, with markers for what is filled in (shared/anki.ts); a field that isn't here stays empty */
+  fields: Record<string, string>
+  /** what is highlighted in the pop-up dictionary is bold on the card */
+  boldPicked: boolean
   tags: string[]
   /** also make cards for single words, from the pop-up dictionary and while watching */
   wordCards: boolean
@@ -293,7 +296,7 @@ export type PictureWebEvent =
   | { type: 'close' }
 /** stop: say so and add nothing; update: put the line on the card that is there; allow: add a second card */
 export type AnkiDuplicates = 'stop' | 'update' | 'allow'
-/** What a card for a word can hold besides what a card for a line does. */
+/** What a field can be for, by its name. Until 1.14.2 this was also all that could be chosen for one. A card for a word can hold more than a card for a line. */
 export type AnkiWordSource = 'word' | 'wordReading' | 'wordFurigana' | 'wordMeaning' | 'allMeanings' | 'accent' | 'accentPattern' | 'wordPicture'
 export type AnkiFieldSource = 'none' | 'sentence' | 'sentenceFurigana' | 'sentenceAudio' | 'picture' | 'translation' | 'source' | AnkiWordSource
 export interface AnkiWord {
@@ -310,6 +313,8 @@ export interface AnkiWord {
   spellings: string[]
   /** where it stands in the sentence, in characters */
   at?: [from: number, to: number]
+  /** the text that was highlighted in the pop-up dictionary, and where it stands in the definitions */
+  picked?: { text: string; at: Picked[] }
 }
 interface AnkiCard {
   /** update: fills the note in `noteId` */
@@ -1223,7 +1228,8 @@ export interface YokuyoApi {
     noteTypes(): Promise<string[]>
     fields(noteType: string): Promise<string[]>
     /** a sensible field map guessed from field names (knows Kiku, Lapis and similar) */
-    guessFieldMap(noteType: string): Promise<Record<string, AnkiFieldSource>>
+    /** what its fields are for, by their names and by what the newest cards have in common */
+    suggestFields(noteType: string): Promise<Record<string, string>>
     /** clips the line's audio and a video frame with ffmpeg.
      *  'update-last' fills the most recently added card, for cards just mined with Yomitan */
     send(req: AnkiRequest): Promise<AnkiResult>
@@ -1232,7 +1238,7 @@ export interface YokuyoApi {
     /** takes back what send() did, by the token it gave */
     undo(token: string): Promise<void>
     /** makes a deck and a note type for Yokuyo, or finds the ones it made before */
-    setUp(): Promise<{ deck: string; noteType: string; fieldMap: Record<string, AnkiFieldSource> }>
+    setUp(): Promise<{ deck: string; noteType: string; fields: Record<string, string> }>
     /** what in the settings doesn't fit Anki (any more) */
     check(): Promise<string[]>
     waiting(): Promise<AnkiWaiting[]>

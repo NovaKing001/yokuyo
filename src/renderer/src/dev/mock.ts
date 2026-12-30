@@ -19,7 +19,7 @@ const track = (id: string, lang: string, label: string, origin: SubtitleTrack['o
 export function createMockApi(): YokuyoApi {
   const q = new URLSearchParams(location.search)
   const now = Date.now()
-  let settings: Settings = { ...DEFAULT_SETTINGS, onboarded: !q.has('welcome'), theme: (q.get('theme') as Settings['theme']) ?? 'dark', ...(q.has('anki') ? { anki: { ...DEFAULT_SETTINGS.anki, enabled: true, deck: '日本語', noteType: 'Kiku', fieldMap: {} } } : {}) }
+  let settings: Settings = { ...DEFAULT_SETTINGS, onboarded: !q.has('welcome'), theme: (q.get('theme') as Settings['theme']) ?? 'dark', ...(q.has('anki') ? { anki: { ...DEFAULT_SETTINGS.anki, enabled: true, deck: '日本語', noteType: 'Kiku', fields: {} } } : {}) }
   const base = { mediaUrl: WAV, analysisUrl: WAV, durationSec: 27.9, takeCount: 0, addedAt: now - 9 * DAY }
   const pair = (o: SubtitleTrack['origin']) => [track('ja', 'ja', 'Japanese', o), track('en', 'en', 'English', o)]
   let items: MediaItem[] = [
@@ -341,10 +341,10 @@ export function createMockApi(): YokuyoApi {
     anki: {
       ping: async () => ({ ok: true }), decks: async () => ['日本語', 'Default'], noteTypes: async () => ['Kiku', 'Basic'],
       fields: async () => ['Expression', 'Sentence', 'SentenceFurigana', 'SentenceAudio', 'Picture', 'MiscInfo'],
-      guessFieldMap: async () => ({ Sentence: 'sentence', SentenceFurigana: 'sentenceFurigana', SentenceAudio: 'sentenceAudio', Picture: 'picture', MiscInfo: 'source' }),
+      suggestFields: async () => ({ Sentence: '{cloze-prefix}<b>{cloze-body}</b>{cloze-suffix}', SentenceFurigana: '{sentence-furigana-bold}', SentenceAudio: '{sentence-audio}', Picture: '{screenshot}', MiscInfo: '{source}' }),
       send: async (r) => { await sleep(300); return { noteId: 1, status: 'added', title: r.word?.word ?? r.sentence, undo: '1' } },
       preview: async () => { await sleep(300); return { audio: WAV } }, undo: async () => {}, check: async () => [], onChange: () => () => {},
-      setUp: async () => ({ deck: 'Yokuyo', noteType: 'Yokuyo', fieldMap: {} }),
+      setUp: async () => ({ deck: 'Yokuyo', noteType: 'Yokuyo', fields: {} }),
       waiting: async () => (q.has('waiting') ? [{ id: '1', title: '雨', sentence: '雨が降る', at: now - 9e5 }, { id: '2', title: '飴', sentence: '飴をなめる', at: now - 9e6, problem: 'This card is in Anki already.', duplicate: true }] : []), sendWaiting: async () => {}, dropWaiting: async () => {},
       show: async () => {},
     },

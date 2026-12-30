@@ -1,4 +1,5 @@
 import type { AnkiFieldSource, AnkiWordSource } from '@shared/types'
+import { BOLD_SENTENCE } from '@shared/anki'
 
 const squash = (name: string): string => name.toLowerCase().replace(/[\s_\-./()（）]+/g, '')
 
@@ -71,4 +72,43 @@ export function guessWordFields(fields: string[], taken: Record<string, AnkiFiel
     }
   }
   return map
+}
+
+/** What each of these is as text in a field. */
+const TEMPLATE: Record<AnkiFieldSource, string> = {
+  none: '', sentence: BOLD_SENTENCE, sentenceFurigana: '{sentence-furigana-plain}', sentenceAudio: '{sentence-audio}', picture: '{screenshot}', translation: '{translation}', source: '{source}',
+  word: '{expression}', wordReading: '{reading}', wordFurigana: '{furigana-plain}', wordMeaning: '{main-definition}', allMeanings: '{glossary}', accent: '{pitch-accent-positions}', accentPattern: '{pitch-accent-categories}', wordPicture: '{word-picture}',
+}
+const write = (map: Record<string, unknown>): Record<string, string> => Object.fromEntries(Object.entries(map).flatMap(([f, s]) => { const t = Object.hasOwn(TEMPLATE, String(s)) ? TEMPLATE[s as AnkiFieldSource] : ''; return t ? [[f, t]] : [] }))
+
+/** The choices of 1.14.2 and before. Fields for the word that were left alone were filled by their names then, as long as none was chosen; now that can be seen and changed. */
+export function templatesFrom(map: Record<string, unknown>): Record<string, string> {
+  const chosen = Object.values(map).map(String)
+  const old = map as Record<string, AnkiFieldSource>
+  return write(chosen.some((s) => s !== 'none') && !chosen.some((s) => WORD_SOURCES.has(s)) ? { ...old, ...guessWordFields(Object.keys(old), old) } : old)
+}
+
+/** What goes in the fields of a note type, going by their names. */
+export function guessFields(fields: string[]): Record<string, string> {
+  const line = guessFieldMap(fields)
+  const out = write({ ...line, ...guessWordFields(fields, line) })
+  for (const f of fields) {
+    if (out[f] === TEMPLATE.sentenceFurigana) out[f] = '{sentence-furigana-bold}'
+    else if (!out[f] && /^(expression|word|vocab(ulary)?|term|target(word)?|単語)(audio|sound|音声)$/.test(squash(f))) out[f] = '{audio}'
+  }
+  return out
+}
+
+/** Marks that a card's design looks for, like an f in IsWordAndSentenceCard: short text that nearly all of these notes have in a field nothing is known about. */
+export function sameOnAll(notes: Record<string, { value: string }>[], known: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {}
+  if (notes.length < 5) return out
+  for (const field of Object.keys(notes[0])) {
+    if (known[field]) continue
+    const count = new Map<string, number>()
+    for (const n of notes) { const v = n[field]?.value.trim() ?? ''; count.set(v, (count.get(v) ?? 0) + 1) }
+    const [value, times] = [...count].reduce((a, b) => (b[1] > a[1] ? b : a))
+    if (value && value.length <= 40 && times >= notes.length * 0.8 && !/\[sound:|<img/i.test(value)) out[field] = value
+  }
+  return out
 }

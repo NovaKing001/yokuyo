@@ -422,7 +422,7 @@ If Anki runs as a Flatpak or in a container and can't be reached, try the versio
 
 > is set to receive anything. Check the field settings
 
-In **Settings, Anki**, choose what goes in each field. The first field of the note type has to get something. If you don't have a note type of your own, **Set it up for me** makes one.
+In **Settings, Anki**, say what goes in each field. The first field of the note type has to get something. If you don't have a note type of your own, **Set it up for me** makes one.
 
 > Anki has no deck called
 

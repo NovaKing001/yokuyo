@@ -8,6 +8,8 @@ import { KanaMarks } from './KanaMarks'
 import { englishPlace } from './own'
 import { wordPattern } from './words'
 
+/** the meaning that comes with the app is one definition */
+export const ENGLISH = 'english/0/0'
 type Look = (word: string) => void
 
 function Picture({ id, image }: { id: string; image: NonNullable<DefElement['image']> }) {
@@ -15,7 +17,7 @@ function Picture({ id, image }: { id: string; image: NonNullable<DefElement['ima
   const url = `media://dict/${id}/${encodeURIComponent(image.path)}`
   const unit = image.em ? 'em' : 'px'
   const size: CSSProperties = { ...(image.width ? { width: `${image.width}${unit}` } : {}), ...(image.height ? { height: `${image.height}${unit}` } : {}) }
-  if (gone) return <>{image.alt && `[${image.alt}]`}</>
+  if (gone) return image.alt ? <span data-no-count>[{image.alt}]</span> : null
   // A sign drawn in black would vanish on the dark theme, so its shape is filled with the colour of the text.
   if (image.mono) return <span className="def-sign" role="img" aria-label={image.alt} style={{ ...size, maskImage: `url("${url}")` }} />
   return <img className="def-picture" src={url} alt={image.alt} loading="lazy" style={image.width && image.height ? { width: size.width, aspectRatio: `${image.width} / ${image.height}` } : size} onError={() => setGone(true)} />
@@ -36,15 +38,16 @@ function Content({ nodes, id, look }: { nodes: DefNode[]; id: string; look: Look
   })
 }
 
-function Entry({ entry, id, look, word, alone }: { entry: OwnEntry; id: string; look: Look; word: DictWord; alone: boolean }) {
+/** `data-def` says which definition a text is, for what is highlighted in it (popup/picked.ts). */
+function Entry({ entry, id, at, look, word, alone }: { entry: OwnEntry; id: string; at: number; look: Look; word: DictWord; alone: boolean }) {
   const same = entry.term === word.word && (!entry.reading || entry.reading === word.kana || entry.reading === entry.term)
   const tags = entry.tags.filter((t) => t.note)
   return (
     <div className="def-entry">
       {(!alone || !same) && <p className="def-head"><strong>{entry.term}</strong>{entry.reading && entry.reading !== entry.term && <span>{entry.reading}</span>}</p>}
       {tags.length > 0 && <p className="def-tags">{tags.map((t) => <span key={t.name} data-tip={t.note}>{t.name}</span>)}</p>}
-      {entry.defs.length === 1 ? <div className="def-text"><Content nodes={entry.defs[0]} id={id} look={look} /></div>
-        : <ol className="def-list">{entry.defs.map((d, i) => <li key={i} className="def-text"><Content nodes={d} id={id} look={look} /></li>)}</ol>}
+      {entry.defs.length === 1 ? <div className="def-text" data-def={`${id}/${at}/0`}><Content nodes={entry.defs[0]} id={id} look={look} /></div>
+        : <ol className="def-list">{entry.defs.map((d, i) => <li key={i} className="def-text" data-def={`${id}/${at}/${i}`}><Content nodes={d} id={id} look={look} /></li>)}</ol>}
     </div>
   )
 }
@@ -80,7 +83,7 @@ export function Definitions({ word, found, look }: { word: DictWord; found: OwnF
   const meaning = word.meaning && place !== 'head' ? word.meaning : ''
   const sections = dictionaries.flatMap((d): ReactNode[] => {
     if (!d.enabled) return []
-    if (d.builtIn) return meaning ? [<section key={d.id} className="def-source"><h3>English<span className="quiet">{d.title}</span></h3><p>{meaning}</p></section>] : []
+    if (d.builtIn) return meaning ? [<section key={d.id} className="def-source"><h3>English<span className="quiet">{d.title}</span></h3><p data-def={ENGLISH}>{meaning}</p></section>] : []
     const f = found.find((x) => x.id === d.id)
     if (!f) return []
     return [
@@ -89,7 +92,7 @@ export function Definitions({ word, found, look }: { word: DictWord; found: OwnF
         {f.accents.length > 0 && word.morae.length > 0 && (
           <p className="def-accents">{f.accents.filter((a) => a <= word.morae.length).map((a) => <span key={a}><KanaMarks word={word} accent={a} /><PatternName id={wordPattern(word, a)} /></span>)}</p>
         )}
-        {f.entries.length > 0 && <Folded><div lang="ja" className="def-entries" data-scan="hover">{f.entries.map((e, i) => <Entry key={i} entry={e} id={d.id} look={look} word={word} alone={f.entries.length === 1} />)}</div></Folded>}
+        {f.entries.length > 0 && <Folded><div lang="ja" className="def-entries" data-scan="hover">{f.entries.map((e, i) => <Entry key={i} at={i} entry={e} id={d.id} look={look} word={word} alone={f.entries.length === 1} />)}</div></Folded>}
       </section>,
     ]
   })

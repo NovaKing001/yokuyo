@@ -1,3 +1,4 @@
+import type { Picked } from '@shared/anki'
 import type { AnkiWord, DictWord, LineText, WordRange } from '@shared/types'
 import { spellingsOf } from '@/dictionary/own'
 import { wholeWord, wordPattern } from '@/dictionary/words'
@@ -14,9 +15,9 @@ export function furiganaOf({ word, kana }: Pick<DictWord, 'word' | 'kana'>): str
   return `${word.slice(0, a)}${a ? ' ' : ''}${word.slice(a, word.length - b)}[${kana.slice(a, kana.length - b)}]${word.slice(word.length - b)}`
 }
 
-/** What a card about this word holds. `at`: where it stands in the sentence. */
-export const ankiWordOf = (word: DictWord, at?: [number, number]): AnkiWord => ({
-  word: word.word, kana: word.kana, furigana: furiganaOf(word), accents: word.accents, patterns: word.accents.map((a) => wordPattern(word, a)), meaning: word.meaning, spellings: spellingsOf(word), at,
+/** What a card about this word holds. `at`: where it stands in the sentence. `picked`: what is highlighted in its definitions */
+export const ankiWordOf = (word: DictWord, at?: [number, number], picked?: { text: string; at: Picked[] }): AnkiWord => ({
+  word: word.word, kana: word.kana, furigana: furiganaOf(word), accents: word.accents, patterns: word.accents.map((a) => wordPattern(word, a)), meaning: word.meaning, spellings: spellingsOf(word), at, ...(picked ? { picked } : {}),
 })
 
 /** The word at these characters of a line as the daily review keeps it, with its endings. */

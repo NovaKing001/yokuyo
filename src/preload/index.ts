@@ -49,7 +49,7 @@ const api: YokuyoApi = {
   looped: remote('looped', ['log', 'save']),
   wordTries: remote('wordTries', ['list', 'save']),
   playlist: remote('playlist', ['list', 'save']),
-  anki: { ...remote('anki', ['ping', 'decks', 'noteTypes', 'fields', 'guessFieldMap', 'send', 'preview', 'undo', 'setUp', 'check', 'waiting', 'sendWaiting', 'dropWaiting', 'show']), onChange: on('anki:change') },
+  anki: { ...remote('anki', ['ping', 'decks', 'noteTypes', 'fields', 'suggestFields', 'send', 'preview', 'undo', 'setUp', 'check', 'waiting', 'sendWaiting', 'dropWaiting', 'show']), onChange: on('anki:change') },
   known: { ...remote('known', ['words', 'status', 'mark', 'importAsb', 'forgetAsb', 'refreshAnki']), onChange: on('known:change') },
   jellyfin: { ...remote('jellyfin', ['status', 'signIn', 'quickStart', 'quickWait', 'quickStop', 'signOut', 'home', 'browse', 'open', 'prepare', 'report', 'sound']), onChange: on('jellyfin:change') },
   ...remote('app', ['openExternal', 'about']),

@@ -180,6 +180,7 @@ async function start(): Promise<void> {
   const anki = new Anki(() => settings.get().anki, library, ffmpeg, app.getPath('temp'), {
     dictionaries, remote: (id) => jellyfin.localUrl(id),
     say: async (text) => { const s = await voice.status(); return s.ok && s.installed ? (await voice.say(text, voiceStyle(settings.get().voiceStyle))).wav : null },
+    sayWord: async (w) => { const s = await voice.status(); return s.ok && s.installed ? (await voice.sayWord(cleanWord(w), voiceStyle(settings.get().voiceStyle))).wav : null },
     picture: (word, kana) => { const s = settings.get(); return s.wordPictures && s.pictureOnCards ? pictures.pathFor(word, kana) : undefined },
     dir: at('anki-waiting'), changed: (e) => send('anki:change', e), touched: () => known.touched(),
   })
@@ -493,7 +494,7 @@ async function start(): Promise<void> {
       decks: () => anki.decks(),
       noteTypes: () => anki.noteTypes(),
       fields: (n) => anki.fields(n),
-      guessFieldMap: (n) => anki.guessFieldMap(n),
+      suggestFields: (n) => anki.suggestFields(n),
       send: (req) => anki.send(req),
       preview: (req) => anki.preview(req),
       undo: (token) => anki.undo(token),

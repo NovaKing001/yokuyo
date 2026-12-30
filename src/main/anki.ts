@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { AnkiBookRequest, AnkiDuplicates, AnkiFieldSource, AnkiRequest, AnkiResult, AnkiSettings, AnkiWaiting, AnkiWord, AnkiWordSource } from '@shared/types'
+import { BOLD_SENTENCE, fillTemplate, markersIn, readMarker, type MarkerGroup, type Read } from '@shared/anki'
+import type { AnkiBookRequest, AnkiDuplicates, AnkiRequest, AnkiResult, AnkiSettings, AnkiWaiting, AnkiWord, VoiceWord } from '@shared/types'
 import { AnkiAway, ankiConnect, searchTerm, type AnkiCall } from './anki-connect'
-import { WORD_SOURCES, guessFieldMap, guessWordFields, isWordField } from './anki-fields'
+import { guessFields, isWordField, sameOnAll } from './anki-fields'
 import { OWN_DECK, OWN_FIELDS, OWN_TYPE, ownNoteType } from './anki-note-type'
 import type { Dictionaries } from './dictionaries'
 import { defsToHtml } from './dictionaries/html'
@@ -16,20 +17,45 @@ export const escapeHtml = (s: string): string => s.replace(/&/g, '&amp;').replac
 /** What is left of a field without its HTML. */
 export const plain = (html: string): string => html.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s/g, '')
 
-/** Keeps the word Yomitan put in bold when the new sentence contains it too. */
-export function keepBold(existing: string, sentence: string): string {
-  const html = escapeHtml(sentence)
+type At = AnkiWord['at']
+/** Where the word that is in bold on a card stands in a new sentence, when that has it too. */
+export function boldIn(existing: string, sentence: string): At {
   const word = /<b\b[^>]*>(.*?)<\/b>/is.exec(existing)?.[1]
-  const bare = word && escapeHtml(plain(word))
-  return bare && html.includes(bare) ? html.replace(bare, () => `<b>${bare}</b>`) : html
+  const bare = word && plain(word.replace(/\[[^\]]*\]/g, ''))
+  const from = bare ? sentence.indexOf(bare) : -1
+  return from < 0 ? undefined : [from, from + bare!.length]
 }
-
-/** The sentence with the word in bold, where it stands in it. */
-export function boldWord(sentence: string, { at }: Pick<AnkiWord, 'at'>): string {
+/** The sentence before the word, the word, and what comes after it. Without a word it is all before. */
+export function cloze(sentence: string, at: At): [string, string, string] {
   const [from, to] = at ?? [0, 0]
-  if (!(from >= 0 && to > from && to <= sentence.length)) return escapeHtml(sentence)
-  return `${escapeHtml(sentence.slice(0, from))}<b>${escapeHtml(sentence.slice(from, to))}</b>${escapeHtml(sentence.slice(to))}`
+  if (!(from >= 0 && to > from && to <= sentence.length)) return [sentence, '', '']
+  return [sentence.slice(0, from), sentence.slice(from, to), sentence.slice(to)]
 }
+/** The word in bold in a sentence with furigana in Anki's way: 雨[あめ]が 降[ふ]る. A group of kanji that it only covers in part is bold as a whole. */
+export function boldFurigana(furigana: string, sentence: string, at: At): string {
+  const [before, word] = cloze(sentence, at)
+  if (!word) return escapeHtml(furigana)
+  const [from, to] = [before.length, before.length + word.length]
+  const pieces = furigana.match(/ ?[^ [\]]+\[[^\]]*\]|[^]/gu) ?? []
+  let n = 0
+  let read = ''
+  let out = ''
+  let open = false
+  for (const p of pieces) {
+    const text = p.includes('[') && p.length > 1 ? p.replace(/^ |\[[^\]]*\]$/g, '') : p
+    // The space that parts a reading from the kana before it isn't in the sentence.
+    const size = text === ' ' && sentence[n] !== ' ' ? 0 : text.length
+    const inside: boolean = size ? n < to && n + size > from : open
+    if (inside !== open) out += inside ? '<b>' : '</b>'
+    open = inside
+    out += escapeHtml(p)
+    n += size
+    if (size) read += text
+  }
+  return read === sentence ? out + (open ? '</b>' : '') : escapeHtml(furigana)
+}
+/** 雨[あめ] as HTML, for cards that don't do this themselves. */
+const ruby = (furigana: string): string => furigana.replace(/ ?([^ [\]<>]+)\[([^\]]*)\]/g, '<ruby>$1<rt>$2</rt></ruby>')
 
 const clock = (seconds: number): string => {
   const at = Math.floor(seconds)
@@ -37,16 +63,18 @@ const clock = (seconds: number): string => {
   return `${at >= 3600 ? `${Math.floor(at / 3600)}:${two(Math.floor((at % 3600) / 60))}` : Math.floor(at / 60)}:${two(at % 60)}`
 }
 
-type Clip = 'sentenceAudio' | 'picture' | 'wordPicture'
+type Clip = 'sentenceAudio' | 'picture' | 'wordPicture' | 'wordAudio'
 type Clips = Partial<Record<Clip, string>>
 interface Note { noteId: number; tags: string[]; fields: Record<string, { value: string; order: number }> }
+/** What one dictionary says about the word. `picked`: the learner highlighted something in it */
+interface Said { id: string; title: string; builtIn?: boolean; picked?: boolean; items: string[] }
 /** All that a card needs, so that it can be made later without the video. */
 interface Draft {
   /** also in the names of its files, by which the card is found again */
   id: string
   at: number
   req: AnkiRequest
-  text: Omit<Record<AnkiFieldSource, string>, Clip>
+  text: { title: string; source: string; said: Said[] }
   /** files on this computer; missing until they are made */
   clips?: Clips
   /** Anki was asked to add it and didn't answer, so it may be there already */
@@ -56,10 +84,23 @@ interface Draft {
   problem?: string
   duplicate?: boolean
 }
+const clipsOf = (names: string[]): Set<Clip> => new Set(names.flatMap((n) => CLIP_OF.get(n) ?? []))
+/** Definitions in the shape that note types made for Yomitan look for: Kiku and Lapis part them by their dictionary. */
+function glossary(said: Said[], nameless: boolean): string {
+  if (!said.length) return ''
+  const attr = (s: string): string => escapeHtml(s).replace(/"/g, '&quot;')
+  // The English one that comes with the app needs no name and no number when it is alone.
+  const alone = said.length === 1 && said[0].builtIn
+  const rows = said.flatMap((s) => s.items.map((html) => `<li data-dictionary="${attr(s.title)}">${nameless || alone ? '' : `<i>(${escapeHtml(s.title)})</i> `}${html}</li>`))
+  return `<div style="text-align: left;" class="yomitan-glossary"><ol${alone ? ' style="list-style: none; padding-left: 0;"' : ''}>${rows.join('')}</ol></div>`
+}
 type Undo = { noteId: number; added: true; files: string[] } | { noteId: number; added: false; fields: Record<string, string>; tags: string[] }
 
-const EXTENSION: Record<Clip, string> = { sentenceAudio: 'mp3', picture: 'jpg', wordPicture: 'jpg' }
+const EXTENSION: Record<Clip, string> = { sentenceAudio: 'mp3', picture: 'jpg', wordPicture: 'jpg', wordAudio: 'mp3' }
+const SUFFIX: Partial<Record<Clip, string>> = { wordPicture: '_word', wordAudio: '_said' }
+const fileName = (id: string, s: Clip): string => `yokuyo_${id}${SUFFIX[s] ?? ''}.${EXTENSION[s]}`
 const CLIPS = Object.keys(EXTENSION) as Clip[]
+const CLIP_OF = new Map<string, Clip>(Object.entries({ 'sentence-audio': 'sentenceAudio', screenshot: 'picture', 'word-picture': 'wordPicture', audio: 'wordAudio' }))
 /** How often a waiting card is tried again, in ms. */
 const RETRY = 15_000
 
@@ -80,6 +121,8 @@ export class Anki {
       remote: (mediaId: string) => Promise<string>
       /** a sentence of a book as the synthetic voice says it, as a WAV file; null when there is no voice */
       say?: (text: string) => Promise<Buffer | null>
+      /** a word as the synthetic voice says it, with its accent; null when there is no voice */
+      sayWord?: (word: VoiceWord) => Promise<Buffer | null>
       /** the picture the learner gave this word */
       picture?: (word: string, kana: string) => string | undefined
       /** a folder for cards that wait for Anki */
@@ -96,6 +139,8 @@ export class Anki {
   async load(): Promise<void> {
     const list = await readJson<Draft[]>(this.listFile)
     this.drafts = Array.isArray(list) ? list.filter((d) => typeof d?.id === 'string' && !!d.req && !!d.text) : []
+    // Cards that have waited since before 1.14.3 hold their text in another shape.
+    for (const d of this.drafts) if (!Array.isArray(d.text.said)) d.text = { title: d.text.title ?? d.text.source ?? '', source: d.text.source ?? '', said: this.said(d.req.word) }
     this.schedule()
   }
   close(): void { clearTimeout(this.timer) }
@@ -114,28 +159,35 @@ export class Anki {
   decks = async (): Promise<string[]> => (await this.call<string[]>('deckNames')).sort((a, b) => a.localeCompare(b, 'ja'))
   noteTypes = async (): Promise<string[]> => (await this.call<string[]>('modelNames')).sort((a, b) => a.localeCompare(b, 'ja'))
   fields = (noteType: string): Promise<string[]> => this.call<string[]>('modelFieldNames', { modelName: noteType })
-  guessFieldMap = async (noteType: string): Promise<Record<string, AnkiFieldSource>> => guessFieldMap(await this.fields(noteType))
+  async suggestFields(noteType: string): Promise<Record<string, string>> {
+    const guess = guessFields(await this.fields(noteType))
+    // A card's design may look for a mark that no name gives away. The cards that are there have it. Ours are left out: they are what is being set up.
+    const ours = this.settings().tags.map((t) => ` -${searchTerm('tag', t)}`).join('')
+    const ids = await this.call<number[]>('findNotes', { query: searchTerm('note', noteType) + ours }).catch((): number[] => [])
+    const newest = ids.sort((a, b) => b - a).slice(0, 30)
+    const notes = newest.length ? await this.call<Note[]>('notesInfo', { notes: newest }).catch((): Note[] => []) : []
+    return { ...guess, ...sameOnAll(notes.flatMap((n) => (n.fields ? [n.fields] : [])), guess) }
+  }
 
   async check(): Promise<string[]> {
-    const { deck, noteType, fieldMap } = this.settings()
+    const { deck, noteType, fields: templates } = this.settings()
     const [decks, types] = await Promise.all([this.decks(), this.noteTypes()])
     const out: string[] = []
     if (deck && !decks.includes(deck)) out.push(`The deck “${deck}” is no longer in Anki. Choose another one, or new cards can’t be added.`)
     if (!noteType) return out
     if (!types.includes(noteType)) return [...out, `The note type “${noteType}” is no longer in Anki. Choose another one, or new cards can’t be added.`]
     const fields = await this.fields(noteType)
-    const gone = Object.entries(fieldMap).filter(([f, s]) => s !== 'none' && !fields.includes(f)).map(([f]) => `“${f}”`)
+    const gone = Object.entries(templates).filter(([f, t]) => t && !fields.includes(f)).map(([f]) => `“${f}”`)
     if (gone.length) out.push(`“${noteType}” no longer has the ${gone.length === 1 ? 'field' : 'fields'} ${gone.join(', ')}, so ${gone.length === 1 ? 'it is' : 'they are'} left out.`)
     return out
   }
 
-  async setUp(): Promise<{ deck: string; noteType: string; fieldMap: Record<string, AnkiFieldSource> }> {
+  async setUp(): Promise<{ deck: string; noteType: string; fields: Record<string, string> }> {
     if (!(await this.noteTypes()).includes(OWN_TYPE)) await this.call('createModel', ownNoteType)
     const fields = await this.fields(OWN_TYPE)
     if (!OWN_FIELDS.every((f) => fields.includes(f))) throw new UserError(`Anki already has another note type called “${OWN_TYPE}”. Rename it in Anki, or choose it below and set its fields.`)
     await this.call('createDeck', { deck: OWN_DECK })
-    const map = guessFieldMap(fields)
-    return { deck: OWN_DECK, noteType: OWN_TYPE, fieldMap: { ...map, ...guessWordFields(fields, map) } }
+    return { deck: OWN_DECK, noteType: OWN_TYPE, fields: guessFields(fields) }
   }
 
   async show(noteId: number): Promise<void> {
@@ -146,14 +198,18 @@ export class Anki {
   // ───────── sound and picture ─────────
   /** The synthetic voice, for a sentence nobody has recorded. A card without sound is still a card. */
   private async speech(id: string, { sentence, book }: AnkiBookRequest, dir: string): Promise<Clips> {
-    const said = await this.more.say?.(book.spoken || sentence).catch((e) => { if (isCancelled(e)) throw e; return null })
+    return this.spoken(id, 'sentenceAudio', dir, this.more.say?.(book.spoken || sentence))
+  }
+  private async spoken(id: string, clip: Clip, dir: string, sound?: Promise<Buffer | null>): Promise<Clips> {
+    const said = await sound?.catch((e) => { if (isCancelled(e)) throw e; return null })
     if (!said) return {}
-    const wav = join(dir, `yokuyo_${id}.wav`)
-    const out: Clips = { sentenceAudio: join(dir, `yokuyo_${id}.${EXTENSION.sentenceAudio}`) }
+    const file = join(dir, fileName(id, clip))
+    const wav = `${file}.wav`
+    const out: Clips = { [clip]: file }
     try {
       await mkdir(dir, { recursive: true })
       await writeFile(wav, said)
-      await this.ff.exec(['-i', wav, '-map_metadata', '-1', '-c:a', 'libmp3lame', '-q:a', '3', '-ar', '44100', out.sentenceAudio!])
+      await this.ff.exec(['-i', wav, '-map_metadata', '-1', '-c:a', 'libmp3lame', '-q:a', '3', '-ar', '44100', file])
       return out
     } catch (e) {
       await this.discard(out)
@@ -166,9 +222,12 @@ export class Anki {
     const out = await this.cut(id, req, wanted, dir)
     const own = req.word && wanted('wordPicture') && this.more.picture?.(req.word.word, req.word.kana)
     if (own) {
-      const file = join(dir, `yokuyo_${id}_word.${EXTENSION.wordPicture}`)
+      const file = join(dir, fileName(id, 'wordPicture'))
       await copyFile(own, file).then(() => { out.wordPicture = file }, () => undefined) // a card without a picture is still a card
     }
+    const { word, kana, accents } = req.word ?? { accents: [] }
+    // Without its accent the voice would have to guess.
+    if (word && kana && accents.length && wanted('wordAudio')) Object.assign(out, await this.spoken(id, 'wordAudio', dir, this.more.sayWord?.({ word, kana, accent: accents[0], particle: false })))
     return out
   }
   private async cut(id: string, req: AnkiRequest, wanted: (s: Clip) => boolean, dir: string): Promise<Clips> {
@@ -177,7 +236,7 @@ export class Anki {
     const own = await this.library.shotOf(req.mediaId, req.start, req.end)
     const input = media.path ? ['-i', media.path] : ['-http_proxy', '', '-i', await this.more.remote(req.mediaId)]
     const out: Clips = {}
-    const file = (s: Clip): string => (out[s] = join(dir, `yokuyo_${id}.${EXTENSION[s]}`))
+    const file = (s: Clip): string => (out[s] = join(dir, fileName(id, s)))
     const pad = (ms: number): number => Math.min(2000, Math.max(0, ms || 0)) / 1000
     const { padBefore, padAfter } = this.settings()
     try {
@@ -207,7 +266,7 @@ export class Anki {
 
   async preview(req: AnkiRequest): Promise<{ audio?: string; picture?: string }> {
     this.sane(req)
-    const clips = await this.clip(`look_${randomUUID().slice(0, 8)}`, req, (s) => s !== 'wordPicture')
+    const clips = await this.clip(`look_${randomUUID().slice(0, 8)}`, req, (s) => s !== 'wordPicture' && s !== 'wordAudio')
     try {
       const url = async (type: string, file?: string): Promise<string | undefined> => file && `data:${type};base64,${(await readFile(file)).toString('base64')}`
       return { audio: await url('audio/mpeg', clips.sentenceAudio), picture: await url('image/jpeg', clips.picture) }
@@ -246,33 +305,57 @@ export class Anki {
         throw e
       }
       await this.keep(draft)
-      return { noteId: 0, status: 'waiting', reason: e.message, title: draft.text.word || req.sentence }
+      return { noteId: 0, status: 'waiting', reason: e.message, title: req.word?.word || req.sentence }
     }
   })
 
   private async draft(req: AnkiRequest): Promise<Draft> {
-    const from = async (): Promise<{ id: string; source: string }> => {
-      if (req.book) return { id: 'book', source: `${req.book.title}${req.book.chapter ? ` (${req.book.chapter})` : ''}` }
+    const from = async (): Promise<{ id: string; title: string; source: string }> => {
+      if (req.book) return { id: 'book', title: req.book.title, source: `${req.book.title}${req.book.chapter ? ` (${req.book.chapter})` : ''}` }
       const own = await this.library.shotOf(req.mediaId, req.start, req.end)
       const at = own ? own.at : req.start
-      return { id: `${req.mediaId}_${Math.round(req.start * 1000)}`, source: `${this.library.get(req.mediaId)?.title ?? ''}${at === undefined ? '' : ` (${clock(at)})`}` }
+      const title = this.library.get(req.mediaId)?.title ?? ''
+      return { id: `${req.mediaId}_${Math.round(req.start * 1000)}`, title, source: `${title}${at === undefined ? '' : ` (${clock(at)})`}` }
     }
-    const { id, source } = await from()
-    return {
-      id: `${id}_${randomUUID().slice(0, 8)}`, at: Date.now(), req,
-      text: {
-        none: '',
-        sentence: req.word ? boldWord(req.sentence, req.word) : escapeHtml(req.sentence),
-        sentenceFurigana: escapeHtml((req.sentenceFurigana ?? '').replace(/ {2,}/g, ' ').trim()),
-        translation: escapeHtml(req.translation ?? ''),
-        source: escapeHtml(source.trim()),
-        ...this.wordValues(req.word),
-      },
+    const { id, title, source } = await from()
+    return { id: `${id}_${randomUUID().slice(0, 8)}`, at: Date.now(), req, text: { title: title.trim(), source: source.trim(), said: this.said(req.word) } }
+  }
+
+  private read = (name: string): Read | null => readMarker(name, this.more.dictionaries.list().filter((d) => d.enabled))
+  /** Which kinds of things a field takes in. */
+  private groups = (template: string): Set<MarkerGroup> => new Set(markersIn(template).flatMap((n) => { const r = this.read(n); return !r || r.kind === 'nothing' ? [] : [r.kind === 'plain' ? r.group : 'definition'] }))
+
+  /** What each name in braces stands for on this card. `at`: where the word is in the sentence. `pictureIn`: the name whose value also gets the picture of the word */
+  private values({ req, text }: Draft, files: Clips, at: At = req.word?.at, pictureIn?: string): (name: string) => string | undefined {
+    const w = req.word
+    const [before, word, after] = cloze(req.sentence, at)
+    const furigana = (req.sentenceFurigana ?? '').replace(/ {2,}/g, ' ').trim()
+    const img = (s: Clip): string => (files[s] ? `<img src="${files[s]}">` : '')
+    const sound = (s: Clip): string => (files[s] ? `[sound:${files[s]}]` : '')
+    const simple: Record<string, () => string> = {
+      expression: () => escapeHtml(w?.word ?? ''), reading: () => escapeHtml(w?.kana ?? ''),
+      'furigana-plain': () => escapeHtml(w?.furigana ?? w?.word ?? ''), furigana: () => ruby(escapeHtml(w?.furigana ?? w?.word ?? '')),
+      audio: () => sound('wordAudio'), 'word-picture': () => img('wordPicture'),
+      'pitch-accent-positions': () => (w?.accents ?? []).filter(Number.isInteger).join(','), 'pitch-accent-categories': () => escapeHtml((w?.patterns ?? []).join(',')),
+      'popup-selection-text': () => escapeHtml(w?.picked?.text ?? ''),
+      sentence: () => escapeHtml(req.sentence), 'cloze-prefix': () => escapeHtml(before), 'cloze-body': () => escapeHtml(word), 'cloze-suffix': () => escapeHtml(after),
+      'sentence-furigana-plain': () => escapeHtml(furigana), 'sentence-furigana-bold': () => boldFurigana(furigana, req.sentence, at), 'sentence-furigana': () => ruby(boldFurigana(furigana, req.sentence, at)),
+      'sentence-audio': () => sound('sentenceAudio'), screenshot: () => img('picture'),
+      translation: () => escapeHtml(req.translation ?? ''), 'document-title': () => escapeHtml(text.title), source: () => escapeHtml(text.source),
+    }
+    return (name) => {
+      const r = this.read(name)
+      if (!r) return undefined
+      if (r.kind === 'nothing' || r.kind === 'missing') return ''
+      if (r.kind === 'plain') return simple[r.name]?.() ?? ''
+      const all = text.said
+      const of = r.which === 'glossary' ? all : r.which === 'one' ? all.filter((s) => s.id === r.id) : [(r.which === 'main-definition' && all.find((s) => s.picked)) || all[0]].filter(Boolean)
+      return glossary(of, r.nameless) + (name === pictureIn && files.wordPicture ? `<div><img src="${files.wordPicture}" style="max-height: 240px"></div>` : '')
     }
   }
 
   private async deliver(d: Draft, duplicates: AnkiDuplicates = d.req.duplicates ?? this.settings().duplicates): Promise<AnkiResult> {
-    const { req, text } = d
+    const { req } = d
     if (req.mode === 'update') return this.update(d, await this.note(req.noteId))
     const cfg = this.settings()
     if (req.mode === 'update-last') {
@@ -283,36 +366,36 @@ export class Anki {
     }
 
     const fields = await this.fields(cfg.noteType)
-    const wantedMap = Object.values(cfg.fieldMap).some((s) => s !== 'none') ? cfg.fieldMap : guessFieldMap(fields)
-    const chosen = Object.entries(wantedMap).filter(([f, s]) => fields.includes(f) && s !== 'none')
-    // Field settings from before there were cards for words say nothing about the word.
+    const own = Object.entries(cfg.fields).filter(([f, t]) => fields.includes(f) && t)
+    const map = Object.values(cfg.fields).some(Boolean) ? own : Object.entries(guessFields(fields))
+    const names = map.flatMap(([, t]) => markersIn(t))
     const { word } = req
-    const guessed = word && !chosen.some(([, s]) => WORD_SOURCES.has(s)) ? guessWordFields(fields, wantedMap) : {}
-    const map: [string, AnkiFieldSource][] = [...chosen, ...Object.entries(guessed)]
-    /** Anki's own "Basic" has no place for a word: it goes in front with its sentence, and everything else on the back. */
-    const twoSided = !!word && fields.length > 1 && !map.some(([, s]) => s === 'word')
+    /** Anki's own "Basic" has no place for a word: it goes in front with its sentence, and everything else on the back. Whoever has set a field for something of the word wants it otherwise. */
+    const twoSided = !!word && fields.length > 1 && !names.some((n) => this.groups(`{${n}}`).has('word') || this.groups(`{${n}}`).has('definition'))
     if (!map.length) throw new UserError(`No field of “${cfg.noteType}” is set to receive anything. Check the field settings.`)
+    // Most note types have no field for the picture of a word, so it goes below the meaning.
+    const pictureIn = twoSided ? 'main-definition' : names.includes('word-picture') ? undefined : names.find((n) => { const r = this.read(n); return r?.kind === 'definition' && r.which !== 'glossary' }) ?? names.find((n) => this.read(n)?.kind === 'definition')
 
     const fill = (files: Clips): Record<string, string> => {
-      const value: Record<AnkiFieldSource, string> = { ...text, wordPicture: '', sentenceAudio: files.sentenceAudio ? `[sound:${files.sentenceAudio}]` : '', picture: files.picture ? `<img src="${files.picture}">` : '' }
+      const value = this.values(d, files, word?.at, pictureIn)
+      const bold = fillTemplate(BOLD_SENTENCE, value)
       const note: Record<string, string> = Object.fromEntries(fields.map((f) => [f, '']))
-      if (files.wordPicture) {
-        // Most note types have no field for it, so it goes below the meaning.
-        if (map.some(([, s]) => s === 'wordPicture')) value.wordPicture = `<img src="${files.wordPicture}">`
-        else for (const s of ['wordMeaning', 'allMeanings'] as const) if (twoSided || map.some(([, x]) => x === s)) { value[s] += `<div><img src="${files.wordPicture}" style="max-height: 240px"></div>`; break }
-      }
       if (twoSided) {
         const stack = (...rows: string[]): string => rows.filter(Boolean).map((r) => `<div>${r}</div>`).join('')
-        note[fields[0]] = stack(`<b>${value.word}</b>`, value.sentence)
-        note[fields[1]] = stack([value.wordReading, value.accent && `[${value.accent}]`].filter(Boolean).join(' '), value.wordMeaning, value.translation, value.picture, value.sentenceAudio)
-      } else for (const [field, source] of map) note[field] = value[source]
-      if (!note[fields[0]]) note[fields[0]] = value.sentence // Anki refuses notes without a first field
-      // Kiku and Lapis turn a word card into a sentence card with an x here
+        const v = (name: string): string => value(name) ?? ''
+        note[fields[0]] = stack(`<b>${v('expression')}</b>`, bold)
+        note[fields[1]] = stack([v('reading'), v('pitch-accent-positions') && `[${v('pitch-accent-positions')}]`].filter(Boolean).join(' '), v('main-definition'), v('translation'), v('screenshot'), v('sentence-audio'))
+      } else for (const [field, template] of map) note[field] = fillTemplate(template, value)
+      if (!note[fields[0]]) note[fields[0]] = bold // Anki refuses notes without a first field
+      // Kiku and Lapis turn a word card into a sentence card with an x here. Their other marks would make it another kind again.
       const flag = fields.find((f) => /^IsSentenceCard$/i.test(f))
-      if (flag && !note[flag] && !word) note[flag] = 'x'
+      if (flag && !word) {
+        for (const f of fields) if (/^Is\w+Card$/i.test(f) && f !== flag && !markersIn(cfg.fields[f] ?? '').length) note[f] = ''
+        note[flag] ||= 'x'
+      }
       return note
     }
-    const title = plain(text.word) || plain(text.sentence)
+    const title = word?.word || req.sentence
 
     const alike = (): Promise<number[]> => this.call<number[]>('findNotes', { query: `${searchTerm('note', cfg.noteType)} ${searchTerm(fields[0], fill({})[fields[0]])}` })
 
@@ -329,8 +412,8 @@ export class Anki {
       if (had) return duplicates === 'update' ? this.update(d, await this.note(had)) : { noteId: had, status: 'duplicate', title }
     }
 
-    const wants = new Set<AnkiFieldSource>(twoSided ? CLIPS : map.map(([, s]) => s))
-    if (word && (wants.has('wordMeaning') || wants.has('allMeanings') || twoSided)) wants.add('wordPicture')
+    const wants = new Set<Clip>(twoSided ? ['sentenceAudio', 'picture'] : clipsOf(names))
+    if (word && pictureIn) wants.add('wordPicture')
     d.clips ??= await this.clip(d.id, req, (s) => wants.has(s))
     const files = await this.store(d, (s) => wants.has(s))
     // Asked again only when the last answer is known, or its card would count as one from before.
@@ -360,19 +443,20 @@ export class Anki {
   private async update(d: Draft, note: Note): Promise<AnkiResult> {
     const cfg = this.settings()
     const fields = Object.keys(note.fields).sort((a, b) => note.fields[a].order - note.fields[b].order)
-    const mine = Object.entries(cfg.fieldMap).filter(([f, s]) => fields.includes(f) && s !== 'none')
-    const map = (mine.length ? mine : Object.entries(guessFieldMap(fields))).filter(([f, s]) => s !== 'none' && !WORD_SOURCES.has(s) && !isWordField(f))
+    const mine = Object.entries(cfg.fields).filter(([f, t]) => fields.includes(f) && t)
+    const map = (mine.length ? mine : Object.entries(guessFields(fields))).filter(([f, t]) => { const g = this.groups(t); return g.has('line') && g.size === 1 && !isWordField(f) })
     if (!map.length) throw new UserError('This card has no field for the line, its sound or a picture. Check the field settings.')
-    const wants = new Set(map.map(([, s]) => s))
+    const wants = clipsOf(map.flatMap(([, t]) => markersIn(t)))
     d.clips ??= await this.clip(d.id, d.req, (s) => wants.has(s))
     const files = await this.store(d, (s) => wants.has(s))
-    const value: Record<AnkiFieldSource, string> = { ...d.text, wordPicture: '', sentenceAudio: files.sentenceAudio ? `[sound:${files.sentenceAudio}]` : '', picture: files.picture ? `<img src="${files.picture}">` : '' }
     const change: Record<string, string> = {}
-    for (const [field, source] of map) {
-      if (!value[source]) continue
+    for (const [field, template] of map) {
       const now = note.fields[field].value
-      if (source === 'sentence' && plain(now) === plain(value.sentence)) continue // same text, perhaps with the word in bold
-      change[field] = source === 'sentence' ? (d.req.word?.at ? value.sentence : keepBold(now, d.req.sentence)) : value[source]
+      // The word that is in bold there stays so when the new sentence has it too.
+      const html = fillTemplate(template, this.values(d, files, d.req.word?.at ?? boldIn(now, d.req.sentence)))
+      if (!html) continue
+      if (/\{(cloze|sentence)/.test(template) && !/<img|\[sound:/.test(html) && plain(now) === plain(html)) continue // same text, perhaps with the word in bold
+      change[field] = html
     }
     const tags = cfg.tags.filter((t) => !note.tags.some((x) => x.toLowerCase() === t.toLowerCase()))
     try {
@@ -396,7 +480,7 @@ export class Anki {
       if (!file) continue
       const data = await readFile(file).catch(() => null)
       if (!data) continue
-      const name = `yokuyo_${d.id}${s === 'wordPicture' ? '_word' : ''}.${EXTENSION[s]}`
+      const name = fileName(d.id, s)
       out[s] = (await this.call<string>('storeMediaFile', { filename: name, data: data.toString('base64') })) || name
     }
     return out
@@ -423,21 +507,18 @@ export class Anki {
     this.more.touched?.()
   })
 
-  private wordValues(w?: AnkiWord): Omit<Record<AnkiWordSource, string>, Clip> {
-    const meanings: string[] = []
-    if (w) {
-      // In the order the learner gave the dictionaries, with the English one that comes with the app among them
-      const own = new Map(this.more.dictionaries.lookup(w.spellings, w.kana).map((f) => [f.id, f]))
-      for (const d of this.more.dictionaries.list().filter((x) => x.enabled)) {
-        const html = d.builtIn ? escapeHtml(w.meaning ?? '') : (own.get(d.id)?.entries ?? []).slice(0, 3).map((e) => defsToHtml(e.defs)).filter(Boolean).join('')
-        if (html) meanings.push(d.builtIn ? `<div>${html}</div>` : `<div><i>(${escapeHtml(d.title)})</i> ${html}</div>`)
-      }
-    }
-    return {
-      word: escapeHtml(w?.word ?? ''), wordReading: escapeHtml(w?.kana ?? ''), wordFurigana: escapeHtml(w?.furigana ?? w?.word ?? ''),
-      wordMeaning: meanings[0] ?? '', allMeanings: meanings.join(''),
-      accent: (w?.accents ?? []).filter(Number.isInteger).join(', '), accentPattern: escapeHtml((w?.patterns ?? []).join(',')),
-    }
+  /** What the dictionaries say, in the order the learner gave them, with the English one that comes with the app among them. */
+  private said(w?: AnkiWord): Said[] {
+    if (!w) return []
+    const picked = this.settings().boldPicked && Array.isArray(w.picked?.at) ? w.picked.at : []
+    const own = new Map(this.more.dictionaries.lookup(w.spellings, w.kana).map((f) => [f.id, f]))
+    return this.more.dictionaries.list().filter((x) => x.enabled).flatMap((d): Said[] => {
+      const marks = picked.filter((p) => p.dict === d.id)
+      const entries = d.builtIn ? (w.meaning ? [{ defs: [[w.meaning]] }] : []) : own.get(d.id)?.entries ?? []
+      // The first ones are enough for a card, and those the learner has picked something in.
+      const items = entries.flatMap((e, i) => { const at = marks.filter((p) => p.entry === i); return i < 3 || at.length ? [defsToHtml(e.defs, (def) => at.filter((p) => p.def === def))] : [] }).filter(Boolean)
+      return items.length ? [{ id: d.id, title: d.title, items, ...(d.builtIn ? { builtIn: true } : {}), ...(marks.length ? { picked: true } : {}) }] : []
+    })
   }
 
   // ───────── waiting for Anki ─────────
@@ -448,12 +529,12 @@ export class Anki {
     if (had) {
       d.clips = {}
       for (const [s, file] of Object.entries(had) as [Clip, string][]) {
-        const to = join(this.waitDir, `yokuyo_${d.id}${s === 'wordPicture' ? '_word' : ''}.${EXTENSION[s]}`)
+        const to = join(this.waitDir, fileName(d.id, s))
         await copyFile(file, to)
         d.clips[s] = to
       }
       await this.discard(had)
-    } else d.clips = await this.clip(d.id, d.req, () => true, this.waitDir)
+    } else d.clips = await this.clip(d.id, d.req, (s) => s !== 'wordAudio' || Object.values(this.settings().fields).some((t) => clipsOf(markersIn(t)).has(s)), this.waitDir)
     this.drafts.push(d)
     await this.saveDrafts()
   }

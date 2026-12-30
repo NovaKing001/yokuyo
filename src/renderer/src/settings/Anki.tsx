@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { ComponentType, ReactNode } from 'react'
-import type { AnkiDuplicates, AnkiFieldSource, AnkiWaiting, KnownLevel, Settings } from '@shared/types'
+import type { AnkiDuplicates, AnkiWaiting, KnownLevel, Settings } from '@shared/types'
 import { KNOWN_LEVELS, cleanKnownNames, knownName } from '@shared/known'
+import { AnkiFields } from './AnkiFields'
 import { openAnkiSettings, useMining } from '@/anki/mine'
 import { Button, Segmented, Select, Slider, Switch } from '@/components/ui'
 import { applyKnownColors, shownColor } from '@/known/colors'
@@ -14,10 +15,6 @@ import { useApp } from '@/store/app'
 type SectionType = ComponentType<{ id: string; title: string; children: ReactNode }>
 const api = () => window.yokuyo
 
-const FIELD_SOURCES: Record<AnkiFieldSource, string> = {
-  none: 'Leave alone', sentence: 'Sentence', sentenceFurigana: 'Sentence with furigana', sentenceAudio: 'Sound of the line', picture: 'Picture from the video', translation: 'Translation', source: 'Title and time',
-  word: 'Word', wordReading: 'Word: reading', wordFurigana: 'Word with furigana', wordMeaning: 'Word: meaning, first dictionary', allMeanings: 'Word: meanings, all dictionaries', accent: 'Word: where the pitch falls (number)', accentPattern: 'Word: name of the pitch pattern', wordPicture: 'Word: your picture of it',
-}
 const withOwn = (list: string[], own: string) => (own && !list.includes(own) ? [own, ...list] : list)
 
 function Waiting({ card }: { card: AnkiWaiting }) {
@@ -64,13 +61,20 @@ export function AnkiSettings({ Section }: { Section: SectionType }) {
   }
   useEffect(() => { if (a.enabled) void connect() }, [a.enabled]) // eslint-disable-line react-hooks/exhaustive-deps
   const chooseType = async (noteType: string) => {
-    await patch({ noteType, fieldMap: {} })
+    await patch({ noteType, fields: {} })
     if (!noteType) return setFields([])
     try {
-      const guess = await api().anki.guessFieldMap(noteType)
+      const guess = await api().anki.suggestFields(noteType)
       if (useApp.getState().settings.anki.noteType !== noteType) return
-      await patch({ fieldMap: guess })
+      await patch({ fields: guess })
       await look()
+    } catch (e) { fail(e) }
+  }
+  const suggest = async () => {
+    const before = useApp.getState().settings.anki
+    try {
+      await patch({ fields: await api().anki.suggestFields(before.noteType) })
+      toast('Filled in the fields anew', 'good', { label: 'Undo', run: () => { if (useApp.getState().settings.anki.noteType === before.noteType) void patch({ fields: before.fields }) } })
     } catch (e) { fail(e) }
   }
   const setUp = async () => {
@@ -104,12 +108,11 @@ export function AnkiSettings({ Section }: { Section: SectionType }) {
           <Select label="Deck for new cards" value={a.deck} disabled={state !== 'ok'} onChange={(deck) => patch({ deck }).then(look).catch(fail)} options={[{ value: '', label: 'Choose a deck' }, ...withOwn(lists.decks, a.deck).map((d) => ({ value: d, label: d }))]} />
           <Select label="Note type" value={a.noteType} disabled={state !== 'ok'} onChange={chooseType} options={[{ value: '', label: 'Choose a note type' }, ...withOwn(lists.types, a.noteType).map((d) => ({ value: d, label: d }))]} />
           {fields.length > 0 && (
-            <fieldset className="field-map">
-              <legend className="field-label">What goes in each field</legend>
-              {fields.map((f) => <Select key={f} label={f} value={a.fieldMap[f] ?? 'none'} onChange={(v) => patch({ fieldMap: { ...a.fieldMap, [f]: v as AnkiFieldSource } })} options={Object.entries(FIELD_SOURCES).map(([value, label]) => ({ value, label }))} />)}
-            </fieldset>
+            <AnkiFields key={a.noteType} fields={fields} values={a.fields} onSuggest={suggest}
+              onChange={(f, v) => { const { [f]: _, ...rest } = useApp.getState().settings.anki.fields; return patch({ fields: v ? { ...rest, [f]: v } : rest }) }} />
           )}
-          <Switch label="Cards for single words" hint="From the pop-up dictionary: the word, its reading, meaning and pitch, with the line, its sound and a picture. Fields you leave alone are filled if their name says what they are for." checked={a.wordCards} onChange={(v) => patch({ wordCards: v })} />
+          <Switch label="Cards for single words" hint="From the pop-up dictionary: the word, its reading, meaning and pitch, with the line, its sound and a picture" checked={a.wordCards} onChange={(v) => patch({ wordCards: v })} />
+          <Switch label="Bold what I highlight" hint="Text you select in a definition in the pop-up dictionary is bold on the card. The field for the main definition then takes the dictionary you selected it in." checked={a.boldPicked} onChange={(v) => patch({ boldPicked: v })} />
           <Switch label="Check each card first" hint={`Shows the sentence, sound and picture before they go to Anki, so you can change them or take in the next line.${checkKey ? ` ${checkKey} does that for one card.` : ''}`} checked={a.checkFirst} onChange={(v) => patch({ checkFirst: v })} />
           <Select label="When the card is in Anki already" value={a.duplicates} onChange={(v) => patch({ duplicates: v as AnkiDuplicates })}
             options={[{ value: 'stop', label: 'Ask me what to do' }, { value: 'update', label: 'Put the line on that card' }, { value: 'allow', label: 'Add a second card' }]} />
