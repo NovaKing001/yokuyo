@@ -60,6 +60,8 @@ export interface WordRule {
   /** or: how it is read there. The other readings stay possible, for when the sound says so */
   read?: string
 }
+/** What makes a word with the 中 in front of it: 今日中学校に is about a 中学校. Not 一日中立っていた, 一日中外に or 今日中間に合う, though 中立, 中外 and 中間 are words. */
+const MIDDLE = /^(国|村|学(?![んびぶべぼ])|止(?![まめむ])|間(?!に合)|断(?![っちらりるれわ])|流(?![しさすせれ])|心(?=[部人的地街])|立(?=[的国])|小(?=企)|[庭華継央級東毒古退傷略年旬秋身途盤核堅枢性米部卒尉佐世]|高(?![いくかけ])|[山川田野島嶋西谷井原尾沢本町森](さん|くん|君|ちゃん|先生|様|氏))/u
 /** The end of a word, or of what is said */
 const END = /^($|[。、．，!！?？…・」』）)\s~〜ー♪]|よ(?!う)|ね(?![えぇばー])|な(?![いかくきけさがんお])|って|と)/
 const PARTICLE = /^[がをはもにでとへやだ、。!！?？\s]|^$|^(です|から|まで|より|じゃ|なら|って|さえ|だけ|しか)/
@@ -137,11 +139,14 @@ export const RULES: WordRule[] = [
   { text: 'この間', read: 'このあいだ', notAfter: /^に(?!も?.{0,4}[行い]っ)/ },
   { text: '蓮', read: 'はす', notAfter: /^(さん|くん|君|ちゃん|様|先生|！|!|$)/ },
   // 一日中国にいた is about China, and 何時もう一度 about もう
-  ...['日中', '一日中', '今日中', '明日中'].map((text): WordRule => ({ text, after: /^国/, cost: NEVER })),
-  { text: '何時も', after: /^う/, cost: NEVER },
+  { text: '日中', after: /^国(?![交境])/, cost: NEVER },
+  ...['一日中', '今日中', '明日中', '一晩中'].map((text): WordRule => ({ text, after: MIDDLE, cost: NEVER })),
+  ...['何時も', '何時でも', '何にも'].map((text): WordRule => ({ text, after: /^う(?![なまるごたちれつわけっ])/, cost: NEVER })),
+  // 悪化の一途をたどる
+  { text: '一途', before: /の$/, after: /^を(辿|たど)/, read: 'いっと' },
   // Everyday words for which IPADIC knows a rare reading as well, and prefers it
   ...list(`一途:いちず 疫病:えきびょう 大文字:おおもじ 花道:はなみち 鶏肉:とりにく 茄子:なす 小豆:あずき 山道:やまみち 竹林:ちくりん 谷底:たにぞこ 荘厳:そうごん 天王星:てんのうせい 敵国:てきこく 神輿:みこし
-    高音:こうおん 高名:こうめい 完治:かんち 行き止まり:いきどまり 白鳥:はくちょう 白馬:はくば 白樺:しらかば 木の実:きのみ 緑色:みどりいろ 漏洩:ろうえい 面子:めんつ 馬主:うまぬし 臍:へそ 脛:すね 物心:ものごころ 内分泌:ないぶんぴ`)
+    高音:こうおん 高名:こうめい 完治:かんち 行き止まり:いきどまり 白鳥:はくちょう 白馬:はくば 白樺:しらかば 木の実:きのみ 緑色:みどりいろ 漏洩:ろうえい 面子:めんつ 馬主:うまぬし 臍:へそ 脛:すね 物心:ものごころ 内分泌:ないぶんぴ 一晩:ひとばん`)
     .map(([text, read]): WordRule => ({ text, read })),
   { text: '他', read: 'ほか', after: /^(に|の|は|も|で|と|を|が|から|より|なら|、|。|$)/ },
   { text: '他の', read: 'ほかの' },
