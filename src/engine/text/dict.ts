@@ -2,6 +2,7 @@
 import Tokenizer from 'kuromoji/src/Tokenizer.js'
 import DynamicDictionaries from 'kuromoji/src/dict/DynamicDictionaries.js'
 import { AccentDict } from './accent'
+import { teach } from './lattice'
 
 /** Returns the bytes of a file in public/dict. */
 export type ReadDict = (name: string) => Promise<ArrayBuffer>
@@ -58,5 +59,7 @@ export async function loadTextTools(read: ReadDict): Promise<TextTools> {
   dic.token_info_dictionary.target_map = targetMap(new Int32Array(await get('tid_map.dat')))
   dic.loadConnectionCosts(new Int16Array(await get('cc.dat')))
   dic.loadUnknownDictionaries(await get8('unk'), await get8('unk_pos'), await get8('unk_map'), new Uint8Array(await get('unk_char.dat')), new Uint32Array(await get('unk_compat.dat')), await get8('unk_invoke'))
-  return { tokenizer: new Tokenizer(dic), accents: new AccentDict(new TextDecoder().decode(await get('accents.txt'))) }
+  const tools: TextTools = { tokenizer: new Tokenizer(dic), accents: new AccentDict(new TextDecoder().decode(await get('accents.txt'))) }
+  teach(tools.tokenizer, tools.accents)
+  return tools
 }

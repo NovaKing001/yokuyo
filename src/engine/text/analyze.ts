@@ -28,7 +28,7 @@ const kindOf = (pos: string, sub1: string): Piece['kind'] =>
   /^(助詞|助動詞|接頭詞|フィラー|その他)$/.test(pos) || (GRAMMAR.test(sub1) && pos !== '記号') ? 'grammar' : sub1 === '固有名詞' ? 'name' : sub1 === '数' ? 'number' : undefined
 const SPEAKABLE = /[\p{L}\p{N}]/u
 /** Words IPADIC reads in an unusual way for everyday speech. */
-const READINGS: Record<string, string> = { 日本: 'にほん', 一人: 'ひとり', 二人: 'ふたり', 一日: 'いちにち', 今日: 'きょう', 昨日: 'きのう', 明日: 'あした', 大人: 'おとな', 今年: 'ことし', 一昨日: 'おととい', 上手: 'じょうず', 下手: 'へた', 今朝: 'けさ', 七夕: 'たなばた', 他人: 'たにん', 何人: 'なんにん', 何時: 'なんじ', 何日: 'なんにち', 何年: 'なんねん', 何月: 'なんがつ', 何回: 'なんかい', 何度: 'なんど', 何分: 'なんぷん', 何本: 'なんぼん', 何個: 'なんこ', 何歳: 'なんさい', 一番: 'いちばん', 一緒: 'いっしょ', 一度: 'いちど', 一回: 'いっかい', 端: 'はし' }
+const READINGS: Record<string, string> = { 日本: 'にほん', 一人: 'ひとり', 二人: 'ふたり', 一日: 'いちにち', 今日: 'きょう', 昨日: 'きのう', 明日: 'あした', 大人: 'おとな', 今年: 'ことし', 一昨日: 'おととい', 上手: 'じょうず', 下手: 'へた', 今朝: 'けさ', 七夕: 'たなばた', 他人: 'たにん', 何人: 'なんにん', 何時: 'なんじ', 何日: 'なんにち', 何年: 'なんねん', 何月: 'なんがつ', 何回: 'なんかい', 何度: 'なんど', 何分: 'なんぷん', 何本: 'なんぼん', 何個: 'なんこ', 何歳: 'なんさい', 一番: 'いちばん', 一緒: 'いっしょ', 一度: 'いちど', 一回: 'いっかい', 端: 'はし', 私たち: 'わたしたち', 私達: 'わたしたち', 行き先: 'いきさき', 世論: 'よろん', 現世: 'げんせ', 依頼人: 'いらいにん', 国中: 'くにじゅう' }
 
 function said(surface: string, reading: string, pron: string | undefined, pos: string): string {
   const base = isKana(surface) && surface.length === reading.length ? surface : reading
