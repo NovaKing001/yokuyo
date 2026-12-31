@@ -462,7 +462,7 @@ function Panel({ open: next, depth, dialog }: { open: Open; depth: number; dialo
       // The line was drawn anew before this was ever shown. Unseen it would hold the video for nothing.
       if (!rows.length) return side.current ? undefined : usePopup.getState().close(depth)
       // Something that opens in it later doesn't make it jump to the other side of the word.
-      const { up, ...at } = placeAt(rows, el.offsetWidth, el.scrollHeight + 2, { width: innerWidth, height: innerHeight }, isVertical(where.root), useApp.getState().settings.popupHeight, side.current?.id === id ? side.current.up : undefined, el.scrollHeight + 2 + toCome(el), !!where.root.closest('.watch-subs')?.querySelector('.watch-translation'))
+      const { up, ...at } = placeAt(rows, el.offsetWidth, el.scrollHeight + 2, { width: innerWidth, height: innerHeight }, isVertical(where.root), useApp.getState().settings.popupHeight, side.current?.id === id ? side.current.up : undefined, el.scrollHeight + 2 + toCome(el), where.root.closest('.watch-subs')?.getBoundingClientRect())
       side.current = { id, up }
       setPos((p) => (p && p.left === at.left && p.top === at.top && p.maxHeight === at.maxHeight ? p : at))
       const high = (s: string) => el.querySelector(`.word-pop-foot ${s}`)?.getBoundingClientRect().height ?? 0
