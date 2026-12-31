@@ -14,6 +14,12 @@ In a video, pick a word in the subtitles and press W. Its entry opens, together 
 
 You can add any dictionary made for Yomitan or Yomichan, such as Japanese ones that explain words in Japanese. Press **Add a dictionary** in **Settings, Dictionaries** and choose the `.zip` file as it is, or drop it on the window.
 
+To bring everything you have in Yomitan at once, open Yomitan's settings, go to **Backup** and press **Export Dictionary Collection**. That makes one `.json` file, which can take a while and be several gigabytes big. Add this file in the same way. You can go on using Yokuyo while it reads, and delete the file afterward, because Yokuyo keeps its own copy.
+
+- Your dictionaries come in the order in which you added them to Yomitan, since the order you see there isn't in the file. With many of them, **Move to the top** helps.
+- One that is in Yokuyo already stays as it is, unless the collection has a newer edition.
+- **Undo** in the message at the end takes them all out again, as long as none replaced an older edition.
+
 - Use several at once, and put them in the order you like. The English meanings can be turned off.
 - Pitch accents in a dictionary are shown next to its name. The marks above the subtitles, the synthetic voice and the grading keep to the built-in ones.
 - Dictionaries that hold only single kanji can't be used.

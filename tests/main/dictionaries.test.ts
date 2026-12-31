@@ -7,6 +7,7 @@ import type { DefElement } from '@shared/types'
 import { Dictionaries, type Convert } from '../../src/main/dictionaries'
 import { cleanDefinition, glossOf, plainText } from '../../src/main/dictionaries/content'
 import { defsToHtml } from '../../src/main/dictionaries/html'
+import { convertFile } from '../../src/main/dictionaries/collection'
 import { accentOf, frequencyOf, importDictionary, readingKey } from '../../src/main/dictionaries/import'
 import { makeZip } from './zip'
 
@@ -32,7 +33,7 @@ const ACCENTS = {
 
 let dir: string
 let own: Dictionaries
-const convert: Convert = (source, target, onProgress) => importDictionary(source, target, onProgress)
+const convert: Convert = (source, to, onProgress) => convertFile(source, to, onProgress)
 const zip = async (name: string, files: Parameters<typeof makeZip>[0]): Promise<string> => { const p = join(dir, name); await writeFile(p, makeZip(files)); return p }
 const make = async (): Promise<Dictionaries> => { const d = new Dictionaries(join(dir, 'own'), convert, () => {}, () => {}); await d.load(); return d }
 beforeEach(async () => { dir = await mkdtemp(join(tmpdir(), 'yokuyo-')); own = await make() })

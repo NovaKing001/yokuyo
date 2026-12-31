@@ -1,15 +1,15 @@
 import { parentPort, workerData } from 'node:worker_threads'
 import { errorDetail, plainMessage } from '../errors'
-import { importDictionary, type DictionaryFacts } from './import'
+import { convertFile, type Converted } from './collection'
 
 /** Adding a dictionary keeps a processor busy for a while, so it doesn't happen where the app answers its window. */
-export type FromWorker = { progress: number } | { facts: DictionaryFacts } | { error: string; detail?: string }
+export type FromWorker = { progress: number; now?: string } | { done: Converted } | { error: string; detail?: string }
 
-const { source, target } = workerData as { source: string; target: string }
+const { source, dir } = workerData as { source: string; dir: string }
 const say = (m: FromWorker): void => parentPort!.postMessage(m)
 let last = 0
-importDictionary(source, target, (progress) => {
+convertFile(source, dir, (progress, now) => {
   if (Date.now() - last < 100) return
   last = Date.now()
-  say({ progress })
-}).then((facts) => say({ facts }), (e: unknown) => say({ error: plainMessage(e), detail: errorDetail(e) }))
+  say({ progress, now })
+}).then((done) => say({ done }), (e: unknown) => say({ error: plainMessage(e), detail: errorDetail(e) }))

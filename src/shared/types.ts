@@ -798,7 +798,16 @@ export interface Dictionary {
   about?: string
   attribution?: string
 }
-export interface AddedDictionaries { added: Dictionary[]; failed: { name: string; error: string }[] }
+export interface AddedDictionaries {
+  added: Dictionary[]
+  failed: { name: string; error: string }[]
+  /** of a collection: how many were there already, just as new */
+  same?: number
+  /** how many of `added` took the place of an older edition */
+  replaced?: number
+  /** of a collection: names of those with only single kanji in them, or nothing */
+  unusable?: string[]
+}
 export type DefTag = 'span' | 'div' | 'ol' | 'ul' | 'li' | 'ruby' | 'rt' | 'rp' | 'table' | 'thead' | 'tbody' | 'tfoot' | 'tr' | 'td' | 'th' | 'details' | 'summary' | 'br' | 'a' | 'img'
 /** A definition from an added dictionary, rebuilt from harmless parts by src/main/dictionaries/content.ts */
 export type DefNode = string | DefElement
@@ -1212,7 +1221,7 @@ export interface YokuyoApi {
   }
   dictionaries: {
     list(): Promise<Dictionary[]>
-    /** Yomitan or Yomichan .zip files; without paths the learner is asked for them. null when nothing was chosen */
+    /** Yomitan or Yomichan .zip files, or the .json with all of Yomitan's dictionaries; without paths the learner is asked for them. null when nothing was chosen */
     add(paths?: string[]): Promise<AddedDictionaries | null>
     cancelAdd(): Promise<void>
     /** writes the learner's own definition of a word, or takes it away when the text is empty. was: the reading it had until now */
@@ -1230,7 +1239,7 @@ export interface YokuyoApi {
     glosses(words: GlossQuery[]): Promise<string[]>
     onChange(cb: (all: Dictionary[]) => void): () => void
     /** without a name when nothing is being added any more */
-    onProgress(cb: (p: { name?: string; progress?: number }) => void): () => void
+    onProgress(cb: (p: { name?: string; progress?: number; /** the dictionary of a collection that is being read */ now?: string }) => void): () => void
   }
   /** `save` replaces the whole list */
   playlist: { list(): Promise<PlaylistLine[]>; save(lines: PlaylistLine[]): Promise<PlaylistLine[]> }

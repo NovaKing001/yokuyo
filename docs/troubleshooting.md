@@ -534,6 +534,18 @@ Jellyfin doesn't remember the position in videos that are shorter than five minu
 
 Download it again. Don't unpack it: Yokuyo wants the `.zip` file as it is.
 
+> This dictionary collection is incomplete
+
+> This dictionary collection is damaged
+
+Export it from Yomitan again, and wait until Yomitan is done before you close its page.
+
+> isn't a dictionary collection from Yomitan
+
+> holds only the settings of Yomitan
+
+A `.json` file has to come from **Export Dictionary Collection**, which is in Yomitan's settings under **Backup**. **Export Settings** beside it makes a file without dictionaries.
+
 > has no words in it, only something like single kanji
 
 > has no definitions, pitch accents or frequencies

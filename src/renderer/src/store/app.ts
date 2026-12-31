@@ -24,7 +24,7 @@ interface AppState {
   /** in the order they are shown, the English meanings that come with the app included */
   dictionaries: Dictionary[]
   /** the file that is being added */
-  dictionaryAdding: { name: string; progress?: number } | null
+  dictionaryAdding: { name: string; progress?: number; now?: string } | null
   tools: ToolStatus | null
   toolProgress: number | null | undefined
   whisper: WhisperStatus | null
@@ -93,7 +93,7 @@ export const useApp = create<AppState>((set, get) => ({
     phraseWaiting(items)
     api.speakers.onChange((next) => set({ speakers: next }))
     api.dictionaries.onChange((next) => set({ dictionaries: next }))
-    api.dictionaries.onProgress(({ name, progress }) => set({ dictionaryAdding: name ? { name, progress } : null }))
+    api.dictionaries.onProgress(({ name, progress, now }) => set({ dictionaryAdding: name ? { name, progress, now } : null }))
     api.jobs.onChange((next) => {
       const before = new Map(get().jobs.map((j) => [j.id, j.stage]))
       set({ jobs: next })
@@ -160,8 +160,14 @@ export const useApp = create<AppState>((set, get) => ({
       const done = await window.yokuyo.dictionaries.add(paths)
       if (!done) return
       for (const f of done.failed) get().toast(`${f.name}: ${f.error}`, 'error')
-      const { added } = done
-      if (added.length) get().toast(added.length === 1 ? `“${added[0].title}” is ready` : `${added.length} dictionaries are ready`, 'good', get().onboarding || get().route.name === 'dictionary' || !pageOn(get().settings, 'dictionary') ? undefined : { label: 'Look up a word', run: () => get().go({ name: 'dictionary' }) })
+      const { added, same = 0, replaced = 0, unusable = [] } = done
+      const rest = [replaced && `${replaced} took the place of an older edition.`, same && `${same} ${same === 1 ? 'was' : 'were'} there already.`, unusable.length && `${unusable.length === 1 ? `“${unusable[0]}” has` : `${unusable.length} have`} nothing that Yokuyo can show, such as only single kanji.`].filter(Boolean).join(' ')
+      const ready = added.length === 1 ? `“${added[0].title}” is ready` : added.length ? `${added.length} dictionaries are ready` : ''
+      if (!added.length && !rest) return
+      const look = get().onboarding || get().route.name === 'dictionary' || !pageOn(get().settings, 'dictionary') ? undefined : { label: 'Look up a word', run: () => get().go({ name: 'dictionary' }) }
+      // Many at once can be more than somebody wanted. What replaced an older edition can't be brought back, so then there is no way back at all.
+      const undo = added.length > 1 && !replaced ? { label: 'Undo', run: () => void (async () => { for (const d of added) set({ dictionaries: await window.yokuyo.dictionaries.remove(d.id) }) })().catch(get().fail) } : undefined
+      get().toast(added.length === 1 && !same && !unusable.length ? ready : [ready && rest ? `${ready}.` : ready, rest].filter(Boolean).join(' '), added.length ? 'good' : 'info', added.length ? (look ?? undo) : undefined, look ? undo : undefined, rest || undo ? 20_000 : undefined)
     } catch (e) { get().fail(e) }
   },
   async refreshWhisper() {

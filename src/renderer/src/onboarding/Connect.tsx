@@ -29,9 +29,9 @@ function DictionaryRow() {
   const { dictionaries, dictionaryAdding: adding, addDictionaries } = useApp()
   const own = dictionaries.filter((d) => !d.builtIn && !d.mine).length
   return (
-    <Row name="Your dictionaries" about="Yomitan .zip files. English meanings are already in Yokuyo" done={own ? plural(own, 'dictionary', 'dictionaries') : undefined}
+    <Row name="Your dictionaries" about="Yomitan .zip files, or the file from Export Dictionary Collection in Yomitan. English meanings are already in Yokuyo" done={own ? plural(own, 'dictionary', 'dictionaries') : undefined}
       action={own ? 'Add more' : 'Add'} busy={!!adding} onAction={() => void addDictionaries()}>
-      {adding && <div role="status"><p className="quiet">Adding {adding.name}. You can go on in the meantime.</p><Progress value={adding.progress} label={`Adding ${adding.name}`} /></div>}
+      {adding && <div role="status"><p className="quiet">Adding {adding.now ?? adding.name}. You can go on in the meantime.</p><Progress value={adding.progress} label={`Adding ${adding.now ?? adding.name}`} /></div>}
     </Row>
   )
 }

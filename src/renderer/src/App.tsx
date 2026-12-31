@@ -27,7 +27,7 @@ import { message, plural } from './lib/format'
 import { listenToMouse } from './lib/mouse'
 
 const MEDIA = /\.(mp4|m4v|mkv|webm|mov|avi|ts|m2ts|mts|wmv|flv|mpg|mpeg|ogv|3gp|vob|divx|mp3|m4a|m4b|aac|ogg|oga|opus|flac|wav|wma|aif|aiff|mka|ac3|ape|wv)$/i
-const DICTIONARY = /\.zip$/i
+const DICTIONARY = /\.(zip|json)$/i
 const BOOK = /\.(epub|x?html?|xht|txt)$/i
 const SUBS = /\.(srt|vtt|ass|ssa)$/i
 
@@ -193,7 +193,7 @@ function useDropAndPaste() {
         }
         if (!media.length) {
           if (texts.length) return
-          app().toast(subs.length ? 'To add subtitles, open the video first and drop the file there.' : 'Yokuyo can’t open that kind of file. Try a video or audio file, ' + (partOn(app().settings, 'books') ? 'a book (EPUB, HTML or text), ' : '') + 'or a dictionary for Yomitan (.zip).', 'info')
+          app().toast(subs.length ? 'To add subtitles, open the video first and drop the file there.' : 'Yokuyo can’t open that kind of file. Try a video or audio file, ' + (partOn(app().settings, 'books') ? 'a book (EPUB, HTML or text), ' : '') + 'or a dictionary for Yomitan (.zip, or .json for a whole collection).', 'info')
           return
         }
         await window.yokuyo.library.importLocal(media)

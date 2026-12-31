@@ -10,12 +10,13 @@ import { isKana, toHira, toKata } from '@engine/text/kana'
 import { CancelledError, isCancelled, plainMessage, UserError } from '../errors'
 import { readJson, writeJson } from '../store'
 import { cleanDefinition, glossOf } from './content'
+import type { Converted } from './collection'
 import { readingKey, type DictionaryFacts } from './import'
 
-/** Turns a .zip into a searchable file; the app does it on a thread of its own. */
-export type Convert = (source: string, target: string, onProgress: (share: number) => void, signal: AbortSignal) => Promise<DictionaryFacts>
+/** Turns a .zip, or a whole collection from Yomitan, into searchable files in `dir`; the app does it on a thread of its own. */
+export type Convert = (source: string, dir: string, onProgress: (share: number, now?: string) => void, signal: AbortSignal) => Promise<Converted>
 /** How far adding is; without a name when nothing is being added any more. */
-export interface AddProgress { name?: string; progress?: number }
+export interface AddProgress { name?: string; progress?: number; /** the dictionary of a collection that is being read */ now?: string }
 
 const ENGLISH: Dictionary = { id: 'english', title: 'JMdict', enabled: true, builtIn: true, entries: 0, pitches: 0, bytes: 0 }
 const MINE = 'mine'
@@ -47,7 +48,7 @@ export class Dictionaries {
 
   async load(): Promise<void> {
     const names = await readdir(this.dir).catch((): string[] => [])
-    for (const n of names) if (n.endsWith('.part')) await rm(join(this.dir, n), { force: true }).catch(() => undefined)
+    await this.sweep()
     const files = new Set(names.flatMap((n) => (/^[0-9a-f-]{36}\.db$/.test(n) ? [n.slice(0, -3)] : [])))
     const saved = await readJson<{ dictionaries?: Partial<Dictionary>[] }>(this.listFile)
     const written = await readJson<{ definitions?: Partial<Mine>[] }>(this.mineFile)
@@ -72,6 +73,10 @@ export class Dictionaries {
     await take(ENGLISH.id, true)
   }
   list = (): Dictionary[] => this.all
+  /** Takes away what adding left half done. */
+  private async sweep(): Promise<void> {
+    for (const n of await readdir(this.dir).catch((): string[] => [])) if (n.endsWith('.part')) await rm(join(this.dir, n), { force: true }).catch(() => undefined)
+  }
 
   private mineFacts = (enabled: boolean): Dictionary => ({ id: MINE, title: 'Your definitions', mine: true, enabled, entries: this.mine.length, pitches: 0, bytes: 0 })
   private setMine(all: Mine[]): void {
@@ -146,27 +151,35 @@ export class Dictionaries {
       await mkdir(this.dir, { recursive: true })
       for (const path of paths) {
         const name = basename(path)
-        const id = randomUUID()
-        const part = `${this.path(id)}.part`
         try {
           this.progress({ name })
-          const facts = await this.convert(path, part, (progress) => this.progress({ name, progress }), control.signal)
+          const { made, unusable, collection } = await this.convert(path, this.dir, (progress, now) => this.progress({ name, progress, now }), control.signal)
           if (control.signal.aborted) throw new CancelledError()
-          await rename(part, this.path(id))
-          const made: Dictionary = { ...facts, id, enabled: true, bytes: (await stat(this.path(id))).size }
-          // The same dictionary again is a newer edition of it, and takes its place.
-          const old = this.all.find((d) => !d.builtIn && !d.mine && nameOf(d.title) === nameOf(made.title))
-          if (old) {
-            await this.put(this.all.map((d) => (d === old ? { ...made, enabled: old.enabled } : d)))
-            await this.drop(old.id)
-          } else {
+          let all = this.all
+          const dropped: string[] = []
+          for (const { file, facts } of made) {
+            // The same dictionary again is a newer edition of it, and takes its place.
+            const old = all.find((d) => !d.builtIn && !d.mine && nameOf(d.title) === nameOf(facts.title))
+            // Nobody picks what is in a collection one by one, so it doesn't push out what is just as good.
+            if (old && collection && !improves(facts, old)) {
+              await rm(file, { force: true })
+              result.same = (result.same ?? 0) + 1
+              continue
+            }
+            const id = randomUUID()
+            await rename(file, this.path(id))
+            const now: Dictionary = { ...facts, id, enabled: old?.enabled ?? true, bytes: (await stat(this.path(id))).size }
             // Somebody who adds a dictionary wants to see it, so it goes before the English meanings.
-            const at = this.all.findIndex((d) => d.builtIn)
-            await this.put([...this.all.slice(0, at), made, ...this.all.slice(at)])
+            const at = all.findIndex((d) => d.builtIn)
+            all = old ? all.map((d) => (d === old ? now : d)) : [...all.slice(0, at), now, ...all.slice(at)]
+            if (old) { dropped.push(old.id); result.replaced = (result.replaced ?? 0) + 1 }
+            result.added.push(now)
           }
-          result.added.push(made)
+          if (all !== this.all) await this.put(all)
+          for (const id of dropped) await this.drop(id)
+          if (unusable.length) result.unusable = [...(result.unusable ?? []), ...unusable]
         } catch (e) {
-          await rm(part, { force: true }).catch(() => undefined)
+          await this.sweep()
           if (isCancelled(e) || control.signal.aborted) break
           if (!(e instanceof UserError)) console.error('Could not add a dictionary', e)
           result.failed.push({ name, error: plainMessage(e) })
@@ -336,3 +349,9 @@ export class Dictionaries {
 /** Some dictionaries carry the date of their edition in the title: Jitendex.org [2026-11-23] */
 const nameOf = (title: string): string => title.replace(/\s*[[(（][\d.\-/ ]+[\])）]\s*$/, '')
 const spellings = (words: unknown, most = 20): string[] => [...new Set((Array.isArray(words) ? words : []).filter((w): w is string => typeof w === 'string' && !!w).slice(0, most))]
+const byNumber = new Intl.Collator('en', { numeric: true })
+/** Whether a dictionary is a newer edition than the one that is there, or has something that one was added without. */
+function improves(next: DictionaryFacts, old: Dictionary): boolean {
+  const newer = byNumber.compare(next.revision ?? '', old.revision ?? '')
+  return newer > 0 || (newer === 0 && (next.entries > old.entries || next.pitches > old.pitches || next.frequencies > (old.frequencies ?? 0)))
+}

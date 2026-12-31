@@ -448,7 +448,7 @@ async function start(): Promise<void> {
     dictionaries: {
       list: async () => dictionaries.list(),
       add: async (paths) => {
-        const files = paths ?? (await pick({ title: 'Add a dictionary', properties: ['openFile', 'multiSelections'], filters: [{ name: 'Yomitan dictionaries', extensions: ['zip'] }] }))
+        const files = paths ?? (await pick({ title: 'Add a dictionary', properties: ['openFile', 'multiSelections'], filters: [{ name: 'Yomitan dictionaries', extensions: ['zip', 'json'] }] }))
         return files.length ? dictionaries.add(files.map(checkPath)) : null
       },
       cancelAdd: async () => dictionaries.cancelAdd(),
