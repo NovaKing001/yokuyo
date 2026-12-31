@@ -36,6 +36,13 @@ describe('the status on a line is the one of the word that the pop-up opens', ()
     expect(await levels('腹を括る', { own })).toBe(await levels('腹を括る', { own }, []))
     expect(await levels('腹を括る', { own }, ['腹を括る'])).toBe('腹2 を2 括る2')
   })
+  it('gives 書ける the status of 書く until it has its own, also when a dictionary opens it by itself', async () => {
+    for (const own of [[], ['書ける']]) {
+      expect(await levels('字が書ける', { own: { 字: 5, 書く: 3 } }, own)).toMatch(/書ける3$/)
+      expect(await levels('字が書ける', { asb: { 書く: 3 } }, own)).toMatch(/書ける3$/)
+    }
+    expect(await levels('字が書ける', { own: { 書く: 3, 書ける: 1 } }, ['書ける'])).toMatch(/書ける1$/)
+  })
   it('stops for the same words', async () => {
     const line = await opened('私たちは行く')
     expect(wordsWith(line, words({ own: { 私: 5, 行く: 5 } }), [0]).map((h) => h.names[0])).toEqual(['私たち'])
