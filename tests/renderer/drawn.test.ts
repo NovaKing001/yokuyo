@@ -1,4 +1,6 @@
 import { expect, it } from 'vitest'
+import type { MediaItem } from '../../src/shared/types'
+import { pickSigns } from '../../src/renderer/src/watch/signs'
 import { Drawn } from '../../src/renderer/src/lib/drawn'
 
 const cue = (start: number, end: number, text: string) => ({ id: 'c', start, end, text })
@@ -18,4 +20,12 @@ it('goes along when the subtitles are moved', () => {
   const d = new Drawn([{ start: 1, end: 3, text: 'Sign' }], 10)
   expect(d.rest(cue(11, 13, 'Sign'))).toBe('')
   expect(d.rest(cue(1, 3, 'Sign'))).toBe('Sign')
+})
+it('takes the signs from the chosen subtitles, else the translation, and from nowhere with “None”', () => {
+  const item = (signsSubtitleId?: string) => ({ subtitles: [], translationSubtitleId: 'b', signsSubtitleId }) as unknown as MediaItem
+  const tracks = ['a', 'b'].map((trackId) => ({ trackId, signs: 1, songs: 0 }))
+  expect(pickSigns(item(), tracks)?.trackId).toBe('b')
+  expect(pickSigns(item('a'), tracks)?.trackId).toBe('a')
+  expect(pickSigns(item('gone'), tracks)?.trackId).toBe('b')
+  expect(pickSigns(item('none'), tracks)).toBeUndefined()
 })

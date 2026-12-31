@@ -319,7 +319,7 @@ Open [jimaku.cc](https://jimaku.cc) in a browser to see whether the site is up.
 
 ### Signs in the picture are missing or look wrong
 
-- **None are shown**: press G in Watch, or look at **Signs and songs in the video** under the eye button. Only `.ass` and `.ssa` subtitles can have them.
+- **There are no signs**: press G in Watch, or check that **Signs and songs from** under **Subtitles** isn't set to **None**. Look at **Signs and songs in the video** under the eye button too. Only `.ass` and `.ssa` subtitles can have them.
 - **They are in another language, or a few are missing**: open **Subtitles** and change **Signs and songs from**.
 - **The letters look different**: the video doesn't have the font inside it, and your computer doesn't either, so a similar one is used. Install the font and start Yokuyo again.
 - **A video was moved or your Jellyfin server was off**: its signs and fonts are looked for again the next time you open it in Watch.
