@@ -136,6 +136,8 @@ kbd { display: inline-block; min-width: 1.6em; padding: 0 0.4em; border-radius: 
 .toasts { position: fixed; z-index: 80; left: 50%; bottom: 1.5rem; translate: -50% 0; display: grid; gap: 0.5rem; justify-items: center; pointer-events: none; }
 .toasts[popover] { inset: auto auto 1.5rem 50%; margin: 0; padding: 0; border: 0; background: none; overflow: visible; }
 .route-studio .toasts { bottom: auto; top: 3.75rem; }
+/* The buttons of the welcome page are at the bottom. */
+.app:has(> .onboarding) .toasts { inset: 1rem 1rem auto auto; translate: none; justify-items: end; }
 .toast { pointer-events: auto; display: flex; align-items: center; gap: 0.7rem; max-width: min(40rem, 92vw); padding: 0.35rem 0.5rem 0.35rem 1rem; border-radius: 1.5rem; background: var(--solid); color: var(--on-solid); box-shadow: var(--lift); }
 .toast > span { padding-block: 0.3rem; overflow-wrap: anywhere; }
 .toast svg { flex: none; }
