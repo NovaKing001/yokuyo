@@ -171,7 +171,7 @@ export function teach(tokenizer: Tokenizer, accents: AccentDict): void {
         if (text.startsWith(surface, at) && !has.has(`${at} ${surface.length}`)) add(lattice, node, at, surface.length, features, SLANG_COST)
       }
       for (const { surface, node, features } of together.get(text[at]) ?? []) {
-        if (at && text.startsWith(surface, at) && (surface.startsWith('や') ? YAGARU_FOLLOWS : /^[でじ]/.test(surface) ? DE_FOLLOWS : TE_FOLLOWS).test(text.slice(0, at)) && (!/らん$/.test(surface) || /^(な|ね)/.test(text.slice(at + surface.length)))) add(lattice, node, at, surface.length, features, TOGETHER)
+        if (at && text.startsWith(surface, at) && !(/^[てで]/.test(surface) && /[っんしい][てで]$/.test(text.slice(0, at))) && (surface.startsWith('や') ? YAGARU_FOLLOWS : /^[でじ]/.test(surface) ? DE_FOLLOWS : TE_FOLLOWS).test(text.slice(0, at)) && (!/らん$/.test(surface) || /^(な|ね)/.test(text.slice(at + surface.length)))) add(lattice, node, at, surface.length, features, TOGETHER)
       }
       // Nouns with kana in them, which IPADIC cuts: お茶漬け, 夜更かし. Ones that end like a verb with て or a particle are left alone.
       for (let to = at + 2; noun && to <= Math.min(text.length, at + LONGEST); to++) {
@@ -215,6 +215,16 @@ export function teach(tokenizer: Tokenizer, accents: AccentDict): void {
     }
   }
 
+  /** 休まれる is only a form of 休む, while 伸び上がれる is one of 伸び上がる and つかれる is 疲れる in kana. */
+  const madeUp = (lemma: string): boolean => {
+    if (lemma.endsWith('とく')) return true
+    // In kana it is far more often a word of its own, such as ながれる. Only なれる is mostly from なる.
+    if (!KANJI.test(lemma)) return lemma === 'なれる'
+    if (accents.entries(lemma).length) return false
+    if (!lemma.endsWith('れる')) return true
+    const stem = lemma.slice(0, -2), u = { わ: 'う', か: 'く', が: 'ぐ', さ: 'す', た: 'つ', な: 'ぬ', ば: 'ぶ', ま: 'む', ら: 'る' }[stem.at(-1)!]
+    return !!u && accents.entries(stem.slice(0, -1) + u).length > 0
+  }
   const rulesFor = new Map<string, WordRule[]>()
   for (const r of RULES) rulesFor.set(r.text, [...(rulesFor.get(r.text) ?? []), r])
   function rules(text: string, lattice: ViterbiLattice): void {
@@ -247,7 +257,9 @@ export function teach(tokenizer: Tokenizer, accents: AccentDict): void {
       if (f[CTYPE]?.startsWith('五段') && !f[CTYPE].startsWith('五段・サ行') && f[FORM] === '連用形' && /^(て(?!ん)|た(?![いくがけ])|ちゃ)/.test(after)) n.cost += NEVER
       if (/[てで]$/.test(surface) && n.length > 1 && !inflects(f) && (KANJI.test(surface) || surface === 'もって') && /^(な[いかくけ]|[るろ]|た(?![くめ])|ま[すし])/.test(after)) n.cost += NEVER
       // 買わされた is 買う, and there is no 買わす; the same goes for 休まれる and 書いとく.
-      if (/^五段・サ行|^一段|^五段・カ行/.test(f[CTYPE] ?? '') && f[2] === '自立' && MADE_UP.test(f[LEMMA]) && (f[LEMMA].endsWith('とく') || !accents.entries(f[LEMMA]).length)) n.cost += NEVER
+      if (/^五段・サ行|^一段|^五段・カ行/.test(f[CTYPE] ?? '') && (f[2] === '自立' || f[LEMMA].endsWith('とく')) && MADE_UP.test(f[LEMMA]) && madeUp(f[LEMMA])) n.cost += NEVER
+      // 楽しんでた is 楽しむ, and not 楽しい
+      if (f[POS] === '形容詞' && f[FORM] === 'ガル接続' && /^ん[でだ]/.test(after)) n.cost += NEVER
       // 答えなきゃ and 始めといて are verbs, though 答え and 始め are nouns as well.
       if (f[POS] === '名詞' && /[いきぎしちにびみりえけげせてでねべめれ]$/.test(surface) && (VERB_GOES_ON.test(after) || YAGARU.test(after))) {
         const verb = lattice.nodes_end_at[at + n.length]?.some((x) => { if (x.start_pos !== n.start_pos || !known(x)) return false; const g = featuresOf(x); return g[POS] === '動詞' && (g[CTYPE] === '一段' || YAGARU.test(after)) })

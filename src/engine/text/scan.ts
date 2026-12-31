@@ -16,6 +16,8 @@ const TWO_WORDS = new Set(['今日は', '本の', '物の', '時に', '彼の', 
 const JAPANESE = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー々〆ヶ]+$/u
 const KANJI = /[\p{Script=Han}々]/u
 
+const POTENTIAL = [...'えけげせてねべめれ'].map((e, i): [string, string] => [e, 'うくぐすつぬぶむる'[i]])
+
 /** て and ば belong to the verb before them, and so do た, ない, ます, られる and the てる of 見てる. */
 const ending = (t?: TextToken, before?: TextToken): boolean => !!t && (t.pos === '助動詞' || isTeNai(t, before) || (inflecting(before?.pos) && isVerbEnding(t, before)) || (t.pos === '助詞' && /^(て|で|ば|ちゃ|じゃ|ながら|たり|だり)$/.test(t.surface)))
 
@@ -88,7 +90,9 @@ export function scanLine(line: LineText, at: number, index: WordIndex): ScanWord
   const names = particle || cry ? [] : formNames(tokens, i, lastOf(i))
   add({ from: starts[i], to: withEndings(i), word, reading: t.dictionaryForm ? '' : t.reading, entry: own, ...(particle ? {} : { whole: true }), ...(cry ? { cry } : {}), ...(names.length ? { forms: names } : {}) })
   // 駆け回れる is only a form of 駆け回る. Which of the two is shown first depends on what the dictionaries have.
-  const base = usualParent(word)
+  // Of rarer verbs, such as 申し送れる, no dictionary has the form, but it has the verb.
+  const plain = !own && t.pos === '動詞' && KANJI.test(word) ? POTENTIAL.map(([e, u]) => (word.endsWith(e + 'る') ? word.slice(0, -2) + u : '')).find(Boolean) : undefined
+  const base = usualParent(word) ?? (plain && index.exact(plain, '')?.word.kind === 'v' ? plain : undefined)
   if (base) add({ from: starts[i], to: withEndings(i), word: base, reading: '', entry: index.entry({ surface: base, lemma: base, reading: t.reading, pos: t.pos }), whole: true, of: word, forms: ['potential', ...names] })
 
   later.forEach(add)

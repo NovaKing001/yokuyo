@@ -164,12 +164,12 @@ export class WordIndex {
     // 行く is both いく and ゆく: the reading decides. Without one it is the commonest.
     let row = written && best(kana && !inflects ? written.filter((r) => r.hira === kana) : written)
     let sure = true
-    // 泣きやむ is 泣き止む in the dictionary: the same first kanji and the same kana.
+    // 泣きやむ is 泣き止む in the dictionary: the same kanji and the same kana.
     if (!meant && !written && inflects && kana && !isKana(word)) {
       let same = 0
       while (same < surface.length && surface[same] === word[same]) same++
       const whole = kana.slice(0, kana.length - (surface.length - same)) + word.slice(same)
-      row = best((this.get(this.byKana, whole) ?? []).filter((r) => r.word[0] === word[0] && r.kind === (pos === '動詞' ? 'v' : 'a')))
+      row = best((this.get(this.byKana, whole) ?? []).filter((r) => [...word].every((c) => !/\p{Script=Han}/u.test(c) || r.word.includes(c)) && r.kind === (pos === '動詞' ? 'v' : 'a')))
     }
     const heard = !written && !row
     if (meant) ({ row, sure } = meant)

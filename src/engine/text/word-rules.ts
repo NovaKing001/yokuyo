@@ -12,7 +12,7 @@ export const SLANG: Record<string, [word: string, kana: string][]> = {
   話す: list('ぶっ放す:ぶっぱなす ぶっ飛ばす:ぶっとばす ぶっ殺す:ぶっころす ぶっ壊す:ぶっこわす ぶちかます なくす'),
   読む: list('泣きやむ:なきやむ'),
   /** words that never change */
-  たぶん: list('数多く:かずおおく 手当たり次第:てあたりしだい 片っ端から:かたっぱしから'),
+  たぶん: list('ちげえ ちげぇ ちげー 数多く:かずおおく 手当たり次第:てあたりしだい 片っ端から:かたっぱしから'),
   学生: list('片っ方:かたっぽう お終い:おしまい'),
 }
 
@@ -111,6 +111,11 @@ export const RULES: WordRule[] = [
   { text: '勝っ', word: '勝る', cost: NEVER },
   { text: '疑っ', word: '疑る', cost: NEVER },
   { text: '見とる', word: '見とる', cost: NEVER },
+  ...['見とっ', '見とら', '見とり', '見とろ'].map((text): WordRule => ({ text, word: '見とる', cost: NEVER })),
+  // the second て of 待ってて, which is no 照る
+  { text: 'てよ', word: 'てる', before: /[っんいし見寝着出来][てで]$/, cost: NEVER },
+  { text: 'て', word: 'てる', before: /[っんいし見寝着出来][てで]$/, cost: NEVER },
+  { text: 'ださい', before: /く$/, cost: NEVER },
   { text: 'とる', pos: /,自立/, before: /[見寝出来知っ]$/, cost: NEVER },
 
   // --- how it is read ---

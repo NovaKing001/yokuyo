@@ -9,9 +9,9 @@ const E: Record<string, string> = { う: 'え', く: 'け', ぐ: 'げ', す: '�
 function name(t: TextToken, before: TextToken): string | undefined {
   const word = t.dictionaryForm ?? t.surface
   // The copula of 行くだろう follows a whole word, the だ of 飲んだ only a part of one.
-  if (/^[ただ]ら$/.test(t.surface)) return before.dictionaryForm ? '-tara' : undefined
   // 読んでた is cut into で and た, 見てた into てる and た.
   const te = before.pos === '助詞' && /^[てで]$/.test(before.surface)
+  if (/^[ただ]ら$/.test(t.surface)) return te || before.dictionaryForm ? '-tara' : undefined
   if (word === 'た' || word === 'だ') return (te || before.dictionaryForm) && /^[ただ]$/.test(t.surface) ? 'past' : undefined
   if (t.surface === 'さ' && word === 'する') return 'causative'
   if (word === 'れる' || word === 'られる') {
@@ -33,7 +33,7 @@ export function formNames(tokens: TextToken[], from: number, to: number): string
   // Nothing but い is left out between て and た, ます or ない.
   for (let k = from + 1, at = 0; k <= to; k++) {
     const n = name(tokens[k], tokens[k - 1])
-    if (n === '-te' && k < to && (/^(た|たり|ます|ない|たい)$/.test(tokens[k + 1].dictionaryForm ?? tokens[k + 1].surface))) out[at] = '-te iru'
+    if (n === '-te' && k < to && (/^(た|たり|ます|ない|たい|て)$/.test(tokens[k + 1].dictionaryForm ?? tokens[k + 1].surface))) out[at] = '-te iru'
     if (n) at++
   }
   const { pos, surface, dictionaryForm: word } = tokens[from]

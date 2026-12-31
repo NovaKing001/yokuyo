@@ -2,12 +2,14 @@
  *  ('-' when there is none to give), meaning. The kinds are those of meanings.txt: noun, verb, adjective, other. */
 type Kind = 'n' | 'v' | 'a' | 'o'
 const TEXT = `
+やがる	v	-	to have the nerve to (do); rough speech that looks down on whoever does it
+ちげえ	o	2	no, that’s wrong; different (rough speech for 違う)
+しょうがない	a	4	it can’t be helped, nothing can be done; hopeless
 あれ	n	0	that, that one (over there); that time, that person
 いいえ	o	3	no; not at all, you’re welcome
 かっこいい	a	4	cool, good-looking, stylish
 という	o	-	called, named; that (says that …, the fact that …)
-っやがる	v	-	to have the nerve to (do); rough speech that looks down on whoever does it
-ていう	o	-	called, named; that (casual for という)
+っていう	o	-	called, named; that (casual for という)
 ていう	o	-	called, named; that (casual for という)
 として	o	-	as, in the role of; for, from the standpoint of
 について	o	-	about, concerning, regarding
