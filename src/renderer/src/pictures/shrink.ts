@@ -17,15 +17,25 @@ export function standsAlone(rgba: Uint8ClampedArray): boolean {
   }
   return clear > (clear + solid) * 0.01 && solid > 0 && dark < solid * 0.6
 }
-/** The same for a picture on the page. One that can't be read counts as one that needs white behind it. */
-export function imageStandsAlone(image: HTMLImageElement): boolean {
+/** Whether a sign is drawn in black on nothing, so that its shape can be filled with the color of the text. */
+export function onlyShape(rgba: Uint8ClampedArray): boolean {
+  let clear = 0, solid = 0, dark = 0
+  for (let i = 0; i < rgba.length; i += 4) {
+    if (rgba[i + 3] < 128) { clear++; continue }
+    solid++
+    if (Math.max(rgba[i], rgba[i + 1], rgba[i + 2]) < 90) dark++
+  }
+  return clear > (clear + solid) * 0.01 && solid > 0 && dark > solid * 0.95
+}
+/** Asks one of the two about a picture on the page. One that can't be read counts as no. */
+export function askImage(image: HTMLImageElement, ask: (rgba: Uint8ClampedArray) => boolean): boolean {
   try {
     const { width, height } = fitted(image.naturalWidth, image.naturalHeight, 96)
     const canvas = document.createElement('canvas')
     Object.assign(canvas, { width, height })
     const c = canvas.getContext('2d', { willReadFrequently: true })!
     c.drawImage(image, 0, 0, width, height)
-    return standsAlone(c.getImageData(0, 0, width, height).data)
+    return ask(c.getImageData(0, 0, width, height).data)
   } catch { return false }
 }
 async function draw(source: CanvasImageSource, size: { width: number; height: number }): Promise<ArrayBuffer> {

@@ -84,4 +84,11 @@
 .def-text .text-link { color: var(--original-text); text-align: left; }
 .def-picture { max-width: 100%; vertical-align: text-bottom; border-radius: 3px; background: #fff; }
 .def-picture[data-clear] { background: none; }
+/* A fraction is drawn twice as tall as wide, so it gets more room to be read. */
+.def-gaiji { display: inline-block; height: 1em; margin-inline: 0.05em; vertical-align: -0.12em; line-height: 0; border-radius: 2px; background: #fff; mask: center / contain no-repeat; }
+.def-gaiji[data-tall] { height: 1.6em; vertical-align: -0.42em; }
+.def-gaiji[data-clear] { background: none; }
+.def-gaiji[data-shape] { background: currentColor; border-radius: 0; }
+.def-gaiji img { height: 100%; width: auto; max-width: 8em; object-fit: contain; }
+.def-gaiji[data-shape] img { opacity: 0; }
 .def-sign { display: inline-block; width: 1em; height: 1em; vertical-align: text-bottom; background: currentColor; mask: center / contain no-repeat; }

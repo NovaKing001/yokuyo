@@ -5,7 +5,7 @@ import { isDrawing } from '@shared/pictures'
 import type { DefElement, DefNode, Dictionary, DictWord, OwnEntry, OwnFound } from '@shared/types'
 import { Button, IconButton } from '@/components/ui'
 import { PatternName } from '@/components/PatternName'
-import { imageStandsAlone } from '@/pictures/shrink'
+import { askImage, onlyShape, standsAlone } from '@/pictures/shrink'
 import { givePicture, usePicture } from '@/pictures/store'
 import { useApp } from '@/store/app'
 import { KanaMarks } from './KanaMarks'
@@ -40,6 +40,17 @@ function Drawing({ url, children }: { url: string; children: ReactNode }) {
   )
 }
 
+/** A sign in the text, such as ▷ or a rare kanji: as large as the letters around it, and in their color if it is black. */
+function Sign({ url, alt, onGone }: { url: string; alt: string; onGone: () => void }) {
+  const [look, setLook] = useState<{ shape: boolean; clear: boolean; tall: boolean }>()
+  return (
+    <span className="def-gaiji" data-shape={look?.shape || undefined} data-clear={look?.clear || undefined} data-tall={look?.tall || undefined} style={look?.shape ? { maskImage: `url("${url}")` } : undefined}>
+      <img crossOrigin="anonymous" src={url} alt={alt} draggable={false} onError={onGone}
+        onLoad={({ currentTarget: i }) => setLook({ shape: askImage(i, onlyShape), clear: askImage(i, standsAlone), tall: i.naturalHeight > i.naturalWidth * 1.6 })} />
+    </span>
+  )
+}
+
 function Picture({ id, image }: { id: string; image: NonNullable<DefElement['image']> }) {
   const [gone, setGone] = useState(false)
   const [clear, setClear] = useState(true)
@@ -47,9 +58,10 @@ function Picture({ id, image }: { id: string; image: NonNullable<DefElement['ima
   const unit = image.em ? 'em' : 'px'
   const size: CSSProperties = { ...(image.width ? { width: `${image.width}${unit}` } : {}), ...(image.height ? { height: `${image.height}${unit}` } : {}) }
   if (gone) return image.alt ? <span data-no-count>[{image.alt}]</span> : null
+  if (image.sign) return <Sign url={url} alt={image.alt} onGone={() => setGone(true)} />
   // A sign drawn in black would vanish on the dark theme, so its shape is filled with the colour of the text.
   if (image.mono) return <span className="def-sign" role="img" aria-label={image.alt} style={{ ...size, maskImage: `url("${url}")` }} />
-  const img = <img className="def-picture" data-clear={clear || undefined} crossOrigin="anonymous" onLoad={(e) => setClear(imageStandsAlone(e.currentTarget))} src={url} alt={image.alt} loading="lazy" style={image.width && image.height ? { width: size.width, aspectRatio: `${image.width} / ${image.height}` } : size} onError={() => setGone(true)} />
+  const img = <img className="def-picture" data-clear={clear || undefined} crossOrigin="anonymous" onLoad={(e) => setClear(askImage(e.currentTarget, standsAlone))} src={url} alt={image.alt} loading="lazy" style={image.width && image.height ? { width: size.width, aspectRatio: `${image.width} / ${image.height}` } : size} onError={() => setGone(true)} />
   return isDrawing(image) ? <Drawing url={url}>{img}</Drawing> : img
 }
 
