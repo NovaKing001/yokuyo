@@ -185,7 +185,7 @@ function joinWords(ps: Piece[], dict: AccentDict, { chosen, options }: Ask): Pie
       if (v !== null || j > i + 1) {
         const surface = num + (hasCounter ? c.surface : '')
         const pick = picked(p.at, surface)
-        const reading = pick?.kana ?? READINGS[surface] ?? (hasCounter ? withCounter(num, c.surface, c.reading) : numberToKana(num))
+        const reading = pick?.kana ?? READINGS[surface] ?? (hasCounter ? withCounter(c.surface === '組' && /年$/.test(out.at(-1)?.surface ?? '') ? String(parseNumber(num)) : num, c.surface, c.reading) : numberToKana(num))
         const alt = [surface, fullWidthDigits(num) + (hasCounter ? c.surface : ''), kanjiNumber(v ?? 0) + (hasCounter ? c.surface : '')]
         const accent = alt.flatMap((s) => dict.entries(s)).find((e) => e.kana === reading)?.accent
         // 一人 and 十分 are words of their own; 三十七人 is only a number.

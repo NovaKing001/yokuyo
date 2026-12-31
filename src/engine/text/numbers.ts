@@ -53,11 +53,16 @@ const DAYS: Record<number, string> = { 1: 'ついたち', 2: 'ふつか', 3: '�
 const THINGS = ['', 'ひとつ', 'ふたつ', 'みっつ', 'よっつ', 'いつつ', 'むっつ', 'ななつ', 'やっつ', 'ここのつ']
 const H_TO_B: Record<string, string> = { は: 'ば', ひ: 'び', ふ: 'ぶ', へ: 'べ', ほ: 'ぼ' }
 const H_TO_P: Record<string, string> = { は: 'ぱ', ひ: 'ぴ', ふ: 'ぷ', へ: 'ぺ', ほ: 'ぽ' }
+/** One and two of these are ひと and ふた: 一口, 二箱. A school class is 1組 いちくみ in digits, the pair is 一組 ひとくみ. */
+const NATIVE: Record<string, string> = Object.fromEntries('晩:ばん 皿:さら 口:くち 箱:はこ 切れ:きれ 粒:つぶ 袋:ふくろ 束:たば 株:かぶ 桁:けた 握り:にぎり 通り:とおり 声:こえ 瓶:びん 缶:かん 筋:すじ つまみ:つまみ 駅:えき 房:ふさ 棟:むね 針:はり 揃い:そろい'.split(' ').map((w) => w.split(':')))
 /** Reading of number + counter with the usual sound changes: 三本 さんぼん, 八回 はっかい, 四時 よじ. */
 export function withCounter(num: string, counter: string, counterReading: string): string {
   const v = parseNumber(num)
   let n = numberToKana(num), c = toHira(counterReading)
   if (v === null || !Number.isInteger(v)) return n + c
+  const native = NATIVE[counter] ?? (counter === '組' && /^[一二]$/.test(num) ? 'くみ' : '')
+  if (native && (v === 1 || v === 2)) return (v === 1 ? 'ひと' : 'ふた') + native
+  if (counter === '組' && (v === 1 || v === 2)) return n + 'くみ'
   const last = v % 10
   if (counter === '日' && DAYS[v]) return DAYS[v]
   if (counter === 'つ' && THINGS[v]) return THINGS[v]
