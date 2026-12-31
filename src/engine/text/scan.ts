@@ -2,7 +2,7 @@
 import type { LineText, ScanWord, TextToken } from '@shared/types'
 import { inflecting } from './analyze'
 import { usualParent } from '@shared/parents'
-import { isVerbEnding } from './endings'
+import { isTeNai, isVerbEnding } from './endings'
 import { formNames } from './forms'
 import type { WordIndex } from './lookup'
 
@@ -15,8 +15,8 @@ const TWO_WORDS = new Set(['今日は', '本の', '物の', '時に', '彼の', 
 const JAPANESE = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー々〆ヶ]+$/u
 const KANJI = /[\p{Script=Han}々]/u
 
-/** て and ば belong to the verb before them, and so do た, ない, ます and られる. */
-const ending = (t?: TextToken, before?: TextToken): boolean => !!t && (t.pos === '助動詞' || (inflecting(before?.pos) && isVerbEnding(t, before)) || (t.pos === '助詞' && /^(て|で|ば|ちゃ|じゃ|ながら|たり|だり)$/.test(t.surface)))
+/** て and ば belong to the verb before them, and so do た, ない, ます, られる and the てる of 見てる. */
+const ending = (t?: TextToken, before?: TextToken): boolean => !!t && (t.pos === '助動詞' || isTeNai(t, before) || (inflecting(before?.pos) && isVerbEnding(t, before)) || (t.pos === '助詞' && /^(て|で|ば|ちゃ|じゃ|ながら|たり|だり)$/.test(t.surface)))
 
 export function scanLine(line: LineText, at: number, index: WordIndex): ScanWord[] {
   const { tokens } = line

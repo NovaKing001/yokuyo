@@ -46,11 +46,42 @@ describe('forms of a word', () => {
   })
 })
 
+describe('ている as people say it', () => {
+  it.each([
+    ['ぬれてたマント', 'ぬれる', 'ぬれてた', ['-te iru', 'past']], ['パリパリしてる', 'する', 'してる', ['-te iru']], ['まだしてない', 'する', 'してない', ['-te iru', 'negative']], ['本を読んでた', '読む', '読んでた', ['-te iru', 'past']],
+    ['本を読んでない', '読む', '読んでない', ['-te iru', 'negative']], ['ご飯を食べてます', '食べる', '食べてます', ['-te iru', 'polite']], ['外に出てる', '出る', '出てる', ['-te iru']], ['月が照ってる', '照る', '照ってる', ['-te iru']],
+    ['もうやっとく', 'やる', 'やっとく', ['-te oku']], ['先に読んどいて', '読む', '読んどいて', ['-te oku', '-te']], ['全部食べちゃった', '食べる', '食べちゃった', ['-chau', 'past']], ['ここで待ってろ', '待つ', '待ってろ', ['-te iru']],
+    ['まだしとる', 'する', 'しとる', ['-te iru']], ['電気がついてる', 'つく', 'ついてる', ['-te iru']],
+  ])('belongs to the verb in %s', async (line, verb, part, forms) => {
+    const from = line.indexOf(part)
+    // Wherever the pointer is on it, it is this word first, with its own meaning.
+    for (let i = from; i < from + part.length; i++) {
+      const [first] = (await at(line, i)).filter((w) => w.entry)
+      expect(first).toMatchObject({ word: verb, from, to: from + part.length, forms })
+    }
+  })
+  it('leaves 照る, 出る, 解く and ない alone where they are words', async () => {
+    const first = async (line: string, i: number) => (await at(line, i)).find((w) => w.entry)?.entry?.word.word
+    expect(await first('日がてる', 2)).toBe('照る')
+    expect(await first('外にでた', 2)).toBe('出る')
+    expect(await first('問題をとく', 3)).toBe('解く')
+    expect(await first('お金がない', 3)).toBe('無い')
+    expect(await first('食べている', 3)).toBe('居る')
+    expect(await first('それについて話す', 0)).toBe('それ')
+  })
+  it('has the status of its verb, whatever 照る has', async () => {
+    const line = analyzeLine('ぬれてたマント', await textTools())
+    const levels = lineLevels(line, { own: { 照る: 5, てる: 5, ぬれる: 2 }, asb: { てる: 5 }, asbBase: {}, anki: {} })
+    expect(levels).toEqual([2, 2, 2, 0])
+    expect(lineLevels(analyzeLine('読んでない', await textTools()), { own: { 読む: 3, ない: 5 }, asb: {}, asbBase: {}, anki: {} })).toEqual([3, 3, 3])
+  })
+})
+
 describe('common grammar', () => {
   it.each([
     ['弟子だって連れてくればいいんだ', '弟子|だって|連れ|て|くれ|ば|いい|ん|だ'], ['言ってくればいいんじゃない', '言っ|て|くれ|ば|いい|ん|じゃ|ない'],
     ['何をしていたんだ', '何|を|し|て|い|た|ん|だ'], ['連れてくるんだ', '連れ|て|くる|ん|だ'], ['勉強するところだ', '勉強|する|ところ|だ'], ['勉強するとか', '勉強|する|とか'], ['行ったわけない', '行っ|た|わけ|ない'],
-    ['連れてきたいし', '連れ|て|き|たい|し'], ['いいってもんじゃない', 'いい|って|もん|じゃ|ない'],
+    ['連れてきたいし', '連れ|て|き|たい|し'], ['恋してる', '恋|し|てる'], ['恋しくて', '恋しく|て'], ['それについて話す', 'それ|について|話す'], ['いいってもんじゃない', 'いい|って|もん|じゃ|ない'],
   ])('is not cut into rare words in %s', async (line, want) => { expect(await cut(line)).toBe(want) })
   it('leaves the real words alone', async () => {
     expect(await cut('すると彼が来た')).toMatch(/^すると\|/)

@@ -1,4 +1,4 @@
-import { isVerbEnding } from '@engine/text/endings'
+import { isSpokenTe, isTeNai, isVerbEnding } from '@engine/text/endings'
 import { toHira } from '@engine/text/kana'
 import { DEEPEST, parentIn, parentsOf, usualParent, type Parent } from '@shared/parents'
 import type { KnownLevel, KnownWords, LineText, TextToken } from '@shared/types'
@@ -44,6 +44,7 @@ function goesOn(t: TextToken, before: TextToken | undefined, tied: boolean): boo
   const verb = before.pos === '動詞' || before.pos === '形容詞' || tied
   if (t.pos === '助動詞') return verb
   if (t.pos === '助詞') return verb && /^(て|で|ば|ちゃ|じゃ|たり|だり|ながら)$/.test(t.surface)
+  if (isTeNai(t, before)) return tied
   if (t.pos !== '動詞') return false
   if (isVerbEnding(t, before)) return verb || before.pos === '名詞'
   if (tied && before.pos === '助詞' && JOIN.test(before.surface)) return /^(いる|る|ある|おる|しまう|くる|来る|いく|行く|おく|みる|くれる|もらう|あげる|いただく|くださる)$/.test(t.dictionaryForm ?? t.surface)
@@ -97,8 +98,8 @@ export function lineLevels(text: LineText, words: KnownWords, heads = wordHeads(
     if (h < 0) return out.push(null)
     if (h === i) return out.push(findLevel(words, formsOf(t))?.level ?? ((t.kind === 'cry' && words.skipCries) || missing?.(t) && !hasBase(words, formsOf(t)) ? -1 : 0))
     // The する of 勉強する and the いる of ている go with the word before them, but the pop-up opens them as words of their own, so a level of their own shows.
-    // られる is no word to learn, so only a mark made by hand shows on it.
-    const own = t.pos !== '動詞' ? null : findLevel(isVerbEnding(t, text.tokens[i - 1]) ? { ...NOTHING, own: words.own } : words, [t.dictionaryForm ?? t.surface])
+    // られる is no word to learn, so only a mark made by hand shows on it. The てる of 見てる has none, whatever 照る has.
+    const own = t.pos !== '動詞' || isSpokenTe(t, text.tokens[i - 1]) ? null : findLevel(isVerbEnding(t, text.tokens[i - 1]) ? { ...NOTHING, own: words.own } : words, [t.dictionaryForm ?? t.surface])
     out.push(own ? own.level : out[i - 1])
   })
   // Particles and です are nothing to learn, so only a mark made by hand shows on them, with their endings: でした.
