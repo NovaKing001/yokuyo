@@ -270,7 +270,7 @@ export function teach(tokenizer: Tokenizer, accents: AccentDict): void {
       if (f[CTYPE]?.startsWith('五段') && !f[CTYPE].startsWith('五段・サ行') && f[FORM] === '連用形' && /^(て(?!ん)|た(?![いくがけ])|ちゃ)/.test(after)) n.cost += NEVER
       if (/[てで]$/.test(surface) && n.length > 1 && !inflects(f) && (KANJI.test(surface) || surface === 'もって') && /^(な[いかくけ]|[るろ]|た(?![くめ])|ま[すし])/.test(after)) n.cost += NEVER
       // 買わされた is 買う, and there is no 買わす; the same goes for 休まれる and 書いとく.
-      if (/^五段・サ行|^一段|^五段・カ行/.test(f[CTYPE] ?? '') && (f[2] === '自立' || f[LEMMA].endsWith('とく')) && MADE_UP.test(f[LEMMA]) && madeUp(f[LEMMA])) n.cost += NEVER
+      if (/^五段・サ行|^一段|^五段・カ行/.test(f[CTYPE] ?? '') && (f[2] === '自立' || f[LEMMA].endsWith('とく')) && MADE_UP.test(f[LEMMA]) && madeUp(f[LEMMA]) && !(f[LEMMA] === 'なれる' && /^て(き|く|る|い|な)/.test(after))) n.cost += NEVER
       // 楽しんでた is 楽しむ, and not 楽しい
       if (f[POS] === '形容詞' && f[FORM] === 'ガル接続' && /^ん[でだ]/.test(after)) n.cost += NEVER
       // 答えなきゃ and 始めといて are verbs, though 答え and 始め are nouns as well.

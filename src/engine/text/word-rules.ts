@@ -119,6 +119,11 @@ export const RULES: WordRule[] = [
   { text: 'もうし', word: 'もうす', after: /^(て(な|る|た|い)|ま[っう])/, cost: NEVER },
   { text: '勝っ', word: '勝る', cost: NEVER },
   { text: '疑っ', word: '疑る', cost: NEVER },
+  // なれてきた is 慣れる, though なれた is mostly なる
+  { text: 'なれ', word: 'なる', after: /^て(き|く|る|い|な)/, cost: NEVER },
+  // つかれた is 疲れる, unless it is a lie or a ghost
+  { text: 'つか', word: 'つく', after: /^れ(た|て|ちゃ|る|ま|な)/, notBefore: /を$|気が$|[霊魔物]に$/, cost: NEVER },
+  { text: 'つかれ', word: 'つかれる', before: /を$|気が$|[霊魔物]に$/, cost: NEVER },
   { text: '見とる', word: '見とる', cost: NEVER },
   ...['見とっ', '見とら', '見とり', '見とろ'].map((text): WordRule => ({ text, word: '見とる', cost: NEVER })),
   // the second て of 待ってて, which is no 照る

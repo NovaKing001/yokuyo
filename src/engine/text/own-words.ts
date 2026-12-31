@@ -4,6 +4,8 @@ type Kind = 'n' | 'v' | 'a' | 'o'
 const TEXT = `
 やがる	v	-	to have the nerve to (do); rough speech that looks down on whoever does it
 ちげえ	o	2	no, that’s wrong; different (rough speech for 違う)
+ちげー	o	2	no, that’s wrong; different (rough speech for 違う)
+ちげぇ	o	2	no, that’s wrong; different (rough speech for 違う)
 しょうがない	a	4	it can’t be helped, nothing can be done; hopeless
 あれ	n	0	that, that one (over there); that time, that person
 いいえ	o	3	no; not at all, you’re welcome
