@@ -18,7 +18,8 @@ To bring everything you have in Yomitan at once, open Yomitan's settings, go to 
 
 - Your dictionaries come in the order in which you added them to Yomitan, since the order you see there isn't in the file. With many of them, **Move to the top** helps.
 - One that is in Yokuyo already stays as it is, unless the collection has a newer edition.
-- **Undo** in the message at the end takes them all out again, as long as none replaced an older edition.
+- **Undo** in the message at the end takes them all out again. It isn't there when one of them replaced an older edition.
+- If you cancel halfway, none of them is added.
 
 - Use several at once, and put them in the order you like. The English meanings can be turned off.
 - Pitch accents in a dictionary are shown next to its name. The marks above the subtitles, the synthetic voice and the grading keep to the built-in ones.

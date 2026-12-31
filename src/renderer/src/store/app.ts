@@ -161,7 +161,7 @@ export const useApp = create<AppState>((set, get) => ({
       if (!done) return
       for (const f of done.failed) get().toast(`${f.name}: ${f.error}`, 'error')
       const { added, same = 0, replaced = 0, unusable = [] } = done
-      const rest = [replaced && `${replaced} took the place of an older edition.`, same && `${same} ${same === 1 ? 'was' : 'were'} there already.`, unusable.length && `${unusable.length === 1 ? `“${unusable[0]}” has` : `${unusable.length} have`} nothing that Yokuyo can show, such as only single kanji.`].filter(Boolean).join(' ')
+      const rest = [replaced && `${replaced} took the place of an older edition.`, same && `${same} ${same === 1 ? 'was' : 'were'} there already.`, unusable.length && `${unusable.length === 1 ? `“${unusable[0]}” was left out, because it has` : `${unusable.length} were left out, because they have`} no words, only something like single kanji.`].filter(Boolean).join(' ')
       const ready = added.length === 1 ? `“${added[0].title}” is ready` : added.length ? `${added.length} dictionaries are ready` : ''
       if (!added.length && !rest) return
       const look = get().onboarding || get().route.name === 'dictionary' || !pageOn(get().settings, 'dictionary') ? undefined : { label: 'Look up a word', run: () => get().go({ name: 'dictionary' }) }
