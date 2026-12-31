@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useMissing } from './missing'
+import { useMissing, useOpened } from './missing'
 import { useKnownWords } from './marks'
 import type { FuriganaRule } from '@shared/furigana'
 import type { LineText } from '@shared/types'
@@ -12,13 +12,14 @@ export function useFurigana(text: LineText | null | undefined): boolean[] {
   const { watchFurigana, furiganaByStatus, furiganaLevels, furiganaPlain, furiganaWords, knownWords } = useApp((s) => s.settings)
   const words = useKnownWords((s) => s.words)
   const missing = useMissing(text)
+  const opened = useOpened(text)
   return useMemo(() => {
     if (!text || !watchFurigana) return []
     const heads = wordHeads(text)
     const rules = furiganaRules(text, furiganaWords, heads)
     const wants = furiganaByStatus && knownWords && words ? statusWants(text, heads, lineLevels(text, words, heads, missing && ((t) => !!missing(t))), { levels: furiganaLevels, plain: furiganaPlain }) : null
     return text.tokens.map((_, i) => (rules[i] ? rules[i] === 'always' : !wants || wants[i]))
-  }, [text, watchFurigana, furiganaByStatus, furiganaLevels, furiganaPlain, furiganaWords, knownWords, words, missing])
+  }, [text, watchFurigana, furiganaByStatus, furiganaLevels, furiganaPlain, furiganaWords, knownWords, words, missing, opened])
 }
 
 export async function setFurigana(forms: string[], rule: FuriganaRule | undefined): Promise<void> {

@@ -6,7 +6,7 @@ import { lineReadings } from '@/lib/readings'
 import { ownInUse, ownWord } from '@/dictionary/own'
 import type { Written } from '@/dictionary/Define'
 import type { Picking } from '@/pictures/WebPicker'
-import { isWord } from '@/lib/known'
+import { opened, toAsk } from '@/lib/opens'
 import { useApp } from '@/store/app'
 import type { Pointed } from './point'
 
@@ -106,25 +106,19 @@ export async function lookUpAt({ text, at, from, root, before = '', after = '' }
   const whole = before + text + after
   const n = before.length
   const scans = (await engine.scanText(whole, at + n, line && shifted(lineReadings(line), (from ?? 0) - n - (line.from ?? 0), whole))).map((s) => (n ? { ...s, from: s.from - n, to: s.to - n } : s))
-  // The word itself goes first: only so many can be asked for at once.
-  const bare = (s: ScanWord): boolean => !s.entry?.word.meaning // the accent alone explains nothing
-  const unknown = [...new Set(scans.filter((s) => !s.entry || (s.whole && bare(s))).sort((a, b) => +!!b.whole - +!!a.whole).map((s) => s.word))]
+  const has = (s: ScanWord): boolean => !!s.entry, bare = (s: ScanWord): boolean => !s.entry?.word.meaning // the accent alone explains nothing
+  const unknown = toAsk(scans, has, bare)
   const own = unknown.length && ownInUse(useApp.getState().dictionaries) ? new Set(await window.yokuyo.dictionaries.known(unknown)) : new Set<string>()
-  // As in Yomitan, 駆け回れる opens 駆け回る. Only a form that a dictionary explains by itself, such as 書ける in some, comes first.
-  const bases = new Set(scans.filter((s) => s.of && (s.entry || own.has(s.word))).map((s) => s.of))
-  const forms = new Set(scans.filter((s) => s.whole && bases.has(s.word) && bare(s) && !own.has(s.word)).map((s) => s.word))
   const out: Found[] = []
-  for (const found of scans) {
+  for (const scan of opened(scans, has, bare, own)) {
     if (out.length >= MOST) break
-    if (forms.has(found.word) || (found.of && !bases.has(found.of))) continue
-    const scan = found.of && !forms.has(found.of) ? { ...found, of: undefined } : found
     if (scan.entry) out.push({ scan, entry: scan.entry })
     else if (own.has(scan.word)) {
       const found = await window.yokuyo.dictionaries.lookup([scan.word], scan.reading)
       const kana = found.flatMap((f) => f.entries).find((e) => e.reading)?.reading ?? scan.reading
       const word: DictWord = ownWord({ word: scan.word, kana }, found)
       out.push({ scan, entry: { word, others: [], sure: true } })
-    } else if (scan.whole && isWord(scan.word)) out.push({ scan, entry: { word: ownWord({ word: scan.word, kana: scan.reading }), others: [], sure: true }, missing: true })
+    } else out.push({ scan, entry: { word: ownWord({ word: scan.word, kana: scan.reading }), others: [], sure: true }, missing: true })
   }
   return out
 }

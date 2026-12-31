@@ -2,9 +2,9 @@ import { useMemo, useSyncExternalStore } from 'react'
 import type { FuriganaRule } from '@shared/furigana'
 import type { KnownLevel, KnownWords, LineText } from '@shared/types'
 import { useKana, useKnownWords } from '@/known/marks'
-import { useMissing } from '@/known/missing'
+import { useMissing, useOpened } from '@/known/missing'
 import { furiganaRules, statusWants } from '@/lib/furigana'
-import { lineLevels, markOf, wordHeads, type KnownMark } from '@/lib/known'
+import { lineLevels, markOf, openedIn, wordHeads, type KnownMark } from '@/lib/known'
 import { useApp } from '@/store/app'
 import { analyzeBlock, BATCH } from './analyze'
 
@@ -99,7 +99,7 @@ function watch(text: string, changed: () => void): () => void {
 
 /** Words such as こと and さん are nothing to learn, so they are only marked once somebody has given them a level. */
 export const readMarks = (line: LineText, heads: number[], levels: (KnownLevel | null)[], all: boolean): (KnownMark | undefined)[] =>
-  levels.map((l, i) => (l === 0 && line.tokens[heads[i]]?.kind === 'grammar' ? undefined : markOf(l, all)))
+  levels.map((l, i) => (l === 0 && line.tokens[heads[i]]?.kind === 'grammar' && !openedIn(line)?.[i]?.phrase ? undefined : markOf(l, all)))
 
 const NONE: ReadText = { line: null, marks: [], hard: [], rules: [] }
 /** The words of one block. Blocks that appear together are analyzed together, and answers are kept while the book is open. */
@@ -113,6 +113,7 @@ export function useReadText(text: string): ReadText {
   const chosen = useApp((s) => s.settings.furiganaWords)
   const entry = useSyncExternalStore(useMemo(() => (f: () => void) => watch(text, f), [text]), () => done.get(text))
   const missing = useMissing(entry?.line, entry?.heads)
+  const opened = useOpened(entry?.line)
   useKana(on && !!entry)
   return useMemo(() => {
     if (!entry) return NONE
@@ -120,8 +121,8 @@ export function useReadText(text: string): ReadText {
     const levels = on && words ? lineLevels(line, words, heads, missing && ((t) => !!missing(t))) : null
     // Until it is known whether a dictionary has it, a word has no mark that would only vanish again.
     const drawn = levels && words && missing ? lineLevels(line, words, heads, (t) => missing(t) ?? true) : levels
-    return { line, marks: drawn && shown ? readMarks(line, heads, drawn, all) : NONE.marks, hard: statusWants(line, heads, levels, { levels: by, plain }), rules: furiganaRules(line, chosen, heads) }
-  }, [entry, words, on, shown, all, missing, by, plain, chosen])
+    return { line, marks: drawn && shown && opened ? readMarks(line, heads, drawn, all) : NONE.marks, hard: statusWants(line, heads, levels, { levels: by, plain }), rules: furiganaRules(line, chosen, heads) }
+  }, [entry, words, on, shown, all, missing, opened, by, plain, chosen])
 }
 /** Analyzes texts ahead, for the page that comes next. */
 export function prepareTexts(texts: string[]): void {

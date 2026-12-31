@@ -1,5 +1,5 @@
 import type { CueWord, LineText, MoraTiming, PitchTrack, Reading, Recording, ScoreInput, SpokenTimes, TakeResult } from '@shared/types'
-import type { DictWord, ScanWord, WordEntry, WordQuery } from '@shared/types'
+import type { DictWord, OpensAt, ScanWord, WordEntry, WordQuery } from '@shared/types'
 import type { Melody } from './core/correct'
 import type { PairKind, PairMeasure, SpokenMelody } from '@shared/types'
 import type { OnsetTarget, OnsetVerdict } from './core/onset'
@@ -20,6 +20,7 @@ export interface Jobs {
   hear: { args: { text: string; samples: Float32Array; track?: PitchTrack; words?: CueWord[]; kept?: Reading[] }; result: Reading[] }
   search: { args: WordQuery; result: DictWord[] }
   /** for each word whether `entry` would find it */
+  opens: { args: { lines: LineText[] }; result: OpensAt[][][] }
   have: { args: { words: { surface: string; lemma?: string; reading?: string; pos?: string }[] }; result: boolean[] }
   kana: { args: { words: string[] }; result: [kana: string, word: string][] }
   entry: { args: { surface: string; lemma?: string; reading?: string; pos?: string }; result: WordEntry | null }

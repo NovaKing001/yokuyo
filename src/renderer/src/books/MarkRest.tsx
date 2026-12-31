@@ -4,7 +4,7 @@ import type { KnownWords, LineText, TextToken } from '@shared/types'
 import { Button, Dialog } from '@/components/ui'
 import { useKnownWords } from '@/known/marks'
 import { missingIn } from '@/known/missing'
-import { findLevel, formsOf, rootOf, wordHeads } from '@/lib/known'
+import { findLevel, formsOf, lineLevels, openedIn, rootOf, wordHeads } from '@/lib/known'
 import { plural } from '@/lib/format'
 import { useApp } from '@/store/app'
 import { readTexts } from './words'
@@ -18,13 +18,19 @@ const app = useApp.getState
 /** The words without a level, by their dictionary form, names at the end. Grammar words, numbers and single kana are nothing to mark. */
 export function restOf(lines: LineText[], levels: KnownWords, missing?: (t: TextToken) => boolean): { word: string; name: boolean }[] {
   const out = new Map<string, boolean>()
-  for (const line of lines) wordHeads(line).forEach((h, i) => {
+  for (const line of lines) {
+   const each = lineLevels(line, levels), opened = openedIn(line)
+   wordHeads(line).forEach((h, i) => {
     const t = line.tokens[i]
+    const o = opened?.[i]
+    // 私たち is opened as one word, so it is marked as one.
+    if (o?.phrase) { if (each[i] === 0) out.set(o.word, false); return }
     const root = rootOf(levels, formsOf(t))
     const word = root ?? (t.dictionaryForm || t.surface)
-    if (h !== i || t.kind === 'grammar' || t.kind === 'cry' || t.kind === 'number' || /^[ぁ-ゖァ-ヺー]$/.test(word) || out.has(word) || findLevel(levels, formsOf(t)) || (!root && missing?.(t))) return
+    if (h !== i || t.kind === 'grammar' || t.kind === 'cry' || t.kind === 'number' || /^[ぁ-ゖァ-ヺー]$/.test(word) || out.has(word) || (opened ? each[i] : findLevel(levels, formsOf(t))) || (!root && missing?.(t))) return
     out.set(word, t.kind === 'name')
-  })
+   })
+  }
   return [...out].map(([word, name]) => ({ word, name })).sort((a, b) => +a.name - +b.name)
 }
 

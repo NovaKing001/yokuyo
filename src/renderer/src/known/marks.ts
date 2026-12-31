@@ -8,19 +8,17 @@ import { engine } from '@/lib/engine'
 import { findLevel, lineLevels, markOf, type Found, type KnownMark } from '@/lib/known'
 import { onThemeChange } from '@/lib/theme'
 import { useApp } from '@/store/app'
-import { useMissing } from './missing'
+import { useMissing, useOpened } from './missing'
 import { applyKnownColors, applySpokenColor } from './colors'
 
 export const useKnownWords = create<{ words: KnownWords | null; status: KnownStatus | null }>(() => ({ words: null, status: null }))
 
-const KANJI = /\p{Script=Han}/u, KANA = /[ぁ-んァ-ヶ]$/
+const KANJI = /\p{Script=Han}/u
 const asked = new Set<string>()
 let kana: Record<string, string[]> = {}
-let real: ReadonlySet<string> = new Set()
-const looked = new Set<string>()
 let waiting: Promise<void> | null = null
 /** What the main process doesn't know: whether words follow their parents and cries count, and which kana stand for them. */
-const dressed = (words: KnownWords): KnownWords => ({ ...words, follow: useApp.getState().settings.knownParents, skipCries: useApp.getState().settings.knownSkipCries, kana, real })
+const dressed = (words: KnownWords): KnownWords => ({ ...words, follow: useApp.getState().settings.knownParents, skipCries: useApp.getState().settings.knownSkipCries, kana })
 /** Finds out which words with a level are surely meant when a text has them in kana. Each is only asked for once. */
 async function learnKana(): Promise<void> {
   const { words } = useKnownWords.getState()
@@ -37,35 +35,10 @@ async function learnKana(): Promise<void> {
     if (now) useKnownWords.setState({ words: dressed(now) })
   } catch { for (const w of list) asked.delete(w) } // Words in kana stay as they are until the next try.
 }
-/** Finds out which of the imported words are words: asbplayer also saves pieces such as されるの. */
-async function learnReal(): Promise<void> {
-  const { words } = useKnownWords.getState()
-  if (!words) return
-  const list = [...new Set([words.asb, words.asbBase, words.anki].flatMap((map) => Object.keys(map)))].filter((w) => !looked.has(w) && w.length > 1 && KANA.test(w))
-  if (!list.length) return
-  for (const w of list) looked.add(w)
-  try {
-    const found = await engine.haveEntry(list.map((surface) => ({ surface })))
-    // As in the pop-up, an added dictionary is only asked about phrases with kanji: お疲れさまでした
-    const rest = ownInUse(useApp.getState().dictionaries) ? list.filter((w, i) => !found[i] && KANJI.test(w)) : []
-    const own: string[] = []
-    for (let i = 0; i < rest.length; i += 40) own.push(...await window.yokuyo.dictionaries.known(rest.slice(i, i + 40)))
-    real = new Set([...real, ...list.filter((_, i) => found[i]), ...own])
-    const now = useKnownWords.getState().words
-    if (now) useKnownWords.setState({ words: dressed(now) })
-  } catch { for (const w of list) looked.delete(w) }
-}
-useApp.subscribe((s, before) => {
-  if (s.dictionaries === before.dictionaries || !looked.size) return
-  looked.clear()
-  real = new Set()
-  const { words } = useKnownWords.getState()
-  if (words) useKnownWords.setState({ words: dressed(words) })
-})
 /** For whatever shows levels. The dictionary is only loaded once there is something to show them on. */
 export function useKana(on: boolean): void {
   const words = useKnownWords((s) => s.words)
-  useEffect(() => { if (on && words) waiting ??= moveMarks().then(learnReal).then(learnKana).finally(() => { waiting = null }) }, [on, words])
+  useEffect(() => { if (on && words) waiting ??= moveMarks().then(learnKana).finally(() => { waiting = null }) }, [on, words])
 }
 
 /** Keeps the levels up to date, for as long as the app is open. The words themselves are only here while they are shown. */
@@ -110,9 +83,10 @@ export function useKnown(text: LineText | null | undefined): (KnownMark | undefi
   const all = useApp((s) => s.settings.knownAll)
   const on = useApp((s) => s.settings.knownWords)
   const missing = useMissing(text)
+  const opened = useOpened(text)
   useKana(on && !!text)
   // Until it is known whether a dictionary has it, a word has no mark that would only vanish again.
-  return useMemo(() => (on && words && text ? lineLevels(text, words, undefined, missing && ((t) => missing(t) ?? true)).map((l) => markOf(l, all)) : NONE), [on, words, text, all, missing])
+  return useMemo(() => (on && words && text && opened ? lineLevels(text, words, undefined, missing && ((t) => missing(t) ?? true)).map((l) => markOf(l, all)) : NONE), [on, words, text, all, missing, opened])
 }
 /** The level of one word, by any of its spellings. */
 export function useLevel(forms: string[]): Found | null {

@@ -1,5 +1,5 @@
 import type { KnownLevel, KnownWords, LineText, TextToken } from '@shared/types'
-import { findLevel, formsOf, lineLevels, phrases, wordHeads } from './known'
+import { findLevel, formsOf, lineLevels, openedIn, phrases, wordHeads } from './known'
 
 /** `at`: where the word begins in the line; `names`: how it is written */
 export interface Hit { at: number; names: string[] }
@@ -11,6 +11,15 @@ export function wordsWith(text: LineText, words: KnownWords, levels: KnownLevel[
   const begins = (i: number) => text.tokens.slice(0, i).reduce((n, t) => n + t.surface.length, 0)
   const taken = new Set<number>()
   const add = (i: number, name: string) => { const level = each[i]; if (level !== null && levels.includes(level) && !out.has(name)) out.set(name, { at: begins(i), names: [name, text.tokens[i].surface] }) }
+  const opened = openedIn(text)
+  if (opened) {
+    // The words that the pop-up opens, each once.
+    text.tokens.forEach((t, i) => {
+      const o = opened[i]
+      if (o?.phrase) { if (o.from === begins(i)) add(i, o.word) } else if (heads[i] === i || (heads[i] >= 0 && each[i] !== each[i - 1])) add(i, formsOf(t).at(-1)!)
+    })
+    return [...out.values()].sort((a, b) => a.at - b.at)
+  }
   // The same choice as in lineLevels.
   for (const { from, to } of phrases(text, (forms, phrase) => findLevel(words, forms, phrase), heads)) {
     const at = Array.from({ length: to - from + 1 }, (_, k) => from + k)

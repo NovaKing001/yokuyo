@@ -3,7 +3,8 @@ import { create } from 'zustand'
 import type { LineText, TextToken } from '@shared/types'
 import { ownInUse } from '@/dictionary/own'
 import { engine } from '@/lib/engine'
-import { wordHeads } from '@/lib/known'
+import { forgetOpened, keepOpened, openedIn, wordHeads } from '@/lib/known'
+import { firstOf, hasEntry, isBare, toAsk } from '@/lib/opens'
 import { useApp } from '@/store/app'
 
 /** A word as the dictionary is asked for it. A count of a book knows neither reading nor kind. */
@@ -11,6 +12,8 @@ type Ask = { surface: string; lemma?: string; reading?: string; pos?: string }
 /** How many are asked for at once, by the engine and by the added dictionaries. */
 const MANY = 500
 const SOME = 40
+/** lines at once */
+const LINES = 60
 
 const keyOf = (w: Ask) => [w.surface, w.lemma, w.reading, w.pos].join('\t')
 const askOf = (t: TextToken): Ask => ({ surface: t.surface, lemma: t.dictionaryForm, reading: t.reading, pos: t.pos || undefined })
@@ -59,6 +62,61 @@ useApp.subscribe((s, before) => {
   has.clear()
   useAnswers.setState((a) => ({ answers: a.answers + 1, round: a.round + 1 }))
 })
+
+// ───────── what the pop-up opens ─────────
+/** What an added dictionary has, for the phrases that only it could have. */
+const inOwn = new Map<string, boolean>()
+const useOpens = create<{ answers: number }>(() => ({ answers: 0 }))
+let toOpen = new Set<LineText>()
+let opening: Promise<void> | null = null
+const follows = (): boolean => useApp.getState().settings.knownParents
+async function openAll(): Promise<void> {
+  await Promise.resolve() // so that all lines of a page are here
+  while (toOpen.size) {
+    const list = [...toOpen].slice(0, LINES)
+    for (const l of list) toOpen.delete(l)
+    const { dictionaries } = useApp.getState(), { round } = useAnswers.getState()
+    try {
+      const found = await engine.opensIn(list)
+      if (ownInUse(dictionaries)) {
+        const names = [...new Set(found.flat().flatMap((at) => toAsk(at, hasEntry, isBare).slice(0, SOME)))].filter((w) => !inOwn.has(w))
+        for (let i = 0; i < names.length; i += SOME) {
+          const some = names.slice(i, i + SOME), own = new Set(await window.yokuyo.dictionaries.known(some))
+          if (round === useAnswers.getState().round) for (const w of some) inOwn.set(w, own.has(w))
+        }
+      }
+      if (round !== useAnswers.getState().round) { for (const l of list) toOpen.add(l); continue }
+      const own = new Set(found.flat(2).map((s) => s.word).filter((w) => inOwn.get(w)))
+      list.forEach((l, i) => keepOpened(l, firstOf(l, found[i], own, follows())))
+    } catch (e) {
+      // Then the statuses are found from the line alone.
+      useApp.getState().fail(e)
+      for (const l of list) keepOpened(l, null)
+    }
+    useOpens.setState((s) => ({ answers: s.answers + 1 }))
+  }
+  opening = null
+}
+/** Finds out what the pop-up opens in these lines, so that lineLevels() gives them the status of just those words. */
+export async function openIn(lines: LineText[]): Promise<void> {
+  for (const l of lines) if (openedIn(l) === undefined) toOpen.add(l)
+  if (toOpen.size) opening ??= openAll()
+  await opening
+}
+/** The same for a line on screen. False until it is known; the statuses would only change again. */
+export function useOpened(line: LineText | null | undefined): boolean {
+  const on = useApp((s) => s.settings.knownWords)
+  const { answers } = useOpens()
+  const { round } = useAnswers()
+  useEffect(() => { if (on && line) void openIn([line]) }, [on, line, round, answers])
+  return !line || openedIn(line) !== undefined
+}
+useApp.subscribe((s, before) => {
+  if (s.dictionaries === before.dictionaries && s.settings.knownParents === before.settings.knownParents) return
+  if (s.dictionaries !== before.dictionaries) inOwn.clear()
+  forgetOpened()
+  useOpens.setState((a) => ({ answers: a.answers + 1 }))
+})
 export const skipsMissing = (): boolean => { const { knownWords, knownSkipMissing } = useApp.getState().settings; return knownWords && knownSkipMissing }
 const headsOf = (line: LineText, heads = wordHeads(line)): Ask[] => line.tokens.filter((_, i) => heads[i] === i).map(askOf)
 
@@ -72,6 +130,7 @@ export function useMissing(line: LineText | null | undefined, heads?: number[]):
 }
 /** The same for whole lines at once. Undefined while the setting is off. */
 export async function missingIn(lines: LineText[]): Promise<((t: TextToken) => boolean) | undefined> {
+  await openIn(lines)
   if (!skipsMissing()) return undefined
   await ask(lines.flatMap((l) => headsOf(l)))
   return (t) => has.get(keyOf(askOf(t))) === false

@@ -27,6 +27,7 @@ import { markOf } from '@/lib/known'
 import { hasDrawing } from '@shared/pictures'
 import { KnownPicker } from '@/known/KnownPicker'
 import { WordForm } from '@/dictionary/WordForm'
+import { exactIn, sharedForms } from '@/lib/opens'
 import { setLevel, toggleKnown, useKnownWords, useLevel } from '@/known/marks'
 import { PicturePanel, type PictureStep } from '@/pictures/PicturePanel'
 import { useAutoPicture, usePicture, useTakesPictures } from '@/pictures/store'
@@ -75,20 +76,14 @@ export function sendOpenWord(check?: boolean): boolean {
   return true
 }
 
-/** The word as its entry has it, and as it stands in the text. When the entry is only a guess at what the kana mean, the kana alone. */
 const knownForms = ({ found, pick }: Pick<Open, 'found' | 'pick'>): string[] => {
   const { scan, entry: { word, guess } } = found[pick]
-  // 駆け回れる goes first: a status that only it had before still shows, until the word gets one.
-  const form = scan.of ? [scan.of] : []
-  if (scan.of && !useApp.getState().settings.knownParents) return form
-  return [...new Set([...form, ...(guess ? [scan.word] : [word.word, scan.word, ...(word.also ?? [])])])]
+  return sharedForms(scan, { word: word.word, also: word.also, guess }, useApp.getState().settings.knownParents)
 }
-/** The word just as the text has it, 食べた, when that is another form of it. Short kana could be anything, so they get no status alone. */
+/** The word just as the text has it, 食べた, when that is another form of it. */
 const exactForm = ({ found, pick, where }: Pick<Open, 'found' | 'pick' | 'where'>): string | undefined => {
   const { scan, led } = found[pick]
-  if (led) return undefined
-  const text = where.text.slice(scan.from, scan.to).replace(/\s/g, '').normalize('NFKC')
-  return text !== scan.word && !knownForms({ found, pick }).includes(text) && (text.length > 3 || /[\p{Script=Han}々]/u.test(text)) ? text : undefined
+  return led ? undefined : exactIn(where.text.slice(scan.from, scan.to), scan.word, knownForms({ found, pick }))
 }
 /** What a status is given to: the word with all its forms, or only the form in the text once that has one of its own. */
 const levelForms = (o: Pick<Open, 'found' | 'pick' | 'where'>): string[] => {

@@ -776,6 +776,17 @@ export interface ScanWord {
   of?: string
 }
 
+/** What the pop-up may open at a token, without what it says about it: see ScanWord */
+export interface OpensAt {
+  from: number
+  to: number
+  word: string
+  whole?: boolean
+  of?: string
+  /** of the built-in dictionary; `bare`: without a meaning */
+  entry?: { word: string; also?: string[]; guess?: boolean; bare?: boolean }
+}
+
 /** A dictionary the learner has added, or (builtIn) the English meanings that come with the app. In the order they are shown. */
 export interface Dictionary {
   id: string
@@ -1485,6 +1496,8 @@ export interface EngineApi {
   wordEntry(w: { surface: string; /** dictionary form */ lemma?: string; reading?: string; pos?: string }): Promise<WordEntry | null>
   /** the words at one character of a text */
   scanText(text: string, at: number, readings?: Reading[]): Promise<ScanWord[]>
+  /** for each token of these lines the words that the pop-up may open there */
+  opensIn(lines: LineText[]): Promise<OpensAt[][][]>
   /** the kana that surely mean one of these words, written in kanji: [かばん, 鞄] */
   kanaOf(words: string[]): Promise<[kana: string, word: string][]>
   /** for each word whether wordEntry has something, for many at once */

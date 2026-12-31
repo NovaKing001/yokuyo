@@ -77,7 +77,7 @@ Under **Practice** at the top, **Review** brings back the words you scored lowes
 
 ## Known words
 
-Turn on **Show how well I know each word** in **Settings, Known words** to mark the words of subtitles and [books](reading.md) by how well you know them: with a line under the word, a colored word, or both. The lists of lines beside the video show it too; **Also in the list of lines** turns that off. A longer expression that you mark, such as お疲れさまでした, shows its own status over the words in it.
+Turn on **Show how well I know each word** in **Settings, Known words** to mark the words of subtitles and [books](reading.md) by how well you know them: with a line under the word, a colored word, or both. The lists of lines beside the video show it too; **Also in the list of lines** turns that off. The mark is always the status of the word that the pop-up dictionary opens there. An expression that it opens as one, such as お疲れさまでした, has one status for all the words in it.
 
 | Key | Level | When a word gets there by itself |
 |---|---|---|
@@ -99,7 +99,7 @@ To mark a word yourself, point at it in Watch, Practice or a book and press its 
 
 **Ignore cries, sighs and laughs** does the same for うわっ, はぁ, えへへ and the like. It is on from the start.
 
-**From asbplayer**: in its settings, go to Annotation and press **Export Words**, then choose that file in **Settings, Known words**. Do the same again later to bring it up to date. asbplayer also saves pieces such as されるの. Those don't count, so される shows the status of する.
+**From asbplayer**: in its settings, go to Annotation and press **Export Words**, then choose that file in **Settings, Known words**. Do the same again later to bring it up to date. asbplayer also saves pieces such as されるの or してやる. Those only count where the pop-up dictionary opens them as one word.
 
 **From Anki**: your cards are only read, never changed.
 

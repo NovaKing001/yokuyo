@@ -37,6 +37,7 @@ export const engine: EngineApi = {
   })),
   searchWords: (q) => brain.use(false, (w) => w.call('search', q)),
   scanText: (text, at, readings) => brain.use(false, (w) => w.call('scan', { text, at, readings })),
+  opensIn: (lines) => brain.use(false, (w) => w.call('opens', { lines })),
   haveEntry: (words) => brain.use(false, (w) => w.call('have', { words })),
   kanaOf: (words) => brain.use(false, (w) => w.call('kana', { words })),
   wordEntry: (word) => brain.use(false, (w) => w.call('entry', word)),
