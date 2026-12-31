@@ -8,12 +8,14 @@ import type { ViterbiLattice, ViterbiNode } from 'kuromoji/src/Tokenizer.js'
 import { usualParent } from '@shared/parents'
 import type { AccentDict } from './accent'
 import { isKana, toHira } from './kana'
-import { DE_FOLLOWS, NEVER, READ_AS, RULES, RUN_TOGETHER, SLANG, STANDS_ALONE, TE_FOLLOWS, UNFIT, YAGARU_FOLLOWS, type WordRule } from './word-rules'
+import { DE_FOLLOWS, NEVER, READ_AS, RULES, RUN_TOGETHER, SLANG, STANDS_ALONE, TE_FOLLOWS, UNFIT, WHOLE, YAGARU_FOLLOWS, type WordRule } from './word-rules'
 
 /** [surface, part of speech, three details, kind of inflection, form, dictionary form, reading, as said] */
 type Features = string[]
 const POS = 1, CTYPE = 5, FORM = 6, LEMMA = 7, READING = 8, SAID = 9
 const KANJI = /[\p{Script=Han}々]/u
+/** in the middle of a run of kanji or of a number */
+const INSIDE = /[\p{Script=Han}々\p{N}]/u
 const JAPANESE = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー々]+$/u
 const inflects = (f: Features): boolean => f[POS] === '動詞' || f[POS] === '形容詞'
 const toKata = (s: string): string => s.replace(/[ぁ-ゖ]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60))
@@ -27,6 +29,8 @@ const JOINED = 1500
 /** What an unknown everyday word costs: more than one of IPADIC, less than the nonsense it is otherwise cut into. */
 const SLANG_COST = 4500
 const NOUN_COST = 6500
+/** An everyday word that is nothing but itself: cheaper than any two characters. */
+const WHOLE_COST = 500
 /** What runs together is no rarer than what it stands for. */
 const TOGETHER = 3500
 
@@ -138,6 +142,14 @@ export function teach(tokenizer: Tokenizer, accents: AccentDict): void {
     return isAdjective.get(word)
   }
 
+  const wholes = new Map<string, Shape[]>()
+  for (const [list, model] of [[WHOLE.nouns, noun], [WHOLE.adverbs, shapesOf('たぶん')[0]]] as const) for (const [word, kana] of list) {
+    const f = [...model.features]
+    f[0] = f[LEMMA] = word
+    f[READING] = f[SAID] = toKata(kana)
+    wholes.set(word[0], [...(wholes.get(word[0]) ?? []), { surface: word, node: model.node, features: f }])
+  }
+
   function words(text: string, lattice: ViterbiLattice): void {
     const nodes = lattice.nodes_end_at.flatMap((l) => l ?? []).filter((n) => known(n) && n.length > 0)
     const has = new Set(nodes.map((n) => `${n.start_pos - 1} ${n.length}`))
@@ -167,6 +179,7 @@ export function teach(tokenizer: Tokenizer, accents: AccentDict): void {
       }
     }
     for (let at = 0; at < text.length; at++) {
+      if (!INSIDE.test(text[at - 1] ?? '')) for (const { surface, node, features } of wholes.get(text[at]) ?? []) if (text.startsWith(surface, at)) add(lattice, node, at, surface.length, features, WHOLE_COST)
       for (const { surface, node, features } of slang.get(text[at]) ?? []) {
         if (text.startsWith(surface, at) && !has.has(`${at} ${surface.length}`)) add(lattice, node, at, surface.length, features, SLANG_COST)
       }

@@ -73,3 +73,25 @@ it('knows that a piece of grammar is no word', () => {
   expect(['されるの', 'されていまし', 'ていました', '食べている'].map(has)).toEqual([false, false, false, false])
   expect(['それにしても', 'なるほど'].map(has)).toEqual([true, true])
 })
+
+describe('whole words', () => {
+  const kana = async (s: string) => (await line(s)).tokens.map((t) => t.reading).join('')
+  it('are read like the pop-up reads them', async () => {
+    for (const [s, part] of [['この間なんか寝言で', 'この間'], ['服を試着した', '試着'], ['18歳未満お断り', '未満'], ['風呂場で寝た', '風呂場'], ['手を放す', '放す'], ['服を汚した', '汚し'], ['白鳥の湖', '白鳥']]) {
+      const [found] = await at(s, part)
+      expect((await read(s, part))![0]).toBe(found.entry!.word.kana[0])
+    }
+    expect(await read('この間なんか寝言で', 'この間')).toBe('このあいだ')
+    expect(await read('この間に', 'この間')).toBe('このかん')
+    expect(await read('届けを提出していない方は、至急', '方')).toBe('かた')
+    expect(await read('行かない方がいい', '方')).toBe('ほう')
+  })
+  it('are not found inside others', async () => {
+    expect(await kana('今日中に')).toBe('きょうじゅうに')
+    expect(await kana('一日中寝てた')).toBe('いちにちじゅうねてた')
+    expect(await kana('二十一日中')).toBe('にじゅういちにちちゅう')
+    expect(await kana('今日中国に行く')).toBe('きょうちゅうごくにいく')
+    expect(await kana('何時もう一度来る')).toBe('なんじもういちどくる')
+    expect(await kana('蓮さん')).toBe('れんさん')
+  })
+})

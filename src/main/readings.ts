@@ -11,7 +11,7 @@ interface Saved {
   ear: Record<string, { how: Heard; rules: number; found: Reading[] }>
 }
 /** Raise this when listening gets better, and every line is listened to again. */
-const RULES = 1
+const RULES = 2
 const KANA = /^[ぁ-ゖー]{1,40}$/
 const keyOf = (c: Pick<Cue, 'text' | 'start'>): string => `${Math.round(c.start * 10)} ${flat(c.text)}`
 
