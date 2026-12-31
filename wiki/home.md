@@ -1,4 +1,4 @@
-![抑揚 Yokuyo: practice Japanese pronunciation, karaoke style](images/banner.png)
+![Yokuyo: practice Japanese pronunciation, karaoke style](images/banner.png)
 
 Yokuyo is a Linux app for practicing Japanese pronunciation. Pick a line from a video, say it, and see your pitch drawn over the original. You can also watch, read and look words up in it.
 
