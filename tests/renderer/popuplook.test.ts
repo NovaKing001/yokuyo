@@ -63,6 +63,9 @@ test('it keeps clear of the whole subtitle, with its other rows and its translat
   expect(at(first, 300, box(500, 600)).up).toBe(true)
   // It doesn't jump over a row when it grows.
   for (const height of [200, 460, 900]) expect(at(first, height, two, true).top + Math.min(height, at(first, height, two, true).maxHeight)).toBe(492)
+  // Large subtitles in three rows leave less room, and it scrolls instead of covering one.
+  const low = at([{ left: 200, top: 420, right: 260, bottom: 500 }], 460, box(230, 640))
+  expect(low).toMatchObject({ up: true, maxHeight: 216, top: 230 - 216 - 8 })
   // Too little room above: below everything.
   expect(at([{ left: 200, top: 60, right: 260, bottom: 110 }], 300, box(50, 190))).toMatchObject({ up: false, top: 198 })
 })
