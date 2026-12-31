@@ -49,10 +49,20 @@ test('a picture that arrives later has room on the side it opens on', () => {
   expect(pictureRoom({ width: 360, height: 300 }, false, 16)).toBeGreaterThan(0)
   expect(pictureRoom({ width: 360, height: 300 }, true, 16)).toBe(15.5 * 16)
 })
-test('it opens above a line with something to read under it, where that fits', () => {
-  const low = [{ left: 100, top: 500, right: 140, bottom: 540 }]
-  expect(placeAt(low, 400, 300, view, false).up).toBe(false)
-  expect(placeAt(low, 400, 300, view, false, 480, undefined, 300, true).up).toBe(true)
-  // Too little room above: still below.
-  expect(placeAt(word, 400, 300, view, false, 480, undefined, 300, true).up).toBe(false)
+test('it keeps clear of the whole subtitle, with its other rows and its translation', () => {
+  const box = (top: number, bottom: number) => ({ left: 100, top, right: 500, bottom })
+  const [first, second] = [[{ left: 200, top: 510, right: 260, bottom: 560 }], [{ left: 200, top: 580, right: 260, bottom: 630 }]]
+  const at = (rows: typeof first, height: number, whole: ReturnType<typeof box>, was?: boolean) => placeAt(rows, 400, height, view, false, 480, was, height, whole)
+  const two = box(500, 640)
+  // A word in the upper row: above the box, and not over the lower row.
+  expect(at(first, 200, two)).toMatchObject({ up: true, top: 500 - 200 - 8 })
+  // In the lower row: below it, where it fits, and else above both rows.
+  expect(at(second, 200, two)).toMatchObject({ up: false, top: 638 })
+  expect(at(second, 400, two)).toMatchObject({ up: true, top: 500 - 400 - 8 })
+  // One row with a translation under it.
+  expect(at(first, 300, box(500, 600)).up).toBe(true)
+  // It doesn't jump over a row when it grows.
+  for (const height of [200, 460, 900]) expect(at(first, height, two, true).top + Math.min(height, at(first, height, two, true).maxHeight)).toBe(492)
+  // Too little room above: below everything.
+  expect(at([{ left: 200, top: 60, right: 260, bottom: 110 }], 300, box(50, 190))).toMatchObject({ up: false, top: 198 })
 })

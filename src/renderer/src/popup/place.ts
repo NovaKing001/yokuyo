@@ -10,9 +10,11 @@ const LEAST = 120
 /** The height that is usual, and how much of the window that may be. */
 const USUAL = 480
 const SHARE = 0.55
+/** The part of that height which has to fit beside a whole subtitle. */
+const ENOUGH = 0.6
 
-/** `width` and `height`: what the pop-up would like to have. `most`: the height the user allows it. `was`: the side it is on already, true above. `later`: the height it may still get, when a picture is on its way. `under`: something to read stands right under the line, such as its translation. */
-export function placeAt(rows: Box[], width: number, height: number, view: { width: number; height: number }, vertical: boolean, most = USUAL, was?: boolean, later = height, under = false): Place & { up?: boolean } {
+/** `width` and `height`: what the pop-up would like to have. `most`: the height the user allows it. `was`: the side it is on already, true above. `later`: the height it may still get, when a picture is on its way. `whole`: the subtitle the word is in, with all of its rows and its translation, which should stay readable. */
+export function placeAt(rows: Box[], width: number, height: number, view: { width: number; height: number }, vertical: boolean, most = USUAL, was?: boolean, later = height, whole?: Box): Place & { up?: boolean } {
   const word: Box = { left: Math.min(...rows.map((r) => r.left)), top: Math.min(...rows.map((r) => r.top)), right: Math.max(...rows.map((r) => r.right)), bottom: Math.max(...rows.map((r) => r.bottom)) }
   const limit = Math.min(view.height * Math.min(0.9, SHARE * Math.max(1, most / USUAL)), most)
   const inside = (v: number, most: number) => Math.max(EDGE, Math.min(v, most - EDGE))
@@ -25,13 +27,19 @@ export function placeAt(rows: Box[], width: number, height: number, view: { widt
       return { left: left >= EDGE ? left : right, top: inside(rows[0].top - 24, view.height - h), maxHeight: limit }
     }
   }
-  const above = word.top - 14
-  const below = view.height - word.bottom - 14
-  // Above a subtitle, below a word in a text: wherever it fits. Above too if it would cover the translation.
   const wants = Math.min(Math.max(height, later), limit)
-  const up = was ?? ((under && above >= wants) || (below < wants && above > below))
+  // Clear of the whole subtitle, unless that leaves hardly any room. How much there has to be doesn't depend on what is in the pop-up, or it would jump when something opens in it.
+  const enough = limit * ENOUGH
+  const top = whole && whole.top - 14 >= enough ? Math.min(whole.top, word.top) : word.top
+  // Below the last row there is only the edge of the box.
+  const more = !!whole && whole.bottom - word.bottom > (rows[0].bottom - rows[0].top) * 0.6
+  const bottom = more && view.height - whole.bottom - 14 >= enough ? whole.bottom : word.bottom
+  const above = top - 14
+  const below = view.height - bottom - 14
+  // Above a subtitle, below a word in a text: wherever it fits. Above too if it would cover the next row or the translation.
+  const up = was ?? ((more && above >= Math.min(wants, enough)) || (below < wants && above > below))
   const maxHeight = Math.max(LEAST, Math.min(limit, up ? above : below))
-  return { left: inside(rows[0].left - 12, view.width - width), top: up ? word.top - Math.min(height, maxHeight) - 8 : word.bottom + 8, maxHeight, up }
+  return { left: inside(rows[0].left - 12, view.width - width), top: up ? top - Math.min(height, maxHeight) - 8 : bottom + 8, maxHeight, up }
 }
 
 /** The most room a picture takes, in rem (styles/pictures.css and watch.css): small ones stand beside the text and make it narrower. */
