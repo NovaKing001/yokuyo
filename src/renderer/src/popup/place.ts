@@ -10,8 +10,8 @@ const LEAST = 120
 /** The height that is usual, and how much of the window that may be. */
 const USUAL = 480
 const SHARE = 0.55
-/** The part of that height which has to fit beside a whole subtitle. */
-const ENOUGH = 0.6
+/** How much of it has to fit beside a whole subtitle, in px: less is worse than covering a row. The rest is reached by scrolling. */
+const ENOUGH = 200
 
 /** `width` and `height`: what the pop-up would like to have. `most`: the height the user allows it. `was`: the side it is on already, true above. `later`: the height it may still get, when a picture is on its way. `whole`: the subtitle the word is in, with all of its rows and its translation, which should stay readable. */
 export function placeAt(rows: Box[], width: number, height: number, view: { width: number; height: number }, vertical: boolean, most = USUAL, was?: boolean, later = height, whole?: Box): Place & { up?: boolean } {
@@ -29,7 +29,7 @@ export function placeAt(rows: Box[], width: number, height: number, view: { widt
   }
   const wants = Math.min(Math.max(height, later), limit)
   // Clear of the whole subtitle, unless that leaves hardly any room. How much there has to be doesn't depend on what is in the pop-up, or it would jump when something opens in it.
-  const enough = limit * ENOUGH
+  const enough = Math.min(limit, ENOUGH)
   const top = whole && whole.top - 14 >= enough ? Math.min(whole.top, word.top) : word.top
   // Below the last row there is only the edge of the box.
   const more = !!whole && whole.bottom - word.bottom > (rows[0].bottom - rows[0].top) * 0.6
