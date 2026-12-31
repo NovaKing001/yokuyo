@@ -32,7 +32,7 @@ const ALL = {
   terms: [
     term('国語', '橋', 'はし', '川にかける "橋" \\ [}{', { type: 'structured-content', content: [{ tag: 'img', path: 'gaiji/a.png', width: 40, height: 40 }, { tag: 'img', path: 'b.png', width: 900, height: 900, preferredWidth: 3, sizeUnits: 'em' }, { tag: 'span', data: { class: 'gaiji' }, content: { tag: 'img', path: 'c.svg', width: 9, height: 9 } }] }),
     // Yomitan puts the word where the reading was empty
-    term('国語', '箸', '箸', '二本の棒'), term('国語', 'きれい', 'きれい', '美しい'),
+    term('国語', '箸', '箸', '二本の棒'), term('国語', 'う～ん', 'う～ん', '迷う声'), term('国語', 'きれい', 'きれい', '美しい'),
   ],
 }
 
@@ -48,7 +48,7 @@ describe('a dictionary collection from Yomitan', () => {
     const r = await own.add([await save('yomitan-dictionaries.json', exported(ALL, space))])
     expect(r.failed).toEqual([])
     expect(r.unusable).toEqual(['漢字'])
-    expect(own.list().map((d) => [d.title, d.entries, d.pitches, d.frequencies ?? 0])).toEqual([['国語', 3, 1, 0], ['頻度', 0, 0, 1], ['JMdict', 0, 0, 0]])
+    expect(own.list().map((d) => [d.title, d.entries, d.pitches, d.frequencies ?? 0])).toEqual([['国語', 4, 1, 0], ['頻度', 0, 0, 1], ['JMdict', 0, 0, 0]])
     expect(own.list()[0]).toMatchObject({ revision: '2', author: '作者', enabled: true })
     const [found] = own.lookup(['橋'], 'はし')
     expect(found.accents).toEqual([2])
@@ -59,6 +59,7 @@ describe('a dictionary collection from Yomitan', () => {
     expect(found.entries[0].defs[1]).not.toMatchObject([{ image: { width: 40 } }])
     expect(own.image(own.list()[0].id, 'gaiji/a.png')?.type).toBe('image/png')
     expect(own.lookup(['箸'], 'はし')[0].entries[0].reading).toBe('')
+    expect(own.lookup(['う～ん'], 'う～ん')[0].entries[0].reading).toBe('う～ん')
     expect(own.lookup(['きれい'], 'きれい')[0].entries).toHaveLength(1)
     expect(own.frequencies(['橋'], 'はし')).toMatchObject([{ title: '頻度', value: 12, counts: true }])
     await clean()

@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { open, rm, type FileHandle } from 'node:fs/promises'
 import { join } from 'node:path'
-import { isKana } from '@engine/text/kana'
 import { UserError } from '../errors'
 import { fullDisk, importDictionary, IMAGE_TYPES, isObject, isText, MAX_IMAGE, openTarget, type DictionaryFacts, type Target } from './import'
 
@@ -150,6 +149,9 @@ function asInFile(node: unknown, around?: unknown): unknown {
   return 'content' in node ? { ...node, content: asInFile(node.content, node.data) } : node
 }
 
+/** Characters that no reading has. */
+const NOT_READ = /[\p{Script=Han}\p{Script=Latin}\d]/u
+
 /** A picture's bytes are base64 in the file. */
 function bytesOf(content: unknown): Buffer | null {
   const text = isObject(content) ? content.data : content
@@ -186,7 +188,7 @@ async function importCollection(source: FileHandle, dir: string, onProgress: OnP
       const out = (d.out ??= openTarget(d.file))
       if (table === 'terms') {
         // Yomitan writes the word itself where a dictionary gives no reading.
-        const reading = row.reading === row.expression && isText(row.reading) && !isKana(row.reading) ? '' : row.reading
+        const reading = row.reading === row.expression && isText(row.reading) && NOT_READ.test(row.reading) ? '' : row.reading
         out.term(row.expression, reading, row.definitionTags ?? row.tags, row.score, asInFile(row.glossary))
       } else if (table === 'termMeta') out.meta(row.expression, row.mode, row.data)
       else if (table === 'tagMeta') out.tag(row.name, row.notes)
