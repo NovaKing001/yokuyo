@@ -36,6 +36,12 @@ export function findLevel(words: KnownWords, forms: string[], phrase?: Phrase, d
   return look('own', words.own) ?? (parent?.chosen ? above() : null) ?? look('asb', words.asb, words.asbBase) ?? look('anki', words.anki) ?? (parent && !parent.chosen ? above() : null)
 }
 
+/** The level of a word in a text, as [the way it stands there, its dictionary form]. asbplayer may have 強く and 強い apart; the pop-up opens 強い, so that one counts. */
+export function wordLevel(words: KnownWords, forms: string[]): Found | null {
+  const found = findLevel(words, forms)
+  return found?.source === 'asb' && forms.length > 1 ? findLevel(words, forms.slice(-1)) ?? found : found
+}
+
 /** Whether another word explains it, so that it isn't missing when no dictionary has it. */
 export const hasBase = (words: KnownWords, forms: string[]): boolean => !!parentOf(words, forms) || plainForms(forms).some(usualParent)
 export const formsOf = (t: TextToken): string[] => (t.dictionaryForm ? [t.surface, t.dictionaryForm] : [t.surface])
@@ -101,7 +107,7 @@ export function lineLevels(text: LineText, words: KnownWords, heads = wordHeads(
   heads.forEach((h, i) => {
     const t = text.tokens[i]
     if (h < 0) return out.push(null)
-    if (h === i) return out.push(findLevel(words, formsOf(t))?.level ?? ((t.kind === 'cry' && words.skipCries) || missing?.(t) && !hasBase(words, formsOf(t)) ? -1 : 0))
+    if (h === i) return out.push(wordLevel(words, formsOf(t))?.level ?? ((t.kind === 'cry' && words.skipCries) || missing?.(t) && !hasBase(words, formsOf(t)) ? -1 : 0))
     // The する of 勉強する and the いる of ている go with the word before them, but the pop-up opens them as words of their own, so a level of their own shows.
     // られる is no word to learn, so only a mark made by hand shows on it. The てる of 見てる has none, whatever 照る has.
     const own = t.pos !== '動詞' || isSpokenTe(t, text.tokens[i - 1]) ? null : findLevel(isVerbEnding(t, text.tokens[i - 1]) ? { ...NOTHING, own: words.own } : words, [t.dictionaryForm ?? t.surface])

@@ -5,7 +5,7 @@ import type { KnownWords, LineText } from '@shared/types'
 import { useKana, useKnownWords } from '@/known/marks'
 import { missingOf } from '@/known/missing'
 import { useApp } from '@/store/app'
-import { findLevel, hasBase, rootOf, wordHeads } from '@/lib/known'
+import { hasBase, rootOf, wordHeads, wordLevel } from '@/lib/known'
 import { engine } from '@/lib/engine'
 import { message } from '@/lib/format'
 import { BATCH, pieces } from './analyze'
@@ -45,7 +45,7 @@ export function coverageOf({ words }: BookWords, levels: KnownWords, missing?: M
   const different = new Map<string, boolean>()
   for (const [surface, form, n, kind] of words) {
     if (kind) continue
-    const level = findLevel(levels, forms(surface, form))?.level ?? (missing?.(surface, form) && !hasBase(levels, forms(surface, form)) ? -1 : 0)
+    const level = wordLevel(levels, forms(surface, form))?.level ?? (missing?.(surface, form) && !hasBase(levels, forms(surface, form)) ? -1 : 0)
     if (level === -1) continue
     all += n
     if (level === 5) known += n
@@ -62,7 +62,7 @@ export function unmarked({ words }: BookWords, levels: KnownWords, missing?: Mis
     // 書ける is as new as 書く, which it follows.
     const root = rootOf(levels, forms(surface, form))
     const name = root ?? (form || surface)
-    if (kind || /^[ぁ-ゖァ-ヺー]$/.test(name) || findLevel(levels, forms(surface, form))?.level || (!root && missing?.(surface, form))) continue
+    if (kind || /^[ぁ-ゖァ-ヺー]$/.test(name) || wordLevel(levels, forms(surface, form))?.level || (!root && missing?.(surface, form))) continue
     const own = form || surface
     const had = out.get(name)
     if (!had) out.set(name, { form: name, surface, count, forms: [own] })

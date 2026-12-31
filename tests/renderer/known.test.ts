@@ -106,6 +106,11 @@ describe('pieces that asbplayer saves like words', () => {
     expect(await levels('指定されていました', w)).toMatchObject({ 指定: 5, さ: 5, れ: 5, て: 5, い: 5, まし: 5, た: 5 })
     expect(await levels('平均を上回っている', w)).toMatchObject({ 上回っ: 1, て: 1, いる: 5 })
   })
+  it('show the status of the dictionary form when asbplayer has another for the form', async () => {
+    expect((await levels('強く押す', { asb: { 強く: 5, 強い: 4 } })).強く).toBe(4)
+    expect((await levels('食べちゃった', { asb: { 食べ: -1 }, asbBase: { 食べる: 5 } })).食べ).toBe(5)
+    expect((await levels('食べちゃった', { own: { 食べ: 2 }, asb: { 食べる: 5 } })).食べ).toBe(2)
+  })
   it('still count when the dictionary has them, or when marked by hand', async () => {
     expect(Object.values(await levels('ありがとうございます', w))).toEqual([3, 3, 3].slice(0, Object.keys(await levels('ありがとうございます', w)).length))
     expect(await levels('確認されるのでは', { ...w, own: { されるの: 2 } })).toMatchObject({ さ: 2, れる: 2, の: 2 })
