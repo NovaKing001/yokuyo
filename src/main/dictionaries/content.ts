@@ -48,13 +48,30 @@ function linkOf(href: unknown): { look: string } | { href: string } | null {
   }
 }
 
+/** Dictionaries keep the characters that no font has as pictures, and call them gaiji. */
+const GAIJI = /gaiji|外字/i
+/** A sign that stands in the text like a letter. Its size is only in the styles of the file, which aren't used, so it shows in how the picture is named. */
+function isSign(raw: Raw): boolean {
+  const data = isObject(raw.data) ? raw.data : {}
+  return GAIJI.test(String(raw.path).split('/').slice(0, -1).join('/')) || Object.entries(data).some(([k, v]) => GAIJI.test(k) || (k === 'class' && typeof v === 'string' && GAIJI.test(v)))
+}
+
+/** What a picture is called in its data. Signs often have a wrong name there, 〓 or that of another sign, so only one like ［参考］ counts. */
+function named(raw: Raw, sign: boolean): unknown {
+  const alt = isObject(raw.data) ? raw.data.alt : undefined
+  return sign && !(typeof alt === 'string' && /^［[^］]{1,10}］$/.test(alt)) ? undefined : alt
+}
+
 function image(raw: Raw): DefElement | null {
   if (typeof raw.path !== 'string') return null
   const em = raw.sizeUnits === 'em'
-  const width = size(raw.preferredWidth ?? raw.width, em ? 40 : 1200)
   const height = size(raw.preferredHeight ?? raw.height, em ? 40 : 1200)
-  const alt = [raw.alt, raw.title, raw.description].find((t): t is string => typeof t === 'string' && !!t.trim())
-  return { tag: 'img', image: { path: raw.path, ...(width ? { width } : {}), ...(height ? { height } : {}), ...(em ? { em } : {}), ...(raw.appearance === 'monochrome' ? { mono: true } : {}), alt: alt?.slice(0, 300) ?? '' } }
+  const given = size(raw.preferredWidth ?? raw.width, em ? 40 : 1200)
+  const sign = !given && !height && isSign(raw)
+  // A drawing in SVG often has no size of its own and would fill the page. Yomitan takes 100 pixels then.
+  const width = given ?? (!height && !sign && /\.svg$/i.test(raw.path) ? 100 : undefined)
+  const alt = [raw.alt, raw.title, raw.description, named(raw, sign)].find((t): t is string => typeof t === 'string' && !!t.trim())
+  return { tag: 'img', image: { path: raw.path, ...(width ? { width } : {}), ...(height ? { height } : {}), ...(em ? { em } : {}), ...(raw.appearance === 'monochrome' ? { mono: true } : {}), ...(sign ? { sign: true } : {}), alt: alt?.slice(0, 300) ?? '' } }
 }
 
 /** One definition as the file has it, made safe. */

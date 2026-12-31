@@ -20,7 +20,7 @@ export const findPicture = (all: WordPicture[], word: string, kana: string): Wor
 /** A picture of something, and not a sign or a logo in the text: those are drawn in one color or are about as large as a letter. */
 export const isDrawing = (i: NonNullable<DefElement['image']>): boolean => {
   const size = Math.max(i.width ?? 0, i.height ?? 0)
-  return !i.mono && (!size || size >= (i.em ? 4 : 60))
+  return !i.mono && !i.sign && (!size || size >= (i.em ? 4 : 60))
 }
 const drawn = (nodes: DefNode[]): boolean => nodes.some((n) => typeof n !== 'string' && ((!!n.image && isDrawing(n.image)) || (!!n.content && drawn(n.content))))
 /** Whether an added dictionary shows a picture of the word. */

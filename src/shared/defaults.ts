@@ -14,3 +14,6 @@ export const DEFAULT_SETTINGS: Settings = {
   anki: { enabled: false, url: 'http://127.0.0.1:8765', deck: '', noteType: '', fields: {}, boldPicked: true, tags: ['yokuyo'], wordCards: true, apiKey: '', duplicates: 'stop', waitForAnki: true, checkFirst: false, showCards: true, padBefore: 150, padAfter: 150 },
   knownWords: false, knownSkipMissing: false, knownSkipCries: true, knownParents: true, knownLook: 'line', knownAll: false, knownInList: true, knownFromAnki: true, knownDeck: '', knownFields: {}, knownNames: {}, knownColors: {}, spokenColor: '',
 }
+
+/** Chosen in place of subtitles when a video should show no signs and songs. The ids of subtitles are hex, so none can be this. */
+export const NO_SIGNS = 'none'

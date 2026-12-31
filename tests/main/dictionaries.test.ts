@@ -198,6 +198,18 @@ describe('what is inside a definition', () => {
     expect(clean({ tag: 'a', href: '?query=%E7%8C%AB&wildcards=off', content: 'a' })).toMatchObject([{ look: '猫' }])
     expect((clean({ tag: 'img', path: 'a.svg', width: 1, height: 1e9, sizeUnits: 'em' })[0] as DefElement).image).toEqual({ path: 'a.svg', width: 1, height: 40, em: true, alt: '' })
   })
+  it('tells a sign in the text from a picture', () => {
+    const img = (o: object) => (clean({ tag: 'img', ...o })[0] as DefElement).image
+    // as 明鏡 and 旺文社 have them: no size, and only a name that says what they are
+    expect(img({ path: 'gaiji/参考1.svg', data: { img: '', gaiji: '', class: 'gaiji', alt: '［参考］' } })).toEqual({ path: 'gaiji/参考1.svg', sign: true, alt: '［参考］' })
+    expect(img({ path: 'gaiji/bs一.svg', data: { class: 'gaiji', alt: '3分の2' } })).toEqual({ path: 'gaiji/bs一.svg', sign: true, alt: '' })
+    expect(img({ path: 'a/1.png', data: { class: 'gaiji' } })).toMatchObject({ sign: true })
+    expect(defsToHtml([clean([{ tag: 'img', path: 'gaiji/参考1.svg', data: { alt: '［参考］' } }, '「明かす」と同語源。'])])).toBe('［参考］「明かす」と同語源。')
+    expect(img({ path: 'images/006.jpg', data: { img: '', alt: '筋肉' } })).toEqual({ path: 'images/006.jpg', alt: '筋肉' })
+    // the size of the file counts first, and a drawing without any gets Yomitan's
+    expect(img({ path: 'gaiji/1.svg', height: 2, sizeUnits: 'em' })).toEqual({ path: 'gaiji/1.svg', height: 2, em: true, alt: '' })
+    expect(img({ path: 'zu/1.svg' })).toEqual({ path: 'zu/1.svg', width: 100, alt: '' })
+  })
   it('can neither be too deep nor too much', () => {
     let deep: unknown = 'x'
     for (let i = 0; i < 5000; i++) deep = { tag: 'div', content: deep }

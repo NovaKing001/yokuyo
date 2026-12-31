@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Captions, Check, ChevronDown, ChevronLeft, ChevronRight, Eye, Keyboard, ListVideo, Maximize, Mic, Minimize, Minus, Pause, Play, Plus, RotateCcw, Settings, SquareStack } from 'lucide-react'
+import { NO_SIGNS } from '@shared/defaults'
 import { Button, IconButton, Popover, Select, Slider, Switch } from '@/components/ui'
 import { engine } from '@/lib/engine'
 import { clock } from '@/lib/format'
@@ -129,7 +130,7 @@ function Failed() {
 
 function WatchView() {
   const c = useWatcher()
-  const { settings: s, set, go, fail } = useApp()
+  const { settings: s, set, go, fail, putItem } = useApp()
   const item = useWatch((x) => x.item)
   const loadError = useWatch((x) => x.loadError)
   const mediaError = useWatch((x) => x.mediaError)
@@ -190,7 +191,12 @@ function WatchView() {
     watchPlay: () => { const ways = PLAY.filter((p) => p.value !== 'words' || now().knownWords); void set(playWay(ways[(ways.findIndex((p) => p.value === wayOf(now())) + 1) % ways.length].value)) },
     ankiCard: () => { if (!sendOpenWord()) void c.card() }, ankiCheck: () => { if (!sendOpenWord(true)) void c.card({ check: true }) }, known: markOpenWord, wordFurigana: switchFurigana, ...levelKeys, ...stepKeys, ankiAdd: () => void c.card({ last: true }), practiceLine: () => c.practice(), loopLine: () => c.practice(true),
     subtitles: () => setOff((v) => !v), translation: () => void set({ showTranslation: !now().showTranslation }), lines: () => void set({ watchList: !now().watchList }),
-    signs: () => void set({ watchSigns: now().watchSigns === 'off' ? 'all' : 'off' }),
+    signs: () => {
+      // With “None” chosen for this video, the key brings its signs back.
+      const none = c.s.item?.signsSubtitleId === NO_SIGNS
+      if (none) void window.yokuyo.library.update(c.mediaId, { signsSubtitleId: undefined }).then(putItem).catch(fail)
+      if (!none || now().watchSigns === 'off') void set({ watchSigns: now().watchSigns === 'off' ? 'all' : 'off' })
+    },
     earlier: () => void c.nudge(-100).catch(fail), later: () => void c.nudge(100).catch(fail), beginsHere: () => void c.startsNow().catch(fail),
     stop: () => (end.shown ? end.close() : full ? toggleFull() : false), fullScreen: toggleFull, list: () => setKeys(true), settings: openSettings,
   })

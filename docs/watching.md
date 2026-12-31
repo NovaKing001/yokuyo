@@ -26,7 +26,7 @@ With **Known words** and Anki on, the list of lines says how many words of the v
 
 Some `.ass` subtitles don't only hold what people say. They also put translated signs, notes and song texts into the picture, with their own place, font and colors. Watch draws those as the file has them. What people say stays in Yokuyo's look, so you can still point at the words.
 
-Under the eye button you can choose to draw only the signs, so that songs are shown as subtitles whose words you can look up, or nothing at all. If more than one of the subtitles has signs, choose which to use under **Subtitles**. Practice leaves signs out.
+Under the eye button you can choose to draw only the signs, so that songs are shown as subtitles whose words you can look up, or nothing at all. Under **Subtitles**, **Signs and songs from** chooses which subtitles the signs come from. **None** hides them for this video only, and G brings them back. Practice leaves signs out.
 
 The fonts come from the video file, or else from your computer. Nothing is fetched from the internet. A video with many signs needs a little more memory; without any, nothing changes.
 

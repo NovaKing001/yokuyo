@@ -89,7 +89,7 @@ export interface MediaItem {
   activeSubtitleId?: string
   /** optional second track shown as translation */
   translationSubtitleId?: string
-  /** the subtitles whose signs and songs are drawn over the video; without it, the app picks */
+  /** the subtitles whose signs and songs are drawn over the video; NO_SIGNS for none, and without it, the app picks */
   signsSubtitleId?: string
   bestScore?: number
   takeCount: number
@@ -811,8 +811,8 @@ export interface DefElement {
   href?: string
   /** another word */
   look?: string
-  /** sizes in pixels, or in em; mono: only its shape counts, and it takes the colour of the text */
-  image?: { path: string; width?: number; height?: number; em?: boolean; mono?: boolean; alt: string }
+  /** sizes in pixels, or in em; mono: only its shape counts, and it takes the colour of the text; sign: as large as a letter */
+  image?: { path: string; width?: number; height?: number; em?: boolean; mono?: boolean; sign?: boolean; alt: string }
 }
 export interface OwnEntry { term: string; reading: string; tags: { name: string; note?: string }[]; defs: DefNode[][] }
 /** What one added dictionary says about a word. */

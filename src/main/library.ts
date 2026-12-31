@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { copyFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, join, resolve, sep } from 'node:path'
+import { NO_SIGNS } from '@shared/defaults'
 import type { Cue, MediaItem, MediaKind, MediaPatch, MediaSource, SubtitleOrigin, SubtitleTrack } from '@shared/types'
 import { UserError } from './errors'
 import { ANALYSIS_FILE } from './media/prepare'
@@ -340,7 +341,7 @@ export class Library {
     if (typeof patch.title === 'string' && patch.title.trim()) e.item.title = patch.title.trim().slice(0, 500)
     for (const k of ['lastOpenedAt', 'lastPositionSec'] as const) if (has(k) && (patch[k] === undefined || Number.isFinite(patch[k]))) e.item[k] = patch[k]
     for (const k of ['activeSubtitleId', 'translationSubtitleId', 'signsSubtitleId'] as const) {
-      if (has(k) && (!patch[k] || e.item.subtitles.some((t) => t.id === patch[k]))) e.item[k] = patch[k] || undefined
+      if (has(k) && (!patch[k] || (k === 'signsSubtitleId' && patch[k] === NO_SIGNS) || e.item.subtitles.some((t) => t.id === patch[k]))) e.item[k] = patch[k] || undefined
     }
     await this.saveItem(e)
     this.changed()
