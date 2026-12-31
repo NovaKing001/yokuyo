@@ -102,6 +102,10 @@ All forms of a word share one status: 食べた, 食べない and 食べられ�
 
 The pop-up dictionary opens the dictionary form, and a small label below it says which form the text has: 駆け回れなかった opens 駆け回る with "potential · negative · past". You can hide the label in **Settings, Pop-up dictionary**.
 
+Everyday speech and slang open their standard word: すげえ opens すごい, and 見てらんない opens 見る.
+
+When the text could be more than one word, the one that fits the sentence opens first, and the others are one click away beside it: 証し opens the noun, with the verb 証す next to it.
+
 Some dictionaries explain a potential form such as 書ける by itself. Then that entry opens, and 書く is one click away beside it. 書ける shows the status of 書く until you give it its own. Verbs with a meaning of their own, such as 見える, are always separate words.
 
 If you turn off **One status for a word and its potential form** in **Settings, Known words**, 書ける and 書く are marked separately.

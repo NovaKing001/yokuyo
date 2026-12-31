@@ -80,7 +80,7 @@ To use your version in another player, open **Subtitles** and press **Save as .s
 
 ## Words with several readings
 
-方 can be ほう or かた, and 日本 can be にほん or にっぽん. Yokuyo listens to the line and uses the reading that is said, for the furigana, the kana you practice, the pop-up dictionary and Anki cards. When the sound isn't clear enough, the usual reading stays.
+方 can be ほう or かた, and 日本 can be にほん or にっぽん. The words around it often settle it: 降り is ふり in 雨が降りました. Beyond that, Yokuyo listens to the line and uses the reading that is said, for the furigana, the kana you practice, the pop-up dictionary and Anki cards. When the sound isn't clear enough, the usual reading stays.
 
 If a reading is wrong, click the word, then press the kana with a small arrow in the bar below. Pick another reading, or type your own in kana or romaji. Your choice is kept for that line, and **Let Yokuyo choose** takes it back.
 

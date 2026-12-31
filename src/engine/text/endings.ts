@@ -2,7 +2,7 @@ import type { TextToken } from '@shared/types'
 
 const SUFFIX = /^(れる|られる|せる|させる)$/
 /** て and the verb after it in one, as people say them: 見てる is 見ている, やっとく is やっておく, 食べちゃう is 食べてしまう. Alone in kana, てる would be 照る and とく 解く. */
-const SPOKEN = /^(てる|でる|とく|どく|とる|どる|ちゃう|じゃう|ちまう|じまう|たげる|だげる)$/
+const SPOKEN = /^(てる|でる|とく|どく|とる|どる|ちゃう|じゃう|ちまう|じまう|たげる|だげる|てく|でく)$/
 const inflects = (t: TextToken): boolean => t.pos === '動詞' || t.pos === '形容詞'
 /** The てる of 見てる: it has no meaning of its own, and never a status. */
 export const isSpokenTe = (t: TextToken, before: TextToken | undefined): boolean =>

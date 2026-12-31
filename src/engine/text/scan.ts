@@ -5,6 +5,7 @@ import { usualParent } from '@shared/parents'
 import { isTeNai, isVerbEnding } from './endings'
 import { formNames } from './forms'
 import type { WordIndex } from './lookup'
+import { othersOf } from './others'
 
 /** the longest phrase that is looked up as one, in tokens */
 const LONGEST = 7
@@ -82,7 +83,8 @@ export function scanLine(line: LineText, at: number, index: WordIndex): ScanWord
   // が the particle is not 蛾
   // A cry only has an entry under just this spelling: う is not 卯.
   const cry = t.kind === 'cry'
-  const own = particle || cry ? index.exact(word, t.reading) : index.entry({ surface: t.surface, lemma: t.dictionaryForm, reading: t.reading, pos: t.pos || undefined })
+  // The ない of じゃない and the ある of である are looked up like the words they come from.
+  const own = particle && /^(ない|ある)$/.test(word) ? index.entry({ surface: word, lemma: word, pos: word === 'ない' ? '形容詞' : '動詞' }) : particle || cry ? index.exact(word, t.reading) : index.entry({ surface: t.surface, lemma: t.dictionaryForm, reading: t.reading, pos: t.pos || undefined })
   const names = particle || cry ? [] : formNames(tokens, i, lastOf(i))
   add({ from: starts[i], to: withEndings(i), word, reading: t.dictionaryForm ? '' : t.reading, entry: own, ...(particle ? {} : { whole: true }), ...(cry ? { cry } : {}), ...(names.length ? { forms: names } : {}) })
   // 駆け回れる is only a form of 駆け回る. Which of the two is shown first depends on what the dictionaries have.
@@ -90,6 +92,14 @@ export function scanLine(line: LineText, at: number, index: WordIndex): ScanWord
   if (base) add({ from: starts[i], to: withEndings(i), word: base, reading: '', entry: index.entry({ surface: base, lemma: base, reading: t.reading, pos: t.pos }), whole: true, of: word, forms: ['potential', ...names] })
 
   later.forEach(add)
+  // 証す for the noun 証し, and the parts of 逃げ去る
+  for (const o of othersOf(t, tokens[i + 1])) {
+    const entry = index.exact(o.word, '')
+    if (entry?.word.kind !== o.kind || !entry.word.meaning || (o.guess && !entry.word.common)) continue
+    const forms = o.kind === 'v' && o.endings ? names : []
+    add({ from: starts[i] + o.from, to: o.endings ? withEndings(i) : starts[i] + o.to, word: o.word, reading: '', entry, ...(forms.length ? { forms } : {}) })
+  }
+  if (own && !particle && KANJI.test(word)) for (const entry of index.homographs(own, word).slice(0, 2)) add({ from: starts[i], to: withEndings(i), word, reading: entry.word.kana, entry, ...(names.length ? { forms: names } : {}) })
   // 3. smaller words and the single kanji under the pointer: 能力 and 力 in 日本語能力試験
   const inside = Math.min(Math.max(at, starts[i]), end(i) - 1) - starts[i]
   if (KANJI.test(t.surface[inside] ?? '') && t.surface.length > 1) {

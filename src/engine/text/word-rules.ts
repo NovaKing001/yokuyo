@@ -4,13 +4,12 @@
 /** Slang and newer words: word, reading if it has kanji. The headings say how they inflect. */
 const list = (s: string): [word: string, kana: string][] => s.trim().split(/\s+/).map((e) => { const [w, k = w] = e.split(':'); return [w, k] })
 export const SLANG: Record<string, [word: string, kana: string][]> = {
-  // like 高い
   高い: list(`うざい うざったい きもい きしょい えぐい えげつない ださい だるい しょぼい せこい ちょろい しんどい やばい えろい ぐろい ごつい でかい ちっこい ちっちゃい あざとい うさんくさい めんどい むずい はずい きまずい なつい
     素晴しい:すばらしい 可愛いらしい:かわいいらしい 気持ち悪い:きもちわるい 気持ちいい:きもちいい 気持ち良い:きもちいい 胡散臭い:うさんくさい 面倒臭い:めんどうくさい 面倒くさい:めんどうくさい めんどくさい 目新しい:めあたらしい`),
   取る: list(`事故る:じこる ググる:ぐぐる サボる:さぼる ミスる:みする パクる:ぱくる ビビる:びびる キョドる:きょどる ディスる:でぃする バズる:ばずる ダブる:だぶる ハモる:はもる テンパる:てんぱる 解かる:わかる 判かる:わかる 愚痴る:ぐちる 告る:こくる 思い留まる:おもいとどまる 籠もる:こもる トチる:とちる ぼこる ちくる`),
-  食べる: list(`ばっくれる 訊ける:きける ばてる ばれる もてる きれる はげる ばける いじける こじらせる 拗らせる:こじらせる しらける とぼける`),
+  食べる: list(`ばっくれる 訊ける:きける ばてる ばれる もてる きれる はげる ばける いじける こじらせる 拗らせる:こじらせる しらける とぼける なくせる`),
   買う: list('向う:むかう'),
-  話す: list('ぶっ放す:ぶっぱなす ぶっ飛ばす:ぶっとばす ぶっ殺す:ぶっころす ぶっ壊す:ぶっこわす ぶちかます'),
+  話す: list('ぶっ放す:ぶっぱなす ぶっ飛ばす:ぶっとばす ぶっ殺す:ぶっころす ぶっ壊す:ぶっこわす ぶちかます なくす'),
   読む: list('泣きやむ:なきやむ'),
   /** words that never change */
   たぶん: list('数多く:かずおおく 手当たり次第:てあたりしだい 片っ端から:かたっぱしから'),
@@ -23,10 +22,25 @@ export const NEVER = 9000
 export const UNFIT = 6000
 const RARE = 4000
 
+/** Endings that run together when people talk, which IPADIC lacks: surface, dictionary form, what it follows on like, what it goes on like. */
+export const RUN_TOGETHER: [surface: string, word: string, start: string, end: string][] = [
+  ...(['て', 'で'] as const).flatMap((t): [string, string, string, string][] => [
+    [`${t}く`, `${t}く`, 'てる', '行く'], [`${t}け`, `${t}く`, 'てる', '行け'], [`${t}こ`, `${t}く`, 'てる', '行こ'], [`${t}きゃ`, `${t}く`, 'てる', '行きゃ'], [`${t}っ`, `${t}く`, 'てる', '行っ'],
+    [`${t}ける`, `${t}く`, 'てる', '食べる'], [`${t}らん`, `${t}る`, 'てる', '知ら'], [`${t}られ`, `${t}る`, 'てる', '食べ']]),
+  ...(['ちゃ', 'じゃ'] as const).flatMap((t): [string, string, string, string][] => [[`${t}え`, `${t}う`, 'てる', '買え'], [`${t}お`, `${t}う`, 'てる', '買お'], [`${t}っ`, `${t}う`, 'てる', '買っ'], [`${t}う`, `${t}う`, 'てる', '買う']]),
+  // 言いやがった
+  ...([['やがる', '取る'], ['やがっ', '取っ'], ['やがれ', '取れ']] as const).map(([w, end]): [string, string, string, string] => [w, 'やがる', '始める', end]),
+]
+/** What stands before them: a verb in the form that て follows */
+export const TE_FOLLOWS = /([っいし]|[えけせてねべめれげぜで]|[きちにみりびじ]|[見寝出着来得経])$/
+/** and what stands before やがる: any verb as in 言い, 食べ and 見 */
+export const YAGARU_FOLLOWS = /[いきぎしちにびみりえけげせてでねべめれ見出来着寝得じぜ]$/
+export const DE_FOLLOWS = /[んい]$/
+
 export interface WordRule {
   /** the characters in the text */
   text: string
-  /** which of the words that are written like this: by dictionary form, reading, or part of speech */
+  /** which of the words that are written like this: by dictionary form, reading, or part of speech with its first detail */
   word?: string; kana?: RegExp; pos?: RegExp
   /** in front of it, and after it; both have to fit */
   before?: RegExp; after?: RegExp
@@ -51,6 +65,14 @@ export const RULES: WordRule[] = [
   { text: 'いい', word: 'いう', notAfter: /^(ま[すしせ]|た[いくか]|なさ|なが|つつ|すぎ|過ぎ|か[けた]|かえ|出|だ[しすさ]|合|あ[いうえっ]|切|き[らりるれっ]|付|つ[けた]|放|はな|残|のこ|張|は[らりるれっ]|当|あて|返|そび|や[がす]|方|分|わけ|訳|ふら|くる|に[いくき]|もら)/, cost: NEVER },
   // 雨が降りました falls; 駅で降りました gets off
   { text: '降り', word: '降りる', before: /(雨|雪|みぞれ|雹|ひょう|あられ|霜|灰|槍)(が|は|も|の|まで|さえ|など)?[^、。が]{0,5}$/, cost: NEVER },
+  { text: '降り', word: '降る', notBefore: /(雨|雪|みぞれ|雹|ひょう|あられ|霜|灰|槍)(が|は|も|の|まで|さえ|など)?[^、。]{0,6}$/, after: /^(た[くい]|と[いけ]|てん|ま[すしせ]|なさ|すぎ|過ぎ|そう|なが|やが|口|る|ら)/, cost: NEVER },
+  { text: 'てん', word: 'てる', after: /^(の|だ|じゃ|で)/, before: TE_FOLLOWS, cost: -5000 },
+  { text: 'でん', word: 'でる', after: /^(の|だ|じゃ|で)/, before: DE_FOLLOWS, cost: -5000 },
+  { text: '足り', word: '足る', cost: NEVER },
+  { text: '頼ん', word: '頼る', cost: NEVER },
+  { text: '運', pos: /名詞/, after: /^ん[でだ]/, cost: NEVER },
+  { text: '追って', before: /を[^、。]{0,3}$/, cost: NEVER },
+  { text: 'ちゃう', pos: /,自立/, before: /[っいし]$/, cost: NEVER },
   { text: '恋し', word: '恋しい', after: /^(て|た|ちゃ|な[いかく]|ま[すしせ]|合|あっ|続|始)/, cost: NEVER },
   { text: '来る', word: '来る', kana: /^きたる/, notAfter: /^([0-9０-９一二三四五六七八九十]|べき)/, cost: NEVER },
   { text: '来る', word: '来たる', cost: NEVER },
@@ -69,6 +91,27 @@ export const RULES: WordRule[] = [
   { text: 'いやがっ', word: 'いやがる', before: /言$/, cost: NEVER },
   { text: 'いやがる', word: 'いやがる', before: /言$/, cost: NEVER },
   { text: 'いやがれ', before: /言$/, cost: NEVER },
+
+  { text: 'いい', word: 'いく', cost: NEVER },
+  { text: 'いん', word: 'いむ', cost: NEVER },
+  { text: '向い', word: '向う', cost: NEVER },
+  { text: 'どうし', before: /./, after: /^ろ/, cost: NEVER },
+  { text: 'どうし', after: /^ろ/, cost: NEVER },
+  { text: 'いってん', after: /^(じゃ|だ|の)/, cost: NEVER },
+  // 放っておく is 放る, to leave alone, and not 放つ
+  { text: '放っ', word: '放つ', after: /^と[いけくか]|^てお/, cost: NEVER },
+  // 食べてください and 見てくる, not 食べて(い)く
+  { text: 'てく', word: 'てく', after: /^[だるれらりろ]/, cost: NEVER },
+  { text: 'でく', word: 'でく', after: /^[だるれらりろ]/, cost: NEVER },
+  { text: 'い', word: 'いる', after: /^つ(?!い|づ)/, cost: NEVER },
+  // 泣いてる and 死んでた in kana
+  { text: 'ない', pos: /形容詞|助動詞/, after: /^(て[るたいな]|た|ちゃ)/, cost: NEVER },
+  { text: 'しん', pos: /名詞/, after: /^で(た|る|い|し|な|ん|ろ)/, cost: NEVER },
+  { text: 'もうし', word: 'もうす', after: /^(て(な|る|た|い)|ま[っう])/, cost: NEVER },
+  { text: '勝っ', word: '勝る', cost: NEVER },
+  { text: '疑っ', word: '疑る', cost: NEVER },
+  { text: '見とる', word: '見とる', cost: NEVER },
+  { text: 'とる', pos: /,自立/, before: /[見寝出来知っ]$/, cost: NEVER },
 
   // --- how it is read ---
   { text: '他', read: 'ほか', after: /^(に|の|は|も|で|と|を|が|から|より|なら|、|。|$)/ },
@@ -90,9 +133,16 @@ export const RULES: WordRule[] = [
   { text: '後', read: 'あと', before: /(^|[のただるに、。\s])$/, after: /^($|[、。をがはもで]|に(し|な|付|つ|続)|の(こと|祭)|から)/, notBefore: /(その|この)$/ },
   { text: '方', read: 'かた', before: /(あの|男の|女の|年配の|担当の|家族の)$/, notAfter: /^(が(いい|良|よ|ま|マ|楽|早|速|安|高)|へ)/ },
   { text: '方', read: 'かた', before: /(れる|さる|る|た)$/, after: /^(は(どうぞ|[、。]|い)|々|がた|達|たち)/ },
-  { text: '抱い', read: 'いだい', before: /(夢|希望|疑い|疑問|興味|妄想|感情|感|心|恐怖|不安|憧れ|好意|幻想|恨み|怒り|関心|印象|イメージ|志)[をは]$/ },
+  { text: '抱い', read: 'いだい', before: /(夢|希望|疑い|疑問|興味|妄想|感情|感|心|恐怖|不安|憧れ|好意|幻想|恨み|怒り|関心|印象|イメージ|志|敵意|殺意|決意|好意)[をは]$/ },
   { text: '頃', read: 'ごろ', before: /(いつ|今|[0-9０-９一二三四五六七八九十何][時日月年])$/ },
   { text: '今', read: 'いま', before: KANA_BEFORE, notAfter: /^(シーズン|大会|場所|世紀|学期|年度|季|国会|夏|冬|春|秋|朝|夜|日|晩|週|月|年|度|回|後|宵|更)/ },
+  { text: '出ろ', word: '出ろ', cost: NEVER },
+  { text: '入り口', read: 'いりぐち' },
+  { text: '種', read: 'しゅ', before: /ある$/, after: /^(の|独特|異様)/ },
+  { text: '種', read: 'しゅ', before: /[こそ]の$/, after: /^の/ },
+  { text: '御', read: 'お', after: /^(姉|兄|母|父|嬢|前|金|茶|酒|客|礼|願|腹|宅|家|手|陰)/ },
+  { text: '辛い', read: 'からい', after: /^(カレー|ラーメン|スープ|ソース|鍋|料理|食べ|もの(が好|を食)|物(が好|を食)|味|の(が好|は苦手|が苦手|は好|は食))/ },
+  { text: '辛い', read: 'からい', before: /(カレー|ラーメン|スープ|ソース|料理|味)[はがも](とても|すごく|ちょっと|少し|かなり)?$/ },
   { text: '弾', read: 'たま', before: KANA_BEFORE, after: PARTICLE },
 ]
 /** Verbs and adjectives that IPADIC reads in an old or rare way: how they are read, in every form. */

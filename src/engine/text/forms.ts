@@ -2,7 +2,7 @@ import type { TextToken } from '@shared/types'
 import { isTeNai } from './endings'
 
 /** Named as Yomitan users know them. */
-const BY_WORD: Record<string, string> = { ます: 'polite', たい: '-tai', ない: 'negative', ん: 'negative', ぬ: 'negative', ず: 'negative', う: 'volitional', よう: 'volitional', て: '-te', で: '-te', ば: '-ba', ちゃ: '-cha', じゃ: '-cha', ながら: '-nagara', てる: '-te iru', でる: '-te iru', とる: '-te iru', どる: '-te iru', とく: '-te oku', どく: '-te oku', たげる: '-te ageru', だげる: '-te ageru', ちゃう: '-chau', じゃう: '-chau', ちまう: '-chimau', じまう: '-chimau', たり: '-tari', だり: '-tari', せる: 'causative', させる: 'causative' }
+const BY_WORD: Record<string, string> = { ます: 'polite', たい: '-tai', ない: 'negative', ん: 'negative', ぬ: 'negative', ず: 'negative', う: 'volitional', よう: 'volitional', て: '-te', で: '-te', ば: '-ba', ちゃ: '-cha', じゃ: '-cha', ながら: '-nagara', てる: '-te iru', でる: '-te iru', てく: '-te iku', でく: '-te iku', とる: '-te iru', どる: '-te iru', とく: '-te oku', どく: '-te oku', たげる: '-te ageru', だげる: '-te ageru', ちゃう: '-chau', じゃう: '-chau', ちまう: '-chimau', じまう: '-chimau', たり: '-tari', だり: '-tari', せる: 'causative', させる: 'causative' }
 /** う and え-row, for 行く and 行け */
 const E: Record<string, string> = { う: 'え', く: 'け', ぐ: 'げ', す: 'せ', つ: 'て', ぬ: 'ね', ぶ: 'べ', む: 'め', る: 'れ' }
 

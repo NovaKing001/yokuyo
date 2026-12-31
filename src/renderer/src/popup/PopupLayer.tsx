@@ -38,7 +38,7 @@ import { isVertical, pointAt, rangesAt, reach, rowsOf } from './point'
 import { pickedIn, usePicked, usePickedDone, watchPicked } from './picked'
 import { pointer, underPointer } from './pointer'
 import { steppedHere } from './step'
-import { getHost, lookUpAt, usePopup, type Aim, type Line, type Open } from './store'
+import { getHost, lookUpAt, usePopup, type Aim, type Found, type Line, type Open } from './store'
 import { ankiWordOf, reviewWord } from './word'
 
 /** Time to get from the word into its explanation. */
@@ -95,6 +95,8 @@ const levelForms = (o: Pick<Open, 'found' | 'pick' | 'where'>): string[] => {
   const exact = exactForm(o)
   return exact && Object.hasOwn(useKnownWords.getState().words?.own ?? {}, exact) ? [exact] : knownForms(o)
 }
+/** 抱く だく beside 抱く いだく; just the word when no other here is written the same. */
+const chipName = (all: Found[], { entry: { word } }: Found): string => (all.filter((f) => f.entry.word.word === word.word).length > 1 ? `${word.word} ${word.kana}` : word.word)
 /** Only the spelling in the text and the usual one: the list in Settings shows each of them. */
 const furiganaForms = ({ found, pick }: Pick<Open, 'found' | 'pick'>): string[] => { const { scan, entry: { word, guess } } = found[pick]; return [...new Set([...(guess ? [] : [word.word]), scan.word, ...(scan.of ? [scan.of] : [])])] }
 const hasRuby = (ranges: Range[]): boolean => ranges.some((r) => {
@@ -375,7 +377,7 @@ export function Card({ open, own, depth, sample, children }: { open: Open; /** w
             {actions}
             {others && !hide.includes('others') && (
               <div className="quiet-more" role="group" aria-label="Other words here" data-no-scan>
-                {open.found.map((f, i) => i !== open.pick && <button key={wordKey(f.entry.word) + i} type="button" lang="ja" onClick={() => usePopup.getState().choose(depth, i)}>{f.entry.word.word}</button>)}
+                {open.found.map((f, i) => i !== open.pick && <button key={wordKey(f.entry.word) + i} type="button" lang="ja" onClick={() => usePopup.getState().choose(depth, i)}>{chipName(open.found, f)}</button>)}
               </div>
             )}
           </div>
@@ -408,7 +410,7 @@ export function Card({ open, own, depth, sample, children }: { open: Open; /** w
       {adding !== 'search' && <>
       {others && (
         <div className="word-pop-more" role="group" aria-label="Words here" data-no-scan>
-          {open.found.map((f, i) => <button key={wordKey(f.entry.word) + i} type="button" lang="ja" aria-pressed={i === open.pick} onClick={() => usePopup.getState().choose(depth, i)}>{f.entry.word.word}</button>)}
+          {open.found.map((f, i) => <button key={wordKey(f.entry.word) + i} type="button" lang="ja" aria-pressed={i === open.pick} onClick={() => usePopup.getState().choose(depth, i)}>{chipName(open.found, f)}</button>)}
         </div>
       )}
       <FuriganaPicker forms={furiganaForms(open)} />

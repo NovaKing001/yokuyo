@@ -21,11 +21,5 @@ export const KANA_WORDS = [...MEANT]
 /** So much more frequent than others that sound the same that the kana mean these, though the ranks are close. */
 export const OBVIOUS = new Set(['見る', '今', '事', '寝る'])
 
-/** Everyday words that the word list lacks: surface, kind, accent, meaning. */
-export const OWN_WORDS = [
-  ['あれ', 'n', '0', 'that, that one (over there); that time, that person'],
-  ['いいえ', 'o', '3', 'no; not at all, you’re welcome'],
-  ['かっこいい', 'a', '4', 'cool, good-looking, stylish'],
-] as const
 /** さん after a name is no number; it isn't in the word list, so that is better left to added dictionaries. */
 export const isSuffix = (surface: string, pos?: string): boolean => surface === 'さん' && pos === '名詞'
