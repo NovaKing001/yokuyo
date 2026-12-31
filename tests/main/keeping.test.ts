@@ -66,6 +66,18 @@ describe('the library', () => {
     expect(again.activeSubtitleId).toBe(track)
     expect((await (await open()).cues(item.id, track)).map((c) => c.text)).toEqual(['雨'])
   })
+  it('keeps that a video should show no signs, and takes only subtitles it has otherwise', async () => {
+    const l = await open(), item = await add(l, 'a'), track = item.subtitles[0].id
+    await l.update(item.id, { signsSubtitleId: 'none', translationSubtitleId: 'none' })
+    expect((await open()).get(item.id)).toMatchObject({ signsSubtitleId: 'none' })
+    expect(l.get(item.id)!.translationSubtitleId).not.toBe('none')
+    await l.update(item.id, { signsSubtitleId: 'gone' })
+    expect(l.get(item.id)!.signsSubtitleId).toBe('none')
+    await l.update(item.id, { signsSubtitleId: track })
+    expect(l.get(item.id)!.signsSubtitleId).toBe(track)
+    await l.update(item.id, { signsSubtitleId: undefined })
+    expect(l.get(item.id)!.signsSubtitleId).toBeUndefined()
+  })
   it('takes a moved file back, and its neighbors with it', async () => {
     const at = (d: string, n: string) => join(dir, d, n)
     await mkdir(join(dir, 'old')); await mkdir(join(dir, 'new'))
