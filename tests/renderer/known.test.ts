@@ -96,3 +96,18 @@ describe('changing a card', () => {
     expect(findAgain('晴れ', '雨', 0)).toBeUndefined()
   })
 })
+
+describe('pieces that asbplayer saves like words', () => {
+  const asb = { されるの: 1, されていまし: 1, 上回って: 1, する: 5, 確認: 5, 指定: 5, の: 5, いる: 5, ありがとうございます: 3 } as const
+  const w = { asb, asbBase: { する: 5, 上回る: 1 }, real: new Set(['する', 'ありがとうございます', '上回る']) } as const
+  it('do not hide the status of the word that the pop-up opens', async () => {
+    expect(await levels('確認されるのでは', w)).toMatchObject({ 確認: 5, さ: 5, れる: 5 })
+    expect((await levels('確認されるのでは', w)).の).not.toBe(1)
+    expect(await levels('指定されていました', w)).toMatchObject({ 指定: 5, さ: 5, れ: 5, て: 5, い: 5, まし: 5, た: 5 })
+    expect(await levels('平均を上回っている', w)).toMatchObject({ 上回っ: 1, て: 1, いる: 5 })
+  })
+  it('still count when the dictionary has them, or when marked by hand', async () => {
+    expect(Object.values(await levels('ありがとうございます', w))).toEqual([3, 3, 3].slice(0, Object.keys(await levels('ありがとうございます', w)).length))
+    expect(await levels('確認されるのでは', { ...w, own: { されるの: 2 } })).toMatchObject({ さ: 2, れる: 2, の: 2 })
+  })
+})

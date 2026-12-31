@@ -62,3 +62,9 @@ it('shows a status that was given before words were cut this way', async () => {
   expect(await level('証しだ', { 証し: 5 })).toBe(5)
   expect(await level('逃げ去った', { 逃げ去る: 5 })).toBe(5)
 })
+
+it('knows that a piece of grammar is no word', () => {
+  const has = (surface: string) => !!index.entry({ surface })
+  expect(['されるの', 'されていまし', 'ていました', '食べている'].map(has)).toEqual([false, false, false, false])
+  expect(['それにしても', 'なるほど'].map(has)).toEqual([true, true])
+})

@@ -392,6 +392,8 @@ export interface KnownWords {
   skipCries?: boolean
   /** hiragana: the words with a level that are surely meant by it, かばん: 鞄 */
   kana?: Record<string, string[]>
+  /** which words from asbplayer and Anki the built-in dictionary has, of those that may be grammar and no word: ありがとうございます, but not されるの */
+  real?: ReadonlySet<string>
 }
 export interface KnownChange { status: KnownStatus; words?: KnownWords; mark?: { word: string; level: KnownLevel | null }; link?: { word: string; parent: string | null } }
 export interface KnownStatus {

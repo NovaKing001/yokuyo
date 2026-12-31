@@ -15,16 +15,20 @@ export const parentOf = (words: KnownWords, forms: string[]): Parent | null => (
 /** The word at the top, for what should happen once for all that follow it; undefined for a word that follows none. */
 export const rootOf = (words: KnownWords, forms: string[]): string | undefined => (words.follow === false ? undefined : parentsOf(words.parents ?? {}, plainForms(forms)).at(-1))
 
+/** A phrase put together from neighboring words. `grammar`: there is only one word in it, and the rest is endings and particles, as in されるの. */
+export type Phrase = 'words' | 'grammar'
 /** `forms`: how the word is written, the way it stands in the text first. `phrase`: put together from neighbouring words, so kana may only look like a word.
  *  What was marked by hand counts first, then a parent chosen by hand, then asbplayer and Anki, then the parent that a word has by itself. */
-export function findLevel(words: KnownWords, forms: string[], phrase = false, deep = 0): Found | null {
+export function findLevel(words: KnownWords, forms: string[], phrase?: Phrase, deep = 0): Found | null {
   const list = plainForms(forms)
   const last = list.at(-1)
   // Written in kana here, with kanji on the card
   const kanji = !phrase && last && words.kana && KANA_ONLY.test(last) ? words.kana[toHira(last)] : undefined
   if (Array.isArray(kanji)) list.push(...kanji)
+  // asbplayer cuts pieces such as されるの and saves them like words. The pop-up opens する there, so the line shows the status of する as well.
+  const real = !phrase ? list : list.filter((f) => (phrase === 'words' && !KANA_ONLY.test(f)) || words.real?.has(f))
   const look = (source: KnownSource, ...maps: Record<string, KnownLevel>[]): Found | null => {
-    for (const map of maps) for (const f of list) { const level = get(map, f); if (level !== undefined) return { level, source } }
+    for (const map of maps) for (const f of source === 'own' ? list : real) { const level = get(map, f); if (level !== undefined) return { level, source } }
     return null
   }
   const parent = parentOf(words, forms)
@@ -71,16 +75,17 @@ const LONGEST = 7
 const JAPANESE = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー々〆ヶ]+$/u
 const KANJI = /[\p{Script=Han}々]/u
 /** Phrases of several words that have a level of their own, such as お疲れさまでした: the pop-up marks them as one, so they look like one. The longest goes first. */
-export function phrases<T>({ tokens }: LineText, find: (forms: string[]) => T | null | undefined, heads: number[]): { from: number; to: number; hit: T }[] {
+export function phrases<T>({ tokens }: LineText, find: (forms: string[], phrase: Phrase) => T | null | undefined, heads: number[]): { from: number; to: number; hit: T }[] {
   const found: { from: number; to: number; hit: T }[] = []
   tokens.forEach((first, a) => {
     if (small(first) || !JAPANESE.test(first.surface)) return
-    let before = first.surface
+    let before = first.surface, phrase: Phrase = 'grammar'
     for (let b = a + 1; b < tokens.length && b < a + LONGEST && JAPANESE.test(tokens[b].surface); b++) {
       const base = usualParent(tokens[b].dictionaryForm ?? tokens[b].surface) // 引き起こせる is cut in two, and belongs to 引き起こす
       const forms = [...formsOf(tokens[b]), ...(base ? [base] : [])].map((f) => before + f).filter((f) => f.length > 3 || KANJI.test(f))
       before += tokens[b].surface
-      const hit = forms.length ? find(forms) : null
+      if (!small(tokens[b]) && tokens[b].kind !== 'grammar' && !(heads[b] >= a && heads[b] < b)) phrase = 'words'
+      const hit = forms.length ? find(forms, phrase) : null
       if (!hit) continue
       let to = b
       while (to + 1 < tokens.length && heads[to + 1] >= a && heads[to + 1] <= to) to++ // with its endings
@@ -110,7 +115,7 @@ export function lineLevels(text: LineText, words: KnownWords, heads = wordHeads(
     else if (t.pos === '助動詞' && text.tokens[i - 1]?.pos === '助動詞' && heads[i - 1] < 0) out[i] = out[i - 1]
   })
   const taken = new Set<number>()
-  for (const { from, to, hit: { level } } of phrases(text, (forms) => findLevel(words, forms, true), heads)) {
+  for (const { from, to, hit: { level } } of phrases(text, (forms, phrase) => findLevel(words, forms, phrase), heads)) {
     const at = Array.from({ length: to - from + 1 }, (_, k) => from + k)
     if (at.some((i) => taken.has(i))) continue
     for (const i of at) { taken.add(i); out[i] = level }

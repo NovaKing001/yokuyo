@@ -90,7 +90,7 @@ To mark a word yourself, point at it in Watch, Practice or a book and press its 
 
 **Ignore cries, sighs and laughs** does the same for うわっ, はぁ, えへへ and the like. It is on from the start.
 
-**From asbplayer**: in its settings, go to Annotation and press **Export Words**, then choose that file in **Settings, Known words**. Do the same again later to bring it up to date.
+**From asbplayer**: in its settings, go to Annotation and press **Export Words**, then choose that file in **Settings, Known words**. Do the same again later to bring it up to date. asbplayer also saves pieces such as されるの. Those don't count, so される shows the status of する.
 
 **From Anki**: your cards are only read, never changed.
 

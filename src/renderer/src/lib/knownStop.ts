@@ -12,7 +12,7 @@ export function wordsWith(text: LineText, words: KnownWords, levels: KnownLevel[
   const taken = new Set<number>()
   const add = (i: number, name: string) => { const level = each[i]; if (level !== null && levels.includes(level) && !out.has(name)) out.set(name, { at: begins(i), names: [name, text.tokens[i].surface] }) }
   // The same choice as in lineLevels.
-  for (const { from, to } of phrases(text, (forms) => findLevel(words, forms, true), heads)) {
+  for (const { from, to } of phrases(text, (forms, phrase) => findLevel(words, forms, phrase), heads)) {
     const at = Array.from({ length: to - from + 1 }, (_, k) => from + k)
     if (at.some((i) => taken.has(i))) continue
     at.forEach((i) => taken.add(i))
