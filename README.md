@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/banner.png" alt="抑揚 Yokuyo: practice Japanese pronunciation, karaoke style" width="100%">
+  <img src="docs/images/banner.png" alt="Yokuyo: practice Japanese pronunciation, karaoke style" width="100%">
 </p>
 
 <p align="center">
