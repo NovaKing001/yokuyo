@@ -5,15 +5,24 @@
 const list = (s: string): [word: string, kana: string][] => s.trim().split(/\s+/).map((e) => { const [w, k = w] = e.split(':'); return [w, k] })
 export const SLANG: Record<string, [word: string, kana: string][]> = {
   高い: list(`うざい うざったい きもい きしょい えぐい えげつない ださい だるい しょぼい せこい ちょろい しんどい やばい えろい ぐろい ごつい でかい ちっこい ちっちゃい あざとい うさんくさい めんどい むずい はずい きまずい なつい
-    素晴しい:すばらしい 可愛いらしい:かわいいらしい 気持ち悪い:きもちわるい 気持ちいい:きもちいい 気持ち良い:きもちいい 胡散臭い:うさんくさい 面倒臭い:めんどうくさい 面倒くさい:めんどうくさい めんどくさい 目新しい:めあたらしい`),
-  取る: list(`事故る:じこる ググる:ぐぐる サボる:さぼる ミスる:みする パクる:ぱくる ビビる:びびる キョドる:きょどる ディスる:でぃする バズる:ばずる ダブる:だぶる ハモる:はもる テンパる:てんぱる 解かる:わかる 判かる:わかる 愚痴る:ぐちる 告る:こくる 思い留まる:おもいとどまる 籠もる:こもる トチる:とちる ぼこる ちくる`),
+    怠い:だるい 素晴しい:すばらしい 可愛いらしい:かわいいらしい 気持ち悪い:きもちわるい 気持ちいい:きもちいい 気持ち良い:きもちいい 胡散臭い:うさんくさい 面倒臭い:めんどうくさい 面倒くさい:めんどうくさい めんどくさい 目新しい:めあたらしい`),
+  取る: list(`労る:いたわる 事故る:じこる ググる:ぐぐる サボる:さぼる ミスる:みする パクる:ぱくる ビビる:びびる キョドる:きょどる ディスる:でぃする バズる:ばずる ダブる:だぶる ハモる:はもる テンパる:てんぱる 解かる:わかる 判かる:わかる 愚痴る:ぐちる 告る:こくる 思い留まる:おもいとどまる 籠もる:こもる トチる:とちる ぼこる ちくる`),
   食べる: list(`ばっくれる 訊ける:きける ばてる ばれる もてる きれる はげる ばける いじける こじらせる 拗らせる:こじらせる しらける とぼける なくせる`),
-  買う: list('向う:むかう'),
+  買う: list('向う:むかう 彷徨う:さまよう'),
   話す: list('ぶっ放す:ぶっぱなす ぶっ飛ばす:ぶっとばす ぶっ殺す:ぶっころす ぶっ壊す:ぶっこわす ぶちかます なくす'),
   読む: list('泣きやむ:なきやむ'),
   /** words that never change */
   たぶん: list('ちげえ ちげぇ ちげー 数多く:かずおおく 手当たり次第:てあたりしだい 片っ端から:かたっぱしから'),
   学生: list('片っ方:かたっぽう お終い:おしまい'),
+}
+
+/** Everyday words that IPADIC lacks and would cut into characters with a reading each: 試着 is no 試 and 着. They never begin inside a run of kanji or a number, for 今日中 has no 日中. */
+export const WHOLE: { nouns: [word: string, kana: string][]; adverbs: [word: string, kana: string][] } = {
+  nouns: list(`
+    試着:しちゃく あなた方:あなたがた 貴方方:あなたがた 未満:みまん 風呂場:ふろば 風邪薬:かぜぐすり 牛丼:ぎゅうどん 日中:にっちゅう 一日中:いちにちじゅう 今日中:きょうじゅう 明日中:あしたじゅう 一晩中:ひとばんじゅう 日当たり:ひあたり 八つ当たり:やつあたり 他人事:ひとごと
+    焼芋:やきいも 日本刀:にほんとう 両岸:りょうがん 下唇:したくちびる 留置場:りゅうちじょう 健診:けんしん 加圧:かあつ 魚群:ぎょぐん 羊肉:ようにく 配球:はいきゅう 走塁:そうるい 棋院:きいん 武勇:ぶゆう 亡夫:ぼうふ
+    夕霧:ゆうぎり 邸内:ていない 筐体:きょうたい 卵管:らんかん 閾値:しきいち 灌漑:かんがい 鍼灸:しんきゅう 豊胸:ほうきょう 小羊:こひつじ 頬っぺた:ほっぺた 私文書:しぶんしょ 引揚者:ひきあげしゃ 煌びやか:きらびやか 頑な:かたくな 気障:きざ 下手投げ:したてなげ 上手投げ:うわてなげ 二本立て:にほんだて`),
+  adverbs: list('何時も:いつも 何時でも:いつでも 何にも:なんにも 苛々:いらいら 中中:なかなか 如何に:いかに 未だしも:まだしも 所謂:いわゆる'),
 }
 
 /** More unlikely by this much: about 700 are a factor of e. Nothing is ruled out, so a text that can't be cut any other way still is. */
@@ -119,6 +128,16 @@ export const RULES: WordRule[] = [
   { text: 'とる', pos: /,自立/, before: /[見寝出来知っ]$/, cost: NEVER },
 
   // --- how it is read ---
+  // the other day. このかん, "during this time", is mostly found in この間に
+  { text: 'この間', read: 'このあいだ', notAfter: /^に(?!も?.{0,4}[行い]っ)/ },
+  { text: '蓮', read: 'はす', notAfter: /^(さん|くん|君|ちゃん|様|先生|！|!|$)/ },
+  // 一日中国にいた is about China, and 何時もう一度 about もう
+  ...['日中', '一日中', '今日中', '明日中'].map((text): WordRule => ({ text, after: /^国/, cost: NEVER })),
+  { text: '何時も', after: /^う/, cost: NEVER },
+  // Everyday words for which IPADIC knows a rare reading as well, and prefers it
+  ...list(`一途:いちず 疫病:えきびょう 大文字:おおもじ 花道:はなみち 鶏肉:とりにく 茄子:なす 小豆:あずき 山道:やまみち 竹林:ちくりん 谷底:たにぞこ 荘厳:そうごん 天王星:てんのうせい 敵国:てきこく 神輿:みこし
+    高音:こうおん 高名:こうめい 完治:かんち 行き止まり:いきどまり 白鳥:はくちょう 白馬:はくば 白樺:しらかば 木の実:きのみ 緑色:みどりいろ 漏洩:ろうえい 面子:めんつ 馬主:うまぬし 臍:へそ 脛:すね 物心:ものごころ 内分泌:ないぶんぴ`)
+    .map(([text, read]): WordRule => ({ text, read })),
   { text: '他', read: 'ほか', after: /^(に|の|は|も|で|と|を|が|から|より|なら|、|。|$)/ },
   { text: '他の', read: 'ほかの' },
   { text: '間', read: 'あいだ', before: /(の|長い|短い|[^っ][るたう]|ない|その|この|あの)$/, notBefore: /(いつの|つかの|束の|床の|茶の|居の|あっという|と言う|という|見る|知らぬ|知らない|見ない|瞬く|またたく|居ぬ)$/ },
@@ -137,7 +156,7 @@ export const RULES: WordRule[] = [
   { text: '上', read: 'うえ', before: /(^|一番|の|[るた]|すぐ|、)$/, after: PARTICLE },
   { text: '後', read: 'あと', before: /(^|[のただるに、。\s])$/, after: /^($|[、。をがはもで]|に(し|な|付|つ|続)|の(こと|祭)|から)/, notBefore: /(その|この)$/ },
   { text: '方', read: 'かた', before: /(あの|男の|女の|年配の|担当の|家族の)$/, notAfter: /^(が(いい|良|よ|ま|マ|楽|早|速|安|高)|へ)/ },
-  { text: '方', read: 'かた', before: /(れる|さる|る|た)$/, after: /^(は(どうぞ|[、。]|い)|々|がた|達|たち)/ },
+  { text: '方', read: 'かた', before: /(れる|さる|る|た|ない)$/, after: /^(は(どうぞ|[、。]|い)|々|がた|達|たち)/ },
   { text: '抱い', read: 'いだい', before: /(夢|希望|疑い|疑問|興味|妄想|感情|感|心|恐怖|不安|憧れ|好意|幻想|恨み|怒り|関心|印象|イメージ|志|敵意|殺意|決意|好意)[をは]$/ },
   { text: '頃', read: 'ごろ', before: /(いつ|今|[0-9０-９一二三四五六七八九十何][時日月年])$/ },
   { text: '今', read: 'いま', before: KANA_BEFORE, notAfter: /^(シーズン|大会|場所|世紀|学期|年度|季|国会|夏|冬|春|秋|朝|夜|日|晩|週|月|年|度|回|後|宵|更)/ },
@@ -151,7 +170,7 @@ export const RULES: WordRule[] = [
   { text: '弾', read: 'たま', before: KANA_BEFORE, after: PARTICLE },
 ]
 /** Verbs and adjectives that IPADIC reads in an old or rare way: how they are read, in every form. */
-export const READ_AS: Record<string, string> = { 預ける: 'あずける', 預かる: 'あずかる', 歪む: 'ゆがむ', 手強い: 'てごわい' }
+export const READ_AS: Record<string, string> = { 預ける: 'あずける', 預かる: 'あずかる', 歪む: 'ゆがむ', 破れる: 'やぶれる', 放す: 'はなす', 剥がす: 'はがす', 汚す: 'よごす', 授ける: 'さずける', 蒸す: 'むす', 弄る: 'いじる', 温い: 'ぬるい', 呆ける: 'ぼける', 手強い: 'てごわい' }
 
 /** 待て！ tells somebody to wait, and is not the beginning of "can wait". */
 export const STANDS_ALONE = END

@@ -12,7 +12,7 @@ Watch can also pause by itself after lines with certain words. Choose **Pause fo
 
 P takes the line you just heard to Practice, and L loops it there.
 
-When a word can be read in several ways, Yokuyo listens to the line for the right one. [Practice](practice.md#words-with-several-readings) has more, and there you can also change a reading. Videos on a Jellyfin server show the usual readings until you practice them or let words light up.
+When a word can be read in several ways, Yokuyo listens to the line for the right one. [Practice](practice.md#words-with-several-readings) has more, and there you can also change a reading. For this, Yokuyo gets the sound of a Jellyfin video from your server, about 30 MB for an hour. If the video has several languages, the server can't send one alone, and the whole video is read a second time. To avoid that, turn off **Listen for readings** in **Settings, Furigana**.
 
 To see each word light up as it is spoken, turn on **Light up words as they're spoken** in the menu with the eye. Yokuyo listens to the sound for this. Where the subtitles say something else than the voice, or the sound can't be read, it spreads the words evenly over the line, so they can be early or late. For Jellyfin videos it reads the file from your server a second time while you watch; you can turn that off in **Settings, Watching**.
 

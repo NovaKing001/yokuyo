@@ -554,7 +554,7 @@ export interface Settings {
   watchSigns: 'off' | SignsWanted
   /** each word lights up while it is said */
   watchSpoken: boolean
-  /** for that, the sound of Jellyfin videos is read from the server a second time; without it the moments are guessed */
+  /** for that, the sound of Jellyfin videos comes from the server as well; without it the moments are guessed */
   watchSpokenJellyfin: boolean
   popupDictionary: boolean
   popupTrigger: PopupTrigger

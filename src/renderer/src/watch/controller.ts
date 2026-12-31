@@ -1,7 +1,7 @@
 import { createStore } from 'zustand/vanilla'
 import type { AnkiRequest, AnkiWord, Cue, DrawnLine, LineText, MediaItem, Settings, SignTrack, SpokenTimes } from '@shared/types'
 import { engine } from '@/lib/engine'
-import { hearLine, lineReadings } from '@/lib/readings'
+import { hearLine, lineReadings, worthHearing } from '@/lib/readings'
 import { message } from '@/lib/format'
 import { clamp } from '@/lib/geometry'
 import { mine } from '@/anki/mine'
@@ -331,28 +331,30 @@ export class WatchController {
     // Nearly always it was heard while the line before was on, so that nothing changes in front of the learner.
     if (await this.hear(cue)) await show()
     const changed = await this.hear(next)
+    // What was heard once is saved, so the second time nothing has to come from the server for it.
+    const needed = watchSpoken || (next && cues.slice(index + 1, index + 40).some((c) => c.start < next.end + 60 && worthHearing(c, false)))
+    if (next && needed && this.s.cues[this.s.index] === cue) this.soundFor(watchSpoken ? 'times' : 'readings')?.ahead(next.end + 20)
     if (!watchSpoken && !changed) return
     const after = await this.textOf(next)
     if (!watchSpoken || !next || !after || this.s.cues[this.s.index] !== cue) return
     this.lines()?.of(next, after).catch(() => {})
-    this.source()?.ahead(next.end + 20)
   }
-  /** The sound of the video, if it is here or may be read from the server. */
-  private source(): Sound | null {
+  /** The sound of the video, if it is here or may be read from the server for this. */
+  private soundFor(what: 'readings' | 'times'): Sound | null {
     const { item } = this.s
-    const { watchSpoken, watchSpokenJellyfin } = settings()
-    if (!item || (item.watchOnly && !(watchSpoken && watchSpokenJellyfin))) return null
+    const { hearReadings, watchSpoken, watchSpokenJellyfin } = settings()
+    if (!item || (item.watchOnly && !(what === 'readings' ? hearReadings : watchSpoken && watchSpokenJellyfin))) return null
     return (this.original ??= new Sound(item))
   }
   private lines(): SpokenLines | null {
     const { item } = this.s
-    return item && (this.spoken ??= new SpokenLines(this.source(), handTimed(pickTrack(item))))
+    return item && (this.spoken ??= new SpokenLines(this.soundFor('times'), handTimed(pickTrack(item))))
   }
   private listenAgain() { this.spoken = this.original = null }
   /** Listens which readings are said, unless the video has gone on or its sound can't be had. */
   private async hear(cue?: Cue): Promise<boolean> {
     const { item, cues, index } = this.s
-    const sound = this.source()
+    const sound = this.soundFor('readings')
     if (!cue || !item || !sound || this.disposed || (cue !== cues[index] && cue !== cues[index + 1])) return false
     return hearLine(item, cue, undefined, () => sound.read(cue.start, cue.end)).catch((e: unknown) => { console.error('The line could not be listened to', e); return false })
   }

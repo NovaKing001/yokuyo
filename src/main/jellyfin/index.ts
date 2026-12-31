@@ -14,6 +14,7 @@ import { parseRange } from '../range'
 import { atomicWrite, readJson } from '../store'
 import { decodeText, guessLang, langLabel, readSubtitles, styledText } from '../subtitles'
 import { normaliseLang } from '../subtitles/clean'
+import { FarSound } from './far-sound'
 import { JellyfinClient, PROFILE, TICKS, authHeader, entryOf, isJfId, planStream, serverAddresses, soundsIn, titleOf, withoutKey, type Fetch, type JfItem, type JfSource, type Login } from './client'
 
 /** Locks the sign-in away with the password store of the desktop, where there is one. */
@@ -27,6 +28,9 @@ const FIELDS = 'fields=PrimaryImageAspectRatio&enableImageTypes=Primary&imageTyp
 /** Jellyfin writes another font into the subtitles it hands out where they ask for Arial. */
 const withArial = (ass: string): string => ass.replace(/^(\s*Style\s*:[^,]*,)Arial Unicode MS,/gim, '$1Arial,')
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
+
+/** Just the sound of a file, made small by the server. */
+const soundPath = (s: Source, bitRate: number, channels: number): string => `/Audio/${s.itemId}/stream.ogg?static=false&audioCodec=opus&audioBitRate=${bitRate}&maxAudioChannels=${channels}&mediaSourceId=${encodeURIComponent(s.sourceId)}`
 
 /** The learner's own Jellyfin server: signing in, looking around, and playing from it. The page never sees the token. */
 export class Jellyfin {
@@ -302,9 +306,29 @@ export class Jellyfin {
   }
 
   private hearing: Promise<unknown> = Promise.resolve()
+  private far?: FarSound
+  private farOf?: string
+  /** Lets go of the sound that was fetched while watching. */
+  private dropFar(): void { this.far?.close(); this.far = this.farOf = undefined }
   /**
-   * A piece of the sound that is heard while watching, to see when its words are said. ffmpeg jumps to the place in the file,
-   * so only this stretch is read from the server. One piece at a time, and nothing of it stays on the disk.
+   * The sound that comes along while watching. Out of a file with one sound, the server sends just that, made small: about 25 MB for an
+   * hour's episode instead of the whole video once more. It always starts at the beginning, so it is kept until the video is left.
+   * Undefined when there are several, because the server doesn't let anybody choose.
+   */
+  private async farSound(mediaId: string, source: Source): Promise<FarSound | undefined> {
+    if (this.farOf === mediaId) return this.far
+    this.dropFar()
+    this.farOf = mediaId
+    const c = this.client()
+    if (source.audio && (await this.sounds(c, source)) > 1) return undefined
+    const dir = await this.o.library.workDir()
+    // The video was left meanwhile.
+    if (this.farOf !== mediaId) { await rm(dir, { recursive: true, force: true }); return undefined }
+    return (this.far = new FarSound(dir, async (signal) => (await c.ok(soundPath(source, 64_000, 1), { signal, timeoutMs: 0 })).body as unknown as AsyncIterable<Uint8Array>))
+  }
+  /**
+   * A piece of the sound that is heard while watching, to hear how its words are read and when they are said. Where the server can't send
+   * the sound alone, ffmpeg jumps to the place in the file, so only this stretch is read. One piece at a time.
    */
   sound(mediaId: string, from: number, sec: number): Promise<ArrayBuffer> {
     const { source } = this.item(mediaId)
@@ -313,7 +337,11 @@ export class Jellyfin {
       const dir = await this.o.library.workDir()
       try {
         const raw = join(dir, 'piece.raw')
-        await this.o.ffmpeg.exec(['-http_proxy', '', '-ss', String(from), '-i', await this.localUrl(mediaId), '-t', String(sec), '-map', `0:a:${source.audio?.nth ?? 0}`, '-vn', '-sn', '-dn', '-af', 'aresample=16000:async=1:first_pts=0', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', '-f', 's16le', raw], { signal: AbortSignal.timeout(45_000) })
+        const far = await this.farSound(mediaId, source).catch(() => undefined)
+        // After a jump far ahead it isn't that far yet. Then this minute is read from the file, and nobody has to wait.
+        const here = far && (await far.reaches(from + sec, 2000))
+        const input = here ? ['-ss', String(from), '-i', far.file, '-t', String(sec), '-map', '0:a:0'] : ['-http_proxy', '', '-ss', String(from), '-i', await this.localUrl(mediaId), '-t', String(sec), '-map', `0:a:${source.audio?.nth ?? 0}`]
+        await this.o.ffmpeg.exec([...input, '-vn', '-sn', '-dn', '-af', 'aresample=16000:async=1:first_pts=0', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', '-f', 's16le', raw], { signal: AbortSignal.timeout(45_000) })
         const b = await readFile(raw)
         return b.buffer.slice(b.byteOffset, b.byteOffset + (b.byteLength & ~1)) as ArrayBuffer
       } finally { await rm(dir, { recursive: true, force: true }) }
@@ -324,7 +352,7 @@ export class Jellyfin {
 
   /** The one sound of a file, made small by the server. */
   private async onlySound(c: JellyfinClient, source: Source, durationSec: number, dir: string, ctx: Pick<JobContext, 'signal' | 'update'>): Promise<string> {
-    const res = await c.ok(`/Audio/${source.itemId}/stream.ogg?static=false&audioCodec=opus&audioBitRate=128000&maxAudioChannels=2&mediaSourceId=${encodeURIComponent(source.sourceId)}`, { signal: ctx.signal, timeoutMs: 0 })
+    const res = await c.ok(soundPath(source, 128_000, 2), { signal: ctx.signal, timeoutMs: 0 })
     const file = join(dir, 'sound.ogg')
     const parts: Uint8Array[] = []
     let size = 0
@@ -364,6 +392,7 @@ export class Jellyfin {
   async report(mediaId: string, r: JellyfinReport): Promise<void> {
     if (!this.login || !this.o.enabled()) return
     const { source } = this.item(mediaId)
+    if (r.event === 'stop' && this.farOf === mediaId) this.dropFar()
     const session = this.sessions.get(mediaId)
     const body = {
       ItemId: source.itemId, MediaSourceId: source.sourceId, PositionTicks: Math.round(Math.max(0, Number(r.at) || 0) * TICKS), IsPaused: !!r.paused, CanSeek: true,
@@ -471,6 +500,7 @@ export class Jellyfin {
     return `http://127.0.0.1:${loop.port}/${loop.secret}/${mediaId}`
   }
   close(): void {
+    this.dropFar()
     this.quickStop()
     this.loop?.server.close()
   }
