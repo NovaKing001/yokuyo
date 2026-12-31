@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Captions, FilePlus2, Minus, PenLine, Plus } from 'lucide-react'
+import { NO_SIGNS } from '@shared/defaults'
 import type { MediaItem } from '@shared/types'
 import { Button, IconButton, Progress, Select } from '@/components/ui'
 import { langName } from '@/lib/format'
@@ -59,7 +60,7 @@ export function SubtitlesPanel({ close }: { close: () => void }) {
         <>
           <Select label="Subtitles" value={track?.id ?? ''} disabled={busy} options={[...(track ? [] : [{ value: '', label: 'Choose subtitles' }]), ...names]} onChange={(v) => { if (v) void use({ activeSubtitleId: v }) }} />
           <Select label="Translation" value={item.translationSubtitleId ?? ''} disabled={busy} options={[{ value: '', label: 'None' }, ...names.filter((n) => n.value !== track?.id)]} onChange={(v) => use({ translationSubtitleId: v || undefined })} />
-          {usable.length > 1 && <Select label="Signs and songs from" value={pickSigns(item, usable)?.trackId ?? ''} disabled={busy} options={names.filter((n) => usable.some((t) => t.trackId === n.value))} onChange={(v) => use({ signsSubtitleId: v })} />}
+          {usable.length > 0 && <Select label="Signs and songs from" value={pickSigns(item, usable)?.trackId ?? NO_SIGNS} disabled={busy} options={[{ value: NO_SIGNS, label: 'None' }, ...names.filter((n) => usable.some((t) => t.trackId === n.value))]} onChange={(v) => use({ signsSubtitleId: v })} />}
         </>
       ) : <p>There are no subtitles yet.</p>}
       {track && (

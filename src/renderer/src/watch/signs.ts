@@ -1,10 +1,12 @@
 import type JASSUB from 'jassub'
+import { NO_SIGNS } from '@shared/defaults'
 import type { DrawnSigns, MediaItem, SignTrack } from '@shared/types'
 import japanese from '@fontsource/zen-maru-gothic/files/zen-maru-gothic-japanese-500-normal.woff2?url'
 import latin from 'jassub/dist/default.woff2?url'
 
 /** Which subtitles the signs come from: the learner's choice, else the translation, which is where they mostly are. */
 export function pickSigns(item: MediaItem, tracks: SignTrack[]): SignTrack | undefined {
+  if (item.signsSubtitleId === NO_SIGNS) return undefined
   const by = (id?: string) => tracks.find((t) => t.trackId === id)
   const lang = (id: string) => item.subtitles.find((t) => t.id === id)?.lang ?? ''
   return by(item.signsSubtitleId) ?? by(item.translationSubtitleId) ?? by(item.activeSubtitleId) ?? tracks.find((t) => lang(t.trackId).startsWith('en')) ?? tracks[0]

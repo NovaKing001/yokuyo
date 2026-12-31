@@ -89,7 +89,7 @@ export interface MediaItem {
   activeSubtitleId?: string
   /** optional second track shown as translation */
   translationSubtitleId?: string
-  /** the subtitles whose signs and songs are drawn over the video; without it, the app picks */
+  /** the subtitles whose signs and songs are drawn over the video; NO_SIGNS for none, and without it, the app picks */
   signsSubtitleId?: string
   bestScore?: number
   takeCount: number
