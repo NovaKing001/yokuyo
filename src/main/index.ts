@@ -19,6 +19,7 @@ import { Importer } from './importer'
 import { Jellyfin, type Vault } from './jellyfin'
 import { Jimaku } from './jimaku'
 import { Known } from './known'
+import { LIST_EXTENSIONS, readListFile } from './known-list'
 import { CALL, type Events, type MainApi, type Reply } from './ipc'
 import { Jobs, type JobContext, type JobOutcome, type JobSpec } from './jobs'
 import { Lessons } from './lessons'
@@ -556,6 +557,13 @@ async function start(): Promise<void> {
         return file ? known.importAsb(checkPath(file)) : null
       },
       forgetAsb: () => known.forgetAsb(),
+      readList: async (path) => {
+        const file = path ?? (await pick({ title: 'A list of words', properties: ['openFile'], filters: [{ name: 'Lists of words', extensions: LIST_EXTENSIONS }] }))[0]
+        return file ? readListFile(checkPath(file)) : null
+      },
+      addList: (words) => known.addList(words),
+      undoList: () => known.undoList(),
+      forgetList: () => known.forgetList(),
       refreshAnki: () => known.refreshAnki(),
     },
     jellyfin: {

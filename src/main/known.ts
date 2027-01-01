@@ -54,6 +54,7 @@ export function readAsb(raw: unknown): Pick<AsbWords, 'exact' | 'base'> | null {
   return exact.size ? { exact: record(exact), base: record(base) } : null
 }
 
+interface ListWords { at: number; words: Record<string, KnownLevel> }
 interface Cache { at: number; deck: string; fields: [string, string][]; /** note: when it changed, and its words */ notes: Record<string, [number, string[]]>; words: Record<string, KnownLevel> }
 
 /** What a word had before its card was made. */
@@ -65,6 +66,8 @@ interface Mark { word: string; level: KnownLevel | null; rise?: string }
 export class Known {
   private own: Levels = new Map()
   private readonly rising = new Map<string, string>()
+  private list: ListWords | null = null
+  private listBefore?: ListWords | null
   private asb: AsbWords | null = null
   private cache: Cache | null = null
   private error?: string
@@ -74,6 +77,7 @@ export class Known {
   private readonly marks: JsonLines<Mark>
   private readonly parents = new Map<string, string>()
   private readonly links: JsonLines<{ word: string; parent: string | null }>
+  private readonly listFile: string
   private readonly asbFile: string
   private readonly ankiFile: string
 
@@ -91,6 +95,7 @@ export class Known {
       const r = raw as { word?: unknown; parent?: unknown } | null
       return typeof r?.word === 'string' && r.word && (r.parent === null || typeof r.parent === 'string') ? { word: r.word, parent: r.parent } : null
     })
+    this.listFile = join(o.dir, 'list.json')
     this.asbFile = join(o.dir, 'asbplayer.json')
     this.ankiFile = join(o.dir, 'anki.json')
   }
@@ -98,6 +103,8 @@ export class Known {
   async load(): Promise<void> {
     for (const m of await this.marks.load()) this.put(m)
     for (const { word, parent } of await this.links.load()) if (parent === null) this.parents.delete(word); else this.parents.set(word, parent)
+    const list = await readJson<ListWords>(this.listFile)
+    if (list?.words) this.list = list
     const asb = await readJson<AsbWords>(this.asbFile)
     if (asb?.exact && asb.base) this.asb = asb
     const cache = await readJson<Cache>(this.ankiFile)
@@ -106,7 +113,7 @@ export class Known {
   }
   close(): void { clearTimeout(this.timer) }
 
-  words = (): KnownWords => ({ own: this.marked(), asb: this.asb?.exact ?? {}, asbBase: this.asb?.base ?? {}, anki: this.o.settings().anki ? this.cache?.words ?? {} : {}, parents: this.linked() })
+  words = (): KnownWords => ({ own: this.marked(), list: this.list?.words ?? {}, asb: this.asb?.exact ?? {}, asbBase: this.asb?.base ?? {}, anki: this.o.settings().anki ? this.cache?.words ?? {} : {}, parents: this.linked() })
   private put({ word, level, rise }: Mark): void {
     if (level === null) this.own.delete(word); else this.own.set(word, level)
     if (level !== null && rise) this.rising.set(word, rise); else this.rising.delete(word)
@@ -127,6 +134,7 @@ export class Known {
   private linked = (): Parents => Object.fromEntries(this.parents)
   status = (): KnownStatus => ({
     own: this.own.size,
+    list: this.list && { words: Object.keys(this.list.words).length, at: this.list.at },
     asb: this.asb && { words: Object.keys(this.asb.exact).length, at: this.asb.at },
     anki: this.cache || this.error ? { words: Object.keys(this.cache?.words ?? {}).length, at: this.cache?.at ?? 0, fields: this.cache?.fields ?? [], ...(this.error ? { error: this.error } : {}) } : null,
     busy: !!this.reading,
@@ -166,6 +174,33 @@ export class Known {
     if (p === null) this.parents.delete(w); else this.parents.set(w, p)
     this.o.changed({ status: this.status(), link: { word: w, parent: p } })
     await this.links.append({ word: w, parent: p })
+  }
+
+  // ───────── lists that the user pasted or chose ─────────
+  /** Kept as they came; what they mean for a line is found out where it is shown. */
+  async addList(words: [string, KnownLevel][]): Promise<{ words: number; fresh: number }> {
+    const list = new Map<string, KnownLevel>()
+    for (const [word, level] of Array.isArray(words) ? words : []) { const w = clean(word); if (w && isLevel(level) && level !== 0) list.set(w, level) }
+    if (!list.size) throw new UserError('There are no words in this list.')
+    const before = this.list
+    await this.putList({ at: Date.now(), words: { ...before?.words, ...record(list) } })
+    this.listBefore = before
+    return { words: list.size, fresh: [...list.keys()].filter((w) => !before || !Object.hasOwn(before.words, w)).length }
+  }
+  async undoList(): Promise<void> {
+    if (this.listBefore === undefined) return
+    await this.putList(this.listBefore)
+    this.listBefore = undefined
+  }
+  async forgetList(): Promise<void> {
+    const before = this.list
+    await this.putList(null)
+    this.listBefore = before
+  }
+  private async putList(list: ListWords | null): Promise<void> {
+    await writeJson(this.listFile, list)
+    this.list = list
+    this.tell(true)
   }
 
   // ───────── asbplayer ─────────

@@ -4,7 +4,7 @@ import { DEEPEST, parentIn, parentsOf, usualParent, type Parent } from '@shared/
 import type { Opened } from './opens'
 import type { KnownLevel, KnownWords, LineText, TextToken } from '@shared/types'
 
-export type KnownSource = 'own' | 'asb' | 'anki'
+export type KnownSource = 'own' | 'list' | 'asb' | 'anki'
 export interface Found { level: KnownLevel; source: KnownSource; /** the parent that it comes from */ via?: string }
 
 const get = (r: Record<string, KnownLevel>, w: string): KnownLevel | undefined => (Object.hasOwn(r, w) ? r[w] : undefined)
@@ -19,7 +19,7 @@ export const rootOf = (words: KnownWords, forms: string[]): string | undefined =
 /** A phrase put together from neighboring words. `grammar`: there is only one word in it, and the rest is endings and particles, as in されるの. */
 export type Phrase = 'words' | 'grammar'
 /** `forms`: how the word is written, the way it stands in the text first. `phrase`: put together from neighbouring words, so kana may only look like a word.
- *  What was marked by hand counts first, then a parent chosen by hand, then asbplayer and Anki, then the parent that a word has by itself. */
+ *  What was marked by hand counts first, then a parent chosen by hand, then lists, asbplayer and Anki, then the parent that a word has by itself. */
 export function findLevel(words: KnownWords, forms: string[], phrase?: Phrase, deep = 0): Found | null {
   const list = plainForms(forms)
   const last = list.at(-1)
@@ -34,13 +34,13 @@ export function findLevel(words: KnownWords, forms: string[], phrase?: Phrase, d
   }
   const parent = parentOf(words, forms)
   const above = (): Found | null => { const f = parent && deep < DEEPEST ? findLevel(words, [parent.word], phrase, deep + 1) : null; return f && { ...f, via: parent!.word } }
-  return look('own', words.own) ?? (parent?.chosen ? above() : null) ?? look('asb', words.asb, words.asbBase) ?? look('anki', words.anki) ?? (parent && !parent.chosen ? above() : null)
+  return look('own', words.own) ?? (parent?.chosen ? above() : null) ?? look('list', words.list ?? {}) ?? look('asb', words.asb, words.asbBase) ?? look('anki', words.anki) ?? (parent && !parent.chosen ? above() : null)
 }
 
 /** The level of a word in a text, as [the way it stands there, its dictionary form]. asbplayer may have 強く and 強い apart; the pop-up opens 強い, so that one counts. */
 export function wordLevel(words: KnownWords, forms: string[]): Found | null {
   const found = findLevel(words, forms)
-  return found?.source === 'asb' && forms.length > 1 ? findLevel(words, forms.slice(-1)) ?? found : found
+  return (found?.source === 'asb' || found?.source === 'list') && forms.length > 1 ? findLevel(words, forms.slice(-1)) ?? found : found
 }
 
 /** Whether another word explains it, so that it isn't missing when no dictionary has it. */
@@ -155,4 +155,4 @@ export type KnownMark = 'l0' | 'l1' | 'l2' | 'l3' | 'l4' | 'l5'
 export const markOf = (level: KnownLevel | null, all: boolean): KnownMark | undefined =>
   level === null || level === -1 || (level === 5 && !all) ? undefined : `l${level}`
 
-export const SOURCE_NAMES: Record<KnownSource, string> = { own: 'Marked by you', asb: 'From asbplayer', anki: 'From Anki' }
+export const SOURCE_NAMES: Record<KnownSource, string> = { own: 'Marked by you', list: 'From your list', asb: 'From asbplayer', anki: 'From Anki' }

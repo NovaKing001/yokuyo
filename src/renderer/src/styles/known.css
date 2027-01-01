@@ -49,6 +49,16 @@
 .known-back { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1rem; }
 .known-names input[type='text'] { border-bottom: calc(3px * var(--known-thin, 1)) var(--known-style, solid) var(--known, var(--control)); }
 
+/* Adding a list of words */
+.word-list strong > svg { vertical-align: -0.2em; margin-right: 0.3rem; }
+.word-list .toasts[popover] { inset: 1rem auto auto 50%; }
+.word-list .tool strong { overflow-wrap: anywhere; }
+.word-list .select { grid-template-columns: 1fr 1.3fr; align-items: center; }
+.word-list p { margin: 0; }
+.word-list-found { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.9rem; }
+.word-list-words { display: flex; flex-wrap: wrap; align-content: start; gap: 0.35rem 1rem; min-height: min-content; max-height: 9.5rem; margin: 0; padding: 0.7rem 0.9rem; border-radius: var(--round-s); background: var(--sunken); list-style: none; overflow: auto; overflow-wrap: anywhere; }
+.word-list-words li { padding-bottom: 0.1rem; border-bottom: 2px solid var(--known, transparent); }
+
 /* How much of a book is known */
 .cover-bar { display: flex; height: 6px; border-radius: 9px; background: var(--line); overflow: hidden; }
 .cover-bar i { background: var(--gold); }

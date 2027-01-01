@@ -7,6 +7,7 @@ import { openAnkiSettings, useMining } from '@/anki/mine'
 import { Button, Segmented, Select, Slider, Switch } from '@/components/ui'
 import { applyKnownColors, shownColor } from '@/known/colors'
 import { useKnownWords } from '@/known/marks'
+import { WordListDialog, forgetList } from '@/known/WordList'
 import { markOf } from '@/lib/known'
 import { ago, message, plural } from '@/lib/format'
 import { useShortcutName } from '@/lib/shortcuts'
@@ -232,7 +233,8 @@ export function KnownSettings({ Section }: { Section: SectionType }) {
       if (r) toast(`${r.words.toLocaleString()} words from asbplayer${r.fresh < r.words ? `, ${r.fresh.toLocaleString()} of them new` : ''}`, 'good')
     } catch (e) { fail(e) } finally { setBusy(false) }
   }
-  const { asb, anki } = status ?? {}
+  const [adding, setAdding] = useState(false)
+  const { list, asb, anki } = status ?? {}
   return (
     <Section id="known" title="Known words">
       <Switch label="Show how well I know each word" hint="Every word gets a status, in Watch, Practice, Loops and books" checked={s.knownWords} onChange={(v) => set({ knownWords: v })} />
@@ -249,7 +251,13 @@ export function KnownSettings({ Section }: { Section: SectionType }) {
           <Switch label="Ignore words without a dictionary entry" hint="They get no mark and don’t count in books. They come back when you turn this off or a dictionary has them. Statuses you gave stay" checked={s.knownSkipMissing} onChange={(v) => set({ knownSkipMissing: v })} />
           <Switch label="Ignore cries, sighs and laughs" hint="うわっ, はぁ and えへへ get no mark. Statuses you gave stay" checked={s.knownSkipCries} onChange={(v) => set({ knownSkipCries: v })} />
           <Switch label="One status for a word and its potential form" hint="書ける and 書く share a status. When a dictionary explains 書ける by itself, you can still give it its own" checked={s.knownParents} onChange={(v) => set({ knownParents: v })} />
-          <p className="quiet">Open a word to say how well you know it.{key ? ` ${key} marks the open word as “${knownName(s.knownNames, 5)}”.` : ''} What you mark in Yokuyo comes first, then asbplayer, then Anki.{status?.own ? ` You have marked ${plural(status.own, 'word')}.` : ''}</p>
+          <p className="quiet">Open a word to say how well you know it.{key ? ` ${key} marks the open word as “${knownName(s.knownNames, 5)}”.` : ''} What you mark in Yokuyo comes first, then your own list, then asbplayer, then Anki.{status?.own ? ` You have marked ${plural(status.own, 'word')}.` : ''}</p>
+          <div className="tool">
+            <div><strong>Your own list</strong><span className="quiet">{list ? `${plural(list.words, 'word')}, changed ${ago(list.at)}` : 'Paste words, or choose a text file, a CSV or a list from Migaku.'}</span></div>
+            <Button onClick={() => setAdding(true)}>Add words</Button>
+            {list && <Button variant="plain" onClick={() => void forgetList()}>Forget them</Button>}
+          </div>
+          {adding && <WordListDialog onClose={() => setAdding(false)} />}
           <div className="tool">
             <div><strong>asbplayer</strong><span className="quiet">{asb ? `${asb.words.toLocaleString()} words, brought over ${ago(asb.at)}` : 'In asbplayer, open the settings, go to Annotation and press Export Words. Then choose that file here.'}</span></div>
             <Button disabled={busy} onClick={bring}>{busy ? 'Reading' : asb ? 'Bring over again' : 'Choose the file'}</Button>

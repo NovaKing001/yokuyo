@@ -10,6 +10,7 @@ import { useJimaku, useJimakuAuto } from './jimaku/open'
 import { CheckCard } from './anki/CheckCard'
 import { useMiningSync } from './anki/mine'
 import { useKnownSync } from './known/marks'
+import { giveFiles } from './known/drop'
 import { takeDrop, takePaste, usePictureSync } from './pictures/store'
 import { HoverWord } from './popup/HoverWord'
 import { PopupLayer } from './popup/PopupLayer'
@@ -187,6 +188,7 @@ function useDropAndPaste() {
       }
       try {
         const paths = files.map((f) => window.yokuyo.pathForFile(f)).filter(Boolean)
+        if (giveFiles(paths)) return
         const texts = partOn(app().settings, 'books') ? paths.filter((p) => BOOK.test(p)) : []
         if (texts.length) {
           void books().then((b) => b.addBooks(texts))

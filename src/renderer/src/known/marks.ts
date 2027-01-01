@@ -24,7 +24,7 @@ async function learnKana(): Promise<void> {
   const { words } = useKnownWords.getState()
   if (!words) return
   const list: string[] = []
-  for (const map of [words.own, words.asb, words.asbBase, words.anki]) for (const w in map) if (!asked.has(w)) { asked.add(w); if (KANJI.test(w)) list.push(w) }
+  for (const map of [words.own, words.list ?? {}, words.asb, words.asbBase, words.anki]) for (const w in map) if (!asked.has(w)) { asked.add(w); if (KANJI.test(w)) list.push(w) }
   if (!list.length) return
   try {
     const found = await engine.kanaOf(list)

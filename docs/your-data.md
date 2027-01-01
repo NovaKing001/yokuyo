@@ -20,7 +20,7 @@ The commands on this page are for Linux. On Windows and Mac, copy, move or renam
 | `takes` | Your recordings and grades |
 | `review.jsonl`, `looped.jsonl`, `lessons.jsonl`, `word-tries.jsonl` | Review, loops, lessons and words tried in sentences |
 | `speakers.json`, `playlist.json` | Speakers you follow, and the lines in Loops |
-| `known` | Words you marked, words you linked to a parent word in 1.16, and the ones from asbplayer and Anki |
+| `known` | Words you marked, words you linked to a parent word in 1.16, and the ones from your lists, asbplayer and Anki |
 | `pictures` | The pictures you gave to words |
 | `anki-waiting` | Cards that wait for Anki |
 | `dictionaries` | Dictionaries you added, and the definitions you wrote in `my-definitions.json` |

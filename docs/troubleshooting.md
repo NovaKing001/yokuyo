@@ -603,6 +603,10 @@ Names and new words are often missing. Add another dictionary in **Settings, Dic
 
 In asbplayer, open the settings, go to Annotation and press **Export Words**. Then choose that file in **Settings, Known words**. You need asbplayer 1.24 or newer.
 
+> Yokuyo can’t read spreadsheets.
+
+Save the spreadsheet as CSV and choose that file, or copy the column with the words and paste it into the same window. More about [words from a list](words.md#words-from-a-list).
+
 **Words from Anki are not marked.** In **Settings, Known words**, open "Where the word is on your cards" and choose the field that holds the word. A word that the subtitles write in kana isn't matched to a card in kanji.
 
 **The colors are out of date.** Press **Read now** beside Anki, or export the words from asbplayer again.

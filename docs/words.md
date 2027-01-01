@@ -91,7 +91,7 @@ Turn on **Show how well I know each word** in **Settings, Known words** to mark 
 
 You can rename every level and give it a color of your own, under **What they mean, your own names and colors**. Where your color would be hard to read, it is shown a little lighter or darker to suit the theme. **Back to the usual colors** undoes it.
 
-If a word is in several places, what you marked in Yokuyo counts first, then asbplayer, then Anki. Statuses that come from making [many cards at once](#many-cards-at-once) can rise with Anki.
+If a word is in several places, what you marked in Yokuyo counts first, then your own list, then asbplayer, then Anki. Statuses that come from making [many cards at once](#many-cards-at-once) can rise with Anki.
 
 To mark a word yourself, point at it in Watch, Practice or a book and press its key. K marks it as known, or takes that back. In the pop-up dictionary you can click the numbers, which stay in view at the bottom. That also works for names and other words that no dictionary has.
 
@@ -99,11 +99,37 @@ To mark a word yourself, point at it in Watch, Practice or a book and press its 
 
 **Ignore cries, sighs and laughs** does the same for うわっ, はぁ, えへへ and the like. It is on from the start.
 
+**From a list**: press **Add words** in **Settings, Known words**, then paste your words or choose a file. See [below](#words-from-a-list).
+
 **From asbplayer**: in its settings, go to Annotation and press **Export Words**, then choose that file in **Settings, Known words**. Do the same again later to bring it up to date. asbplayer also saves pieces such as されるの or してやる. Those only count where the pop-up dictionary opens them as one word.
 
 **From Anki**: your cards are only read, never changed.
 
 A word that the subtitles write in kana is matched to your card in kanji if nothing else could be meant: かばん shows the status of 鞄, but あめ could be 雨 or 飴, so it doesn't. The first time, this takes a few seconds.
+
+### Words from a list
+
+**Add words** in **Settings, Known words** takes words from nearly anywhere:
+
+- **Pasted text**: one word per line, words with commas or spaces between them, or columns copied from a spreadsheet.
+- **A text file, CSV or TSV**, such as an export from Anki. You can also drop it on the window. For an Excel file, save it as CSV first.
+- **Migaku**, as described below.
+
+Numbers, readings and meanings beside a word are no problem: `1. 食べる (たべる) to eat` is 食べる. In a table, Yokuyo finds the column with the words, and you can choose another one.
+
+The window shows the words it found and what it left out, such as whole sentences. Choose the status they get, which is "Known" at first. If the list says how well you know each word, **As in the list** keeps that. Nothing is saved until you press the button at the bottom, and **Undo** takes it back.
+
+A second list adds to the first, and changes the words that are in both. **Forget them** removes all words from lists. What you marked by hand in Yokuyo always stays.
+
+#### From Migaku
+
+Migaku's word statuses come along: known words become "Known", learning ones "Learning", and ignored ones "Ignored". Words that Migaku lists as unknown are left out, and so are words of other languages. Choose one of these files as it is:
+
+- The `.json` file from **Download a Backup** in Migaku's browser extension, if your version still has that. It only knows learning and known words.
+- The `.json`, `.csv` or `.txt` file from [Migaku Word Exporter](https://github.com/mh-343/migaku-word-exporter). A `.txt` has no statuses, so choose one yourself.
+- The `.zip` file with word lists from [migaku-anki-exporter](https://github.com/SirOlaf/migaku-anki-exporter) or [Ultimate Migaku Exporter](https://github.com/Armand3743/Ultimate-Migaku-Exporter).
+
+These exporters are made by other people, not by Migaku or Yokuyo.
 
 ### Forms of a word
 

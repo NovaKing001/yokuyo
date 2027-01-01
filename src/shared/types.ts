@@ -6,6 +6,7 @@
  * Times are SECONDS on the media clock unless a name ends in Ms.
  */
 
+import type { ListFile } from './word-list'
 import type { Picked } from './anki'
 import type { OnsetTarget, OnsetVerdict } from '../engine/core/onset'
 import type { FuriganaWords } from './furigana'
@@ -387,9 +388,11 @@ export interface AnkiWaiting {
 /** As asbplayer counts: 0 uncollected, 1 unknown, 2 learning, 3 graduated, 4 young, 5 mature; -1 ignored. A word without a level counts as 0. */
 export type KnownLevel = -1 | 0 | 1 | 2 | 3 | 4 | 5
 export type KnownLook = 'line' | 'text' | 'both'
-/** Words with their level, by where the level comes from. What was marked in Yokuyo counts first, then asbplayer, then Anki. */
+/** Words with their level, by where the level comes from. What was marked in Yokuyo counts first, then the user's own list, then asbplayer, then Anki. */
 export interface KnownWords {
   own: Record<string, KnownLevel>
+  /** from word lists that the user added */
+  list?: Record<string, KnownLevel>
   /** as they stood in a text */
   asb: Record<string, KnownLevel>
   /** in their dictionary form */
@@ -409,6 +412,7 @@ export interface KnownWords {
 export interface KnownChange { status: KnownStatus; words?: KnownWords; mark?: { word: string; level: KnownLevel | null }; link?: { word: string; parent: string | null } }
 export interface KnownStatus {
   own: number
+  list?: { words: number; at: number } | null
   asb: { words: number; at: number } | null
   anki: { words: number; at: number; error?: string; /** the fields that words are read from: note type, then field */ fields: [string, string][] } | null
   busy: boolean
@@ -1439,6 +1443,13 @@ export interface YokuyoApi {
     /** a file from asbplayer's Export Words; asks for one without a path. null when nothing was chosen */
     importAsb(path?: string): Promise<{ words: number; fresh: number } | null>
     forgetAsb(): Promise<void>
+    /** the text of a list of words, or of each list in a .zip; asks for a file without a path. null when nothing was chosen */
+    readList(path?: string): Promise<{ name: string; files: ListFile[] } | null>
+    /** adds to the words of earlier lists, and changes those that are in both */
+    addList(words: [string, KnownLevel][]): Promise<{ words: number; fresh: number }>
+    /** takes back the last addList() */
+    undoList(): Promise<void>
+    forgetList(): Promise<void>
     refreshAnki(): Promise<void>
     /** `words` only when more than a mark or a link has changed */
     onChange(cb: (e: KnownChange) => void): () => void
