@@ -77,7 +77,7 @@ Under **Practice** at the top, **Review** brings back the words you scored lowes
 
 ## Known words
 
-Turn on **Show how well I know each word** in **Settings, Known words** to mark the words of subtitles and [books](reading.md) by how well you know them: with a line under the word, a colored word, or both. The lists of lines beside the video show it too; **Also in the list of lines** turns that off. The mark is always the status of the word that the pop-up dictionary opens there. An expression that it opens as one, such as お疲れさまでした, has one status for all the words in it.
+Turn on **Show how well I know each word** in **Settings, Known words** to mark the words of subtitles and [books](reading.md) by how well you know them: with a line under the word, a colored word, or both. The lists of lines beside the video show it too; **Also in the list of lines** turns that off. The mark is always the status of the word that the pop-up dictionary opens there. Endings and particles never make a new word: 自分で shows the status of 自分. An expression of several words, such as 思いのまま, shows the status of each word in it until you give it one of its own.
 
 | Key | Level | When a word gets there by itself |
 |---|---|---|
@@ -101,7 +101,7 @@ To mark a word yourself, point at it in Watch, Practice or a book and press its 
 
 **From a list**: press **Add words** in **Settings, Known words**, then paste your words or choose a file. See [below](#words-from-a-list).
 
-**From asbplayer**: in its settings, go to Annotation and press **Export Words**, then choose that file in **Settings, Known words**. Do the same again later to bring it up to date. asbplayer also saves pieces such as されるの or してやる. Those only count where the pop-up dictionary opens them as one word.
+**From asbplayer**: in its settings, go to Annotation and press **Export Words**, then choose that file in **Settings, Known words**. Do the same again later to bring it up to date. asbplayer also saves words with their endings and particles, such as 自分で or されるの. As long as the list has no status for 自分 itself, 自分で counts for it. **Show them**, next to **Words with endings**, lists each of these with its word. Your list stays as it is, and the same goes for lists you add yourself and words on Anki cards.
 
 **From Anki**: your cards are only read, never changed.
 
@@ -117,7 +117,7 @@ A word that the subtitles write in kana is matched to your card in kanji if noth
 
 Numbers, readings and meanings beside a word are no problem: `1. 食べる (たべる) to eat` is 食べる. In a table, Yokuyo finds the column with the words, and you can choose another one.
 
-The window shows the words it found and what it left out, such as whole sentences. Choose the status they get, which is "Known" at first. If the list says how well you know each word, **As in the list** keeps that. Nothing is saved until you press the button at the bottom, and **Undo** takes it back.
+The window shows the words it found and what it left out, such as whole sentences. Choose the status they get, which is "Known" at first. If the list says how well you know each word, **As in the list** keeps that. Under **words with endings** it says which pieces count for which word, such as 自分で for 自分. Nothing is saved until you press the button at the bottom, and **Undo** takes it back.
 
 A second list adds to the first, and changes the words that are in both. **Forget them** removes all words from lists. What you marked by hand in Yokuyo always stays.
 

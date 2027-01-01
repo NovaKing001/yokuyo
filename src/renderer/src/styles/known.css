@@ -86,6 +86,11 @@
 .rest-words button[aria-pressed='true'] { border-color: var(--original); color: var(--text); text-decoration: none; }
 .rest-words button:hover { border-color: var(--control); }
 
+/* Which piece of text counts for which word */
+.cleaned-words { display: grid; gap: 0.3rem; max-height: min(22rem, 45vh); margin: 0.6rem 0 0; padding: 2px; overflow-y: auto; list-style: none; }
+.cleaned-words li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; }
+.cleaned-words li > :last-child:not(strong) { margin-left: auto; }
+
 /* The word that another one takes its status from */
 
 /* Which words have furigana */

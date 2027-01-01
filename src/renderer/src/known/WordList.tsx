@@ -7,6 +7,8 @@ import { Button, Dialog, Select } from '@/components/ui'
 import { plural } from '@/lib/format'
 import { markOf } from '@/lib/known'
 import { useApp } from '@/store/app'
+import { CleanedList } from './Cleaned'
+import { cleanWords } from './clean'
 import { takeFiles } from './drop'
 
 /** More than these would only make the window slow. */
@@ -32,6 +34,16 @@ export function WordListDialog({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false)
   const pasted = useDeferredValue(text)
   const list = useMemo(() => readWordList(file?.files ?? [{ name: '', text: pasted }], column), [file, pasted, column])
+  // Which of them are only pieces around a word. They are added all the same, and count for the word if the list doesn't have it.
+  const [pieces, setPieces] = useState<[string, string][]>([])
+  useEffect(() => {
+    let gone = false
+    setPieces([])
+    if (!list.words.length || list.asbplayer) return
+    const have = new Set(list.words.map((w) => w.word))
+    const t = setTimeout(() => void cleanWords([...have]).then((found) => { if (!gone) setPieces([...found].filter(([, word]) => !have.has(word))) }, fail), 400)
+    return () => { gone = true; clearTimeout(t) }
+  }, [list, fail])
   const own = list.words.some((w) => w.level !== null)
   const level = (w: ListWord): KnownLevel => (status === 'list' ? w.level ?? USUAL : status)
   const choose = useCallback(async (path?: string) => {
@@ -76,6 +88,12 @@ export function WordListDialog({ onClose }: { onClose: () => void }) {
               {each.length > 1 && <span className="quiet">{each.join(', ')}</span>}
             </div>
             {count > 0 && <ul className="word-list-words" lang="ja" tabIndex={0} aria-label="Words in this list">{list.words.slice(0, SHOWN).map((w) => <li key={w.word} data-known={markOf(level(w), true)}>{w.word}</li>)}{count > SHOWN && <li lang="en" className="quiet">and {(count - SHOWN).toLocaleString()} more</li>}</ul>}
+            {pieces.length > 0 && (
+              <details className="anki-more"><summary>{plural(pieces.length, 'word')} with endings</summary>
+                <p className="quiet">These are pieces of text. Each counts for the word in it.</p>
+                <CleanedList of={pieces} status={false} />
+              </details>
+            )}
             {list.skipped.unknown > 0 && <p className="quiet">Left out because the list calls them unknown: {plural(list.skipped.unknown, 'word')}.</p>}
             {list.skipped.foreign > 0 && <p className="quiet">Left out because they are of other languages: {plural(list.skipped.foreign, 'word')}.</p>}
             {list.out.length > 0 && (

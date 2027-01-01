@@ -27,9 +27,18 @@ describe('the status on a line is the one of the word that the pop-up opens', ()
     expect(await levels('水をくれる', { asb: { 呉れる: 3 } })).toMatch(/くれる3$/)
     expect(await levels('無実の証しだ', { asb: { 証: 4 } })).toMatch(/証し4/)
   })
-  it('is one for a phrase that opens as one, and none until it is marked', async () => {
-    expect(await levels('私たちは行く', { own: { 私: 5, 行く: 5 } })).toBe('私0 たち0 は- 行く5')
+  it('is one for an expression once it is marked, and the one of each of its words until then', async () => {
+    expect(await levels('私たちは行く', { own: { 私: 5, たち: 4, 行く: 5 } })).toBe('私5 たち4 は- 行く5')
+    expect(await levels('大将首をあげた', { own: { 首: 5, あげる: 5 } }, ['大将首をあげる', '大将首'])).toBe('大将0 首5 を- あげ5 た5')
+    expect(await levels('思いのままだ', { own: { 思い: 5, まま: 5, 思いのまま: 2 } }, ['思いのままだ', '思いのまま'])).toBe('思い2 の2 まま2 だ-')
     expect(await levels('私たちは行く', { own: { 私たち: 4, 行く: 5 } })).toBe('私4 たち4 は- 行く5')
+  })
+  it('never makes a new word of endings and particles', async () => {
+    const own = { 世界: 5, この: 5, 人: 5, 存在: 5, 自由: 5, 先: 5, 言う: 5, 自分: 5, 誰: 5, 本気: 5 } as const
+    for (const [s, ...more] of [['この世界'], ['人の', '人の'], ['存在する', '存在する'], ['自由に', '自由に'], ['先は', '先は'], ['言ったって', '言ったって'], ['自分で', '自分で'], ['誰だ', '誰だ'], ['本気で', '本気で']]) expect(await levels(s, { own }, [s, ...more]), s).not.toMatch(/0/)
+    expect(await levels('自分でやれ', { asb: { 自分で: 1, 自分: 5, やる: 5 } }, ['自分で'])).toBe('自分5 で- やれ5')
+    // unless it was marked by itself
+    expect(await levels('自分でやれ', { own: { 自分: 5, 自分で: 2, やる: 5 } }, ['自分で'])).toBe('自分2 で2 やれ5')
   })
   it('counts a phrase of an added dictionary only while that has it', async () => {
     const own = { 腹: 5, 括る: 5, 腹を括る: 2 } as const
@@ -45,7 +54,7 @@ describe('the status on a line is the one of the word that the pop-up opens', ()
   })
   it('stops for the same words', async () => {
     const line = await opened('私たちは行く')
-    expect(wordsWith(line, words({ own: { 私: 5, 行く: 5 } }), [0]).map((h) => h.names[0])).toEqual(['私たち'])
+    expect(wordsWith(line, words({ own: { 私: 5, 行く: 5 } }), [0]).map((h) => h.names[0])).toEqual(['たち'])
     forgetOpened()
   })
 })

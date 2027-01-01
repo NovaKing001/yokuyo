@@ -4,16 +4,17 @@ import type { KnownLevel } from '@shared/types'
 import type { ShortcutId } from '@shared/shortcuts'
 import { SOURCE_NAMES, markOf, parentOf } from '@/lib/known'
 import { useApp } from '@/store/app'
+import type { Opened } from '@/lib/opens'
 import { markWord, useKnownWords, useLevel } from './marks'
 
 const keyFor = (level: KnownLevel): ShortcutId => (level === -1 ? 'levelIgnored' : `level${level}`)
 
 /** How well a word is known, and a way to say otherwise. Pressing what you chose takes your mark away. `keys`: the shortcuts of the levels work here. */
-export function KnownPicker({ forms, keys, missing, cry }: { forms: string[]; keys?: boolean; /** うわっ and the like */ cry?: boolean; /** no dictionary has the word */ missing?: boolean }) {
+export function KnownPicker({ forms, then, keys, missing, cry }: { forms: string[]; /** what a phrase follows */ then?: Opened; keys?: boolean; /** うわっ and the like */ cry?: boolean; /** no dictionary has the word */ missing?: boolean }) {
   const on = useApp((s) => s.settings.knownWords)
   const names = useApp((s) => s.settings.knownNames)
   const route = useApp((s) => s.route.name)
-  const found = useLevel(forms)
+  const found = useLevel(forms, then)
   const follows = useKnownWords((s) => !!s.words && !!parentOf(s.words, forms))
   const quiet = useApp((s) => s.settings.knownSkipCries) && cry && !found && !follows
   const none = useApp((s) => s.settings.knownSkipMissing) && missing && !found && !follows

@@ -1,5 +1,5 @@
 import type { KnownLevel, KnownWords, LineText, TextToken } from '@shared/types'
-import { findLevel, formsOf, lineLevels, openedIn, phrases, wordHeads } from './known'
+import { findLevel, formsOf, lineLevels, openedIn, phrases, shownPhrase, wordHeads } from './known'
 
 /** `at`: where the word begins in the line, and `to` where it ends; `names`: how it is written */
 export interface Hit { at: number; to: number; names: string[]; level: KnownLevel }
@@ -15,8 +15,8 @@ export function wordsWith(text: LineText, words: KnownWords, levels: KnownLevel[
   if (opened) {
     // The words that the pop-up opens, each once.
     text.tokens.forEach((t, i) => {
-      const o = opened[i]
-      if (o?.phrase) { if (o.from === begins(i)) add(i, o.word, o.to) } else if (heads[i] === i || (heads[i] >= 0 && each[i] !== each[i - 1])) add(i, formsOf(t).at(-1)!)
+      const o = shownPhrase(words, opened[i])
+      if (o) { if (o.from === begins(i)) add(i, o.word, o.to) } else if (heads[i] === i || (heads[i] >= 0 && each[i] !== each[i - 1])) add(i, formsOf(t).at(-1)!)
     })
     return [...out.values()].sort((a, b) => a.at - b.at)
   }

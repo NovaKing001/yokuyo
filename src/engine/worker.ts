@@ -19,6 +19,7 @@ import type { PitchTrack } from '@shared/types'
 import type { JobName, Jobs, Reply, Request } from './protocol'
 import { analyze, analyzeLine } from './text/analyze'
 import { WordIndex } from './text/lookup'
+import { wordIn } from './text/clean'
 import { opensIn } from './text/opens'
 import { scanLine } from './text/scan'
 import { gunzip, loadTextTools, type TextTools } from './text/dict'
@@ -88,6 +89,7 @@ const jobs: { [K in JobName]: (a: Jobs[K]['args']) => Promise<Jobs[K]['result']>
   },
   async opens(a) { const index = await words(); return a.lines.map((l) => opensIn(l, index)) },
   async have(a) { const index = await words(); return a.words.map((w) => !!index.entry(w)) },
+  async clean(a) { const [index, tools] = await Promise.all([words(), text()]); return a.words.map((w) => wordIn(w, tools, index) ?? null) },
   async kana(a) { return (await words()).kanaOf(a.words) },
   async entry(a) { return (await words()).entry(a) },
   async pair({ take, short, long, kind }) {

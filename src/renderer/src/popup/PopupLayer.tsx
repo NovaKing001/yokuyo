@@ -23,11 +23,11 @@ import { useApp } from '@/store/app'
 import { FuriganaPicker } from '@/known/FuriganaPicker'
 import { furiganaOff, setFurigana } from '@/known/furigana'
 import { canHaveFurigana, ruleOf } from '@/lib/furigana'
-import { markOf } from '@/lib/known'
+import { markOf, markedAs } from '@/lib/known'
 import { hasDrawing } from '@shared/pictures'
 import { KnownPicker } from '@/known/KnownPicker'
 import { WordForm } from '@/dictionary/WordForm'
-import { exactIn, sharedForms } from '@/lib/opens'
+import { exactIn, sharedForms, type Opened } from '@/lib/opens'
 import { setLevel, toggleKnown, useKnownWords, useLevel } from '@/known/marks'
 import { PicturePanel, type PictureStep } from '@/pictures/PicturePanel'
 import { useAutoPicture, usePicture, useTakesPictures } from '@/pictures/store'
@@ -85,10 +85,11 @@ const exactForm = ({ found, pick, where }: Pick<Open, 'found' | 'pick' | 'where'
   const { scan, led } = found[pick]
   return led ? undefined : exactIn(where.text.slice(scan.from, scan.to), scan.word, knownForms({ found, pick }))
 }
-/** What a status is given to: the word with all its forms, or only the form in the text once that has one of its own. */
-const levelForms = (o: Pick<Open, 'found' | 'pick' | 'where'>): string[] => {
-  const exact = exactForm(o)
-  return exact && Object.hasOwn(useKnownWords.getState().words?.own ?? {}, exact) ? [exact] : knownForms(o)
+/** What a status is given to: the word with all its forms, or only the form in the text once that has one of its own. For 自分で that is 自分; `then` is what an expression follows. */
+const levelForms = (o: Pick<Open, 'found' | 'pick' | 'where'>): { forms: string[]; then?: Opened } => {
+  const { scan, then, led } = o.found[o.pick], { words } = useKnownWords.getState()
+  const forms = knownForms(o)
+  return words ? markedAs(words, { from: scan.from, to: scan.to, word: scan.word, phrase: !!scan.about, only: !led && scan.about?.only, forms, exact: exactForm(o), then }) : { forms }
 }
 /** 抱く だく beside 抱く いだく; just the word when no other here is written the same. */
 const chipName = (all: Found[], { entry: { word } }: Found): string => (all.filter((f) => f.entry.word.word === word.word).length > 1 ? `${word.word} ${word.kana}` : word.word)
@@ -100,7 +101,7 @@ const hasRuby = (ranges: Range[]): boolean => ranges.some((r) => {
 })
 /** Does something with the word under the pointer, else with the one that is open; false when there is neither. A word needn't be open:
  *  whoever goes from word to word is faster than the pop-up, which may still show the one before. `open`: its pop-up is there and shows what was done */
-function withWord(act: (name: string, forms: string[], open: boolean, word: Pick<Open, 'found' | 'pick'>, /** it has furigana now */ ruby: () => boolean) => void): boolean {
+function withWord(act: (name: string, mark: { forms: string[]; then?: Opened }, open: boolean, word: Pick<Open, 'found' | 'pick'>, /** it has furigana now */ ruby: () => boolean) => void): boolean {
   const { stack, aim } = usePopup.getState()
   const top = stack.at(-1)
   const run = (o: Omit<Open, 'id'>, open = true) => { const { scan, entry } = o.found[o.pick]; act(entry.word.word, levelForms(o), open, o, () => hasRuby(rangesAt(o.where, scan.from, scan.to))) }
@@ -124,9 +125,9 @@ function withWord(act: (name: string, forms: string[], open: boolean, word: Pick
   return true
 }
 /** The word under the pointer, or the one that is open, counts as known, or not any more; false when there is none. */
-export const markOpenWord = (): boolean => withWord((name, forms) => void toggleKnown(name, forms))
+export const markOpenWord = (): boolean => withWord((name, { forms, then }) => void toggleKnown(name, forms, then))
 /** Gives the word under the pointer, or the one that is open, this level; false when there is none. For the shortcuts level0..level5 and levelIgnored, on every screen that has them. */
-export const markOpenWordAs = (level: KnownLevel): boolean => withWord((name, forms, open) => void setLevel(forms, level, open ? undefined : name))
+export const markOpenWordAs = (level: KnownLevel): boolean => withWord((name, { forms }, open) => void setLevel(forms, level, open ? undefined : name))
 
 /** Hides the furigana of this word everywhere, or shows it when it has none; once more leaves it to the settings again. */
 export const switchFurigana = (): boolean => withWord((name, _, open, word, ruby) => {
@@ -302,10 +303,10 @@ function Readings({ word }: { word: DictWord }) {
   return <span className="word-pop-kana">{hasAccent(word) ? word.accents.slice(0, 3).map((a) => <span key={a}><KanaMarks word={word} accent={a} /><PatternName id={wordPattern(word, a)} /></span>) : word.kana !== word.word && <span lang="ja">{word.kana}</span>}</span>
 }
 /** The word with its reading above it, in the color of its status. */
-function HeadAbove({ word, forms }: { word: DictWord; forms: string[] }) {
+function HeadAbove({ word, forms, then }: { word: DictWord; forms: string[]; then?: Opened }) {
   const hide = useApp((s) => s.settings.popupHide)
   const colored = useApp((s) => s.settings.knownWords)
-  const level = useLevel(forms)?.level ?? 0
+  const level = useLevel(forms, then)?.level ?? 0
   const pitch = hasAccent(word) && !hide.includes('pitch')
   // A word in kana is its own reading, so the line for the pitch goes over the word itself.
   const kana = word.kana === word.word && !hide.includes('word')
@@ -365,7 +366,7 @@ export function Card({ open, own, depth, sample, children }: { open: Open; /** w
       <>
         <header ref={box} className="quiet-head">
           <div className="word-pop-head" data-above={layout === 'above' || undefined}>
-            {layout === 'above' ? <HeadAbove word={word} forms={levelForms(open)} /> : <><strong lang="ja">{word.word}</strong><Readings word={word} /></>}
+            {layout === 'above' ? <HeadAbove word={word} {...levelForms(open)} /> : <><strong lang="ja">{word.word}</strong><Readings word={word} /></>}
             <WordForm forms={scan.forms} />
           </div>
           <div className="quiet-side">
@@ -387,7 +388,7 @@ export function Card({ open, own, depth, sample, children }: { open: Open; /** w
             {!missing && <Definitions key={wordKey(word)} word={word} found={own} look={look} sources={shown} />}
           </div>
         )}
-        {adding !== 'search' && <div className="word-pop-foot quiet-foot"><KnownPicker forms={levelForms(open)} keys missing={missing} cry={scan.cry} />{bar}</div>}
+        {adding !== 'search' && <div className="word-pop-foot quiet-foot"><KnownPicker {...levelForms(open)} keys missing={missing} cry={scan.cry} />{bar}</div>}
       </>
     )
   }
@@ -422,7 +423,7 @@ export function Card({ open, own, depth, sample, children }: { open: Open; /** w
       </>}
       <div className="word-pop-foot">
         {children}
-        {adding !== 'search' && <KnownPicker forms={levelForms(open)} keys missing={missing} cry={scan.cry} />}
+        {adding !== 'search' && <KnownPicker {...levelForms(open)} keys missing={missing} cry={scan.cry} />}
       </div>
     </>
   )

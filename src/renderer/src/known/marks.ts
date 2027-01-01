@@ -5,9 +5,11 @@ import { knownName } from '@shared/known'
 import { usualParent } from '@shared/parents'
 import { ownInUse } from '@/dictionary/own'
 import { engine } from '@/lib/engine'
-import { findLevel, lineLevels, markOf, type Found, type KnownMark } from '@/lib/known'
+import { findLevel, levelWith, lineLevels, markOf, type Found, type KnownMark } from '@/lib/known'
+import type { Opened } from '@/lib/opens'
 import { onThemeChange } from '@/lib/theme'
 import { useApp } from '@/store/app'
+import { cleanWords } from './clean'
 import { useMissing, useOpened } from './missing'
 import { applyKnownColors, applySpokenColor } from './colors'
 
@@ -16,9 +18,10 @@ export const useKnownWords = create<{ words: KnownWords | null; status: KnownSta
 const KANJI = /\p{Script=Han}/u
 const asked = new Set<string>()
 let kana: Record<string, string[]> = {}
+let pieces: Record<string, string[]> = {}
 let waiting: Promise<void> | null = null
-/** What the main process doesn't know: whether words follow their parents and cries count, and which kana stand for them. */
-const dressed = (words: KnownWords): KnownWords => ({ ...words, follow: useApp.getState().settings.knownParents, skipCries: useApp.getState().settings.knownSkipCries, kana })
+/** What the main process doesn't know: whether words follow their parents and cries count, and which kana and which pieces of text stand for them. */
+const dressed = (words: KnownWords): KnownWords => ({ ...words, follow: useApp.getState().settings.knownParents, skipCries: useApp.getState().settings.knownSkipCries, kana, pieces })
 /** Finds out which words with a level are surely meant when a text has them in kana. Each is only asked for once. */
 async function learnKana(): Promise<void> {
   const { words } = useKnownWords.getState()
@@ -35,10 +38,26 @@ async function learnKana(): Promise<void> {
     if (now) useKnownWords.setState({ words: dressed(now) })
   } catch { for (const w of list) asked.delete(w) } // Words in kana stay as they are until the next try.
 }
+/** The words of lists that other programs made, by source. */
+export const listed = (words: KnownWords): string[] => [...new Set([words.list ?? {}, words.asb, words.anki].flatMap((map) => Object.keys(map)))]
+let cleaned = ''
+/** Finds the pieces in those lists. The lists stay as they are. */
+async function learnPieces(): Promise<void> {
+  const { words } = useKnownWords.getState()
+  if (!words) return
+  const list = listed(words), key = list.join('\t')
+  if (key === cleaned) return
+  const next: Record<string, string[]> = {}
+  for (const [piece, word] of await cleanWords(list)) (Object.hasOwn(next, word) ? next[word] : (next[word] = [])).push(piece)
+  cleaned = key
+  pieces = next
+  const now = useKnownWords.getState().words
+  if (now) useKnownWords.setState({ words: dressed(now) })
+}
 /** For whatever shows levels. The dictionary is only loaded once there is something to show them on. */
 export function useKana(on: boolean): void {
   const words = useKnownWords((s) => s.words)
-  useEffect(() => { if (on && words) waiting ??= moveMarks().then(learnKana).finally(() => { waiting = null }) }, [on, words])
+  useEffect(() => { if (on && words) waiting ??= moveMarks().then(learnKana).then(learnPieces).catch(useApp.getState().fail).finally(() => { waiting = null }) }, [on, words])
 }
 
 /** Keeps the levels up to date, for as long as the app is open. The words themselves are only here while they are shown. */
@@ -88,12 +107,13 @@ export function useKnown(text: LineText | null | undefined): (KnownMark | undefi
   // Until it is known whether a dictionary has it, a word has no mark that would only vanish again.
   return useMemo(() => (on && words && text && opened ? lineLevels(text, words, undefined, missing && ((t) => missing(t) ?? true)).map((l) => markOf(l, all)) : NONE), [on, words, text, all, missing, opened])
 }
-/** The level of one word, by any of its spellings. */
-export function useLevel(forms: string[]): Found | null {
+/** The level of one word, by any of its spellings. `then`: what it follows as long as it has none */
+export function useLevel(forms: string[], then?: Opened): Found | null {
   const words = useKnownWords((s) => s.words)
   const key = forms.join('\t')
+  const after = JSON.stringify(then)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  return useMemo(() => (words ? findLevel(words, forms) : null), [words, key])
+  return useMemo(() => (words ? levelWith(words, forms, then) : null), [words, key, after])
 }
 
 /** Marks every spelling, so that the word is recognized however it is written. null takes the mark away.
@@ -151,13 +171,13 @@ export async function setLevel(forms: string[], level: KnownLevel, name?: string
   if (name) say(name, level)
 }
 /** For one key: known, or not any more. */
-export async function toggleKnown(name: string, forms: string[]): Promise<void> {
+export async function toggleKnown(name: string, forms: string[], then?: Opened): Promise<void> {
   const { words } = useKnownWords.getState()
   if (!words) return off()
-  const now = findLevel(words, forms)
+  const now = levelWith(words, forms, then)
   const known = now?.level === 5
   if (known && now.source === 'own' && !now.via) await markWord(forms, null)
   else await markWord(forms, known ? 1 : 5)
-  const after = findLevel(useKnownWords.getState().words ?? words, forms)
+  const after = levelWith(useKnownWords.getState().words ?? words, forms, then)
   say(name, after?.level ?? 0)
 }

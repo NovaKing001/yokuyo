@@ -63,5 +63,7 @@ describe('the words of a list', () => {
     expect(findLevel(words, ['犬'])).toEqual({ level: 5, source: 'list' })
     expect(findLevel(words, ['鳥'])).toEqual({ level: 3, source: 'asb' })
     expect(wordLevel(words, ['強く', '強い'])).toEqual({ level: 5, source: 'list' })
+    const pieces = { own: {}, list: { 自分で: 5 }, asb: { 自分: 2 }, asbBase: {}, anki: {}, pieces: { 自分: ['自分で'] } } as const
+    expect(findLevel(pieces as never, ['自分'])).toEqual({ level: 5, source: 'list' })
   })
 })

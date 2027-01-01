@@ -22,6 +22,7 @@ export interface Jobs {
   /** for each word whether `entry` would find it */
   opens: { args: { lines: LineText[] }; result: OpensAt[][][] }
   have: { args: { words: { surface: string; lemma?: string; reading?: string; pos?: string }[] }; result: boolean[] }
+  clean: { args: { words: string[] }; result: (string | null)[] }
   kana: { args: { words: string[] }; result: [kana: string, word: string][] }
   entry: { args: { surface: string; lemma?: string; reading?: string; pos?: string }; result: WordEntry | null }
   pair: { args: { take: Recording; short: string[]; long: string[]; kind: PairKind }; result: PairMeasure | null }

@@ -6,7 +6,7 @@ import { lineReadings } from '@/lib/readings'
 import { ownInUse, ownWord } from '@/dictionary/own'
 import type { Written } from '@/dictionary/Define'
 import type { Picking } from '@/pictures/WebPicker'
-import { opened, toAsk } from '@/lib/opens'
+import { asOpened, opened, toAsk, type Look, type Opened } from '@/lib/opens'
 import { useApp } from '@/store/app'
 import type { Pointed } from './point'
 
@@ -38,7 +38,7 @@ export function setHost<L extends Line>(own: Host<L>): () => void {
   return () => { if (host === next) { host = null; usePopup.getState().close() } }
 }
 
-export interface Found { scan: ScanWord; entry: WordEntry; /** no dictionary has it, so the entry is empty */ missing?: boolean; /** opened from the entry of the word in the text, so it doesn't stand there itself */ led?: boolean }
+export interface Found { scan: ScanWord; entry: WordEntry; /** no dictionary has it, so the entry is empty */ missing?: boolean; /** opened from the entry of the word in the text, so it doesn't stand there itself */ led?: boolean; /** what a phrase takes its status from */ then?: Opened }
 export interface Open {
   id: number
   found: Found[]
@@ -99,25 +99,29 @@ export const usePopup = create<PopupState>((set, get) => ({
 }))
 
 const MOST = 6
+const shiftedBy = (s: ScanWord, n: number): ScanWord => (n ? { ...s, from: s.from - n, to: s.to - n, ...(s.about ? { about: { ...s.about, words: s.about.words.map((w) => shiftedBy(w, n)) } } : {}) } : s)
 /** Looks up what is under the pointer: phrases first, then the word, then smaller words in it. The word is there even when no dictionary has it, so that it can be given a level or a definition. */
 export async function lookUpAt({ text, at, from, root, before = '', after = '' }: Pick<Pointed, 'text' | 'at'> & Partial<Pointed>): Promise<Found[]> {
   const id = root?.dataset.scanCue
   const line = id === undefined || from === undefined ? undefined : host?.cue(id, from + at)
   const whole = before + text + after
   const n = before.length
-  const scans = (await engine.scanText(whole, at + n, line && shifted(lineReadings(line), (from ?? 0) - n - (line.from ?? 0), whole))).map((s) => (n ? { ...s, from: s.from - n, to: s.to - n } : s))
+  const scans = (await engine.scanText(whole, at + n, line && shifted(lineReadings(line), (from ?? 0) - n - (line.from ?? 0), whole))).map((s) => shiftedBy(s, n))
   const has = (s: ScanWord): boolean => !!s.entry, bare = (s: ScanWord): boolean => !s.entry?.word.meaning // the accent alone explains nothing
   const unknown = toAsk(scans, has, bare)
   const own = unknown.length && ownInUse(useApp.getState().dictionaries) ? new Set(await window.yokuyo.dictionaries.known(unknown)) : new Set<string>()
+  const look: Look<ScanWord> = { has, bare, entry: (s) => s.entry && { word: s.entry.word.word, also: s.entry.word.also, guess: s.entry.guess } || undefined, own, follow: useApp.getState().settings.knownParents }
   const out: Found[] = []
-  for (const scan of opened(scans, has, bare, own)) {
+  const list = opened(scans, has, bare, own)
+  for (const [i, scan] of list.entries()) {
     if (out.length >= MOST) break
-    if (scan.entry) out.push({ scan, entry: scan.entry })
+    const then = scan.about && asOpened(text, list.slice(i), look)?.then
+    if (scan.entry) out.push({ scan, entry: scan.entry, then })
     else if (own.has(scan.word)) {
       const found = await window.yokuyo.dictionaries.lookup([scan.word], scan.reading)
       const kana = found.flatMap((f) => f.entries).find((e) => e.reading)?.reading ?? scan.reading
       const word: DictWord = ownWord({ word: scan.word, kana }, found)
-      out.push({ scan, entry: { word, others: [], sure: true } })
+      out.push({ scan, entry: { word, others: [], sure: true }, then })
     } else out.push({ scan, entry: { word: ownWord({ word: scan.word, kana: scan.reading }), others: [], sure: true }, missing: true })
   }
   return out

@@ -406,6 +406,8 @@ export interface KnownWords {
   skipCries?: boolean
   /** hiragana: the words with a level that are surely meant by it, かばん: 鞄 */
   kana?: Record<string, string[]>
+  /** the pieces in lists from other programs that count for a word as long as the list doesn't have the word itself: 自分: [自分で]. See known/clean.ts */
+  pieces?: Record<string, string[]>
   /** which words from asbplayer and Anki the built-in dictionary has, of those that may be grammar and no word: ありがとうございます, but not されるの */
   real?: ReadonlySet<string>
 }
@@ -803,6 +805,8 @@ export interface ScanWord {
   forms?: string[]
   /** the word of the text when this is the one it is made from: 書ける for 書く */
   of?: string
+  /** only for a phrase of several tokens: the word it takes its status from, as it would be opened alone, or none. `only`: the rest is endings and particles, so 自分で is 自分 */
+  about?: { words: ScanWord[]; only: boolean }
 }
 
 /** What the pop-up may open at a token, without what it says about it: see ScanWord */
@@ -812,6 +816,7 @@ export interface OpensAt {
   word: string
   whole?: boolean
   of?: string
+  about?: { words: OpensAt[]; only: boolean }
   /** of the built-in dictionary; `bare`: without a meaning */
   entry?: { word: string; also?: string[]; guess?: boolean; bare?: boolean }
 }
@@ -1570,6 +1575,8 @@ export interface EngineApi {
   scanText(text: string, at: number, readings?: Reading[]): Promise<ScanWord[]>
   /** for each token of these lines the words that the pop-up may open there */
   opensIn(lines: LineText[]): Promise<OpensAt[][][]>
+  /** the word that each piece of text is about, 自分 for 自分で; null when it is a word itself */
+  wordsIn(pieces: string[]): Promise<(string | null)[]>
   /** the kana that surely mean one of these words, written in kanji: [かばん, 鞄] */
   kanaOf(words: string[]): Promise<[kana: string, word: string][]>
   /** for each word whether wordEntry has something, for many at once */
