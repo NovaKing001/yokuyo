@@ -45,6 +45,7 @@ if [ "$os" = mac ]; then
     -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DGGML_METAL="$metal" -DGGML_METAL_EMBED_LIBRARY=OFF -DGGML_METAL_MACOSX_VERSION_MIN=13.0 \
     -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_SERVER=OFF >/dev/null
   cmake --build "$work/build" -j "$(sysctl -n hw.ncpu)" --target whisper-cli
+  [ "$metal" = OFF ] || cmake --build "$work/build" -j "$(sysctl -n hw.ncpu)" --target ggml-metal-lib
   rm -rf "$out"
   mkdir -p "$out"
   cp "$work/build/bin/whisper-cli" "$out/"

@@ -331,8 +331,8 @@ export class StudioController {
     }
     if (key(old) === key(item) && key(item) === this.cueKey) return
     clearTimeout(this.later)
-    // Whisper can finish at any moment: a take that is being recorded or graded comes first, and the grades of a round stay until they were read.
-    if (FLOW.includes(this.s.phase) || (!mine && (this.s.phase === 'summary' || (this.s.phase === 'result' && this.s.take?.mode === 'karaoke')))) this.later = window.setTimeout(() => { if (!this.disposed && this.s.item) this.useItem(this.s.item) }, 500)
+    // Whisper can finish at any moment: a take that is being recorded or graded comes first, and a grade stays until it was read.
+    if (FLOW.includes(this.s.phase) || (!mine && (this.s.phase === 'summary' || this.s.phase === 'result'))) this.later = window.setTimeout(() => { if (!this.disposed && this.s.item) this.useItem(this.s.item) }, 500)
     else void this.loadCues(this.media.currentTime)
   }
 
