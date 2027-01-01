@@ -1,14 +1,15 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AnkiRequest, AnkiResult, Cue, LineText } from '../../src/shared/types'
+import type { AnkiRequest, AnkiResult, Cue, KnownLevel, LineText } from '../../src/shared/types'
 import { analyzeLine } from '../../src/engine/text/analyze'
 import { textTools } from '../engine/helpers'
 
 let read: (t: string) => LineText
-vi.mock('@/lib/engine', () => ({ engine: { analyzeText: async (t: string) => read(t), haveEntry: async (l: { surface: string }[]) => l.map((w) => w.surface !== '竈門'), wordEntry: async () => null }, useAwake: () => {} }))
+vi.mock('@/lib/engine', () => ({ engine: { analyzeText: async (t: string) => read(t), opensIn: async (l: LineText[]) => l.map((x) => x.tokens.map(() => [])), haveEntry: async (l: { surface: string }[]) => l.map((w) => w.surface !== '竈門'), wordEntry: async () => null }, useAwake: () => {} }))
 const anki = { findAll: vi.fn(async (_: string[]): Promise<string[] | null> => []), send: vi.fn(), undo: vi.fn(async () => {}), waiting: vi.fn(async () => [] as { id: string }[]), dropWaiting: vi.fn(async () => {}) }
 vi.stubGlobal('window', { yokuyo: { anki, dictionaries: { known: async () => [] } } })
 const { oneSentence, videoSource } = await import('../../src/renderer/src/learn/source')
-const { toLearn } = await import('../../src/renderer/src/learn/list')
+const { aloneIn } = await import('../../src/renderer/src/learn/alone')
+const { LISTED, toLearn } = await import('../../src/renderer/src/learn/list')
 const { mineAll, useMining } = await import('../../src/renderer/src/anki/mine')
 const { useKnownWords } = await import('../../src/renderer/src/known/marks')
 const { useApp } = await import('../../src/renderer/src/store/app')
@@ -78,6 +79,35 @@ it('counts a book only up to the place where the reader stopped', async () => {
   expect(await countUpTo('b', { chapter: 1, block: 0, at: 5 }, () => false)).toBeNull()
 })
 
+describe('sentences with one word to learn', () => {
+  const alone = async (own: Record<string, KnownLevel>, ticked: KnownLevel[], gone: string[] = []) => {
+    levels(own)
+    const s = source()
+    const words = (await toLearn((await s.words(() => true))!, false, LISTED))!
+    const of = aloneIn((await s.scan(LISTED, () => true))!, ticked, new Set(gone))
+    return Object.fromEntries(await Promise.all(words.filter((w) => ticked.includes(w.level) && of(w).length).map(async (w) => [w.form, (await s.examples(w, 8, of(w))).map((e) => e.text)])))
+  }
+  it('are those where no other word has a ticked status', async () => {
+    expect((await alone({}, [0])).傘).toEqual(['傘。'])
+    const own = { 雨: 5, 降る: 5, 持つ: 5, 行く: 5, 渡る: 5, 買う: 5, 橋: 1, 傘: 1 } as const
+    // 橋 has its status too in 橋を渡って傘を買った, so that one is for neither.
+    expect(await alone(own, [1])).toEqual({ 傘: ['雨が降るから、傘を持って行きます。', '傘。'] })
+    // Until 橋 is marked as known.
+    expect((await alone(own, [1], ['橋'])).傘).toContain('橋を渡って傘を買った。')
+    // Words without a status don't count when only 1 is ticked.
+    expect((await alone({ 傘: 1 }, [1])).傘).toHaveLength(3)
+  })
+  it('can be stopped', async () => { expect(await source().scan(LISTED, () => false)).toBeNull() })
+  it('the words can be those of any status', async () => {
+    levels({ 傘: 2, 橋: 1 })
+    const words = (await source().words(() => true))!
+    expect((await toLearn(words, false, [1, 2]))!.map((w) => [w.form, w.level])).toEqual([['傘', 2], ['橋', 1]])
+    useApp.setState((s) => ({ settings: { ...s.settings, cardLevels: [1] } }))
+    expect((await toLearn(words))!.map((w) => w.form)).toEqual(['橋'])
+    useApp.setState((s) => ({ settings: { ...s.settings, cardLevels: [0] } }))
+  })
+})
+
 describe('many cards at once', () => {
   const req = async (i: number) => ({ mode: 'new', sentence: `${i}`, mediaId: 'm', start: 0, end: 1 }) as AnkiRequest
   const answer = (...r: Partial<AnkiResult>[]) => { for (const x of r) anki.send.mockResolvedValueOnce({ noteId: 1, ...x }) }
@@ -89,6 +119,11 @@ describe('many cards at once', () => {
     expect(toast()).toMatchObject({ text: 'Added 2 cards to Anki. 1 word is in Anki already.', action: { label: 'Undo' } })
     toast().action!.run()
     await vi.waitFor(() => expect(anki.undo.mock.calls).toEqual([['b'], ['a']]))
+  })
+  it('say which status the words have now', async () => {
+    answer({ status: 'added', undo: 'a' }, { status: 'added', undo: 'b' })
+    await mineAll(2, req, undefined, 'Learning')
+    expect(toast().text).toBe('Added 2 cards to Anki. The words are now “Learning”.')
   })
   it('keep what was made when they are stopped', async () => {
     answer({ status: 'added', undo: 'a' })

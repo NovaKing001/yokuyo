@@ -69,6 +69,8 @@ textarea { line-height: 1.6; resize: vertical; }
 .select svg { position: absolute; right: 0.7rem; top: 50%; translate: 0 -50%; pointer-events: none; color: var(--muted); }
 .select-bare select { border-radius: 99px; background: none; }
 .check { display: flex; align-items: center; gap: 0.6rem; padding: 0.3rem 0; cursor: pointer; min-width: 0; }
+.check input[type='radio'] { flex: none; appearance: none; width: 1.2rem; height: 1.2rem; margin: 0; border: 1.5px solid var(--control); border-radius: 50%; background: var(--sunken); cursor: pointer; }
+.check input[type='radio']:checked { border: 0.37rem solid var(--original); background: var(--ground); }
 .check small { margin-left: 0.6rem; color: var(--muted); }
 input[type='checkbox']:not([role='switch']) { appearance: none; display: grid; place-items: center; width: 1.2rem; height: 1.2rem; margin: 0; border: 1.5px solid var(--control); border-radius: 5px; background: var(--sunken); flex: none; cursor: pointer; }
 input[type='checkbox']:not([role='switch']):checked { background: var(--original); border-color: var(--original); }

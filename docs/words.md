@@ -170,13 +170,27 @@ If nothing in a field could be filled in, the whole field stays empty. `{frequen
 
 **Make Anki cards** makes cards of the words you don't know yet, from a whole video or book in one go. You find it above the list of lines in Watch, on the card that shows when a video ends, and on the page of a book. **Send lines to Anki** and **Known words** have to be on for this.
 
-The window lists every word that has neither a status nor a card, the most common first. Names, numbers, particles, ignored words and words that no dictionary has are left out. The first 20 are ticked. Choose another number at the top, up to 200, or tick and untick single words.
+The window lists words that have no card yet, the most common first. Names, numbers, particles, ignored words and words that no dictionary has are left out. The first 20 are ticked. Choose another number at the top, up to 200, or tick and untick single words.
 
-- The arrow at the end of a row shows the sentence the card gets, with its picture from the video. **Hear it** plays the sound, and **Another sentence** takes a different line with the same word.
+Two menus at the top decide which words and sentences are used:
+
+- **Words with status** lists the words of the statuses you tick, from 0 to 4. At first that is only 0, "Not seen". If your unknown words have status 1, tick that one and untick 0. The number of words to learn in Watch and the words on the page of a book follow the same ticks.
+- **Unknown words in the sentence** is **Any number** at first. With **Exactly one (i+1)**, a card only gets a sentence where its word is the only one with a ticked status. Words without such a sentence are left out. Words with statuses you didn't tick don't count as unknown.
+
+Two menus at the bottom are for all the cards:
+
+- **Definition and picture** chooses the dictionary: the one your fields in **Settings, Anki** ask for, all of them, or a certain one. If that one lacks a word, the next dictionary is used. The picture comes from the video, is the one of the word, or both, or there is none. A book only has pictures of words.
+- **Status once the card is in Anki** gives the words a status of your choice, so that you can tell which ones have a card. Cards that wait for Anki give it once they are added. With **Rise with Anki**, the status goes up from there as you learn the card, but never down. It needs **Read from Anki** in **Settings, Anki**. A status you choose by hand later stays as it is.
+
+Yokuyo keeps these choices for the next time.
+
+- The arrow at the end of a row shows the sentence the card gets, with its definition and its picture. **Hear it** plays the sound, and **Another sentence** takes a different line with the same word.
+- Click the sentence to watch the video from there. The window steps aside, and **Back to your cards** above the list of lines brings it back with everything you had chosen.
+- **Change card** is for this card only: another dictionary, a picture from the start, the middle or the end of the line, the picture of the word, or none.
 - **Mark as “Known”** gives a word that status and takes it off the list. The message that follows has an Undo.
 - For a book you have begun, choose between **What I've read** and **Whole book**.
 
-**Stop** keeps the cards that are made already. Afterwards, one **Undo** takes back all of them; the message stays for a minute. A word that turns out to have a card is skipped. While Anki is closed, the cards wait like any others and are added once it is open.
+**Stop** keeps the cards that are made already. Afterwards, one **Undo** takes back all of them, and the statuses they gave; the message stays for a minute. A word that turns out to have a card is skipped. While Anki is closed, the cards wait like any others and are added once it is open.
 
 ### Text in bold
 

@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { create } from 'zustand'
 import { blockText, type BookPlace, type BookWordKind, type BookWords } from '@shared/books'
-import type { KnownWords, LineText } from '@shared/types'
+import type { KnownLevel, KnownWords, LineText } from '@shared/types'
 import { useKana, useKnownWords } from '@/known/marks'
 import { missingOf } from '@/known/missing'
 import { useApp } from '@/store/app'
@@ -54,18 +54,19 @@ export function coverageOf({ words }: BookWords, levels: KnownWords, missing?: M
   }
   return { words: all, known: all && known / all, learning: all && learning / all, different: different.size, differentKnown: [...different.values()].filter(Boolean).length }
 }
-export interface NewWord { form: string; /** the way it stands in the text most often */ surface: string; count: number; /** its dictionary forms in the text: 書ける for 書く */ forms: string[] }
-/** The words without a status, the most frequent first. “Not seen”, given by hand, is no other than none. */
-export function unmarked({ words }: BookWords, levels: KnownWords, missing?: Missing): NewWord[] {
+export interface NewWord { form: string; /** the way it stands in the text most often */ surface: string; count: number; /** its dictionary forms in the text: 書ける for 書く */ forms: string[]; level: KnownLevel }
+/** The words without a status, or with one of these, the most frequent first. “Not seen”, given by hand, is no other than none. */
+export function unmarked({ words }: BookWords, levels: KnownWords, missing?: Missing, wanted: readonly KnownLevel[] = [0]): NewWord[] {
   const out = new Map<string, NewWord>()
   for (const [surface, form, count, kind] of words) {
     // 書ける is as new as 書く, which it follows.
     const root = rootOf(levels, forms(surface, form))
     const name = root ?? (form || surface)
-    if (kind || /^[ぁ-ゖァ-ヺー]$/.test(name) || wordLevel(levels, forms(surface, form))?.level || (!root && missing?.(surface, form))) continue
+    const level = wordLevel(levels, forms(surface, form))?.level ?? 0
+    if (kind || /^[ぁ-ゖァ-ヺー]$/.test(name) || !wanted.includes(level) || (!level && !root && missing?.(surface, form))) continue
     const own = form || surface
     const had = out.get(name)
-    if (!had) out.set(name, { form: name, surface, count, forms: [own] })
+    if (!had) out.set(name, { form: name, surface, count, forms: [own], level })
     else { had.count += count; if (!had.forms.includes(own)) had.forms.push(own) }
   }
   return [...out.values()].sort((a, b) => b.count - a.count)

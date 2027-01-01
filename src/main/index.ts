@@ -202,7 +202,7 @@ async function start(): Promise<void> {
       const s = await voice.status(); return s.ok && s.installed ? (await voice.sayWord(cleanWord(said), voiceStyle(settings.get().voiceStyle))).wav : null
     },
     picture: (word, kana) => { const s = settings.get(); return s.wordPictures && s.pictureOnCards ? pictures.pathFor(word, kana) ?? (s.pictureAuto ? drawings.pathFor(word) : undefined) : undefined },
-    dir: at('anki-waiting'), changed: (e) => send('anki:change', e), touched: () => known.touched(),
+    dir: at('anki-waiting'), changed: (e) => send('anki:change', e), touched: () => known.touched(), then: (t) => known.follow(t), back: (t, before) => known.takeBack(t, before),
   })
   const known = new Known({
     dir: at('known'), call: anki.call, changed: (e) => send('known:change', e),
@@ -526,6 +526,8 @@ async function start(): Promise<void> {
       suggestFields: (n) => anki.suggestFields(n),
       send: (req) => anki.send(req),
       preview: (req) => anki.preview(req),
+      about: (word) => anki.about(word),
+      stills: (id, times) => anki.stills(id, times),
       undo: (token) => anki.undo(token),
       setUp: () => anki.setUp(),
       check: () => anki.check(),

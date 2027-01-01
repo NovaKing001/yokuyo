@@ -8,6 +8,7 @@ export const DEFAULT_SETTINGS: Settings = {
   saveTakes: true, dailyGoalLines: 20, wordSentences: true, asbplayer: false, asbplayerPort: 8766, onboarded: false, freeMemory: true, checkUpdates: true, partsOff: [], whisperModel: 'small', whisperGpu: true, whisperPhrases: true, checkWords: true, voiceStyle: 10005,
   shortcuts: {},
   watchMode: true, watchPlay: 'through', watchBlur: false, watchHoverPause: true, watchEndCards: true, watchStop: false, watchStopLevels: [0, 1], watchStopWords: 1, watchStopOpen: false, watchSize: 1, watchList: true, watchSigns: 'all', watchSpoken: false, watchSpokenJellyfin: true, hoverWord: false, popupDictionary: true, popupTrigger: 'hover', popupPause: true, popupAutoClose: false, popupCloseSec: 2, ...POPUP_LOOK, popupOneDict: true, wordPictures: true, pictureSize: 'small', pictureSuffix: '', pictureOnCards: true, pictureAuto: false, wordRecordings: false, jellyfin: false, jimakuAuto: false,
+  cardLevels: [0], cardAlone: false, cardDictionary: '', cardPicture: 'both', cardStatus: 0, cardRise: true,
   bookDirection: 'vertical', bookFlow: 'pages', bookSize: 22, bookSpacing: 2.1, bookMargin: 0.5, bookFurigana: 'printed', bookKeepPrinted: true, bookStatuses: true, bookKnownAll: false,
   bookPage: 'full', bookWords: 100, bookPhrases: 5, bookSentences: 3, bookParagraphs: 1, bookWhole: true,
   bookFont: 'round', bookFontName: '', bookBold: false, bookLetters: 0, bookRuby: 0.48, bookParaSpace: 0, bookIndent: true, bookLine: 46, bookTheme: '', bookFoot: 'book', bookFade: true, bookCss: '',

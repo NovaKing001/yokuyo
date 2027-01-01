@@ -64,7 +64,7 @@ export const MOST_CARDS = 200
 /** Time to look at so many cards before they can no longer be taken back, in ms. */
 const LONG = 60_000
 /** Several cards one after the other, with one message at the end. Words that have a card are left out, whatever the setting says about a single one. Stops at the first that Anki refuses. */
-export async function mineAll(count: number, request: (i: number) => Promise<AnkiRequest | null>, step?: (done: number) => boolean): Promise<void> {
+export async function mineAll(count: number, request: (i: number) => Promise<AnkiRequest | null>, step?: (done: number) => boolean, /** the name of the status that the words get */ then?: string): Promise<void> {
   const undos: string[] = []
   const waits: string[] = []
   const n = { added: 0, waiting: 0, had: 0, none: 0 }
@@ -86,7 +86,8 @@ export async function mineAll(count: number, request: (i: number) => Promise<Ank
   } catch (e) { failed = e }
   if (undos.length || waits.length) changed()
   const text = [
-    n.added && `Added ${plural(n.added, 'card')} to Anki`, n.waiting && `${plural(n.waiting, 'card')} ${n.waiting === 1 ? 'waits' : 'wait'} until Anki is open`,
+    n.added && `Added ${plural(n.added, 'card')} to Anki`, n.added && then && `The ${n.added === 1 ? 'word is' : 'words are'} now “${then}”`,
+    n.waiting && `${plural(n.waiting, 'card')} ${n.waiting === 1 ? 'waits' : 'wait'} until Anki is open${then ? `, and ${n.waiting === 1 ? 'its word gets' : 'their words get'} “${then}” then` : ''}`,
     n.had && `${plural(n.had, 'word')} ${n.had === 1 ? 'is' : 'are'} in Anki already`, n.none && `no sentence was found for ${plural(n.none, 'word')}`,
   ].filter(Boolean).join('. ')
   let gone = 0

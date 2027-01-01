@@ -2,18 +2,22 @@ import { randomUUID } from 'node:crypto'
 import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 import { BOLD_SENTENCE, fillTemplate, markersIn, oneFrequency, readMarker, type Frequency, type MarkerGroup, type Read } from '@shared/anki'
-import type { AnkiBookRequest, AnkiDuplicates, AnkiRequest, AnkiResult, AnkiSettings, AnkiWaiting, AnkiWord, VoiceWord } from '@shared/types'
+import type { AnkiBookRequest, AnkiDuplicates, AnkiMeaning, AnkiRequest, AnkiResult, AnkiSettings, AnkiThen, AnkiWaiting, AnkiWord, VoiceWord } from '@shared/types'
 import { AnkiAway, ankiConnect, searchTerm, type AnkiCall } from './anki-connect'
 import { guessFields, isWordField, sameOnAll } from './anki-fields'
 import { OWN_DECK, OWN_FIELDS, OWN_TYPE, ownNoteType } from './anki-note-type'
 import type { Dictionaries } from './dictionaries'
 import { defsToHtml } from './dictionaries/html'
 import { UserError, isCancelled } from './errors'
+import type { MarkBefore } from './known'
 import type { Library } from './library'
 import type { Ffmpeg } from './media/ffmpeg'
 import { readJson, writeJson } from './store'
 
 export const escapeHtml = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>')
+/** The same to read on the page: a row for each part, and no readings above the words. */
+export const readable = (html: string): string => html.replace(/<r[tp]\b[^>]*>.*?<\/r[tp]>/gis, '').replace(/<(br|\/(div|p|li|tr|h\d))\b[^>]*>/gi, '\n').replace(/<[^>]*>/g, '')
+  .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/[ \t]*\n\s*/g, '\n').trim()
 /** What is left of a field without its HTML. */
 export const plain = (html: string): string => html.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s/g, '')
 
@@ -94,7 +98,7 @@ function glossary(said: Said[], nameless: boolean): string {
   const rows = said.flatMap((s) => s.items.map((html) => `<li data-dictionary="${attr(s.title)}">${nameless || alone ? '' : `<i>(${escapeHtml(s.title)})</i> `}${html}</li>`))
   return `<div style="text-align: left;" class="yomitan-glossary"><ol${alone ? ' style="list-style: none; padding-left: 0;"' : ''}>${rows.join('')}</ol></div>`
 }
-type Undo = { noteId: number; added: true; files: string[] } | { noteId: number; added: false; fields: Record<string, string>; tags: string[] }
+type Undo = { noteId: number; added: true; files: string[]; /** the statuses that came with the card */ then?: { of: AnkiThen; before: MarkBefore[] } } | { noteId: number; added: false; fields: Record<string, string>; tags: string[] }
 
 const EXTENSION: Record<Clip, string> = { sentenceAudio: 'mp3', picture: 'jpg', wordPicture: 'jpg', wordAudio: 'mp3' }
 const SUFFIX: Partial<Record<Clip, string>> = { wordPicture: '_word', wordAudio: '_said' }
@@ -135,6 +139,9 @@ export class Anki {
       changed?: (e: { waiting: AnkiWaiting[]; sent: number }) => void
       /** a card was added, changed or taken back */
       touched?: () => void
+      /** gives words their status, and says what they had */
+      then?: (then: AnkiThen) => Promise<MarkBefore[]>
+      back?: (then: AnkiThen, before: MarkBefore[]) => Promise<void>
     }) {
     this.call = ankiConnect(settings)
     this.waitDir = more.dir
@@ -326,6 +333,21 @@ export class Anki {
     }
   }
 
+  async about(word: AnkiWord): Promise<{ meanings: AnkiMeaning[]; picture?: string }> {
+    const file = this.more.picture?.(word.word, word.kana)
+    const bytes = file && await readFile(file).catch(() => undefined)
+    return { meanings: this.said(word).map(({ id, title, items }) => ({ id, title, text: items.map(readable).join('\n') })), picture: bytes ? `data:image/${extname(file!) === '.png' ? 'png' : 'jpeg'};base64,${bytes.toString('base64')}` : undefined }
+  }
+  async stills(mediaId: string, times: number[]): Promise<(string | undefined)[]> {
+    const list = (Array.isArray(times) ? times : []).filter((t) => Number.isFinite(t) && t >= 0).slice(0, 5)
+    const out: (string | undefined)[] = []
+    for (const t of this.library.playable(mediaId).kind === 'video' ? list : list.slice(0, 1)) {
+      const clips = await this.cut(`look_${randomUUID().slice(0, 8)}`, { mode: 'new', mediaId, sentence: '', start: t, end: t, shotAt: t }, (s) => s === 'picture', this.tmpDir)
+      try { out.push(clips.picture && `data:image/jpeg;base64,${(await readFile(clips.picture)).toString('base64')}`) } finally { await this.discard(clips) }
+    }
+    return out
+  }
+
   // ───────── making cards ─────────
   private sane(req: AnkiRequest): void {
     if (!req.sentence.trim() || (!req.book && !(req.end > req.start))) throw new UserError('There is no line to send.')
@@ -377,7 +399,7 @@ export class Anki {
   private groups = (template: string): Set<MarkerGroup> => new Set(markersIn(template).flatMap((n) => { const r = this.read(n); return !r || r.kind === 'nothing' ? [] : [r.kind === 'plain' ? r.group : 'definition'] }))
 
   /** What each name in braces stands for on this card. `at`: where the word is in the sentence. `pictureIn`: the name whose value also gets the picture of the word */
-  private values({ req, text }: Draft, files: Clips, at: At = req.word?.at, pictureIn?: string): (name: string) => string | undefined {
+  private values({ req, text }: Draft, files: Clips, at: At = req.word?.at, pictureIn?: string, /** the name that the chosen dictionary goes to */ chosen?: string): (name: string) => string | undefined {
     const w = req.word
     const [before, word, after] = cloze(req.sentence, at)
     const furigana = (req.sentenceFurigana ?? '').replace(/ {2,}/g, ' ').trim()
@@ -403,7 +425,7 @@ export class Anki {
       if (r.kind === 'nothing' || r.kind === 'missing') return ''
       if (r.kind === 'plain') return simple[r.name]?.() ?? ''
       const all = text.said
-      const of = r.which === 'glossary' ? all : r.which === 'one' ? all.filter((s) => s.id === r.id) : [(r.which === 'main-definition' && all.find((s) => s.picked)) || all[0]].filter(Boolean)
+      const of = req.dictionary && name === chosen ? (req.dictionary === 'all' ? all : [all.find((s) => s.id === req.dictionary) ?? all[0]].filter(Boolean)) : r.which === 'glossary' ? all : r.which === 'one' ? all.filter((s) => s.id === r.id) : [(r.which === 'main-definition' && all.find((s) => s.picked)) || all[0]].filter(Boolean)
       return glossary(of, r.nameless) + (name === pictureIn && files.wordPicture ? `<div><img src="${files.wordPicture}" style="max-height: 240px"></div>` : '')
     }
   }
@@ -428,10 +450,18 @@ export class Anki {
     const twoSided = !!word && fields.length > 1 && !names.some((n) => this.groups(`{${n}}`).has('word') || this.groups(`{${n}}`).has('definition'))
     if (!map.length) throw new UserError(`No field of “${cfg.noteType}” is set to receive anything. Check the field settings.`)
     // Most note types have no field for the picture of a word, so it goes below the meaning.
-    const pictureIn = twoSided ? 'main-definition' : names.includes('word-picture') ? undefined : names.find((n) => { const r = this.read(n); return r?.kind === 'definition' && r.which !== 'glossary' }) ?? names.find((n) => this.read(n)?.kind === 'definition')
+    const defined = (ok: (which: string) => boolean): string | undefined => names.find((n) => { const r = this.read(n); return r?.kind === 'definition' && ok(r.which) })
+    // A field for one dictionary is only filled from another one when there is no better place.
+    const chosen = twoSided ? 'main-definition' : defined((w) => w === 'main-definition' || w === 'glossary-first') ?? defined((w) => w === 'glossary') ?? defined((w) => w === 'one')
+    // A card with only one picture has it in the place for pictures, whichever that is.
+    const { picture = 'both' } = req
+    const instead = picture === 'word' && !names.includes('word-picture') && (twoSided || names.includes('screenshot'))
+    const pictureIn = instead ? undefined : twoSided ? 'main-definition' : names.includes('word-picture') ? undefined : defined((w) => w !== 'glossary') ?? defined(() => true)
 
     const fill = (files: Clips): Record<string, string> => {
-      const value = this.values(d, files, word?.at, pictureIn)
+      const shown = { ...files }
+      if (picture === 'word' && files.wordPicture) { delete shown.picture; if (instead) { shown.picture = files.wordPicture; delete shown.wordPicture } }
+      const value = this.values(d, shown, word?.at, pictureIn, chosen)
       const bold = fillTemplate(BOLD_SENTENCE, value)
       const note: Record<string, string> = Object.fromEntries(fields.map((f) => [f, '']))
       if (twoSided) {
@@ -456,9 +486,9 @@ export class Anki {
     // The last try may have worked although no answer came.
     if (d.asked) {
       const [had] = await this.call<number[]>('findNotes', { query: `"*yokuyo\\_${d.id.replace(/_/g, '\\_')}*"` })
-      if (had) return { noteId: had, status: 'added', title }
+      if (had) { await this.follow(req.then); return { noteId: had, status: 'added', title } }
       const same = d.before && (await alike()).find((id) => !d.before!.includes(id))
-      if (same) return { noteId: same, status: 'added', title }
+      if (same) { await this.follow(req.then); return { noteId: same, status: 'added', title } }
     }
     // Before anything is cut or stored: is it there already?
     if (duplicates !== 'allow') {
@@ -467,7 +497,9 @@ export class Anki {
     }
 
     const wants = new Set<Clip>(twoSided ? ['sentenceAudio', 'picture'] : clipsOf(names))
-    if (word && pictureIn) wants.add('wordPicture')
+    if (word && (pictureIn || instead)) wants.add('wordPicture')
+    if (picture === 'none' || picture === 'video') wants.delete('wordPicture')
+    if (picture === 'none' || (picture === 'word' && word && this.more.picture?.(word.word, word.kana))) wants.delete('picture')
     d.clips ??= await this.clip(d.id, req, (s) => wants.has(s))
     const files = await this.store(d, (s) => wants.has(s))
     // Asked again only when the last answer is known, or its card would count as one from before.
@@ -484,7 +516,13 @@ export class Anki {
       throw e
     }
     this.more.touched?.()
-    return { noteId, status: 'added', title, undo: this.remember({ noteId, added: true, files: Object.values(files) }) }
+    return { noteId, status: 'added', title, undo: this.remember({ noteId, added: true, files: Object.values(files), then: await this.follow(req.then) }) }
+  }
+
+  /** The card is in Anki whatever happens here. */
+  private async follow(of?: AnkiThen): Promise<{ of: AnkiThen; before: MarkBefore[] } | undefined> {
+    if (!of) return undefined
+    try { return { of, before: (await this.more.then?.(of)) ?? [] } } catch (e) { console.error('The status could not be set', e); return undefined }
   }
 
   private async note(id?: number): Promise<Note> {
@@ -553,6 +591,7 @@ export class Anki {
     if (u.added) {
       await this.call('deleteNotes', { notes: [u.noteId] })
       await this.unstore(u.files)
+      if (u.then) await this.more.back?.(u.then.of, u.then.before)
     } else {
       if (Object.keys(u.fields).length) await this.call('updateNoteFields', { note: { id: u.noteId, fields: u.fields } })
       if (u.tags.length) await this.call('removeTags', { notes: [u.noteId], tags: u.tags.join(' ') })

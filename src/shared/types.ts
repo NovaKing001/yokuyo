@@ -322,6 +322,12 @@ export interface AnkiWord {
   /** the text that was highlighted in the pop-up dictionary, and where it stands in the definitions */
   picked?: { text: string; at: Picked[] }
 }
+/** Pictures of a card: from the recording, the one of its word (or else from the recording), or as many as there are fields for. */
+export type AnkiPicture = 'both' | 'video' | 'word' | 'none'
+/** The status of a word from the moment its card is in Anki. */
+export interface AnkiThen { level: KnownLevel; /** every way the word is written */ words: string[]; /** goes up with the card of this word */ rise?: string }
+/** What one dictionary says, without its looks. */
+export interface AnkiMeaning { id: string; title: string; text: string }
 interface AnkiCard {
   /** update: fills the note in `noteId` */
   mode: 'new' | 'update-last' | 'update'
@@ -333,6 +339,11 @@ interface AnkiCard {
   word?: AnkiWord
   /** in place of the setting */
   duplicates?: AnkiDuplicates
+  /** the definition comes from this dictionary, or from 'all'; without it from where the fields say */
+  dictionary?: string
+  /** without it, 'both' */
+  picture?: AnkiPicture
+  then?: AnkiThen
 }
 /** A line of a recording. */
 export interface AnkiMediaRequest extends AnkiCard {
@@ -544,6 +555,16 @@ export interface Settings {
   watchStopLevels: KnownLevel[]
   /** how many of them a line may have, 1..5; 1 is i+1, 0 is any number */
   watchStopWords: number
+  /** Many Anki cards at once: the statuses whose words are listed, and only sentences where no other word has one of them */
+  cardLevels: KnownLevel[]
+  cardAlone: boolean
+  /** the id of a dictionary, 'all', or empty for what the fields say */
+  cardDictionary: string
+  cardPicture: AnkiPicture
+  /** the status once the card is in Anki; 0 leaves it */
+  cardStatus: number
+  /** and then it goes up with the card */
+  cardRise: boolean
   /** the pop-up dictionary opens then, at the first of these words */
   watchStopOpen: boolean
   /** size of the subtitles, 1 = normal */
@@ -1346,6 +1367,10 @@ export interface YokuyoApi {
     send(req: AnkiRequest): Promise<AnkiResult>
     /** the sound and the picture that a card would get, as data: URLs */
     preview(req: AnkiRequest): Promise<{ audio?: string; picture?: string }>
+    /** the definitions and the picture that there are for the word of a card */
+    about(word: AnkiWord): Promise<{ meanings: AnkiMeaning[]; picture?: string }>
+    /** pictures at these moments of a recording; only one when it has no video */
+    stills(mediaId: string, times: number[]): Promise<(string | undefined)[]>
     /** takes back what send() did, by the token it gave */
     undo(token: string): Promise<void>
     /** makes a deck and a note type for Yokuyo, or finds the ones it made before */

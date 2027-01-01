@@ -31,7 +31,7 @@ export function findForm(line: LineText, form: string | string[]): [number, numb
 }
 export interface Example { said: Said; line: LineText; /** the word, by its place in `said.text` */ at: [number, number] }
 /** Whether a sentence comes before the place where the reader stopped. */
-const isBefore = (s: Pick<Said, 'chapter' | 'block' | 'from'>, p?: BookPlace) => !p || s.chapter < p.chapter || (s.chapter === p.chapter && (s.block < p.block || (s.block === p.block && s.from < p.at)))
+export const isBefore = (s: Pick<Said, 'chapter' | 'block' | 'from'>, p?: BookPlace) => !p || s.chapter < p.chapter || (s.chapter === p.chapter && (s.block < p.block || (s.block === p.block && s.from < p.at)))
 
 /** Sentences of the book with this word, those of a good length first. `most`: with 1, it is enough to find a good one. `upTo`: only what comes before it. */
 export async function examplesOf(book: Pick<Book, 'id'>, { form, forms, surface }: Pick<NewWord, 'form' | 'surface'> & { forms?: string[] }, most = 1, upTo?: BookPlace): Promise<Example[]> {
@@ -57,4 +57,24 @@ export async function examplesOf(book: Pick<Book, 'id'>, { form, forms, surface 
     if (out.length >= most && !wide(out[most - 1])) break
   }
   return out.slice(0, most)
+}
+
+/** The same from sentences that were found before, in the order they are given. */
+export async function examplesAt(book: Pick<Book, 'id'>, forms: string[], places: Pick<Said, 'chapter' | 'block' | 'from'>[], most: number): Promise<Example[]> {
+  const chapters = new Map<number, Awaited<ReturnType<typeof window.yokuyo.books.chapter>>['blocks']>()
+  const out: Example[] = []
+  const seen = new Set<string>()
+  for (const { chapter, block, from } of places) {
+    if (!chapters.has(chapter)) chapters.set(chapter, (await window.yokuyo.books.chapter(book.id, chapter)).blocks)
+    const b = chapters.get(chapter)![block]
+    const said = b && sentencesOf(b, { chapter, block }).find((s) => s.from === from)
+    if (!said) continue
+    const { text, lead } = trimmed(said)
+    if (seen.has(text)) continue
+    seen.add(text)
+    const line = await engine.analyzeText(text)
+    const at = findForm(line, forms)
+    if (at && out.push({ said, line, at: [at[0] + lead, at[1] + lead] }) >= most) break
+  }
+  return out
 }

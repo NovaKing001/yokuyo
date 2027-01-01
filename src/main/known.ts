@@ -1,6 +1,6 @@
 import { readFile, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
-import type { KnownChange, KnownLevel, KnownStatus, KnownWords, Settings } from '@shared/types'
+import type { AnkiThen, KnownChange, KnownLevel, KnownStatus, KnownWords, Settings } from '@shared/types'
 import { parentsOf, type Parents } from '@shared/parents'
 import { plain } from './anki'
 import { AnkiAway, searchTerm, type AnkiCall } from './anki-connect'
@@ -56,16 +56,22 @@ export function readAsb(raw: unknown): Pick<AsbWords, 'exact' | 'base'> | null {
 
 interface Cache { at: number; deck: string; fields: [string, string][]; /** note: when it changed, and its words */ notes: Record<string, [number, string[]]>; words: Record<string, KnownLevel> }
 
+/** What a word had before its card was made. */
+export interface MarkBefore { word: string; level: KnownLevel | null; rise?: string }
+/** `rise`: the word whose cards may take the mark further up */
+interface Mark { word: string; level: KnownLevel | null; rise?: string }
+
 /** How well words are known: marked here, brought over from asbplayer, or read from Anki. Anki is only read, never changed. */
 export class Known {
   private own: Levels = new Map()
+  private readonly rising = new Map<string, string>()
   private asb: AsbWords | null = null
   private cache: Cache | null = null
   private error?: string
   private reading?: Promise<void>
   private again = false
   private timer?: NodeJS.Timeout
-  private readonly marks: JsonLines<{ word: string; level: KnownLevel | null }>
+  private readonly marks: JsonLines<Mark>
   private readonly parents = new Map<string, string>()
   private readonly links: JsonLines<{ word: string; parent: string | null }>
   private readonly asbFile: string
@@ -78,8 +84,8 @@ export class Known {
     changed: (e: KnownChange) => void
   }) {
     this.marks = new JsonLines(join(o.dir, 'marks.jsonl'), (raw) => {
-      const r = raw as { word?: unknown; level?: unknown } | null
-      return typeof r?.word === 'string' && r.word && (r.level === null || isLevel(r.level)) ? { word: r.word, level: r.level } : null
+      const r = raw as { word?: unknown; level?: unknown; rise?: unknown } | null
+      return typeof r?.word === 'string' && r.word && (r.level === null || isLevel(r.level)) ? { word: r.word, level: r.level, ...(typeof r.rise === 'string' && r.rise ? { rise: r.rise } : {}) } : null
     })
     this.links = new JsonLines(join(o.dir, 'parents.jsonl'), (raw) => {
       const r = raw as { word?: unknown; parent?: unknown } | null
@@ -90,7 +96,7 @@ export class Known {
   }
 
   async load(): Promise<void> {
-    for (const { word, level } of await this.marks.load()) if (level === null) this.own.delete(word); else this.own.set(word, level)
+    for (const m of await this.marks.load()) this.put(m)
     for (const { word, parent } of await this.links.load()) if (parent === null) this.parents.delete(word); else this.parents.set(word, parent)
     const asb = await readJson<AsbWords>(this.asbFile)
     if (asb?.exact && asb.base) this.asb = asb
@@ -100,7 +106,24 @@ export class Known {
   }
   close(): void { clearTimeout(this.timer) }
 
-  words = (): KnownWords => ({ own: record(this.own), asb: this.asb?.exact ?? {}, asbBase: this.asb?.base ?? {}, anki: this.o.settings().anki ? this.cache?.words ?? {} : {}, parents: this.linked() })
+  words = (): KnownWords => ({ own: this.marked(), asb: this.asb?.exact ?? {}, asbBase: this.asb?.base ?? {}, anki: this.o.settings().anki ? this.cache?.words ?? {} : {}, parents: this.linked() })
+  private put({ word, level, rise }: Mark): void {
+    if (level === null) this.own.delete(word); else this.own.set(word, level)
+    if (level !== null && rise) this.rising.set(word, rise); else this.rising.delete(word)
+  }
+  /** The level of a mark, or the one that its card has reached since. */
+  private reached(word: string): KnownLevel | null {
+    const level = this.own.get(word) ?? null
+    const rise = this.rising.get(word)
+    const words = this.o.settings().anki ? this.cache?.words : undefined
+    const card = rise && words && Object.hasOwn(words, rise) ? words[rise] : undefined
+    return level !== null && card !== undefined && card > level ? card : level
+  }
+  private marked(): Record<string, KnownLevel> {
+    const out = record(this.own)
+    for (const w of this.rising.keys()) out[w] = this.reached(w)!
+    return out
+  }
   private linked = (): Parents => Object.fromEntries(this.parents)
   status = (): KnownStatus => ({
     own: this.own.size,
@@ -113,9 +136,27 @@ export class Known {
   async mark(word: string, level: KnownLevel | null): Promise<void> {
     const w = clean(word)
     if (!w || !(level === null || isLevel(level))) throw new UserError('This word can’t be marked.')
-    if (level === null) this.own.delete(w); else this.own.set(w, level)
-    this.o.changed({ status: this.status(), mark: { word: w, level } })
-    await this.marks.append({ word: w, level })
+    await this.set({ word: w, level })
+  }
+  private async set(m: Mark): Promise<void> {
+    this.put(m)
+    this.o.changed({ status: this.status(), mark: { word: m.word, level: this.reached(m.word) } })
+    await this.marks.append(m)
+  }
+  /** The status of words whose card has just reached Anki. */
+  async follow({ words, level, rise }: AnkiThen): Promise<MarkBefore[]> {
+    const before: MarkBefore[] = []
+    const from = clean(rise)
+    for (const word of new Set((Array.isArray(words) ? words : []).map(clean).filter(Boolean))) {
+      if (!isLevel(level)) break
+      before.push({ word, level: this.own.get(word) ?? null, ...(this.rising.has(word) ? { rise: this.rising.get(word) } : {}) })
+      await this.set({ word, level, ...(from ? { rise: from } : {}) })
+    }
+    return before
+  }
+  /** Undo. Whoever gave the word another status in the meantime keeps that. */
+  async takeBack({ level }: AnkiThen, before: MarkBefore[]): Promise<void> {
+    for (const m of before) if (this.own.get(m.word) === level) await this.set(m)
   }
 
   async link(word: string, parent: string | null): Promise<void> {

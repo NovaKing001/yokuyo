@@ -76,7 +76,7 @@ describe('parent words', () => {
   it('counts a word in a book with its parent', async () => {
     const book = { version: 3, words: [['書け', '書ける', 3, 0], ['書く', '', 2, 0], ['謎語', '', 1, 0]] } as never
     expect(coverageOf(book, words({ own: { 書く: 5 } }), (s) => s !== '書く')).toMatchObject({ words: 5, known: 1 })
-    expect(unmarked(book, words({}), (s) => s !== '書く')).toEqual([{ form: '書く', surface: '書け', count: 5, forms: ['書ける', '書く'] }])
+    expect(unmarked(book, words({}), (s) => s !== '書く')).toEqual([{ form: '書く', surface: '書け', count: 5, forms: ['書ける', '書く'], level: 0 }])
     const line = analyzeLine('字が書けない', await textTools())
     expect(restOf([line], words({ own: { 字: 5 } })).map((w) => w.word)).toEqual(['書く'])
     expect(await levels('字が書けない', {}, () => true)).toMatchObject({ 字: -1, 書け: 0 })

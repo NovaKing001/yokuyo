@@ -5,6 +5,20 @@
 .learn-part { display: flex; flex: none; }
 .learn-first { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; }
 .learn-first .btn { margin-left: auto; }
+.learn-which { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 0.4rem 1.4rem; font-size: var(--size-2); }
+.learn-which > span { display: inline-flex; align-items: center; gap: 0.55rem; }
+.learn-first .select select, .learn-from select { min-height: var(--small); padding-block: 0; font-weight: 700; }
+.learn-menu { min-height: var(--small); padding: 0.1rem 0.8rem; min-width: 0; font-size: var(--size-2); }
+.learn-now { display: inline-flex; align-items: baseline; gap: 0.35rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.learn-status { display: inline-flex; align-items: baseline; gap: 0.45rem; font-variant-numeric: tabular-nums; }
+.learn-status > span { border-bottom: calc(3px * var(--known-thin, 1)) var(--known-style) var(--known); }
+.learn-options { display: grid; }
+.learn-options h3 { margin: 0 0 0.2rem; color: var(--muted); font-size: var(--size-2); }
+.learn-options small { margin-left: auto; font-variant-numeric: tabular-nums; }
+.learn .popover { font-size: var(--size-2); }
+.learn .popover p { margin: 0; line-height: 1.45; }
+.learn footer { flex-wrap: wrap; align-items: center; }
+.learn-choices { display: flex; flex-wrap: wrap; gap: 0.5rem; min-width: 0; margin-right: auto; }
 .learn-busy { display: grid; flex: none; gap: 0.6rem; }
 .learn-list { flex: 1; min-height: 0; margin: 0 -1.5rem; padding: 0 1.5rem; overflow-y: auto; list-style: none; }
 .learn-list[inert] { opacity: 0.45; }
@@ -12,6 +26,10 @@
 .learn-row { display: flex; align-items: center; gap: 0.3rem; min-height: 2.9rem; }
 .learn-row label { flex: 1; min-width: 0; display: grid; grid-template-columns: 1.2rem 6.2rem 7.2rem minmax(0, 1fr) auto; align-items: center; gap: 0.8rem; min-height: 2.9rem; font-size: var(--size-2); cursor: pointer; }
 .learn-row b { font-size: 1.15rem; overflow-wrap: anywhere; }
+.learn-row [data-known] { text-decoration: underline var(--known-style) var(--known) calc(3px * var(--known-thin, 1)); text-underline-offset: 0.28em; text-decoration-skip-ink: none; }
+:root:is([data-known-look='text'], [data-known-look='both']) :is(.learn-row, .learn-status) [data-known] { color: var(--known); }
+:root[data-known-look='text'] .learn-row [data-known] { text-decoration: none; }
+:root[data-known-look='text'] .learn-status [data-known] { border-bottom-color: transparent; }
 .learn-row .btn { flex: none; white-space: nowrap; }
 .learn-list li:not(:hover, :focus-within) .btn-plain { color: var(--muted); }
 .learn-mean { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -19,17 +37,32 @@
 .is-off .learn-row :is(b, .learn-mean) { color: var(--muted); }
 .learn-row .icon-btn svg { transition: rotate 0.15s; }
 .learn-row [aria-expanded='true'] svg { rotate: 180deg; }
-.learn-more { display: grid; align-items: center; gap: 1.2rem; padding: 0.3rem 0 1.1rem 2rem; }
+.learn-more { display: grid; align-items: start; gap: 1.2rem; padding: 0.3rem 0 1.1rem 2rem; }
 .learn-more.has-picture { grid-template-columns: 13rem minmax(0, 1fr); }
 .learn-more img, .learn-more .card-blank { width: 100%; aspect-ratio: 16 / 9; border-radius: var(--round-s); background: var(--sunken); object-fit: cover; }
 .learn-more p { margin: 0; }
 .learn-more .row { margin-top: 0.6rem; }
+.learn-watch { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.6rem; width: calc(100% + 1.2rem); margin: -0.3rem -0.6rem 0; padding: 0.3rem 0.6rem; border: 0; border-radius: var(--round-s); background: none; color: inherit; text-align: left; }
+.learn-watch:hover { background: var(--sunken); }
+.learn-time { display: inline-flex; flex: none; align-items: center; gap: 0.3rem; min-height: 2.1rem; color: var(--original-text); font-size: var(--size-2); font-weight: 700; font-variant-numeric: tabular-nums; }
+.learn-watch:hover .learn-time { text-decoration: underline; text-underline-offset: 0.25em; }
+.learn-def { display: grid; gap: 0.5rem; max-height: 9rem; margin-top: 0.55rem; padding: 0.55rem 0.75rem; overflow-y: auto; border-radius: var(--round-s); background: var(--sunken); font-size: var(--size-2); line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
+.learn-def small { display: block; color: var(--muted); }
+.learn-change { grid-column: 1 / -1; display: grid; gap: 0.7rem; padding: 0.8rem 0.9rem; border-radius: var(--round-s); background: var(--sunken); font-size: var(--size-2); }
+.learn-from { display: flex; align-items: center; gap: 0.6rem; }
+.learn-shots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.7rem; }
+.learn-shots button { display: grid; gap: 0.35rem; padding: 0; border: 0; background: none; color: var(--muted); font-size: var(--size-1); text-align: center; }
+.learn-shots :is(img, .card-blank) { box-sizing: border-box; border: 1.5px solid var(--control); }
+.learn-shots button[aria-pressed='true'] { color: var(--text); font-weight: 700; }
+.learn-shots button[aria-pressed='true'] :is(img, .card-blank) { border-color: transparent; outline: 2px solid var(--solid); outline-offset: 1px; }
 .learn-said { font-size: 1.3rem; line-height: 1.6; overflow-wrap: anywhere; }
 .learn-said b { color: var(--gold-text); }
 .learn-end { height: 1px; }
 
 /* In Watch: a line on top of the list of lines, and a card over the video when it ends. */
 .watch-learn { position: sticky; top: -0.25rem; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 0.6rem; margin: -0.25rem -0.5rem 0.25rem -0.75rem; padding: 0.35rem 0.75rem 0.35rem 1.35rem; border-bottom: 1px solid var(--line); background: var(--ground); font-size: var(--size-2); }
+.watch-back { position: absolute; top: 4.25rem; right: 1rem; z-index: 2; }
+.watch-back .btn { background: var(--raised); }
 .watch-end { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; padding: 1rem; background: rgb(0 0 0 / 0.45); pointer-events: none; }
 .watch-end > section { position: relative; width: min(27rem, 100%); padding: 1.6rem 1.7rem 1.7rem; border-radius: var(--round-m); background: var(--raised); color: var(--text); box-shadow: var(--lift); pointer-events: auto; }
 .watch-end h2 { margin: 0 2rem 0.3rem 0; font-size: 1.3rem; }
@@ -37,6 +70,6 @@
 .watch-end .icon-btn { position: absolute; top: 0.8rem; right: 0.8rem; }
 @media (max-width: 1000px) { .learn-row label { grid-template-columns: 1.2rem 5.9rem 6.8rem minmax(0, 1fr) auto; gap: 0.6rem; } }
 
-/* A message stands in the free half of the window's last row, so that it covers no words and no button. */
-body:has(.learn[open]) .toasts[popover] { inset: auto auto max(2.2rem, calc(50vh - 22.3rem)) max(2.5rem, calc(50vw - 24.8rem)); max-width: min(32rem, calc(100vw - 21rem)); translate: none; justify-items: start; }
+/* A message stands just above the window's last row, so that it covers no button and no menu. */
+body:has(.learn[open]) .toasts[popover] { inset: auto auto max(7rem, calc(50vh - 17.9rem)) max(2.5rem, calc(50vw - 24.8rem)); max-width: min(46rem, calc(100vw - 6rem)); translate: none; justify-items: start; }
 body:has(.toasts > *) .learn-list { padding-bottom: 3.6rem; }

@@ -20,7 +20,7 @@ The words fill with a color of the theme. **Color of spoken words**, in **Settin
 
 ### Words to learn
 
-With **Known words** and Anki on, the list of lines says how many words of the video have neither a status nor a card yet. **Make Anki cards** beside it lists them, and makes [many cards at once](words.md#many-cards-at-once). When the video ends, a card over it offers the same. To turn that card off, use **Offer Anki cards when a video ends** in **Settings, Watching**.
+With **Known words** and Anki on, the list of lines says how many words of the video you have yet to learn and have no card for. At first those are the words without a status; you can [choose others](words.md#many-cards-at-once). **Make Anki cards** beside it lists them, and makes [many cards at once](words.md#many-cards-at-once). When the video ends, a card over it offers the same. To turn that card off, use **Offer Anki cards when a video ends** in **Settings, Watching**.
 
 ### Signs and songs
 

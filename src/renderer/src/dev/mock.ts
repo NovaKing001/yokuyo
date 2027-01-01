@@ -345,7 +345,7 @@ export function createMockApi(): YokuyoApi {
       fields: async () => ['Expression', 'Sentence', 'SentenceFurigana', 'SentenceAudio', 'Picture', 'MiscInfo'],
       suggestFields: async () => ({ Sentence: '{cloze-prefix}<b>{cloze-body}</b>{cloze-suffix}', SentenceFurigana: '{sentence-furigana-bold}', SentenceAudio: '{sentence-audio}', Picture: '{screenshot}', MiscInfo: '{source}' }),
       send: async (r) => { await sleep(300); return { noteId: 1, status: 'added', title: r.word?.word ?? r.sentence, undo: '1' } },
-      preview: async () => { await sleep(300); return { audio: WAV } }, undo: async () => {}, check: async () => [], onChange: () => () => {},
+      preview: async () => { await sleep(300); return { audio: WAV } }, about: async (w) => ({ meanings: [{ id: 'jmdict', title: 'JMdict', text: w.meaning ?? '' }] }), stills: async (_, t) => t.map(() => undefined), undo: async () => {}, check: async () => [], onChange: () => () => {},
       setUp: async () => ({ deck: 'Yokuyo', noteType: 'Yokuyo', fields: {} }),
       waiting: async () => (q.has('waiting') ? [{ id: '1', title: '雨', sentence: '雨が降る', at: now - 9e5 }, { id: '2', title: '飴', sentence: '飴をなめる', at: now - 9e6, problem: 'This card is in Anki already.', duplicate: true }] : []), sendWaiting: async () => {}, dropWaiting: async () => {},
       show: async () => {}, find: async (words) => (words.includes('傘') ? 1 : null), findAll: async (words) => words.filter((w) => w === '傘'),

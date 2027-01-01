@@ -1,5 +1,5 @@
 import type { BookWords } from '@shared/books'
-import type { WordEntry } from '@shared/types'
+import type { KnownLevel, WordEntry } from '@shared/types'
 import { useMining } from '@/anki/mine'
 import { missingFrom, unmarked, type NewWord } from '@/books/count'
 import { ownInUse } from '@/dictionary/own'
@@ -8,7 +8,11 @@ import { useKnownWords } from '@/known/marks'
 import { engine } from '@/lib/engine'
 import { useApp } from '@/store/app'
 
-/** The most common words, for which Anki is asked whether they have a card. A rarer one that has one is left out when the cards are made. */
+/** The statuses whose words can be listed. */
+export const LISTED: KnownLevel[] = [0, 1, 2, 3, 4]
+/** Those that the learner ticked. */
+export const ticks = (of: KnownLevel[]): KnownLevel[] => LISTED.filter((l) => of.includes(l))
+/** The most common words of each status, for which Anki is asked whether they have a card. A rarer one that has one is left out when the cards are made. */
 const ASK = 500
 /** How many the dictionaries are asked for at once. */
 const MANY = 500
@@ -43,24 +47,27 @@ async function askAnki(forms: string[]): Promise<void> {
   const list = forms.filter((f) => !onCard.has(f))
   if (!list.length || !useApp.getState().settings.anki.enabled) return
   const { changes } = useMining.getState()
-  const found = await window.yokuyo.anki.findAll(list.flatMap(names)).catch(() => null)
-  // While Anki is closed nothing is known, so it is asked again the next time.
-  if (!found || changes !== useMining.getState().changes) return
-  const has = new Set(found)
-  for (const f of list) onCard.set(f, names(f).some((n) => has.has(n)))
+  for (let i = 0; i < list.length; i += ASK) {
+    const some = list.slice(i, i + ASK)
+    const found = await window.yokuyo.anki.findAll(some.flatMap(names)).catch(() => null)
+    // While Anki is closed nothing is known, so it is asked again the next time.
+    if (!found || changes !== useMining.getState().changes) return
+    const has = new Set(found)
+    for (const f of some) onCard.set(f, names(f).some((n) => has.has(n)))
+  }
 }
 
-/** The words that have neither a status nor a card, the most common first. null while the statuses aren't loaded. `again`: whoever deleted a card in Anki has the word back */
-export async function toLearn(words: BookWords, again = false): Promise<NewWord[] | null> {
+/** The words with one of these statuses and no card, the most common first. null while the statuses aren't loaded. `again`: whoever deleted a card in Anki has the word back */
+export async function toLearn(words: BookWords, again = false, levels = ticks(useApp.getState().settings.cardLevels)): Promise<NewWord[] | null> {
   const missing = await missingFrom(words)
-  const levels = useKnownWords.getState().words
-  if (!levels) return null
+  const known = useKnownWords.getState().words
+  if (!known) return null
   if (again) onCard.clear()
-  let list = unmarked(words, levels, missing)
+  let list = unmarked(words, known, missing, levels)
   await askDictionaries(list.map((w) => w.form))
   const waiting = new Set(useMining.getState().waiting.map((w) => w.title))
   list = list.filter((w) => inDictionary.get(w.form) && !names(w.form).some((n) => waiting.has(n)))
-  await askAnki(list.slice(0, ASK).map((w) => w.form))
+  await askAnki(levels.flatMap((l) => list.filter((w) => w.level === l).slice(0, ASK)).map((w) => w.form))
   return list.filter((w) => !onCard.get(w.form))
 }
 

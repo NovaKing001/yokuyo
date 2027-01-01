@@ -16,12 +16,12 @@ const OPTIONAL_STRINGS = ['micDeviceId', 'libraryDir', 'ytdlpPath', 'ffmpegPath'
 /** Shares of the full volume; the player refuses anything outside 0 to 1. */
 const UNIT = ['volume', 'guideVolume', 'metronomeVolume']
 
-const CHOICES: Record<string, string[]> = { pictureSize: ['small', 'wide'], popupLayout: ['above', 'under', 'full'], watchSigns: ['off', 'signs', 'all'], bookDirection: ['vertical', 'horizontal'], bookFlow: ['pages', 'scroll'], bookFurigana: ['printed', 'all', 'unknown', 'point', 'none'], bookPage: ['full', 'words', 'phrases', 'sentences', 'paragraphs'], bookFont: ['round', 'mincho', 'gothic', 'own'], bookFoot: ['book', 'chapter', 'none'] }
+const CHOICES: Record<string, string[]> = { cardPicture: ['both', 'video', 'word', 'none'], pictureSize: ['small', 'wide'], popupLayout: ['above', 'under', 'full'], watchSigns: ['off', 'signs', 'all'], bookDirection: ['vertical', 'horizontal'], bookFlow: ['pages', 'scroll'], bookFurigana: ['printed', 'all', 'unknown', 'point', 'none'], bookPage: ['full', 'words', 'phrases', 'sentences', 'paragraphs'], bookFont: ['round', 'mincho', 'gothic', 'own'], bookFoot: ['book', 'chapter', 'none'] }
 const RANGES: Record<string, [number, number]> = { bookSize: [14, 48], bookSpacing: [1.5, 3], bookMargin: [0, 1], bookLetters: [0, 0.3], bookRuby: [0.35, 0.7], bookParaSpace: [0, 2], bookLine: [10, 80], ...POPUP_RANGES }
 /** Whole numbers: how much of something a page holds. */
-const COUNTS: Record<string, [number, number]> = { bookWords: [1, 1000], bookPhrases: [1, 100], bookSentences: [1, 50], bookParagraphs: [1, 20], watchStopWords: [0, 5] }
+const COUNTS: Record<string, [number, number]> = { bookWords: [1, 1000], bookPhrases: [1, 100], bookSentences: [1, 50], bookParagraphs: [1, 20], watchStopWords: [0, 5], cardStatus: [0, 5] }
 const LONGEST_FIELD = 20_000
-const LONGEST: Record<string, number> = { pictureSuffix: 60, bookFontName: 100, bookCss: 100_000 }
+const LONGEST: Record<string, number> = { cardDictionary: 200, pictureSuffix: 60, bookFontName: 100, bookCss: 100_000 }
 
 /** Defaults filled in, wrong types replaced by the default, empty optional strings dropped. */
 export function mergeSettings(...layers: unknown[]): Settings {
@@ -54,7 +54,7 @@ export function mergeSettings(...layers: unknown[]): Settings {
         if (CHOICES[k].includes(v as string)) out[k] = v
       } else if (k in RANGES) {
         if (typeof v === 'number' && Number.isFinite(v)) out[k] = Math.min(RANGES[k][1], Math.max(RANGES[k][0], v))
-      } else if (k === 'furiganaLevels' || k === 'watchStopLevels') {
+      } else if (k === 'furiganaLevels' || k === 'watchStopLevels' || k === 'cardLevels') {
         if (Array.isArray(v)) out[k] = cleanFuriganaLevels(v)
       } else if (k === 'furiganaWords') {
         out[k] = cleanFuriganaWords(v)

@@ -142,6 +142,7 @@ export function Popover({ button, label, children, align = 'start', className = 
     const esc = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
       e.stopPropagation()
+      e.preventDefault() // or a dialog around it would close too
       setOpen(false)
       if (!letGo) anchor.current?.focus()
     }

@@ -16,7 +16,7 @@ import { useJimaku } from '@/jimaku/open'
 import { useApp } from '@/store/app'
 import { RATES, Volume, stepRate, stepVolume, toggleMute } from '@/studio/Controls'
 import { MakeCards } from '@/learn/MakeCards'
-import { EndCard, ToLearnLine, useEndCard, useToLearn } from './ToLearn'
+import { BackToCards, EndCard, ToLearnLine, useEndCard, useToLearn } from './ToLearn'
 import { WatchContext, useWatch, useWatcher } from './context'
 import { WatchController } from './controller'
 import { pauseOnHover } from './hover'
@@ -173,8 +173,16 @@ function WatchView() {
   const end = useEndCard(learn.count)
   // The words as they were when it was opened: the count goes on meanwhile.
   const [cards, setCards] = useState<typeof learn.source | null>(null)
-  const makeCards = () => { usePopup.getState().close(); setCards(learn.source) }
-  const making = !!cards
+  /** How many cards are chosen while the window has stepped aside for the video */
+  const [aside, setAside] = useState<number | null>(null)
+  const makeCards = () => { usePopup.getState().close(); if (aside === null) setCards(learn.source); setAside(null) }
+  const watchLine = (from: number, chosen: number) => {
+    setAside(chosen)
+    c.release('cards')
+    const i = c.s.cues.findIndex((x) => x.start === from)
+    if (i >= 0) c.go(i); else { c.seek(from); c.play() }
+  }
+  const making = !!cards && aside === null
   useEffect(() => {
     if (!making) return
     c.hold('cards')
@@ -206,7 +214,7 @@ function WatchView() {
 
   if (loadError) return <main className="crash"><h1>This can’t be opened</h1><p>{loadError}</p><Button variant="solid" onClick={() => go({ name: 'library' })}>Go to the library</Button></main>
   if (!item) return <main className="watch" aria-busy="true" />
-  const list = s.watchList && !full && count > 0
+  const list = (s.watchList || aside !== null) && !full && count > 0
   const back = item.source.type === 'jellyfin' && s.jellyfin
   return (
     <main className={`watch ${full ? 'is-full' : ''} ${idle ? 'is-idle' : ''} ${list ? 'has-list' : ''}`}>
@@ -227,9 +235,10 @@ function WatchView() {
       <div className="watch-video" ref={video} onClick={(e) => { if (e.target === c.media || e.target === e.currentTarget) { if (usePopup.getState().stack.length) return; c.toggle() } }} onDoubleClick={(e) => { if (e.target === c.media) toggleFull() }}>
         {mediaError ? <Failed /> : waiting && <span className="watch-waiting" role="status">Loading</span>}
         <Subtitle off={off} both={s.showTranslation} />
-        {end.shown && <EndCard count={learn.count} close={end.close} again={end.again} make={makeCards} />}
+        {aside !== null && full && <div className="watch-back"><BackToCards cards={aside} back={makeCards} /></div>}
+        {end.shown && aside === null && <EndCard count={learn.count} close={end.close} again={end.again} make={makeCards} />}
       </div>
-      {list && <Lines top={<ToLearnLine count={learn.count} make={makeCards} />} />}
+      {list && <Lines top={<ToLearnLine count={learn.count} all={learn.all} aside={aside} make={makeCards} back={makeCards} />} />}
       <footer className="watch-foot">
         <Position />
         <div className="transport watch-controls">
@@ -253,7 +262,7 @@ function WatchView() {
           </div>
         </div>
       </footer>
-      {cards && <MakeCards sources={{ all: cards }} onClose={() => setCards(null)} />}
+      {cards && <MakeCards sources={{ all: cards }} aside={aside !== null} watch={watchLine} onClose={() => setCards(null)} />}
       {keys && <ShortcutsDialog screen="watch" onClose={() => setKeys(false)} />}
     </main>
   )
