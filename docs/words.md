@@ -91,7 +91,7 @@ Turn on **Show how well I know each word** in **Settings, Known words** to mark 
 
 You can rename every level and give it a color of your own, under **What they mean, your own names and colors**. Where your color would be hard to read, it is shown a little lighter or darker to suit the theme. **Back to the usual colors** undoes it.
 
-If a word is in several places, what you marked in Yokuyo counts first, then asbplayer, then Anki.
+If a word is in several places, what you marked in Yokuyo counts first, then asbplayer, then Anki. Statuses that come from making [many cards at once](#many-cards-at-once) can rise with Anki.
 
 To mark a word yourself, point at it in Watch, Practice or a book and press its key. K marks it as known, or takes that back. In the pop-up dictionary you can click the numbers, which stay in view at the bottom. That also works for names and other words that no dictionary has.
 
@@ -180,7 +180,7 @@ Two menus at the top decide which words and sentences are used:
 Two menus at the bottom are for all the cards:
 
 - **Definition and picture** chooses the dictionary: the one your fields in **Settings, Anki** ask for, all of them, or a certain one. If that one lacks a word, the next dictionary is used. The picture comes from the video, is the one of the word, or both, or there is none. A book only has pictures of words.
-- **Status once the card is in Anki** gives the words a status of your choice, so that you can tell which ones have a card. Cards that wait for Anki give it once they are added. With **Rise with Anki**, the status goes up from there as you learn the card, but never down. It needs **Read from Anki** in **Settings, Anki**. A status you choose by hand later stays as it is.
+- **Status once the card is in Anki** gives the words a status of your choice, so that you can tell which ones have a card. Cards that wait for Anki give it once they are added. With **Rise with Anki**, the status goes up from there as you learn the card, but never down. It needs **Read from Anki** in **Settings, Known words**. A status you choose by hand later stays as it is.
 
 Yokuyo keeps these choices for the next time.
 
