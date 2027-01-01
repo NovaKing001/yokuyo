@@ -174,7 +174,7 @@ kbd { display: inline-block; min-width: 1.6em; padding: 0 0.4em; border-radius: 
 .nav-update svg { color: var(--original-text); }
 .github-menu button { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .github-menu svg { flex: none; color: var(--muted); }
-.top-nav nav [aria-current] { background: var(--raised); color: var(--text); }
+.top-nav nav > button[aria-current] { background: var(--raised); color: var(--text); }
 .nav-count { display: grid; place-items: center; min-width: 1.35rem; height: 1.35rem; border-radius: 99px; background: var(--original); color: var(--on-original); font-size: var(--size-1); }
 @media (max-width: 1350px) { .top-nav nav > button:not(.btn) { padding-inline: 0.75rem; } .top-nav nav > button:last-child { margin-right: -0.75rem; } }
 @media (max-width: 1180px) { .top-nav { gap: 0.6rem; } .top-nav nav { gap: 0; } .top-nav nav > button:not(.btn) { padding-inline: 0.55rem; gap: 0.3rem; font-size: var(--size-2); } .top-nav nav > .nav-icon.nav-icon { padding-inline: 0.35rem; } .nav-update { padding-inline: 0.6rem; gap: 0.3rem; margin-right: 0.2rem; } .top-nav nav > button:last-child { margin-right: -0.55rem; } }

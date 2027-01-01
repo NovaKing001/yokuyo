@@ -71,6 +71,14 @@ Press **Try again**, or go back to the library. If it happens again, please [rep
 
 Check your connection and press **Check now** in **Settings, Updates** again.
 
+> GitHub didn't say whether there is a new version
+
+GitHub is busy or has a problem. Yokuyo asks again by itself, or press **Check now** later.
+
+> This copy of Yokuyo can’t update itself
+
+Only the `.AppImage` can. If you run Yokuyo in another way, download the new version from [Releases](https://github.com/NovaKing001/yokuyo/releases/latest).
+
 > Yokuyo isn't allowed to write to the folder it is in
 
 Yokuyo saves the new version in its own folder. Move the `.AppImage` to a folder of yours, such as `~/Applications`, or download the new version from [Releases](https://github.com/NovaKing001/yokuyo/releases/latest).
