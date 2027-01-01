@@ -19,8 +19,9 @@ export function readGpu(log: string): Gpu | undefined {
   // a program of the user's own, built for NVIDIA or a Mac
   const cuda = /^\s*Device 0: ([^,]+),/m.exec(log)?.[1]
   if (/found \d+ CUDA devices/.test(log)) return { name: cuda ?? 'NVIDIA graphics card' }
-  const metal = /ggml_metal\w*: (?:GPU name:|picking default device:)\s*(.+)/.exec(log)?.[1]
-  return metal ? { name: metal.trim() } : undefined
+  // "ggml_metal_device_init: GPU name:   MTL0 (Apple M1)", and only the name before whisper.cpp 1.8
+  const metal = /ggml_metal\w*: (?:GPU name:|picking default device:)\s*(.+)/.exec(log)?.[1].trim()
+  return metal ? { name: /^MTL\d+ \((.+)\)$/.exec(metal)?.[1] ?? metal } : undefined
 }
 
 /** Starts the program with an empty model: it looks for graphics cards, finds nothing to load and stops, all within a moment. */

@@ -19,9 +19,9 @@ let page
 async function start() {
   const app = await _electron.launch({
     executablePath: program, timeout: 120_000,
-    args: [`--user-data-dir=${data}`, '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${join(fixtures, 'take_ame_candy.wav')}`, ...(process.platform === 'linux' ? ['--no-sandbox'] : [])],
+    args: [`--user-data-dir=${data}`, '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${join(fixtures, 'take_ame_candy.wav')}`, ...(process.platform === 'linux' ? ['--no-sandbox'] : ['--disable-features=AudioServiceSandbox']) /* so that the pretended microphone can read its file */],
   })
-  app.process().stderr.on('data', (d) => { const t = String(d); if (!/GPU|gpu|gl_|dbus/.test(t)) process.stdout.write(`  [app] ${t}`) })
+  app.process().stderr.on('data', (d) => { const t = String(d); if (!/GPU|gpu|gl_|dbus|alsa|ALSA|XPC|Debugger/.test(t)) process.stdout.write(`  [app] ${t}`) })
   page = await app.firstWindow()
   page.setDefaultTimeout(20_000)
   page.on('pageerror', (e) => { bad++; console.log('ERR page', e.message) })
@@ -103,7 +103,9 @@ await step('practice', async () => {
   await till('Stop')
   await page.locator('.result').waitFor({ timeout: 40_000 })
   await sleep(1500)
-  return (await page.locator('.result').innerText()).replace(/\s*\n+\s*/g, ' | ').slice(0, 160)
+  const said = (await page.locator('.result').innerText()).replace(/\s*\n+\s*/g, ' | ').slice(0, 160)
+  need(/^\d+ /.test(said), said)
+  return said
 })
 await step('settings over the page', async () => { await page.keyboard.press(process.platform === 'darwin' ? 'Meta+,' : 'Control+,'); await page.getByRole('heading', { name: 'Settings' }).first().waitFor(); await sleep(500) })
 await app.close()

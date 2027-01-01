@@ -107,7 +107,7 @@ describe('the log of looped lines', () => {
 describe('takes', () => {
   let dir: string
   beforeEach(async () => void (dir = await mkdtemp(join(tmpdir(), 'yokuyo-takes-'))))
-  afterEach(() => rm(dir, { recursive: true, force: true }))
+  afterEach(() => rm(dir, { recursive: true, force: true, maxRetries: 5 }))
   const meta = { mediaId: 'm', cueId: 'c', cueText: '雨', cueStart: 1, cueEnd: 2, mode: 'shadow' as const, total: 60, grade: 'C' as const, parts: { melody: 1, rhythm: 1, sound: 1 }, morae: [] }
 
   it('keeps which words were practiced, and leaves them out of the best score', async () => {
@@ -136,7 +136,7 @@ describe('takes', () => {
 describe('jobs', () => {
   let dir: string
   beforeEach(async () => void (dir = await mkdtemp(join(tmpdir(), 'yokuyo-jobs-'))))
-  afterEach(() => rm(dir, { recursive: true, force: true }))
+  afterEach(() => rm(dir, { recursive: true, force: true, maxRetries: 5 }))
   const spec = (path: string): JobSpec => ({ type: 'import', path })
   const until = async (ok: () => boolean): Promise<void> => {
     while (!ok()) await new Promise((r) => setTimeout(r, 5))

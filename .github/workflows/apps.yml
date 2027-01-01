@@ -124,8 +124,33 @@ jobs:
             app="$RUNNER_TEMP/Yokuyo.app/Contents/MacOS/Yokuyo"
           fi
           echo "APP=$app" >> "$GITHUB_ENV"
+      - name: What Whisper says about the graphics card
+        run: |
+          here=$(dirname "$APP")
+          [ "$RUNNER_OS" = Windows ] && p="$here/resources/whisper/whisper-cli.exe" || p="$here/../Resources/whisper/whisper-cli"
+          : > empty
+          "$p" -m empty -f empty 2>&1 | head -40 || true
       - name: Use it
         run: node scripts/check-app.mjs "$APP" check
+      - name: Update it as Yokuyo does (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Start-Process $env:APP
+          Start-Sleep 8
+          $old = Get-Process Yokuyo | Select-Object -ExpandProperty Id
+          Write-Output "running before: $old"
+          $from = Get-Date
+          Start-Process (Get-Item dist/Yokuyo-*-windows-x64.exe) -ArgumentList '--updated', '/S', '--force-run'
+          taskkill /IM Yokuyo.exe
+          foreach ($i in 1..90) {
+            Start-Sleep 1
+            $new = Get-Process Yokuyo -ErrorAction SilentlyContinue | Where-Object { $old -notcontains $_.Id -and $_.Path -like '*Programs*' }
+            if ($new) { Write-Output "the new one opened after $([int]((Get-Date) - $from).TotalSeconds) s: $($new.Id)"; break }
+          }
+          if (-not $new) { throw 'Yokuyo did not open again' }
+          Start-Sleep 5
+          Stop-Process -Name Yokuyo -Force
       - uses: actions/upload-artifact@v4
         if: always()
         with:

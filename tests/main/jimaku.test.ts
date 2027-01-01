@@ -106,7 +106,8 @@ describe('Jimaku', () => {
     await expect(j.setKey('wrong-key-1')).rejects.toThrow("doesn't accept")
     expect(j.status()).toEqual({ ready: false })
     expect(await j.setKey(` ${KEY}\n`)).toEqual({ ready: true, locked: false })
-    expect((await stat(join(dir, 'jimaku.json'))).mode & 0o777).toBe(0o600)
+    // Windows has no such marks; there, the folder itself is closed to other users
+    if (process.platform !== 'win32') expect((await stat(join(dir, 'jimaku.json'))).mode & 0o777).toBe(0o600)
     const again = make()
     await again.load()
     expect(again.status().ready).toBe(true)

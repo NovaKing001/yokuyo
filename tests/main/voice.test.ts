@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -97,10 +97,8 @@ describe('the voice', () => {
           await mkdir(join(top, path, f.name === 'dict.tgz' ? '' : '..'), { recursive: true })
           await writeFile(f.name === 'dict.tgz' ? join(top, path, 'sys.dic') : join(top, path), path)
         }
-        execFileSync('tar', ['-czf', join(dir, f.name), '-C', top, '.'])
-        body = await readFile(join(dir, f.name))
         // the archives of the app name their files without a leading ./
-        execFileSync('sh', ['-c', `tar -czf "${join(dir, f.name)}" -C "${top}" $(ls "${top}")`])
+        execFileSync('tar', ['-czf', f.name, '-C', f.name.split('.')[0], ...(await readdir(top))], { cwd: dir })
         body = await readFile(join(dir, f.name))
       }
       f.sha256 = createHash('sha256').update(body).digest('hex')
@@ -118,7 +116,7 @@ describe('the voice', () => {
   /** Speaks the protocol of native/voice.c without VOICEVOX. */
   const program = async (body: string) => {
     await mkdir(join(dir, 'program'), { recursive: true })
-    const path = join(dir, 'program/yokuyo-voice')
+    const path = join(dir, process.platform === 'win32' ? 'program/yokuyo-voice.exe' : 'program/yokuyo-voice')
     await writeFile(path, `#!${process.execPath}\n${body}`)
     await chmod(path, 0o755)
   }
@@ -174,7 +172,8 @@ describe('the voice', () => {
     served.set(FILES[0].url, Buffer.from('something else'))
     await expect(make().install()).rejects.toThrow(/checksum/)
   })
-  it('reads, speaks, and survives a crash', async () => {
+  // Windows starts no scripts as programs; scripts/check-app.mjs has the real one speak there
+  it.skipIf(process.platform === 'win32')('reads, speaks, and survives a crash', async () => {
     await program(TALKS)
     const v = make()
     await expect(v.read('あ', 1)).rejects.toThrow(/Download the voice/)

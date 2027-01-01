@@ -34,7 +34,7 @@ describe('versions', () => {
   })
   it('replace only a file that has no version in its name', () => {
     expect(targetFor('/a/Yokuyo.AppImage', name('2.0.0'))).toBe('/a/Yokuyo.AppImage')
-    expect(targetFor(`/a/${name('1.0.0')}`, name('2.0.0'))).toBe(`/a/${name('2.0.0')}`)
+    expect(targetFor(join('a', name('1.0.0')), name('2.0.0'))).toBe(join('a', name('2.0.0')))
   })
 })
 
@@ -116,7 +116,7 @@ describe('updating', () => {
     expect(await u.install()).toMatchObject({ stage: 'ready', canInstall: true })
     expect(u.status().savedAs).toBeUndefined()
     expect(await readFile(join(dir, 'Yokuyo.AppImage'))).toEqual(NEW)
-    expect((await stat(join(dir, 'Yokuyo.AppImage'))).mode & 0o111).toBeTruthy()
+    if (process.platform !== 'win32') expect((await stat(join(dir, 'Yokuyo.AppImage'))).mode & 0o111).toBeTruthy()
     expect((await readdir(dir)).sort()).toEqual(['Yokuyo.AppImage', 'updates.json'])
     await u.restart()
     expect(started).toEqual([join(dir, 'Yokuyo.AppImage')])
