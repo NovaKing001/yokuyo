@@ -46,7 +46,7 @@ When there is a new version, **Update** appears at the top right. It shows what 
 - **Linux**: if the name of your file has a version in it, such as `Yokuyo-1.17.0-linux-x86_64.AppImage`, the new version is saved beside it. Start the new file from then on, and delete the old one when you like.
 - **Linux**: if you rename the file to `Yokuyo.AppImage`, updates replace it. A shortcut in your app menu then always starts the newest version.
 
-Yokuyo asks GitHub for new versions once a day. **Settings, Updates** turns that off and has **Check now**. Versions before 1.17 don't look for updates: download the newer `.AppImage` and use it in place of the old one.
+Yokuyo asks GitHub for new versions once a day. **Settings, About and updates** shows the version you have, turns that off and has **Check now**. Versions before 1.17 don't look for updates: download the newer `.AppImage` and use it in place of the old one.
 
 ## The welcome page
 

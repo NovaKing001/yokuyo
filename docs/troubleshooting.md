@@ -81,7 +81,7 @@ Press **Try again**, or go back to the library. If it happens again, please [rep
 
 > Yokuyo couldn't reach GitHub to look for a new version
 
-Check your connection and press **Check now** in **Settings, Updates** again.
+Check your connection and press **Check now** in **Settings, About and updates** again.
 
 > GitHub didn't say whether there is a new version
 

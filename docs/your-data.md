@@ -76,7 +76,7 @@ It goes online only for these:
 | When | Where to |
 |---|---|
 | You look up or download a video | YouTube |
-| Yokuyo looks for a new version: shortly after it starts, and then once a day. **Look for new versions** in **Settings, Updates** turns it off | GitHub |
+| Yokuyo looks for a new version: shortly after it starts, and then once a day. **Look for new versions** in **Settings, About and updates** turns it off | GitHub |
 | You download a new version of Yokuyo | GitHub |
 | You install or update yt-dlp | GitHub |
 | You download a Whisper model | Hugging Face |

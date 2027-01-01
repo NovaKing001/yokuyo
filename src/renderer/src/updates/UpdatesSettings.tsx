@@ -1,5 +1,6 @@
-import { useState, type ComponentType, type ReactNode } from 'react'
+import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import { Button, Switch } from '@/components/ui'
+import type { AboutApp } from '@shared/types'
 import { useApp } from '@/store/app'
 import { openReleases } from './github'
 import { checkNow, useUpdates } from './store'
@@ -16,11 +17,16 @@ export function UpdatesSettings({ Section }: { Section: ComponentType<{ id: stri
   const s = useUpdates((u) => u.status)
   const [busy, setBusy] = useState(false)
   const newest = s?.news[0]
+  const [about, setAbout] = useState<AboutApp | null>(null)
+  useEffect(() => { window.yokuyo.about().then(setAbout, () => undefined) }, [])
   const check = async () => { setBusy(true); await checkNow(); setBusy(false) }
   return (
-    <Section id="updates" title="Updates">
+    <Section id="updates" title="About and updates">
       <div className="tool">
-        <div><strong>{newest ? `Yokuyo ${newest.version} is here` : `Yokuyo ${s?.current ?? ''}`}</strong><span className="quiet">{newest ? `You have ${s?.current}.` : s?.checkedAt ? `${lastLook(s.checkedAt)}. This is the newest version.` : 'Not checked yet'}</span></div>
+        <div><strong>Version {about?.version ?? s?.current}</strong><span className="quiet">{about && `Yokuyo on ${about.system}`}</span></div>
+      </div>
+      <div className="tool">
+        <div><strong>{newest ? `Yokuyo ${newest.version} is here` : s?.checkedAt ? 'Yokuyo is up to date' : 'Updates'}</strong><span className="quiet">{lastLook(s?.checkedAt)}</span></div>
         <Button disabled={busy} onClick={check}>{busy ? 'Checking' : 'Check now'}</Button>
         {newest && <Button variant="solid" onClick={() => useUpdates.setState({ open: true })}>See what’s new</Button>}
       </div>
