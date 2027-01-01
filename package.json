@@ -17,6 +17,7 @@
     "whisper": "sh scripts/build-whisper.sh",
     "voice": "sh scripts/build-voice.sh",
     "dist": "electron-vite build && electron-builder --linux",
+    "dist:dev": "electron-vite build && electron-builder --config electron-builder.dev.mjs --linux AppImage",
     "dist:win": "electron-vite build && electron-builder --win",
     "dist:mac": "electron-vite build && electron-builder --mac"
   },

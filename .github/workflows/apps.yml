@@ -151,6 +151,22 @@ jobs:
           if (-not $new) { throw 'Yokuyo did not open again' }
           Start-Sleep 5
           Stop-Process -Name Yokuyo -Force
+      - name: Make Yokuyo Dev, for trying it as a new user (Windows)
+        if: runner.os == 'Windows'
+        run: npx electron-builder --config electron-builder.dev.mjs --win --x64 --publish never
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: Yokuyo-Dev-${{ matrix.name }}
+          path: dist/dev/Yokuyo-Dev-*.exe
+          if-no-files-found: error
+      - name: Install Yokuyo Dev beside it and start over (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          powershell -Command "Start-Process -Wait (Get-Item dist/dev/Yokuyo-Dev-*.exe) -ArgumentList '/S'"
+          ls "$LOCALAPPDATA/Programs"
+          ls "$(cygpath -u "$LOCALAPPDATA")/Programs/yokuyo/Yokuyo.exe"
+          node scripts/check-dev.mjs "$(cygpath -m "$LOCALAPPDATA/Programs/yokuyo-dev/Yokuyo Dev.exe")" check
       - uses: actions/upload-artifact@v4
         if: always()
         with:

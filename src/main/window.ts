@@ -2,6 +2,7 @@ import { BrowserWindow, Menu, app, nativeTheme, screen, session, shell, systemPr
 import { join } from 'node:path'
 import { themeFor } from '@shared/themes'
 import type { ThemeChoice } from '@shared/themes'
+import { devBuild, devMenu, devTitle } from './dev-build'
 import { APP_URL } from './protocols'
 import { UserError } from './errors'
 import { readJson, writeJson } from './store'
@@ -68,6 +69,7 @@ function menu(): Menu {
     { role: 'editMenu' },
     { label: 'View', submenu: view },
     ...(mac ? [{ role: 'windowMenu' as const }] : []),
+    ...(devBuild ? [devMenu(devBuild)] : []),
   ])
 }
 
@@ -88,8 +90,8 @@ export async function createWindow(stateFile: string, theme: ThemeChoice): Promi
     minHeight: 680,
     show: false,
     backgroundColor: themeFor(theme, !nativeTheme.shouldUseDarkColors).ground,
-    autoHideMenuBar: true,
-    title: 'Yokuyo',
+    autoHideMenuBar: !devBuild,
+    title: devBuild ? devTitle(devBuild) : 'Yokuyo',
     ...(process.platform === 'linux' ? { icon: join(app.getAppPath(), 'resources/icon.png') } : {}),
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),
@@ -101,6 +103,11 @@ export async function createWindow(stateFile: string, theme: ThemeChoice): Promi
       backgroundThrottling: false, // the pitch graph and recording go on behind other windows
     },
   })
+  if (devBuild) {
+    win.on('page-title-updated', (e) => e.preventDefault())
+    win.on('enter-full-screen', () => win.setMenuBarVisibility(false))
+    win.on('leave-full-screen', () => win.setMenuBarVisibility(true))
+  }
   if (saved?.maximized) win.maximize()
   win.once('ready-to-show', () => win.show())
 

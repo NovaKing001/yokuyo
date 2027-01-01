@@ -11,6 +11,7 @@ import { Asbplayer } from './asbplayer'
 import { BookSpeech } from './book-speech'
 import { Books } from './books'
 import { Collector } from './asbplayer/collect'
+import { clearOldDevFolders, devBuild, useDevFolder } from './dev-build'
 import { Dictionaries } from './dictionaries'
 import { convertInWorker } from './dictionaries/convert'
 import { UserError, plainMessage } from './errors'
@@ -53,7 +54,8 @@ import { YoutubeClient } from './youtube/client'
 import { checkUrl } from './youtube/info'
 
 registerSchemes()
-if (process.platform === 'win32') app.setAppUserModelId('io.github.yokuyo') // the same as in electron-builder.yml, or the taskbar shows two
+useDevFolder()
+if (process.platform === 'win32') app.setAppUserModelId(devBuild ? 'io.github.yokuyo.dev' : 'io.github.yokuyo') // the same as in electron-builder.yml, or the taskbar shows two
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
 app.commandLine.appendSwitch('disable-component-update') // nothing Chromium would fetch is used here
 
@@ -212,8 +214,8 @@ async function start(): Promise<void> {
   })
   await Promise.all([anki.load(), known.load()])
   const updates = new Updates({
-    file: at('updates.json'), current: app.getVersion(), appImage: app.isPackaged && process.platform === 'linux' ? process.env.APPIMAGE : undefined,
-    installers: installedOnWindows() ? at('update') : undefined, enabled: () => settings.get().checkUpdates,
+    file: at('updates.json'), current: app.getVersion(), appImage: app.isPackaged && !devBuild && process.platform === 'linux' ? process.env.APPIMAGE : undefined,
+    installers: installedOnWindows() ? at('update') : undefined, enabled: () => !devBuild && settings.get().checkUpdates, // a release would be the normal app
     fetch: (url, init) => net.fetch(url, { ...init, credentials: 'omit' }), changed: (s) => send('updates:change', s),
     restart: (path) => {
       // The installer waits for this window to close, and opens the new version itself.
@@ -680,6 +682,7 @@ async function addSample(importer: Importer, library: Library): Promise<void> {
 
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
+  clearOldDevFolders()
   app.on('window-all-closed', () => app.quit())
   app.on('web-contents-created', (_e, contents) => lockNavigation(contents))
   app.whenReady().then(start).catch((e) => {
