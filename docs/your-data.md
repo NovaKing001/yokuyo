@@ -98,4 +98,4 @@ Close Yokuyo, then move the folder aside. The next start is like the first one:
 mv ~/.config/Yokuyo ~/.config/Yokuyo.old
 ```
 
-To go back, delete the new folder and move the old one to its place again. To remove Yokuyo completely, delete the AppImage and this folder.
+To go back, delete the new folder and move the old one to its place again. To remove Yokuyo completely, delete this folder and the app: on Windows, uninstall it under **Windows Settings, Apps**; on a Mac, drag it from Applications to the Trash; on Linux, delete the AppImage.

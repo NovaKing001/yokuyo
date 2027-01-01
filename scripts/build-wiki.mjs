@@ -80,7 +80,7 @@ export function buildWiki({ read = (f) => readFileSync(join(ROOT, f), 'utf8'), r
   const out = {}
   for (const [title, { from, body }] of bodies) out[title] = links(from, body)
   for (const page of PAGES.filter((p) => p.shortcuts)) {
-    out[page.title] = 'All of them can be changed in **Settings, Shortcuts**.\n\n' + page.shortcuts.map(([name, from]) => {
+    out[page.title] = 'All of them can be changed in **Settings, Shortcuts**. On a Mac, press Command (⌘) in place of Ctrl.\n\n' + page.shortcuts.map(([name, from]) => {
       const table = /^#{2,3} Shortcuts\n+((?:\|.*(?:\n|$))+)/m.exec(read(`docs/${from}.md`))?.[1] ?? fail(`docs/${from}.md has no table of shortcuts.`)
       return `## ${name}\n\n${links(from, table.trim())}`
     }).join('\n\n')
