@@ -12,6 +12,24 @@ concurrency:
   group: apps-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-2025, macos-15]
+    name: tests on ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
   app:
     strategy:
       fail-fast: false
@@ -35,7 +53,7 @@ jobs:
           node-version: 24
       - name: Keep the programs of whisper.cpp and the voice
         id: programs
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: |
             resources/whisper
@@ -70,11 +88,14 @@ jobs:
           sh scripts/build-voice.sh
           sh scripts/build-whisper.sh
           ls -l resources/whisper/* resources/voice/*
+      - uses: actions/cache/save@v4
+        if: steps.programs.outputs.cache-hit != 'true'
+        with:
+          path: |
+            resources/whisper
+            resources/voice
+          key: ${{ steps.programs.outputs.cache-primary-key }}
       - run: npm ci
-      - name: Types and tests
-        run: |
-          npm run typecheck
-          npm test
       - name: Make the app
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'

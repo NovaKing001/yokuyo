@@ -149,8 +149,9 @@ describe('the voice', () => {
     await v.install()
     expect((await v.status()).installed).toBe(true)
     const at = (n: string) => readFile(join(dir, 'voice/nemo-0.17', n), 'utf8')
-    expect(await at('libvoicevox_core.so')).toBe('library')
-    expect(await at('libvoicevox_onnxruntime.so')).toContain('onnxruntime')
+    const inFolder = (file: string, from: RegExp) => Object.entries(real.find((f) => f.name === file)!.unpack!).find(([k]) => from.test(k))![1]
+    expect(await at(inFolder('core.zip', /\/lib\//))).toBe('library')
+    expect(await at(inFolder('runtime.tgz', /\/lib\//))).toContain('onnxruntime')
     expect(await at('dict/sys.dic')).toContain('open_jtalk')
     expect(await at('voice.vvm')).toContain('voices')
     expect(await stat(join(dir, 'voice/download')).catch(() => null)).toBeNull()
