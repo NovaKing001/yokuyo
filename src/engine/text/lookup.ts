@@ -4,11 +4,17 @@ import { accentByHand, inflecting } from './analyze'
 import { EXTRA } from './extra-words'
 import { isSuffix, meantBy, OBVIOUS } from './kana-words'
 import { OWN_WORDS } from './own-words'
+import { counterOf, numberSpellings } from './numbers'
 import { isKana, romajiToKana, splitMorae, toHira } from './kana'
 
 /** Words that JMdict doesn't count as common come after all of those that it does. */
 const RARE = 20
 const COMMON = 10
+
+const KANJI = /[\p{Script=Han}々]/u
+/** さんぼん and いっぽん for ほん, さんがい for かい */
+const HARD = 'はひふへほかきくけこさしすせそ', SOFT = 'ばびぶべぼがぎぐげござじずぜぞ', P = 'ぱぴぷぺぽ'
+const voicedKana = (kana: string): string[] => { const at = HARD.indexOf(kana[0]); return at < 0 ? [] : [SOFT[at], P[at]].filter(Boolean).map((k) => k + kana.slice(1)) }
 
 /** There are 124,000 of these, so nothing is kept that can be worked out: `plain` adds the morae. */
 interface Row extends Omit<DictWord, 'morae'> { /** hiragana, for comparing */ hira: string; order: number; /** how many morae */ long: number }
@@ -147,6 +153,11 @@ export class WordIndex {
     const kana = toHira(reading)
     return this.entry({ surface: word, ...(written.some((r) => r.hira === kana) ? { reading } : {}) })
   }
+  /** What is counted, as it is said after a number: the じ of 時 in 10時, and the ほん of 本 in 三本. */
+  counter(word: string, said: string): WordEntry | null {
+    const row = (this.get(this.byWord, word) ?? []).filter((r) => [r.hira, ...voicedKana(r.hira)].some((k) => toHira(said).endsWith(k))).sort((a, b) => b.hira.length - a.hira.length || a.order - b.order)[0]
+    return row ? this.exact(word, row.kana) : null
+  }
   /** The entry of a word in a sentence; `lemma` is its dictionary form when it is inflected. */
   entry({ surface, lemma, reading, pos }: { surface: string; lemma?: string; reading?: string; pos?: string }): WordEntry | null {
     const word = lemma ?? surface
@@ -160,7 +171,8 @@ export class WordIndex {
     const best = (list: Row[]) => [...list].sort((a, b) => (kana ? shared(b) - shared(a) || a.hira.length - b.hira.length : 0) || a.order - b.order)[0]
     if (isSuffix(surface, pos)) return null
     const meant = this.meant(word, inflects)
-    const written = meant ? undefined : this.get(this.byWord, word)
+    const spelled = [word, ...numberSpellings(word)].find((w) => this.byWord.has(w))
+    const written = meant || !spelled ? undefined : this.get(this.byWord, spelled)
     // 行く is both いく and ゆく: the reading decides. Without one it is the commonest.
     let row = written && best(kana && !inflects ? written.filter((r) => r.hira === kana) : written)
     let sure = true
@@ -175,7 +187,9 @@ export class WordIndex {
     if (meant) ({ row, sure } = meant)
     else if (!row) {
       // Written in kana here, but with kanji in the dictionary: きれい is 綺麗.
-      const all = (this.get(this.byKana, isKana(word) ? toHira(word) : inflects ? '' : kana) ?? []).filter((r) => !pos || !r.kind || (inflects ? r.kind === (pos === '動詞' ? 'v' : 'a') : r.kind !== 'v' && r.kind !== 'a'))
+      // Kanji that no dictionary has are at most another spelling, never a word that only sounds the same: 10時 is not 従事.
+      const other = !isKana(word), number = counterOf(word) !== undefined
+      const all = (this.get(this.byKana, !other ? toHira(word) : inflects || number ? '' : kana) ?? []).filter((r) => !other || isKana(r.word) || [...word].some((c) => KANJI.test(c) && r.word.includes(c))).filter((r) => !pos || !r.kind || (inflects ? r.kind === (pos === '動詞' ? 'v' : 'a') : r.kind !== 'v' && r.kind !== 'a'))
       const hand = accentByHand(word)
       const right = hand === undefined ? all : all.filter((r) => r.accents[0] === hand)
       row = [...(right.length ? right : all)].sort((a, b) => a.order - b.order)[0]

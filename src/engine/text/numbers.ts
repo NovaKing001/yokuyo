@@ -55,6 +55,16 @@ const H_TO_B: Record<string, string> = { は: 'ば', ひ: 'び', ふ: 'ぶ', へ
 const H_TO_P: Record<string, string> = { は: 'ぱ', ひ: 'ぴ', ふ: 'ぷ', へ: 'ぺ', ほ: 'ぽ' }
 /** One and two of these are ひと and ふた: 一口, 二箱. A school class is 1組 いちくみ in digits, the pair is 一組 ひとくみ. */
 const NATIVE: Record<string, string> = Object.fromEntries('晩:ばん 皿:さら 口:くち 箱:はこ 切れ:きれ 粒:つぶ 袋:ふくろ 束:たば 株:かぶ 桁:けた 握り:にぎり 通り:とおり 声:こえ 瓶:びん 缶:かん 筋:すじ つまみ:つまみ 駅:えき 房:ふさ 棟:むね 針:はり 揃い:そろい'.split(' ').map((w) => w.split(':')))
+const DIGITS = /^[0-9０-９〇一二三四五六七八九十百千万億兆.,．，]+/
+/** What is counted in 10時 or 三回, '' for a number alone; undefined for anything else. */
+export const counterOf = (s: string): string | undefined => { const n = DIGITS.exec(s)?.[0]; return n === undefined || (parseNumber(n) === null && !/^[0-9０-９]/.test(n)) ? undefined : s.slice(n.length) }
+/** Other ways to write the number in it: ２階 and 2階 are 二階. */
+export function numberSpellings(s: string): string[] {
+  const rest = counterOf(s)
+  if (rest === undefined) return []
+  const num = s.slice(0, s.length - rest.length), v = parseNumber(num)
+  return [...new Set([num.normalize('NFKC'), fullWidthDigits(num), v === null ? '' : kanjiNumber(v)].filter(Boolean).map((n) => n + rest))].filter((w) => w !== s)
+}
 /** Reading of number + counter with the usual sound changes: 三本 さんぼん, 八回 はっかい, 四時 よじ. */
 export function withCounter(num: string, counter: string, counterReading: string): string {
   const v = parseNumber(num)

@@ -6,6 +6,7 @@ import { isTeNai, isVerbEnding } from './endings'
 import { formNames } from './forms'
 import { onlyWord, wordHeads } from './heads'
 import type { WordIndex } from './lookup'
+import { counterOf } from './numbers'
 import { othersOf } from './others'
 
 /** the longest phrase that is looked up as one, in tokens */
@@ -65,6 +66,13 @@ export function scanLine(line: LineText, at: number, index: WordIndex): ScanWord
     // The ない of じゃない and the ある of である are looked up like the words they come from.
     const own = particle && /^(ない|ある)$/.test(word) ? index.entry({ surface: word, lemma: word, pos: word === 'ない' ? '形容詞' : '動詞' }) : particle || cry ? index.exact(word, t.reading) : index.entry({ surface: t.surface, lemma: t.dictionaryForm, reading: t.reading, pos: t.pos || undefined })
     const names = particle || cry ? [] : formNames(tokens, k, lastOf(k))
+    // 10時 is no word to learn, but 時 is. The number itself only opens where an added dictionary has it.
+    const counter = own || t.kind !== 'number' ? undefined : counterOf(word)
+    if (counter) {
+      const all = { found: [{ from: starts[k], to: end(k), word: counter, reading: '', entry: index.counter(counter, t.reading), whole: true }, { from: starts[k], to: end(k), word, reading: t.reading, entry: null }] as ScanWord[], own: null, names }
+      made.set(k, all)
+      return all
+    }
     const found: ScanWord[] = [{ from: starts[k], to: withEndings(k), word, reading: t.dictionaryForm ? '' : t.reading, entry: own, ...(particle ? {} : { whole: true }), ...(cry ? { cry } : {}), ...(names.length ? { forms: names } : {}) }]
     // 駆け回れる is only a form of 駆け回る. Which of the two is shown first depends on what the dictionaries have.
     // Of rarer verbs, such as 申し送れる, no dictionary has the form, but it has the verb.
