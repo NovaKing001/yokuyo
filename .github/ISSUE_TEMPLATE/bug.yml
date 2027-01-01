@@ -23,4 +23,4 @@ body:
     id: system
     attributes:
       label: Your system
-      placeholder: Arch Linux, KDE, Wayland
+      placeholder: Windows 11, macOS 15, or Arch Linux with KDE

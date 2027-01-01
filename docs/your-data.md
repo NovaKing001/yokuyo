@@ -2,7 +2,15 @@
 
 ## Where things are
 
-Everything Yokuyo saves is in `~/.config/Yokuyo`.
+Everything Yokuyo saves is in one folder:
+
+| System | Folder |
+|---|---|
+| Windows | `%APPDATA%\Yokuyo`. Paste this into the address bar of File Explorer |
+| Mac | `~/Library/Application Support/Yokuyo`. In Finder, press Shift+Command+G and paste it |
+| Linux | `~/.config/Yokuyo` |
+
+The commands on this page are for Linux. On Windows and Mac, copy, move or rename the folder itself.
 
 | Folder or file | What is in it |
 |---|---|

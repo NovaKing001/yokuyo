@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/NovaKing001/yokuyo/releases/latest"><img src="https://img.shields.io/github/v/release/NovaKing001/yokuyo?label=download&color=f78fa7&labelColor=16302f" alt="Newest download"></a>
-  <img src="https://img.shields.io/badge/for-Linux_x64-9ccfb8?labelColor=16302f" alt="For Linux on Intel or AMD">
+  <img src="https://img.shields.io/badge/for-Windows_%C2%B7_Mac_%C2%B7_Linux-9ccfb8?labelColor=16302f" alt="For Windows, Mac and Linux">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL_3.0_or_later-f2c14e?labelColor=16302f" alt="License: GPL 3.0 or later"></a>
 </p>
 
@@ -73,10 +73,19 @@ shortcuts for keys and mouse buttons that you can change.
 
 ## Download
 
-For 64-bit Linux on Intel or AMD. There is no ready-made Windows or Mac version yet.
+Get the newest file for your computer from [Releases](https://github.com/NovaKing001/yokuyo/releases/latest). No account is needed.
 
-1. Get the newest `.AppImage` file from [Releases](https://github.com/NovaKing001/yokuyo/releases/latest). No account is needed.
-2. Make it executable and start it, in the folder where you saved it:
+| Your computer | The file to get |
+|---|---|
+| Windows 10 or 11 | `Yokuyo-…-windows-x64.exe` |
+| Mac with Apple silicon (M1 or newer) | `Yokuyo-…-mac-arm64.dmg` |
+| Mac with an Intel processor | `Yokuyo-…-mac-x64.dmg` |
+| Linux, 64-bit, Intel or AMD | `Yokuyo-…-linux-x86_64.AppImage` |
+
+**Windows and Mac** warn you the first time, because Yokuyo isn't signed with a paid certificate.
+[Install](docs/getting-started.md#install) shows what to press.
+
+**Linux**: make the file executable and start it, in the folder where you saved it:
 
    ```sh
    chmod +x Yokuyo-*.AppImage
@@ -105,6 +114,7 @@ npm start
 | `npm run whisper` | Builds whisper.cpp for the app. What it needs is at the top of `scripts/build-whisper.sh`. Without it, everything but Whisper works |
 | `npm run voice` | Builds the small program behind **Say anything**. Needs a C compiler |
 | `npm run dist` | Makes an AppImage and a tar.gz in `dist/` |
+| `npm run dist:win`, `npm run dist:mac` | Makes the installer for Windows or the `.dmg` for a Mac, each on its own system. `.github/workflows/apps.yml` does both on GitHub |
 
 <details>
 <summary>Where things are in the code</summary>

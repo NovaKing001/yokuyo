@@ -2,10 +2,32 @@
 
 ## Install
 
-Yokuyo runs on 64-bit Linux with an Intel or AMD processor.
+Get the newest file for your computer from [Releases](https://github.com/NovaKing001/yokuyo/releases/latest). No account is needed.
 
-1. Get the newest `.AppImage` file from [Releases](https://github.com/NovaKing001/yokuyo/releases/latest). No account is needed.
-2. Make it executable and start it:
+| Your computer | The file to get |
+|---|---|
+| Windows 10 or 11 | `Yokuyo-…-windows-x64.exe` |
+| Mac with Apple silicon (M1 or newer) | `Yokuyo-…-mac-arm64.dmg` |
+| Mac with an Intel processor | `Yokuyo-…-mac-x64.dmg` |
+| Linux, 64-bit, Intel or AMD | `Yokuyo-…-linux-x86_64.AppImage` |
+
+### Windows
+
+1. Open the file. Windows may say that it protected your PC, because Yokuyo isn't signed with a paid certificate. Press **More info**, then **Run anyway**.
+2. Yokuyo installs itself for your user and opens. From then on it is in the Start menu and on the desktop.
+
+### Mac
+
+Yokuyo needs macOS 13 or newer.
+
+1. Open the `.dmg` file and drag Yokuyo into Applications.
+2. Open it there. The first time, macOS says that it can't check Yokuyo, because Yokuyo isn't registered with Apple. Press **Done**.
+3. Open **System Settings, Privacy & Security**, scroll down and press **Open Anyway** beside Yokuyo.
+4. Allow the microphone when macOS asks.
+
+### Linux
+
+Make it executable and start it:
 
 ```sh
 cd ~/Downloads
@@ -15,14 +37,14 @@ chmod +x Yokuyo-*.AppImage
 
 After the first time you can also double-click it. If nothing happens, see [Yokuyo doesn't start](troubleshooting.md#yokuyo-doesnt-start).
 
-There is no ready-made Windows or Mac version yet.
-
 ## Update
 
 When there is a new version, **Update** appears at the top right. It shows what is new, downloads it and restarts Yokuyo. **Skip this version** hides the button until the next one. Your library, recordings and settings are kept in a folder of their own, so they are still there.
 
-- If the name of your file has a version in it, such as `Yokuyo-1.17.0-linux-x86_64.AppImage`, the new version is saved beside it. Start the new file from then on, and delete the old one when you like.
-- If you rename the file to `Yokuyo.AppImage`, updates replace it. A shortcut in your app menu then always starts the newest version.
+- **Windows**: Yokuyo closes, puts the new version in and opens again.
+- **Mac**: **Get it on GitHub** opens the download page. Drag the new version into Applications, in place of the old one. macOS asks for **Open Anyway** and the microphone again.
+- **Linux**: if the name of your file has a version in it, such as `Yokuyo-1.17.0-linux-x86_64.AppImage`, the new version is saved beside it. Start the new file from then on, and delete the old one when you like.
+- **Linux**: if you rename the file to `Yokuyo.AppImage`, updates replace it. A shortcut in your app menu then always starts the newest version.
 
 Yokuyo asks GitHub for new versions once a day. **Settings, Updates** turns that off and has **Check now**. Versions before 1.17 don't look for updates: download the newer `.AppImage` and use it in place of the old one.
 
@@ -46,7 +68,7 @@ Nothing here is final. **Settings, Parts of Yokuyo** turns each page on or off, 
 2. **Start with "First lines"**, eight short sentences that come with Yokuyo. If you removed it, **Add the starter lesson** brings it back when your library is empty.
 3. Press **Space** to hear the line and **R** to practice it. Your pitch is drawn over the original, and you get a grade.
 
-Press **?** while you practice for a list of all shortcuts.
+Press **?** while you practice for a list of all shortcuts. On a Mac, press Command (⌘) wherever this guide says Ctrl.
 
 ## Measure the delay once
 

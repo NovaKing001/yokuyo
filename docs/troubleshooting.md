@@ -6,9 +6,21 @@ Three things solve many problems: update yt-dlp in **Settings, Downloads**, chec
 
 ## Yokuyo doesn't start
 
+### Windows says that it protected my PC
+
+Yokuyo isn't signed with a paid certificate, so Windows doesn't know it. Press **More info**, then **Run anyway**. Only do this with a file from [Releases](https://github.com/NovaKing001/yokuyo/releases/latest).
+
+### My Mac says that it can't check Yokuyo
+
+Press **Done**, open **System Settings, Privacy & Security**, scroll down and press **Open Anyway** beside Yokuyo. If Yokuyo isn't listed there, or macOS says that it is damaged, check that Yokuyo is in Applications and run this in Terminal:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/Yokuyo.app
+```
+
 ### Nothing happens when I open the AppImage
 
-Start it in a terminal, so that you can read what it says:
+On Linux, start it in a terminal, so that you can read what it says:
 
 ```sh
 cd ~/Downloads
@@ -57,7 +69,7 @@ A full disk is the most common reason. If it isn't that, move your settings asid
 mv ~/.config/Yokuyo/settings.json ~/.config/Yokuyo/settings.json.old
 ```
 
-If Yokuyo starts now, the settings were the problem. Your library and recordings are not in that file.
+On Windows and Mac, rename `settings.json` in [Yokuyo's folder](your-data.md#where-things-are) instead. If Yokuyo starts now, the settings were the problem. Your library and recordings are not in that file.
 
 ### A page says that it stopped working
 
@@ -77,7 +89,7 @@ GitHub is busy or has a problem. Yokuyo asks again by itself, or press **Check n
 
 > This copy of Yokuyo can’t update itself
 
-Only the `.AppImage` can. If you run Yokuyo in another way, download the new version from [Releases](https://github.com/NovaKing001/yokuyo/releases/latest).
+Only the `.AppImage` on Linux and the installed Yokuyo on Windows can. Otherwise, download the new version from [Releases](https://github.com/NovaKing001/yokuyo/releases/latest).
 
 > Yokuyo isn't allowed to write to the folder it is in
 
@@ -103,7 +115,10 @@ Yokuyo saves the new version in its own folder. Move the `.AppImage` to a folder
 2. In **Settings, Microphone**, choose it under Input and press **Test the microphone**.
 3. Close other apps that may use it, such as Discord or a recorder.
 
-These commands show your microphones, marked with "Sources", and set the level of the one in use to 100% (on systems with PipeWire):
+4. On Windows, open **Windows Settings, Privacy & security, Microphone**, and turn on **Let desktop apps access your microphone**.
+5. On a Mac, open **System Settings, Privacy & Security, Microphone**, turn Yokuyo on and restart it.
+
+On Linux, these commands show your microphones, marked with "Sources", and set the level of the one in use to 100% (on systems with PipeWire):
 
 ```sh
 wpctl status
@@ -208,7 +223,7 @@ For "asking for a sign-in", first wait a few minutes and try again. If it stays,
 
 > Yokuyo couldn't read cookies from the browser
 
-Close that browser completely and try again, or choose another one. Firefox usually gives the least trouble, because Chrome and similar browsers lock their cookies with the password store of your desktop.
+Close that browser completely and try again, or choose another one. Firefox usually gives the least trouble, because Chrome and similar browsers lock their cookies with the password store of your system.
 
 ### YouTube says there were too many requests
 
@@ -238,11 +253,7 @@ Try again after the stream has ended.
 
 > Yokuyo couldn't reach GitHub to download yt-dlp
 
-Yokuyo fetches yt-dlp from GitHub. Check your connection, then press **Install** or **Update** in **Settings, Downloads**. You can also install it yourself and pick it there with **Choose another**:
-
-```sh
-sudo pacman -S yt-dlp
-```
+Yokuyo fetches yt-dlp from GitHub. Check your connection, then press **Install** or **Update** in **Settings, Downloads**. You can also install it yourself, for example with `sudo pacman -S yt-dlp` on Arch, and pick it there with **Choose another**.
 
 ## Files
 
@@ -258,7 +269,7 @@ Check that the file plays in another player, such as VLC. Copy-protected files, 
 
 > Yokuyo isn't allowed to read this file
 
-Give yourself permission to read it, with your own path:
+Give yourself permission to read it. On a Mac, that is under **System Settings, Privacy & Security, Files & Folders**. On Linux, use your own path here:
 
 ```sh
 chmod u+r "/path/to/the video.mkv"
@@ -362,7 +373,9 @@ A graphics card (GPU) makes it several times faster. **Settings, Whisper** says 
 
 > No graphics card that Whisper can use
 
-Install the Vulkan driver for your card, then restart Yokuyo:
+On Windows, install the newest driver from the maker of your card, then restart Yokuyo. Macs with Apple silicon need nothing. On Intel Macs, Whisper always uses the processor.
+
+On Linux, install the Vulkan driver for your card, then restart Yokuyo:
 
 | Card | Arch | Ubuntu and Debian |
 |---|---|---|
@@ -386,7 +399,7 @@ Your computer probably ran out of memory. Close other programs or use the Small 
 
 > This program can’t be started. Choose a whisper-cli program
 
-Whisper needs a fairly new system: glibc 2.38 or newer, as in Ubuntu 24.04, Fedora 39, Debian 13 or a current Arch. This shows yours:
+On Linux, Whisper needs a fairly new system: glibc 2.38 or newer, as in Ubuntu 24.04, Fedora 39, Debian 13 or a current Arch. This shows yours:
 
 ```sh
 ldd --version | head -n 1

@@ -35,7 +35,7 @@ above, none of these recordings are included.
 | What | License | Source |
 |---|---|---|
 | [Electron](https://www.electronjs.org), with Chromium and Node.js | MIT and others, see `LICENSE.electron.txt` and `LICENSES.chromium.html` in the app | [electron/electron](https://github.com/electron/electron) |
-| [ffmpeg](https://ffmpeg.org), through [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static) | GPL 3 | Version and parts: `ffmpeg.README` next to the program. Source: [ffmpeg 7.0.2](https://ffmpeg.org/releases/), and [the Linux build by John Van Sickle](https://johnvansickle.com/ffmpeg/release-source) |
+| [ffmpeg](https://ffmpeg.org), through [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static) | GPL 3 | Version and parts: `ffmpeg.README` next to the program. Source: [ffmpeg 7.0.2](https://ffmpeg.org/releases/), and the builds by [John Van Sickle](https://johnvansickle.com/ffmpeg/release-source) (Linux), [Gyan Doshi](https://www.gyan.dev/ffmpeg/builds/) (Windows), [OSXExperts](https://osxexperts.net/) (Mac with Apple silicon) and [evermeet.cx](https://evermeet.cx/ffmpeg/) (Mac with Intel) |
 | [whisper.cpp](https://github.com/ggml-org/whisper.cpp) | MIT | Built by [`scripts/build-whisper.sh`](scripts/build-whisper.sh) |
 | [Silero VAD](https://github.com/snakers4/silero-vad) | MIT | Comes with whisper.cpp |
 
