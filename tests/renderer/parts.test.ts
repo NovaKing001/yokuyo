@@ -69,7 +69,7 @@ describe('the wants of the welcome page', () => {
     expect(changeWants(DEFAULT_SETTINGS, WANT_IDS, WANT_IDS, DEFAULT_SETTINGS)).toEqual({})
     expect(off(after(DEFAULT_SETTINGS, ['watch']))).toEqual(['review', 'books', 'playlist', 'lessons', 'sounds', 'say', 'speakers', 'progress', 'jellyfin', 'asbplayer'])
     expect(off(after(DEFAULT_SETTINGS, ['speak']))).toEqual(['books', 'watch', 'jellyfin'])
-    expect(PART_IDS.filter((id) => partOn(after(DEFAULT_SETTINGS, ['read']), id))).toEqual(['books', 'dictionary', 'popup', 'help'])
+    expect(PART_IDS.filter((id) => partOn(after(DEFAULT_SETTINGS, ['read']), id))).toEqual(['books', 'dictionary', 'popup', 'github', 'help'])
     for (const w of WANT_IDS) expect(wantsOf(after(DEFAULT_SETTINGS, [w]))).toEqual([w])
   })
   it('never touch a part that was turned off by itself while its want stays', () => {

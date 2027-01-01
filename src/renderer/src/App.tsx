@@ -1,7 +1,7 @@
 import { Component, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { ErrorInfo, ReactNode } from 'react'
-import { CircleAlert, CircleCheck, CircleHelp, Info, X } from 'lucide-react'
+import { CircleAlert, CircleArrowUp, CircleCheck, CircleHelp, Info, X } from 'lucide-react'
 import { Button, IconButton, TooltipLayer, useTopDialog } from './components/ui'
 import { Logo } from './components/Logo'
 import { Library } from './library/Library'
@@ -25,6 +25,8 @@ import { later } from './lib/lazy'
 import { dialogOpen, isTyping } from './lib/hooks'
 import { message, plural } from './lib/format'
 import { listenToMouse } from './lib/mouse'
+import { GitHubMenu } from './updates/github'
+import { useUpdates, useUpdateSync } from './updates/store'
 
 const MEDIA = /\.(mp4|m4v|mkv|webm|mov|avi|ts|m2ts|mts|wmv|flv|mpg|mpeg|ogv|3gp|vob|divx|mp3|m4a|m4b|aac|ogg|oga|opus|flac|wav|wma|aif|aiff|mka|ac3|ape|wv)$/i
 const DICTIONARY = /\.(zip|json)$/i
@@ -46,6 +48,7 @@ const JellyfinPage = later(() => import('./jellyfin/JellyfinPage'), 'JellyfinPag
 const HelpPage = later(() => import('./help/HelpPage'), 'HelpPage')
 const BooksPage = later(() => import('./books/BooksPage'), 'BooksPage')
 const BookPage = later(() => import('./books/BookPage'), 'BookPage')
+const UpdateDialog = later(() => import('./updates/UpdateDialog'), 'UpdateDialog')
 const Reader = later(() => import('./reader/Reader'), 'Reader')
 const Watch = later(() => import('./watch/Watch'), 'Watch')
 
@@ -100,7 +103,10 @@ function TopNav() {
           {pages.length > 0 && <button type="button" aria-current={here ? 'page' : undefined} onClick={() => go({ name: pages.find((p) => p === lastPractice) ?? pages[0] })}>{pages.length > 1 ? 'Practice' : nameOf(settings, pages[0])}{dueCount}</button>}
           {item('dictionary')}
           {item('progress')}
-          {pageOn(settings, 'help') && <button type="button" className="nav-help" aria-label="Help" data-tip="Help" aria-current={route.name === 'help' ? 'page' : undefined} onClick={() => go({ name: 'help' })}><CircleHelp size={20} aria-hidden /></button>}
+          <span className="nav-gap" />
+          <UpdateButton />
+          {pageOn(settings, 'help') && <button type="button" className="nav-icon" aria-label="Help" data-tip="Help" aria-current={route.name === 'help' ? 'page' : undefined} onClick={() => go({ name: 'help' })}><CircleHelp size={20} aria-hidden /></button>}
+          {partOn(settings, 'github') && <GitHubMenu />}
           <button type="button" aria-current={route.name === 'settings' ? 'page' : undefined} onClick={() => go({ name: 'settings' })}>Settings</button>
         </nav>
       </header>
@@ -111,6 +117,14 @@ function TopNav() {
       )}
     </>
   )
+}
+
+/** Only there when a newer version is, and nothing else speaks up about it. */
+function UpdateButton() {
+  const s = useUpdates((u) => u.status)
+  const newest = s?.news[0]
+  if (!newest || s.skipped) return null
+  return <Button className="nav-update" tip={`Yokuyo ${newest.version} is here`} onClick={() => useUpdates.setState({ open: true })}><CircleArrowUp size={17} aria-hidden />{s.stage === 'ready' ? 'Restart' : 'Update'}</Button>
 }
 
 function Toasts() {
@@ -236,6 +250,8 @@ export function App() {
   useEffect(listenToMouse, [])
   useMiningSync()
   useJimakuAuto()
+  useUpdateSync()
+  const updates = useUpdates((s) => s.open)
   const jimaku = useJimaku((s) => s.mediaId)
   return (
     <div className={`app route-${route.name}`}>
@@ -269,6 +285,7 @@ export function App() {
       {hoverWord && !onboarding && <HoverWord />}
       {settingsOver && <SettingsOver section={settingsOver.section} request={settingsOver} />}
       {jimaku && <Suspense fallback={null}><JimakuDialog key={jimaku} mediaId={jimaku} /></Suspense>}
+      {updates && <Suspense fallback={null}><UpdateDialog /></Suspense>}
       <CheckCard />
       <Toasts />
       <TooltipLayer />

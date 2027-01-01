@@ -27,5 +27,6 @@ export interface Events {
   'pictures:web': Parameters<Parameters<YokuyoApi['pictures']['onWeb']>[0]>[0]
   'whisper:progress': Parameters<Parameters<YokuyoApi['whisper']['onProgress']>[0]>[0]
   'voice:progress': Parameters<Parameters<YokuyoApi['voice']['onProgress']>[0]>[0]
+  'updates:change': Parameters<Parameters<YokuyoApi['updates']['onChange']>[0]>[0]
   'tools:progress': Parameters<Parameters<YokuyoApi['tools']['onProgress']>[0]>[0]
 }

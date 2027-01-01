@@ -526,6 +526,8 @@ export interface Settings {
   onboarded: boolean
   /** lets go of the dictionary and the pitch model when nothing has needed them for a while */
   freeMemory: boolean
+  /** ask GitHub once a day whether there is a new version */
+  checkUpdates: boolean
   /** the parts of the app that are switched off, see shared/parts.ts. Some have a setting of their own instead */
   partsOff: string[]
   /** the Watch page and its buttons */
@@ -1082,6 +1084,25 @@ export type BookSource = { id: string; name: string } & (
 // ───────────── window.yokuyo ─────────────
 /** What a report about a problem says about the app and the computer. */
 export interface AboutApp { version: string; system: string; kernel: string; desktop?: string }
+/** One version as it was published. */
+export interface Release { version: string; /** Markdown */ notes: string; at: number }
+export interface UpdateStatus {
+  current: string
+  checkedAt?: number
+  /** every version newer than this one, the newest first */
+  news: Release[]
+  /** the newest one isn't wanted */
+  skipped: boolean
+  /** Yokuyo can fetch the newest one itself: it runs as an AppImage, and the release has a file with a checksum */
+  canInstall: boolean
+  /** of that file, in bytes */
+  size?: number
+  stage?: 'downloading' | 'ready'
+  /** 0 to 1 */
+  progress?: number
+  /** where the new version is, when it didn't take the place of the old one */
+  savedAs?: string
+}
 export interface YokuyoApi {
   platform: string
   /** real path for a File dropped on the window */
@@ -1383,6 +1404,17 @@ export interface YokuyoApi {
     onChange(cb: (e: KnownChange) => void): () => void
   }
   openExternal(url: string): Promise<void>
+  updates: {
+    status(): Promise<UpdateStatus>
+    check(): Promise<UpdateStatus>
+    /** the newest version, until there is a newer one */
+    skip(version: string): Promise<UpdateStatus>
+    /** downloads the newest version; it runs after a restart */
+    install(): Promise<UpdateStatus>
+    cancel(): Promise<void>
+    restart(): Promise<void>
+    onChange(cb: (s: UpdateStatus) => void): () => void
+  }
   /** for a report about a problem */
   about(): Promise<AboutApp>
 }

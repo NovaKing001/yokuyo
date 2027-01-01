@@ -42,6 +42,7 @@ import { Speakers } from './speakers'
 import { Takes } from './takes'
 import { Tools } from './tools'
 import { voiceStyle } from '@shared/voices'
+import { Updates } from './updates'
 import { Voice } from './voice'
 import { cleanWord, wordText } from './voice/speech'
 import { DEV_URL, createWindow, isOurs, lockNavigation, lockPermissions, openExternal } from './window'
@@ -208,6 +209,12 @@ async function start(): Promise<void> {
     settings: () => { const s = settings.get(); return { on: s.knownWords, anki: s.knownFromAnki, deck: s.knownDeck, fields: s.knownFields } },
   })
   await Promise.all([anki.load(), known.load()])
+  const updates = new Updates({
+    file: at('updates.json'), current: app.getVersion(), appImage: app.isPackaged ? process.env.APPIMAGE : undefined, enabled: () => settings.get().checkUpdates,
+    fetch: (url, init) => net.fetch(url, { ...init, credentials: 'omit' }), changed: (s) => send('updates:change', s),
+    restart: (path) => { app.relaunch({ execPath: path, args: process.argv.slice(1).filter((a) => a.startsWith('--')) }); app.quit() },
+  })
+  await updates.load()
   const work = (spec: JobSpec, ctx: JobContext): Promise<JobOutcome> => (spec.type === 'download' ? download(spec.request, ctx) : spec.type === 'transcribe' ? transcribe(spec, ctx) : spec.type === 'jellyfin' ? jellyfin.prepare(spec.mediaId, ctx) : importer.importLocal(spec.path, ctx))
   const asbplayer = new Asbplayer(new Collector(library, ffmpeg), (s) => send('asbplayer:change', s))
   const followSettings = (): Promise<void> => asbplayer.apply(settings.get().asbplayer && partOn(settings.get(), 'asbplayer'), settings.get().asbplayerPort)
@@ -568,6 +575,14 @@ async function start(): Promise<void> {
       add: (mediaId, o) => jimaku.add(mediaId, { entry: Number(o?.entry), name: String(o?.name), ...(typeof o?.inside === 'string' ? { inside: o.inside } : {}), ...(Number.isInteger(o?.episode) ? { episode: o.episode } : {}) }),
       auto: (mediaId) => jimaku.auto(mediaId),
     },
+    updates: {
+      status: async () => updates.status(),
+      check: () => updates.check(),
+      skip: (version) => updates.skip(version),
+      install: () => updates.install(),
+      cancel: () => updates.cancel(),
+      restart: () => updates.restart(),
+    },
     app: { openExternal, about: () => about(app.getVersion()) },
   }
 
@@ -609,6 +624,7 @@ async function start(): Promise<void> {
     jellyfin.close()
     anki.close()
     known.close()
+    updates.close()
     // clean up, but never keep someone waiting for a stuck program
     const patience = new Promise((r) => setTimeout(r, 4000))
     void Promise.race([Promise.all([jobs.close(), whisper.cancelInstall(), voice.cancelInstall()]).then(flushWrites), patience]).finally(() => {
@@ -617,6 +633,7 @@ async function start(): Promise<void> {
     })
   })
   await open()
+  updates.watch()
 }
 
 function checkPath(p: unknown): string {

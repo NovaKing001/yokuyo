@@ -19,6 +19,7 @@ import { FuriganaSettings } from './Furigana'
 import { SETTINGS_GROUPS, SETTINGS_SECTIONS, type SectionId } from './sections'
 import { ShortcutSettings } from './Shortcuts'
 import { ThemePicker } from './Themes'
+import { UpdatesSettings } from '@/updates/UpdatesSettings'
 import { WhisperSettings } from './Whisper'
 import { JellyfinSettings, PopupSettings, WatchSettings } from './Watching'
 import { VoiceSetup } from '@/say/VoiceSetup'
@@ -227,7 +228,7 @@ export function SettingsPage({ section, over, request }: { section?: string; ove
     microphone: () => <Microphone />, grading: () => <Grading />, practice: () => <Practice />, loops: () => <Loops />, voice: () => <Voice />,
     watching: () => <WatchSettings Section={Section} />, books: () => <BooksSettings Section={Section} />, jellyfin: () => <JellyfinSettings Section={Section} />, jimaku: () => <JimakuSettings Section={Section} />, whisper: () => <WhisperSettings Section={Section} />, downloads: () => <Downloads />,
     popup: () => <PopupSettings Section={Section} />, known: () => <KnownSettings Section={Section} />, furigana: () => <FuriganaSettings Section={Section} />, dictionaries: () => <DictionarySettings Section={Section} />, anki: () => <AnkiSettings Section={Section} />,
-    look: () => <Look />, shortcuts: () => <ShortcutSettings Section={Section} />, parts: () => <PartsSettings Section={Section} />, memory: () => <Memory />, css: () => <CustomCss />,
+    look: () => <Look />, shortcuts: () => <ShortcutSettings Section={Section} />, parts: () => <PartsSettings Section={Section} />, memory: () => <Memory />, css: () => <CustomCss />, updates: () => <UpdatesSettings Section={Section} />,
   }
   const finding = !!find.trim()
   // The sections that are called what was searched for come first.

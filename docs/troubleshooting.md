@@ -65,6 +65,20 @@ If Yokuyo starts now, the settings were the problem. Your library and recordings
 
 Press **Try again**, or go back to the library. If it happens again, please [report it](#reporting-a-problem) with the text under Details. If you use Custom CSS, clear it in **Settings, Custom CSS** first to see if that is the reason.
 
+### Yokuyo can't update itself
+
+> Yokuyo couldn't reach GitHub to look for a new version
+
+Check your connection and press **Check now** in **Settings, Updates** again.
+
+> Yokuyo isn't allowed to write to the folder it is in
+
+Yokuyo saves the new version in its own folder. Move the `.AppImage` to a folder of yours, such as `~/Applications`, or download the new version from [Releases](https://github.com/NovaKing001/yokuyo/releases/latest).
+
+**The download doesn't match its checksum.** Something changed the file on the way, so Yokuyo threw it away. Try again. If it keeps happening, download it from [Releases](https://github.com/NovaKing001/yokuyo/releases/latest).
+
+**The old version starts again.** The new one is a file of its own beside it. See [Update](getting-started.md#update).
+
 ## Microphone
 
 ### The microphone is not found or blocked
@@ -384,7 +398,7 @@ It makes mistakes, mostly with names, slang and over music. Press E to correct a
 
 > was interrupted. Try again: it goes on where it stopped
 
-This is about models and the voice. Press **Go on downloading**.
+This is about models, the voice and new versions of Yokuyo. Press **Go on downloading** or **Update** again.
 
 > doesn't match its published checksum
 
@@ -581,9 +595,9 @@ In asbplayer, open the settings, go to Annotation and press **Export Words**. Th
 
 ## Reporting a problem
 
-Open an [issue on GitHub](https://github.com/NovaKing001/yokuyo/issues). You need a free GitHub account. These help a lot:
+Press the GitHub button at the top right of Yokuyo and choose **Report a problem**, or open an [issue on GitHub](https://github.com/NovaKing001/yokuyo/issues/new/choose) yourself. **Suggest a feature** is in the same place. You need a free GitHub account. These help a lot:
 
-- your version of Yokuyo and your system. From version 1.11 on, Help in Yokuyo has a button that copies them
+- your version of Yokuyo and your system. Yokuyo fills them in when you start from there, and nothing else
 - what you did, what you expected and what happened
 - the exact error message, with its Details if there are any
 - a screenshot

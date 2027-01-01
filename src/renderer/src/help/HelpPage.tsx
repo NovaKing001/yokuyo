@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, Copy, Search } from 'lucide-react'
+import { ArrowLeft, Copy, ExternalLink, Search } from 'lucide-react'
 import { Button, IconButton } from '@/components/ui'
+import { openIssue } from '@/updates/github'
 import { SETTINGS_SECTIONS } from '@/settings/sections'
 import { useApp, type Route } from '@/store/app'
 import { PAGES, search, type Section } from './docs'
@@ -50,6 +51,8 @@ function Report() {
   }
   return (
     <div className="help-report">
+      <Button onClick={() => void openIssue('bug')}><ExternalLink size={16} aria-hidden />Report a problem on GitHub</Button>
+      <p className="quiet">Opens a form with your version and system filled in. Everyone can read it, and you send it there yourself.</p>
       <Button onClick={make}><Copy size={16} aria-hidden />Copy details about this computer</Button>
       <p className="quiet">Versions and what Yokuyo can use here. No names, files or recordings.</p>
       {text && <pre>{text}</pre>}
@@ -57,7 +60,7 @@ function Report() {
   )
 }
 
-function One({ block: b, page, open }: { block: Block; page: string; open: Open }) {
+export function One({ block: b, page, open }: { block: Block; page: string; open: Open }) {
   const parts = (p: Inline[]) => <Parts parts={p} page={page} open={open} />
   switch (b.kind) {
     case 'heading': {

@@ -1,7 +1,7 @@
 /** window.yokuyo for a plain browser. Everything lives in memory; nothing is downloaded or saved. */
 import { DEFAULT_SETTINGS } from '@shared/defaults'
 import { blockText, chapterChars, type Book, type BookChapter, type BookWords } from '@shared/books'
-import type { Cue, Dictionary, JellyfinStatus, Job, KnownWords, LessonAnswer, LoopedEntry, ReviewEntry, MediaItem, PlaylistLine, ProbeResult, Settings, Speaker, SubtitleTrack, TakeMeta, WhisperModelId, WordTry, YokuyoApi } from '@shared/types'
+import type { Cue, Dictionary, JellyfinStatus, Job, KnownWords, LessonAnswer, LoopedEntry, ReviewEntry, MediaItem, PlaylistLine, ProbeResult, Settings, Speaker, SubtitleTrack, TakeMeta, UpdateStatus, WhisperModelId, WordTry, YokuyoApi } from '@shared/types'
 import { splitMorae } from '@/lib/kana'
 
 const WAV = '/sample/first-lines.wav'
@@ -368,6 +368,19 @@ export function createMockApi(): YokuyoApi {
       files: async () => { await sleep(300); return { files: [{ name: 'しろくまカフェ.S01E02.ja.srt', size: 32000, changed: now, kind: 'subtitle', fits: true }, { name: 'Shirokuma Cafe 01-50.zip', size: 2e6, changed: now, kind: 'zip', fits: false }], fitting: 1 } },
       add: async () => ({ item: items[0], trackId: 'ja', name: 'しろくまカフェ.S01E02.ja.srt', lang: 'ja' }), auto: async () => null, onChange: () => () => {},
     },
+    updates: (() => {
+      const cbs = new Set<(s: UpdateStatus) => void>()
+      const put = (p: Partial<UpdateStatus>) => { news = { ...news, ...p }; cbs.forEach((f) => f(news)); return news }
+      let news: UpdateStatus = {
+        current: '1.17.0', checkedAt: now - 2 * 3600_000, skipped: false, canInstall: q.get('update') !== 'page', size: 218_553_090, stage: q.get('update') === 'ready' ? 'ready' : undefined,
+        news: q.has('update') ? [{ version: '1.18.0', at: now - DAY, notes: '## New since 1.17.0\n\n### An example\n\n- **The notes of the release** stand here, as they are on GitHub.\n- With several new versions, all of them are listed.\n\n### Fixed\n\n- A second example, with `code` and a [link](https://github.com/NovaKing001/yokuyo).' }] : [],
+      }
+      return {
+        status: async () => news, check: async () => { await sleep(600); return put({ checkedAt: Date.now() }) }, skip: async () => put({ skipped: true }),
+        install: async () => { for (let i = 0; i < 20; i++) { put({ stage: 'downloading', progress: i / 20 }); await sleep(200) } return put({ stage: 'ready' }) },
+        cancel: async () => {}, restart: async () => location.reload(), onChange: (cb) => { cbs.add(cb); return () => void cbs.delete(cb) },
+      }
+    })(),
     about: async () => ({ version: '0.0.0', system: 'Browser', kernel: 'none' }),
     openExternal: async (u) => void open(u, '_blank', 'noopener'),
   }

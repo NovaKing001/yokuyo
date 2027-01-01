@@ -32,6 +32,7 @@ export const PARTS = all({
   jellyfin: { name: 'Jellyfin', about: 'Watch from your own Jellyfin server.', setting: 'jellyfin' },
   jimaku: { name: 'Jimaku', about: 'Finds Japanese subtitles for anime and Japanese dramas on jimaku.cc.' },
   asbplayer: { name: 'asbplayer', about: 'Practice lines from the video you are watching in your browser. Off also ends the connection.' },
+  github: { name: 'GitHub button', about: 'At the top right, to open Yokuyo’s page, report a problem or suggest a feature.' },
   help: { name: 'Help', about: 'The help pages, and the Help button on error messages.' },
 })
 export type PartId = keyof typeof PARTS
