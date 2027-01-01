@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Troubleshooting
+    url: https://github.com/NovaKing001/yokuyo/wiki/Troubleshooting
+    about: Problems and error messages that already have an answer

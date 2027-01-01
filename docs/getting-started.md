@@ -19,7 +19,12 @@ There is no ready-made Windows or Mac version yet.
 
 ## Update
 
-Download the newer `.AppImage` and use it in place of the old one. Your library, recordings and settings are kept in a folder of their own, so they are still there. Yokuyo doesn't look for updates by itself.
+When there is a new version, **Update** appears at the top right. It shows what is new, downloads it and restarts Yokuyo. **Skip this version** hides the button until the next one. Your library, recordings and settings are kept in a folder of their own, so they are still there.
+
+- If the name of your file has a version in it, such as `Yokuyo-1.17.0-linux-x86_64.AppImage`, the new version is saved beside it. Start the new file from then on, and delete the old one when you like.
+- If you rename the file to `Yokuyo.AppImage`, updates replace it. A shortcut in your app menu then always starts the newest version.
+
+Yokuyo asks GitHub for new versions once a day. **Settings, Updates** turns that off and has **Check now**. Versions before 1.17 don't look for updates: download the newer `.AppImage` and use it in place of the old one.
 
 ## The welcome page
 

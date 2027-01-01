@@ -32,3 +32,12 @@
 .help-results button:hover strong { text-decoration: underline; text-underline-offset: 0.25em; }
 .help-results small { color: var(--original-text); font-weight: 700; }
 @media (max-width: 1180px) { .help-page { column-gap: 2rem; } }
+.update-dialog footer .update-skip { margin-right: auto; margin-left: -0.6rem; }
+.update-state { display: grid; gap: 0.6rem; }
+.update-state code { overflow-wrap: anywhere; }
+.update-notes > :is(h2, h3):first-child { margin-top: 0; }
+.update-notes > h2 { font-size: 1.15rem; margin-top: 1.4rem; }
+.update-notes > h3 { margin-top: 1.3rem; font-size: 1rem; }
+.update-notes > h2 small { margin-left: 0.7rem; color: var(--muted); font-size: var(--size-2); font-weight: 500; }
+/* The buttons are at the bottom of the window. */
+.update-dialog .toasts[popover] { inset: 1rem auto auto 50%; }

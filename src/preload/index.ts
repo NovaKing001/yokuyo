@@ -54,6 +54,7 @@ const api: YokuyoApi = {
   known: { ...remote('known', ['words', 'status', 'mark', 'link', 'importAsb', 'forgetAsb', 'refreshAnki']), onChange: on('known:change') },
   jellyfin: { ...remote('jellyfin', ['status', 'signIn', 'quickStart', 'quickWait', 'quickStop', 'signOut', 'home', 'browse', 'open', 'prepare', 'report', 'sound']), onChange: on('jellyfin:change') },
   jimaku: { ...remote('jimaku', ['status', 'setKey', 'forgetKey', 'find', 'files', 'add', 'auto']), onChange: on('jimaku:change') },
+  updates: { ...remote('updates', ['status', 'check', 'skip', 'install', 'cancel', 'restart']), onChange: on('updates:change') },
   ...remote('app', ['openExternal', 'about']),
 }
 
