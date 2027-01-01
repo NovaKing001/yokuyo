@@ -18,7 +18,7 @@ export function VoiceSetup() {
     }
   }
   if (!voice) return <p className="quiet">Checking</p>
-  if (!voice.ok) return <p>The program that runs the voice is missing from this build of Yokuyo. It works on Linux with an Intel or AMD processor.</p>
+  if (!voice.ok) return <p>The program that runs the voice is missing from this build of Yokuyo.</p>
   return (
     <div className="tool">
       <div><strong>VOICEVOX Nemo</strong><span className="quiet">{voice.installed ? 'Downloaded. It runs on this computer, and what you type stays here.' : 'Five voices that run on this computer. What you type stays here.'}</span></div>

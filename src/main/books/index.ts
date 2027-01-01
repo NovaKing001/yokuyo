@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, extname, join } from 'node:path'
+import { move } from '../move'
 import type { BookSource, YokuyoApi } from '@shared/types'
 import { blockText, type Book, type BookChapter, type BookPatch } from '@shared/books'
 import { UserError, errorDetail, plainMessage } from '../errors'
@@ -127,7 +128,7 @@ export class Books implements Api {
       for (const [i, c] of chapters.entries()) await writeFile(join(work, `${i}.json`), JSON.stringify(c))
       const info: Info = { version: 1, id, addedAt: Date.now(), ...rest, ...(cover ? { cover: small ? 'cover.jpg' : cover } : {}) }
       await writeFile(join(work, 'info.json'), JSON.stringify(info))
-      await rename(work, this.at(id))
+      await move(work, this.at(id))
       const { version: _, ...book } = info
       this.books.set(id, { ...book, progress: 0, marks: [] })
     } catch (e) {
@@ -183,7 +184,7 @@ export class Books implements Api {
       // Out of the way in one step, so that half a book is never left.
       const to = join(this.work, `gone-${id}`)
       await mkdir(this.work, { recursive: true })
-      await rename(this.at(id), to)
+      await move(this.at(id), to)
       await rm(to, { recursive: true, force: true })
     })
   }

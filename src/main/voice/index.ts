@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process'
-import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { move } from '../move'
 import { MAX_TEXT } from '@shared/voices'
 import type { VoiceSentence, VoiceStatus, VoiceWord } from '@shared/types'
 import { fetchFile, type Fetch } from '../download'
@@ -9,7 +10,7 @@ import { cleanEnv, isExecutable, killTree, run, track } from '../proc'
 import { FILES, TOTAL_BYTES, unzip } from './files'
 import { audioQuery, joinSpeech, phraseView, saidMorae, sentences, spelledWord, withAccents, wordPhrase, wordText, type AccentPhrase } from './speech'
 
-const PROGRAM = 'yokuyo-voice'
+const PROGRAM = process.platform === 'win32' ? 'yokuyo-voice.exe' : 'yokuyo-voice'
 /** Changes with the files in it, so that a newer app fetches what it needs. */
 const FOLDER = 'nemo-0.17'
 const IDLE_MS = 3 * 60_000
@@ -149,20 +150,21 @@ export class Voice {
     for (const f of FILES) {
       if (signal.aborted) throw new CancelledError()
       if (!f.unpack) {
-        await rename(this.at(f.name), join(work, f.name))
+        await move(this.at(f.name), join(work, f.name))
         continue
       }
       if (f.name.endsWith('.zip')) {
         const zip = await readFile(this.at(f.name))
         for (const [from, to] of Object.entries(f.unpack)) await writeFile(join(work, to), unzip(zip, from))
       } else {
-        const res = await run('tar', ['-xzf', this.at(f.name), '-C', join(work, 'raw')]).catch((e: Error) => ({ code: -1, stderr: e.message }))
+        const res = await run('tar', ['-xzf', f.name, '-C', 'unpacked/raw'], { cwd: join(this.dir, 'download') }) // some tars take C: for the name of a server
+         .catch((e: Error) => ({ code: -1, stderr: e.message }))
         if (res.code !== 0) throw new UserError("The voice couldn't be unpacked. Check that there is room on the disk and that the program tar is installed.", res.stderr)
-        for (const [from, to] of Object.entries(f.unpack)) await rename(join(work, 'raw', from), join(work, to))
+        for (const [from, to] of Object.entries(f.unpack)) await move(join(work, 'raw', from), join(work, to))
       }
     }
     await rm(join(work, 'raw'), { recursive: true, force: true })
-    await rename(work, this.folder)
+    await move(work, this.folder)
     await rm(join(this.dir, 'download'), { recursive: true, force: true })
   }
 

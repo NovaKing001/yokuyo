@@ -6,10 +6,12 @@ import { Button, Dialog, IconButton } from '@/components/ui'
 import { isModifier, keyName, keyOf, modifierOf, useScreenShortcuts, useShortcutKeys } from '@/lib/shortcuts'
 import { waitForButtons } from '@/lib/mouse'
 import { useLiveShortcuts } from '@/lib/parts'
+import { isMac } from '@/lib/system'
 import { useApp } from '@/store/app'
 
 const MAX_KEYS = 4
 /** Taken by the window itself, which would act on them as well. */
+const WINDOW_KEYS_MAC = /^Ctrl\+[HMW]$/
 const WINDOW_KEYS = /^(F11|Ctrl\+([QCVXAZY0-]|Plus|=|Shift\+[ZI])|Meta\+.*)$/
 
 /** `at`: which of its keys is being replaced; one past the last adds a key. */
@@ -33,7 +35,7 @@ function Rows({ ids }: { ids: ShortcutId[] }) {
   pressed.current = (key) => {
     if (!editing) return
     const { id, at } = editing
-    if (WINDOW_KEYS.test(key)) return setEditing({ id, at, problem: `${keyName(key)} belongs to the window or to copying text. Press another one.` })
+    if (WINDOW_KEYS.test(key) || (isMac() && WINDOW_KEYS_MAC.test(key))) return setEditing({ id, at, problem: `${keyName(key)} belongs to the window or to copying text. Press another one.` })
     if (shortcutUsing(custom, id, key)) return setEditing({ id, at, key })
     save(id, withKey(id, at, key))
   }

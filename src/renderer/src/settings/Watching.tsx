@@ -125,7 +125,7 @@ export function JellyfinSettings({ Section }: { Section: SectionType }) {
             <Button onClick={() => go({ name: 'jellyfin' })}>Browse</Button>
             <Button variant="plain" onClick={() => window.yokuyo.jellyfin.signOut().then(setStatus, fail)}>Sign out</Button>
           </div>
-          <p className="quiet">{status.locked ? 'Your password isn’t kept. The sign-in is encrypted with the password store of your desktop.' : 'Your password isn’t kept. The sign-in is in a file that only your user account can read, but it isn’t encrypted, because no password store such as GNOME Keyring or KWallet is running. With one, sign out and in again.'}</p>
+          <p className="quiet">{status.locked ? 'Your password isn’t kept. The sign-in is encrypted with the password store of your system.' : 'Your password isn’t kept. The sign-in is in a file that only your user account can read, but it isn’t encrypted, because no password store such as GNOME Keyring or KWallet is running. With one, sign out and in again.'}</p>
         </>
       ) : <SignIn done={setStatus} />)}
     </Section>

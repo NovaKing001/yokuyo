@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { mkdir, readdir, rename, rm, stat } from 'node:fs/promises'
+import { mkdir, readdir, rm, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { inflateRawSync } from 'node:zlib'
+import { move } from '../move'
 import type { Frequency } from '@shared/anki'
 import type { AddedDictionaries, Dictionary, GlossQuery, OwnEntry, OwnFound, OwnWord } from '@shared/types'
 import { isKana, toHira, toKata } from '@engine/text/kana'
@@ -167,7 +168,7 @@ export class Dictionaries {
               continue
             }
             const id = randomUUID()
-            await rename(file, this.path(id))
+            await move(file, this.path(id))
             const now: Dictionary = { ...facts, id, enabled: old?.enabled ?? true, bytes: (await stat(this.path(id))).size }
             // Somebody who adds a dictionary wants to see it, so it goes before the English meanings.
             const at = all.findIndex((d) => d.builtIn)

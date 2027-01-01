@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { countSigns, drawnScript, fontsUsed, packedFonts } from '../../src/main/signs/script'
 import { parseProbe } from '../../src/main/media/probe'
-import { fontNames } from '../../src/main/signs/fonts'
+import { fontFolders, fontNames, installedFonts, pickFont } from '../../src/main/signs/fonts'
 import { assEvents } from '../../src/main/subtitles/ass'
 import { parseAss } from '../../src/main/subtitles/parse'
 
@@ -55,12 +55,28 @@ describe('signs and songs of .ass files', () => {
     expect(lines).toEqual([{ start: 1, end: 2, text: 'Harbor, Café' }])
     expect(drawnScript(text, 'all', new Map()).lines[1]).toEqual({ start: 3, end: 5, text: '青い空', song: true })
   })
-  it('reads fonts out of the script, and finds none in what is not a font', () => {
+  it('reads fonts out of the script, and finds none in what is not a font', async () => {
     const [f] = packedFonts('[Fonts]\nfontname: a_0.ttf\n1OQM\n;G\n[Events]\nDialogue: x')
     expect(f.name).toBe('a_0.ttf')
     expect(f.bytes).toHaveLength(4)
-    expect(fontNames(new Uint8Array([0, 1, 0, 0, 0, 9]))).toEqual([])
-    expect(fontNames(new Uint8Array())).toEqual([])
+    expect(await fontNames(new Uint8Array([0, 1, 0, 0, 0, 9]))).toEqual([])
+    expect(await fontNames(new Uint8Array())).toEqual([])
+  })
+  it('finds the installed face that was asked for, where there is no fontconfig', () => {
+    const face = (path: string, family: string[], full: string[], style: string[]) => ({ path, face: { family, full, style } })
+    const fonts = [face('i', ['arial'], ['arial italic'], ['italic']), face('b', ['arial'], ['arial bold'], ['bold']), face('r', ['arial'], ['arial'], ['regular']), face('m', ['ｍｓ ゴシック', 'ms gothic'], ['ms-gothic'], ['regular'])]
+    expect(pickFont(fonts, 'Arial', false)?.path).toBe('r')
+    expect(pickFont(fonts, 'Arial', true)?.path).toBe('b')
+    expect(pickFont(fonts, 'Arial Bold', false)?.path).toBe('b')
+    expect(pickFont(fonts, 'ＭＳ ゴシック', false)).toEqual({ family: 'ＭＳ ゴシック', path: 'm', exact: true })
+    expect(pickFont(fonts, 'Comic Sans', false)).toBeNull()
+  })
+  it('looks through the fonts of Windows and macOS', async () => {
+    const folders = fontFolders()
+    if (!folders.length) return expect(['linux', 'freebsd']).toContain(process.platform)
+    const fonts = await installedFonts(folders)
+    expect(fonts.length).toBeGreaterThan(20)
+    expect(pickFont(fonts, 'Arial', true)?.path).toMatch(/arial.*b/i)
   })
   it('lists what is attached to a video', () => {
     const p = parseProbe(`Input #0, matroska,webm, from 'a.mkv':

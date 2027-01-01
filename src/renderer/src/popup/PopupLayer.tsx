@@ -630,7 +630,7 @@ export function PopupLayer() {
         token++
         return state().close(state().stack.length - 1)
       }
-      const points = modifierOf(e) ? holds('pointWord', { shiftKey: e.key === 'Shift', ctrlKey: e.key === 'Control', altKey: e.key === 'Alt' }) : isShortcut('pointWord', e)
+      const points = modifierOf(e) ? holds('pointWord', { shiftKey: e.key === 'Shift', ctrlKey: e.key === 'Control', altKey: e.key === 'Alt', metaKey: e.key === 'Meta' }) : isShortcut('pointWord', e)
       if (points && !e.repeat && !isTyping(e.target) && !steppedHere()) void look(document.elementFromPoint(x, y), 'point')
     }
     const click = (e: MouseEvent) => {

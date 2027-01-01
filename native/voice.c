@@ -3,19 +3,46 @@
  *
  *   yokuyo-voice <folder>
  *
- * The folder holds what the app downloaded: libvoicevox_core.so, libvoicevox_onnxruntime.so, dict/ and voice.vvm.
+ * The folder holds what the app downloaded: the two libraries named below, dict/ and voice.vvm.
  * Requests on stdin:  "<what> <style> <bytes>\n" and then that many bytes
  *   phrases   a sentence                     -> accent phrases, JSON
  *   pitch     accent phrases with new drops  -> the same with new pitch and lengths, JSON
  *   speak     an audio query, JSON           -> a WAV file
  * Answers on stdout:  "ok <bytes>\n" or "error <bytes>\n" and then that many bytes. "ok 0\n" comes once at the start.
  */
-#include <dlfcn.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+/* On Windows, native/utf8.rc makes every path UTF-8, as it is elsewhere. */
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#include <windows.h>
+#define CORE "voicevox_core.dll"
+#define RUNTIME "voicevox_onnxruntime.dll"
+static void *open_library(const char *path) { return (void *)LoadLibraryExA(path, NULL, LOAD_WITH_ALTERED_SEARCH_PATH); }
+static void *find(void *lib, const char *name) { return (void *)GetProcAddress((HMODULE)lib, name); }
+static const char *library_error(void) {
+  static char text[64];
+  snprintf(text, sizeof text, "%s: Windows error %lu", CORE, GetLastError());
+  return text;
+}
+#else
+#include <dlfcn.h>
+#ifdef __APPLE__
+#define CORE "libvoicevox_core.dylib"
+#define RUNTIME "libvoicevox_onnxruntime.dylib"
+#else
+#define CORE "libvoicevox_core.so"
+#define RUNTIME "libvoicevox_onnxruntime.so"
+#endif
+static void *open_library(const char *path) { return dlopen(path, RTLD_NOW | RTLD_LOCAL); }
+static void *find(void *lib, const char *name) { return dlsym(lib, name); }
+static const char *library_error(void) { return dlerror(); }
+#endif
 
 /* The few parts of voicevox_core.h (0.17, MIT, Copyright (c) 2021 Hiroshiba Kazuyuki) that are used here. */
 typedef int32_t Result;
@@ -60,15 +87,20 @@ int main(int argc, char **argv) {
   }
   char lib[4096], runtime[4096], dict[4096], model[4096];
   if (strlen(argv[1]) > 4000) return 2;
-  snprintf(lib, sizeof lib, "%s/libvoicevox_core.so", argv[1]);
-  snprintf(runtime, sizeof runtime, "%s/libvoicevox_onnxruntime.so", argv[1]);
+  snprintf(lib, sizeof lib, "%s/" CORE, argv[1]);
+  snprintf(runtime, sizeof runtime, "%s/" RUNTIME, argv[1]);
   snprintf(dict, sizeof dict, "%s/dict", argv[1]);
   snprintf(model, sizeof model, "%s/voice.vvm", argv[1]);
 
-  void *core = dlopen(lib, RTLD_NOW | RTLD_LOCAL);
-  if (!core) stop(dlerror());
+#ifdef _WIN32
+  /* or Windows would change the line ends inside a recording */
+  _setmode(_fileno(stdin), _O_BINARY);
+  _setmode(_fileno(stdout), _O_BINARY);
+#endif
+  void *core = open_library(lib);
+  if (!core) stop(library_error());
 #define FIND(name) \
-  if (!(*(void **)&name = dlsym(core, "voicevox_" #name))) stop("voicevox_" #name " is missing")
+  if (!(*(void **)&name = find(core, "voicevox_" #name))) stop("voicevox_" #name " is missing")
   FIND(error_result_to_message);
   FIND(onnxruntime_load_once);
   FIND(open_jtalk_rc_new);

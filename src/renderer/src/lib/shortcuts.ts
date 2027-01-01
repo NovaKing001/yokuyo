@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { SHORTCUTS, SHORTCUT_IDS, shortcutKeys, type CustomShortcuts, type ShortcutId, type ShortcutScreen } from '@shared/shortcuts'
 import { dialogOpen, isTyping } from '@/lib/hooks'
+import { isMac } from '@/lib/system'
 import { useApp } from '@/store/app'
+
+/** Command does on a Mac what Ctrl does elsewhere, so the two change places there: 'Ctrl' in the list and in the
+ *  settings is Command, and 'Meta' is the Control key. */
+const ctrlOf = (e: { ctrlKey: boolean; metaKey?: boolean }) => (isMac() ? !!e.metaKey : e.ctrlKey)
+const metaOf = (e: { ctrlKey: boolean; metaKey?: boolean }) => (isMac() ? e.ctrlKey : !!e.metaKey)
 
 const MODIFIERS = ['Control', 'Alt', 'AltGraph', 'Shift', 'Meta']
 export const isModifier = (e: KeyboardEvent) => MODIFIERS.includes(e.key)
@@ -15,14 +21,15 @@ export function keyOf(e: KeyboardEvent): string | null {
   const sign = e.key.length === 1 && !letter && e.key !== ' '
   const altGr = e.getModifierState('AltGraph')
   const name = e.key === ' ' ? 'Space' : e.key === '+' ? 'Plus' : letter ? e.key.toUpperCase() : e.key
-  return [e.ctrlKey && !altGr && 'Ctrl', e.altKey && !altGr && 'Alt', e.metaKey && 'Meta', e.shiftKey && !sign && 'Shift', name].filter(Boolean).join('+')
+  return [ctrlOf(e) && !altGr && 'Ctrl', e.altKey && !altGr && 'Alt', metaOf(e) && 'Meta', e.shiftKey && !sign && 'Shift', name].filter(Boolean).join('+')
 }
 
 /** Shift, Ctrl or Alt pressed alone, for shortcuts that allow it. */
-export const modifierOf = (e: KeyboardEvent): string | null => ({ Shift: 'Shift', Control: 'Ctrl', Alt: 'Alt' })[e.key] ?? null
+export const modifierOf = (e: KeyboardEvent): string | null => ({ Shift: 'Shift', [isMac() ? 'Meta' : 'Control']: 'Ctrl', Alt: 'Alt' })[e.key] ?? null
 
 const NAMES: Record<string, string> = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Escape: 'Esc', Plus: '+', PageUp: 'Page Up', PageDown: 'Page Down', Delete: 'Del', Meta: 'Super', MouseBack: 'Mouse back', MouseForward: 'Mouse forward', MouseMiddle: 'Middle button' }
-export const keyName = (key: string) => key.split('+').map((k) => NAMES[k] ?? k).join(' + ')
+const MAC_NAMES: Record<string, string> = { Ctrl: '⌘', Meta: 'Control', Alt: 'Option', Delete: '⌦' }
+export const keyName = (key: string) => key.split('+').map((k) => (isMac() ? MAC_NAMES[k] : undefined) ?? NAMES[k] ?? k).join(' + ')
 
 let last: { custom: CustomShortcuts; keys: Record<ShortcutId, string[]> } | undefined
 const current = (custom: CustomShortcuts) => (last?.custom === custom ? last : (last = { custom, keys: shortcutKeys(custom) })).keys
@@ -53,13 +60,13 @@ let heldKeys: ReadonlySet<string> = new Set()
 export const setHeldKeys = (keys: ReadonlySet<string>) => { heldKeys = keys }
 
 /** For something that happens while Shift, Ctrl, Alt or a mouse button is held, in pointer events too. */
-export const holds = (id: ShortcutId, e: { shiftKey: boolean; ctrlKey: boolean; altKey: boolean }) =>
+export const holds = (id: ShortcutId, e: { shiftKey: boolean; ctrlKey: boolean; altKey: boolean; metaKey?: boolean }) =>
   current(useApp.getState().settings.shortcuts)[id].some((k) => {
     if (k === 'Shift') return e.shiftKey
-    if (k === 'Ctrl') return e.ctrlKey
+    if (k === 'Ctrl') return ctrlOf(e)
     if (k === 'Alt') return e.altKey
     const others = k.split('+')
-    return heldKeys.has(others.pop()!) && e.shiftKey === others.includes('Shift') && e.ctrlKey === others.includes('Ctrl') && e.altKey === others.includes('Alt')
+    return heldKeys.has(others.pop()!) && e.shiftKey === others.includes('Shift') && ctrlOf(e) === others.includes('Ctrl') && e.altKey === others.includes('Alt')
   })
 
 /** Return false from an action to leave the key to the browser. */

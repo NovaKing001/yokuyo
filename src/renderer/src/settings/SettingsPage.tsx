@@ -8,6 +8,7 @@ import { engine } from '@/lib/engine'
 import { plural } from '@/lib/format'
 import { usePart } from '@/lib/parts'
 import { loadCustomCss, saveCustomCss } from '@/lib/theme'
+import { isMac } from '@/lib/system'
 import { useApp } from '@/store/app'
 import { AnkiSettings, KnownSettings } from './Anki'
 import { BooksSettings } from './Books'
@@ -161,11 +162,11 @@ function Downloads() {
       </div>
       <p className="quiet">YouTube changes often. If downloads start to fail, update this first.</p>
       <div className="tool">
-        <div><strong>ffmpeg</strong><span className="quiet">{!tools ? 'Checking' : tools.ffmpeg.ok ? `Version ${tools.ffmpeg.version ?? 'unknown'}, ${SOURCE[tools.ffmpeg.source ?? 'system']}` : 'Not found. Install it with your package manager or choose it here.'}</span></div>
+        <div><strong>ffmpeg</strong><span className="quiet">{!tools ? 'Checking' : tools.ffmpeg.ok ? `Version ${tools.ffmpeg.version ?? 'unknown'}, ${SOURCE[tools.ffmpeg.source ?? 'system']}` : 'Not found. Install it, or choose it here.'}</span></div>
         {s.ffmpegPath ? <Button variant="plain" onClick={() => reset('ffmpegPath')}>Use the default</Button> : <Button variant="plain" onClick={() => choose('ffmpegPath')}>Choose another</Button>}
       </div>
       <Select label="Use my YouTube login from" value={s.cookiesFromBrowser ?? ''} onChange={(v) => set({ cookiesFromBrowser: v || undefined })}
-        options={[{ value: '', label: 'No browser' }, ...BROWSERS.map((b) => ({ value: b, label: b[0].toUpperCase() + b.slice(1) }))]} />
+        options={[{ value: '', label: 'No browser' }, ...BROWSERS.filter((b) => b !== 'safari' || isMac()).map((b) => ({ value: b, label: b[0].toUpperCase() + b.slice(1) }))]} />
       <p className="quiet">Lets yt-dlp read that browser’s cookies and download as you, so YouTube can tie the downloads to your account. Only needed for age-restricted or members’ videos.</p>
     </Section>
   )

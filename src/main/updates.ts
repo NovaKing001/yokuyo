@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
 import { constants, createReadStream } from 'node:fs'
-import { access, chmod, rename, rm, stat } from 'node:fs/promises'
+import { access, chmod, readdir, rm, stat } from 'node:fs/promises'
 import { basename, dirname, extname, join } from 'node:path'
+import { move } from './move'
 import { REPO, newerThan } from '@shared/repo'
 import type { Release, UpdateStatus } from '@shared/types'
 import { fetchFile, type Fetch } from './download'
@@ -15,8 +16,12 @@ const HOUR = 3_600_000
 export interface FoundRelease extends Release { file?: { name: string; url: string; size: number; sha256: string } }
 interface Saved { checkedAt?: number; releases?: FoundRelease[]; skipped?: string }
 
+/** How the file for this computer ends. Every release has one of each; releases must keep these names. */
+export const assetEnd = (platform: string = process.platform, arch: string = process.arch): string =>
+  platform === 'win32' ? '-windows-x64.exe' : platform === 'darwin' ? `-mac-${arch === 'arm64' ? 'arm64' : 'x64'}.dmg` : '-linux-x86_64.AppImage'
+
 /** What GitHub says about the releases, newest first. Anything unexpected is left out. */
-export function readReleases(raw: unknown, suffix = '-linux-x86_64.AppImage'): FoundRelease[] {
+export function readReleases(raw: unknown, suffix = assetEnd()): FoundRelease[] {
   if (!Array.isArray(raw)) return []
   const out: FoundRelease[] = []
   for (const r of raw as Record<string, unknown>[]) {
@@ -54,6 +59,7 @@ export class Updates {
 
   constructor(private readonly o: {
     file: string; current: string; /** the AppImage that is running, if it is one */ appImage?: string
+    /** on Windows: the folder for the installer of the new version, if this copy was installed */ installers?: string; suffix?: string
     enabled: () => boolean; fetch: Fetch; changed: (s: UpdateStatus) => void; restart: (path: string) => void; now?: () => number
   }) {}
 
@@ -80,11 +86,12 @@ export class Updates {
       current: this.o.current, checkedAt: this.saved.checkedAt,
       news: news.map(({ version, notes, at }) => ({ version, notes, at })),
       skipped: !!newest && this.saved.skipped === newest.version,
-      canInstall: !!newest?.file && !!this.o.appImage,
+      canInstall: !!newest?.file && !!(this.o.appImage || this.o.installers),
       size: newest?.file?.size,
       stage: this.loading ? 'downloading' : this.ready && this.ready.version === newest?.version ? 'ready' : undefined,
       progress: this.loading && this.progress,
-      ...(this.ready && this.ready.path !== this.o.appImage ? { savedAs: this.ready.path } : {}),
+      ...(this.o.installers ? { installer: true } : {}),
+      ...(this.ready && !this.o.installers && this.ready.path !== this.o.appImage ? { savedAs: this.ready.path } : {}),
     }
   }
   private tell(): UpdateStatus { const s = this.status(); this.o.changed(s); return s }
@@ -108,7 +115,7 @@ export class Updates {
     // The sign-in page of a hotel's Wi-Fi also answers, and says nothing about versions.
     const answer: unknown = await res.json().catch(() => null)
     if (!Array.isArray(answer)) throw new UserError("Yokuyo couldn't reach GitHub to look for a new version. Check your internet connection and try again.", 'The answer was not a list of releases.')
-    const releases = readReleases(answer).filter((r) => newerThan(r.version, this.o.current) > 0)
+    const releases = readReleases(answer, this.o.suffix).filter((r) => newerThan(r.version, this.o.current) > 0)
     this.saved = { ...this.saved, checkedAt: this.now(), releases }
     await writeJson(this.o.file, this.saved)
     this.tell()
@@ -124,7 +131,8 @@ export class Updates {
   async install(): Promise<UpdateStatus> {
     const release = this.news[0]
     const running = this.o.appImage
-    if (!release?.file || !running) throw new UserError('This copy of Yokuyo can’t update itself. Download the new version from GitHub.')
+    const { installers } = this.o
+    if (!release?.file || !(running || installers)) throw new UserError('This copy of Yokuyo can’t update itself. Download the new version from GitHub.')
     if (this.loading || this.status().stage === 'ready') return this.status()
     const { file } = release
     const loading = (this.loading = new AbortController())
@@ -134,16 +142,16 @@ export class Updates {
     this.tell()
     try {
       if (skipped) await writeJson(this.o.file, saved)
-      await access(dirname(running), constants.W_OK).catch(() => {
+      if (running) await access(dirname(running), constants.W_OK).catch(() => {
         throw new UserError("Yokuyo isn't allowed to write to the folder it is in. Download the new version from GitHub, or move Yokuyo to a folder of your own.")
       })
-      const target = targetFor(running, file.name)
-      const inPlace = target === running
+      const target = running ? targetFor(running, file.name) : join(installers!, file.name)
+      const inPlace = !!running && target === running
       let dest = inPlace ? `${running}.new` : target
       // Another file may have this name already. The right one saves the download, and a different one isn't ours to replace.
       for (let i = 2; await stat(dest).catch(() => null); i++) {
         if ((await sha256Of(dest)) === file.sha256) break
-        if (inPlace) { await rm(dest); break }
+        if (inPlace || !running) { await rm(dest); break }
         dest = join(dirname(target), `${basename(target, extname(target))}-${i}${extname(target)}`)
       }
       await fetchFile({
@@ -151,9 +159,11 @@ export class Updates {
         onBytes: (done, total) => { this.progress = Math.min(0.99, done / (total || file.size || Infinity)); this.tell() },
       })
       await chmod(dest, 0o755)
+      // installers of earlier updates have done their work
+      if (!running) for (const f of await readdir(installers!)) if (f !== file.name) await rm(join(installers!, f), { force: true }).catch(() => undefined)
       // The running program keeps the old file open, so it goes on undisturbed.
-      if (inPlace) await rename(dest, running)
-      this.ready = { version: release.version, path: inPlace ? running : dest }
+      if (inPlace) await move(dest, running!)
+      this.ready = { version: release.version, path: inPlace ? running! : dest }
     } catch (e) {
       if (!isCancelled(e) && !(e instanceof CancelledError)) throw e
     } finally {

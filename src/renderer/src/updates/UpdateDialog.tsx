@@ -35,7 +35,7 @@ export function UpdateDialog() {
   return (
     <Dialog title={`Yokuyo ${newest.version} is here`} onClose={close} className="update-dialog" footer={footer}>
       {s.stage === 'downloading' && <div className="update-state" role="status"><p>Downloading{s.progress ? `, ${Math.round(s.progress * 100)}%` : ''}</p><Progress value={s.progress} label="Download of the new version" /></div>}
-      {s.stage === 'ready' && <div className="update-state" role="status"><p><strong>It’s ready.</strong> {s.savedAs ? <>The new version is beside the old one, at <code>{s.savedAs}</code>. Start that file from now on.</> : 'Restart now, or go on and get it the next time you start Yokuyo.'}</p></div>}
+      {s.stage === 'ready' && <div className="update-state" role="status"><p><strong>It’s ready.</strong> {s.savedAs ? <>The new version is beside the old one, at <code>{s.savedAs}</code>. Start that file from now on.</> : s.installer ? 'Yokuyo closes, puts the new version in and opens again. That takes about a minute.' : 'Restart now, or go on and get it the next time you start Yokuyo.'}</p></div>}
       {!s.stage && <p className="quiet">You have {s.current}. Your library, recordings and settings stay as they are.</p>}
       {s.news.map((r) => (
         <section key={r.version} className="help-text update-notes">

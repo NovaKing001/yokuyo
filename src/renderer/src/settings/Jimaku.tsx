@@ -22,7 +22,7 @@ export function JimakuSettings({ Section }: { Section: ComponentType<{ id: strin
         <>
           <Switch label="Get them by itself" hint="When you open an episode or film without Japanese subtitles, from a file or Jellyfin, and Jimaku surely has it" checked={s.jimakuAuto} onChange={(v) => set({ jimakuAuto: v })} />
           <div className="tool">
-            <div><strong>API key</strong><span className="quiet">{status.locked ? 'Saved, and encrypted with the password store of your desktop.' : 'Saved in a file that only your user account can read. It isn’t encrypted, because no password store such as GNOME Keyring or KWallet is running.'}</span></div>
+            <div><strong>API key</strong><span className="quiet">{status.locked ? 'Saved, and encrypted with the password store of your system.' : 'Saved in a file that only your user account can read. It isn’t encrypted, because no password store such as GNOME Keyring or KWallet is running.'}</span></div>
             <Button variant="plain" onClick={() => window.yokuyo.jimaku.forgetKey().then(setStatus, fail)}>Remove</Button>
           </div>
         </>

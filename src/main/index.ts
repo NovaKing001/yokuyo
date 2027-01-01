@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process'
 import { BrowserWindow, app, clipboard, dialog, ipcMain, nativeImage, net, safeStorage, session, shell, type OpenDialogOptions, type SaveDialogOptions } from 'electron'
 import { existsSync } from 'node:fs'
 import { mkdir, stat, writeFile } from 'node:fs/promises'
@@ -52,6 +53,7 @@ import { YoutubeClient } from './youtube/client'
 import { checkUrl } from './youtube/info'
 
 registerSchemes()
+if (process.platform === 'win32') app.setAppUserModelId('io.github.yokuyo') // the same as in electron-builder.yml, or the taskbar shows two
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
 app.commandLine.appendSwitch('disable-component-update') // nothing Chromium would fetch is used here
 
@@ -95,7 +97,7 @@ async function start(): Promise<void> {
   const ffmpeg = new Ffmpeg(tools.ffmpegPath)
   const youtube = new YoutubeClient(tools, () => settings.get(), inlineImage)
   const importer = new Importer(library, ffmpeg, youtube)
-  const programs = (name: string): string => (app.isPackaged ? join(process.resourcesPath, name) : join(app.getAppPath(), 'resources', name, `${process.platform}-${process.arch}`))
+  const programs = (name: string): string => (app.isPackaged ? join(process.resourcesPath, name) : join(app.getAppPath(), 'resources', name, `${{ win32: 'win', darwin: 'mac' }[process.platform as string] ?? process.platform}-${process.arch}`))
   const voice = new Voice(programs('voice'), at('voice'), (url, init) => net.fetch(url, init), (p) => send('voice:progress', p))
   const lessons = new Lessons(at('lessons.jsonl'))
   await lessons.load()
@@ -210,9 +212,15 @@ async function start(): Promise<void> {
   })
   await Promise.all([anki.load(), known.load()])
   const updates = new Updates({
-    file: at('updates.json'), current: app.getVersion(), appImage: app.isPackaged ? process.env.APPIMAGE : undefined, enabled: () => settings.get().checkUpdates,
+    file: at('updates.json'), current: app.getVersion(), appImage: app.isPackaged && process.platform === 'linux' ? process.env.APPIMAGE : undefined,
+    installers: installedOnWindows() ? at('update') : undefined, enabled: () => settings.get().checkUpdates,
     fetch: (url, init) => net.fetch(url, { ...init, credentials: 'omit' }), changed: (s) => send('updates:change', s),
-    restart: (path) => { app.relaunch({ execPath: path, args: process.argv.slice(1).filter((a) => a.startsWith('--')) }); app.quit() },
+    restart: (path) => {
+      // The installer waits for this window to close, and opens the new version itself.
+      if (process.platform === 'win32') { spawn(path, ['--updated', '/S', '--force-run'], { detached: true, stdio: 'ignore' }).on('error', (e) => console.error('The installer could not be started', e)).unref(); return app.quit() }
+      app.relaunch({ execPath: path, args: process.argv.slice(1).filter((a) => a.startsWith('--')) })
+      app.quit()
+    },
   })
   await updates.load()
   const work = (spec: JobSpec, ctx: JobContext): Promise<JobOutcome> => (spec.type === 'download' ? download(spec.request, ctx) : spec.type === 'transcribe' ? transcribe(spec, ctx) : spec.type === 'jellyfin' ? jellyfin.prepare(spec.mediaId, ctx) : importer.importLocal(spec.path, ctx))
@@ -642,6 +650,9 @@ function checkPath(p: unknown): string {
   if (typeof p !== 'string' || !isAbsolute(p) || p.includes('\0')) throw new UserError("That isn't a file on this computer.")
   return resolve(p)
 }
+
+/** Put in place by the installer, so that the next one can take over. */
+const installedOnWindows = (): boolean => process.platform === 'win32' && app.isPackaged && existsSync(join(dirname(process.execPath), 'Uninstall Yokuyo.exe'))
 
 /** Big enough for the page of one book on a sharp screen. */
 function smallCover(bytes: Buffer): Buffer | null {

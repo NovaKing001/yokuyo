@@ -3,6 +3,7 @@ import { ClipboardPaste, Film, FolderOpen, ImageOff, Search, Trash2 } from 'luci
 import { PICTURE_SITES } from '@shared/pictures'
 import type { FoundPicture, PictureSite, WordPicture } from '@shared/types'
 import { Button } from '@/components/ui'
+import { mainKey } from '@/lib/system'
 import { message } from '@/lib/format'
 import { useApp } from '@/store/app'
 import { dropPicture, givePicture, notThisPicture, type PictureWord } from './store'
@@ -47,7 +48,7 @@ function Menu({ word, had, auto, onStep, onDone }: Props) {
   return (
     <>
       <div className="picture-menu" role="group" aria-label={`Picture of ${word.word}`}>
-        <button type="button" disabled={busy} onClick={() => void paste()}><ClipboardPaste size={17} aria-hidden />Paste a picture<kbd>Ctrl+V</kbd></button>
+        <button type="button" disabled={busy} onClick={() => void paste()}><ClipboardPaste size={17} aria-hidden />Paste a picture<kbd>{mainKey()}V</kbd></button>
         <button type="button" disabled={busy} onClick={() => onStep('search')}><Search size={17} aria-hidden />Search for a picture</button>
         {video && <button type="button" disabled={busy} onClick={() => void run(async () => givePicture(word, { bytes: await frameOf(video), type: 'image/jpeg' }))}><Film size={17} aria-hidden />Use this moment of the video</button>}
         <button type="button" disabled={busy} onClick={() => file.current?.click()}><FolderOpen size={17} aria-hidden />Choose a file</button>

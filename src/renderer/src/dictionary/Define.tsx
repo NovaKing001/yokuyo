@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Button, Dialog } from '@/components/ui'
+import { mainKey } from '@/lib/system'
 import { useApp } from '@/store/app'
 
 export interface Written { word: string; kana: string; /** what the learner wrote before */ had?: { kana: string; text: string } }
@@ -33,7 +34,7 @@ export function DefineDialog({ word, kana, had, onClose }: Written & { onClose: 
         <textarea data-autofocus rows={4} maxLength={10_000} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); if (ready) void save(text.trim()) } }} /></label>
       <label className="field"><span className="field-label">Reading in kana, if you like</span>
         <input type="text" lang="ja" maxLength={100} spellCheck={false} autoComplete="off" value={reading} onChange={(e) => setReading(e.target.value)} /></label>
-      <p className="quiet">It shows up wherever the word is looked up, also in the dictionary and on Anki cards. Ctrl+Enter saves it.</p>
+      <p className="quiet">It shows up wherever the word is looked up, also in the dictionary and on Anki cards. {mainKey()}Enter saves it.</p>
     </Dialog>
   )
 }

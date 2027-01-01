@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SHORTCUTS, SHORTCUT_IDS, SHORTCUT_SCREENS, cleanShortcuts, setShortcut, shortcutKeys, shortcutUsing } from '../../src/shared/shortcuts'
 import { keyName, keyOf } from '../../src/renderer/src/lib/shortcuts'
 
@@ -61,5 +61,19 @@ describe('pressed keys', () => {
   })
   it('have readable names', () => {
     expect([keyName('Escape'), keyName('Ctrl+Plus'), keyName('Shift+ArrowLeft')]).toEqual(['Esc', 'Ctrl + +', 'Shift + ←'])
+  })
+})
+
+describe('on a Mac', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  it('Command does what Ctrl does elsewhere', () => {
+    vi.stubGlobal('window', { yokuyo: { platform: 'darwin' } })
+    expect(press(',', { metaKey: true })).toBe('Ctrl+,')
+    expect(press(',', { ctrlKey: true })).toBe('Meta+,')
+    expect(keyName('Ctrl+Z')).toBe('⌘ + Z')
+    expect(keyName('Alt+Z')).toBe('Option + Z')
+    vi.stubGlobal('window', { yokuyo: { platform: 'win32' } })
+    expect(press(',', { ctrlKey: true })).toBe('Ctrl+,')
+    expect(keyName('Ctrl+Z')).toBe('Ctrl + Z')
   })
 })

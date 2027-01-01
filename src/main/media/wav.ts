@@ -1,7 +1,8 @@
 import { open } from 'node:fs/promises'
 import { createReadStream, createWriteStream } from 'node:fs'
-import { rename, rm, stat } from 'node:fs/promises'
+import { rm, stat } from 'node:fs/promises'
 import { pipeline } from 'node:stream/promises'
+import { move } from '../move'
 
 export const WAV_HEADER = 44
 export interface WavInfo { formatTag: number; channels: number; sampleRate: number; bits: number; dataOffset: number; dataBytes: number }
@@ -87,7 +88,7 @@ export async function ensureCanonicalWav(path: string): Promise<number> {
       out.write(wavHeader(bytes))
       if (bytes) await pipeline(createReadStream(path, { start: info.dataOffset, end: info.dataOffset + bytes - 1 }), out)
       else await new Promise<void>((ok) => out.end(ok))
-      await rename(tmp, path)
+      await move(tmp, path)
     } finally {
       await rm(tmp, { force: true })
     }

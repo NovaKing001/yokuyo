@@ -128,7 +128,7 @@ export class Signs {
     const out: Looked['fonts'] = []
     for (const name of (await readdir(from)).filter((n) => FONT.test(n)).sort()) {
       const bytes = await readFile(join(from, name))
-      const names = fontNames(bytes)
+      const names = await fontNames(bytes)
       if (!names.length) continue
       const file = `${prefix}-${out.length}${extname(name).toLowerCase()}`
       await mkdir(join(dir, 'fonts'), { recursive: true })
@@ -154,7 +154,7 @@ export class Signs {
       if (!text) continue
       const own: Looked['fonts'] = []
       for (const [i, f] of packedFonts(text).entries()) {
-        const names = fontNames(f.bytes)
+        const names = await fontNames(f.bytes)
         if (!names.length) continue
         const file = `${t.id}-${i}.ttf`
         const path = join(library.folder(mediaId), 'fonts', file)

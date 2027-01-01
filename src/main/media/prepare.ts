@@ -1,5 +1,6 @@
-import { readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { extname, join } from 'node:path'
+import { move } from '../move'
 import type { Cue, MediaKind } from '@shared/types'
 import { UserError, isCancelled } from '../errors'
 import { guessLang, langLabel, readSubtitles, styledText } from '../subtitles'
@@ -130,7 +131,7 @@ export async function adoptThumb(ff: Ffmpeg, image: string, dir: string, signal?
   const tmp = join(dir, 'thumb-new.jpg')
   try {
     await ff.exec(['-i', image, '-frames:v', '1', '-vf', "scale=w='min(640,iw)':h=-2", '-q:v', '4', '-pix_fmt', 'yuvj420p', '-f', 'image2', '-update', '1', tmp], { signal })
-    await rename(tmp, out)
+    await move(tmp, out)
     return THUMB_FILE
   } catch (e) {
     await rm(tmp, { force: true })

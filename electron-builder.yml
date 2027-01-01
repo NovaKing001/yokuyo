@@ -38,6 +38,7 @@ extraResources:
 npmRebuild: false
 electronLanguages: [en-US, ja, es]
 publish: null
+# The update check finds the file for a computer by these endings (src/main/updates.ts).
 artifactName: ${productName}-${version}-${os}-${arch}.${ext}
 
 # Wayland and X11 match windows to the launcher entry by this name.
@@ -63,14 +64,25 @@ linux:
 
 win:
   icon: resources/icon.png
-  target: nsis
+  artifactName: ${productName}-${version}-windows-${arch}.${ext}
+  target:
+    - target: nsis
+      arch: x64
+# One click and no questions, for this user only. Yokuyo's own updates run the same file without a window.
 nsis:
-  oneClick: false
-  allowToChangeInstallationDirectory: true
+  oneClick: true
+  perMachine: false
+  deleteAppDataOnUninstall: false
 
+# Signed without an Apple account ("-"), so macOS asks once whether to open it. Hardened runtime would
+# refuse the libraries of the voice, which are signed by others.
 mac:
   icon: resources/icon.png
   category: public.app-category.education
   target: dmg
+  identity: '-'
+  hardenedRuntime: false
+  notarize: false
+  minimumSystemVersion: '13.0'
   extendInfo:
     NSMicrophoneUsageDescription: Yokuyo listens to you speak so that it can compare your pitch with the original.

@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
-import { chmod, mkdir, open, rename, rm, stat } from 'node:fs/promises'
+import { chmod, mkdir, open, rm, stat } from 'node:fs/promises'
 import { sep } from 'node:path'
 import { join } from 'node:path'
+import { move } from './move'
 import bundledFfmpeg from 'ffmpeg-static'
 import type { Settings, ToolStatus } from '@shared/types'
 import { watchdog } from './download'
@@ -89,7 +90,7 @@ export class Tools {
   ffmpegPath = async (): Promise<string> => {
     const f = await this.findFfmpeg()
     if (f?.source === 'custom' && !(await isExecutable(f.path))) throw new UserError('The ffmpeg chosen in Settings can\'t be started. Pick another file or clear the setting.', f.path)
-    if (!f) throw new UserError('ffmpeg is missing. Install it with your package manager, or choose the program in Settings.')
+    if (!f) throw new UserError('ffmpeg is missing. Install it, or choose the program in Settings.')
     return f.path
   }
 
@@ -140,13 +141,13 @@ export class Tools {
     } catch (e) {
       throw new UserError("Yokuyo couldn't reach GitHub to download yt-dlp. Check your internet connection and try again.", String(e))
     }
-    if (!res.ok) throw new UserError(`GitHub didn't hand out yt-dlp (error ${res.status}). Try again later, or install yt-dlp with your package manager.`, url)
+    if (!res.ok) throw new UserError(`GitHub didn't hand out yt-dlp (error ${res.status}). Try again later, or install yt-dlp yourself.`, url)
     return res
   }
 
   private async install(): Promise<void> {
     const asset = ytdlpAsset()
-    if (!asset) throw new UserError('There is no ready-made yt-dlp for this computer. Install it with your package manager and choose it in Settings.')
+    if (!asset) throw new UserError('There is no ready-made yt-dlp for this computer. Install it yourself and choose it in Settings.')
     this.onProgress({ tool: 'yt-dlp' })
     const watch = watchdog()
     const { signal } = watch
@@ -187,7 +188,7 @@ export class Tools {
           throw new UserError("The downloaded yt-dlp doesn't match its published checksum, so it was thrown away. Try again.")
         }
         await chmod(tmp, 0o755)
-        await rename(tmp, this.managedPath)
+        await move(tmp, this.managedPath)
       } catch (e) {
         await file.close().catch(() => undefined)
         await rm(tmp, { force: true })

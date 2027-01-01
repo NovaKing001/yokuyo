@@ -1,4 +1,4 @@
-import { BrowserWindow, Menu, app, nativeTheme, screen, session, shell, type MenuItemConstructorOptions, type Rectangle, type WebContents } from 'electron'
+import { BrowserWindow, Menu, app, nativeTheme, screen, session, shell, systemPreferences, type MenuItemConstructorOptions, type Rectangle, type WebContents } from 'electron'
 import { join } from 'node:path'
 import { themeFor } from '@shared/themes'
 import type { ThemeChoice } from '@shared/themes'
@@ -36,7 +36,10 @@ export function lockPermissions(): void {
   const s = session.defaultSession
   s.setPermissionRequestHandler((_wc, permission, allow, details) => {
     const types = (details as { mediaTypes?: string[] }).mediaTypes ?? []
-    allow(((permission === 'fullscreen' || (permission as string) === 'local-fonts' || permission === 'clipboard-sanitized-write') && isOurs(details.requestingUrl)) || (permission === 'media' && types.length > 0 && types.every((t) => t === 'audio') && isOurs(details.requestingUrl)))
+    const yes = ((permission === 'fullscreen' || (permission as string) === 'local-fonts' || permission === 'clipboard-sanitized-write') && isOurs(details.requestingUrl)) || (permission === 'media' && types.length > 0 && types.every((t) => t === 'audio') && isOurs(details.requestingUrl))
+    // macOS asks the person once, and answers by itself after that
+    if (yes && permission === 'media' && process.platform === 'darwin') void systemPreferences.askForMediaAccess('microphone').then(allow, () => allow(false))
+    else allow(yes)
   })
   s.setPermissionCheckHandler((_wc, permission, origin, details) => ((permission === 'media' && details.mediaType === 'audio') || ['clipboard-sanitized-write', 'local-fonts'].includes(permission)) && isOurs(origin || details.requestingUrl))
 }

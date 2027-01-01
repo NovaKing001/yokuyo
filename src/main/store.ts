@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { appendFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
+import { move } from './move'
 
 const queues = new Map<string, Promise<unknown>>()
 
@@ -25,7 +26,7 @@ async function replaceFile(path: string, data: string | Uint8Array, mode?: numbe
   const tmp = `${path}.${randomUUID().slice(0, 8)}.tmp`
   try {
     await writeFile(tmp, data, mode === undefined ? {} : { mode })
-    await rename(tmp, path)
+    await move(tmp, path)
   } catch (e) {
     await rm(tmp, { force: true }).catch(() => undefined)
     throw e
@@ -48,7 +49,7 @@ export async function readJson<T>(path: string): Promise<T | null> {
     return JSON.parse(text) as T
   } catch {
     console.warn(`Corrupt JSON set aside: ${path}`)
-    await rename(path, `${path}.corrupt`).catch(() => undefined)
+    await move(path, `${path}.corrupt`).catch(() => undefined)
     return null
   }
 }

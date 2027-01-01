@@ -1,0 +1,112 @@
+# Builds the Windows and Mac apps, runs the tests there and uses each finished app once.
+# It runs for branches called windows-mac or apps/…, and by hand. The files are under "Artifacts" of a run;
+# nothing is published from here.
+name: Apps
+on:
+  push:
+    branches: [windows-mac, 'apps/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: apps-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows-x64, runner: windows-2025, folder: win-x64 }
+          - { name: mac-arm64, runner: macos-15, folder: mac-arm64 }
+          - { name: mac-x64, runner: macos-15-intel, folder: mac-x64 }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Keep the programs of whisper.cpp and the voice
+        id: programs
+        uses: actions/cache@v4
+        with:
+          path: |
+            resources/whisper
+            resources/voice
+          key: programs-${{ matrix.name }}-${{ hashFiles('scripts/build-whisper.sh', 'scripts/build-voice.sh', 'native/*') }}
+      - uses: msys2/setup-msys2@v2
+        if: runner.os == 'Windows' && steps.programs.outputs.cache-hit != 'true'
+        with:
+          msystem: CLANG64
+          update: true
+          install: >-
+            git
+            mingw-w64-clang-x86_64-clang
+            mingw-w64-clang-x86_64-cmake
+            mingw-w64-clang-x86_64-ninja
+            mingw-w64-clang-x86_64-llvm-tools
+            mingw-w64-clang-x86_64-shaderc
+            mingw-w64-clang-x86_64-vulkan-headers
+            mingw-w64-clang-x86_64-vulkan-loader
+            mingw-w64-clang-x86_64-spirv-headers
+      - name: Build whisper.cpp and the voice's program (Windows)
+        if: runner.os == 'Windows' && steps.programs.outputs.cache-hit != 'true'
+        shell: msys2 {0}
+        run: |
+          sh scripts/build-voice.sh
+          sh scripts/build-whisper.sh
+          ls -l resources/whisper/win-x64 resources/voice/win-x64
+          for f in resources/whisper/win-x64/*.{exe,dll} resources/voice/win-x64/*.exe; do echo "$f: $(objdump -p "$f" | grep 'DLL Name' | sed 's/.*: //' | grep -vi '^api-ms' | tr '\n' ' ')"; done
+      - name: Build whisper.cpp and the voice's program (Mac)
+        if: runner.os == 'macOS' && steps.programs.outputs.cache-hit != 'true'
+        run: |
+          sh scripts/build-voice.sh
+          sh scripts/build-whisper.sh
+          ls -l resources/whisper/* resources/voice/*
+      - run: npm ci
+      - name: Types and tests
+        run: |
+          npm run typecheck
+          npm test
+      - name: Make the app
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          npm run build
+          npx electron-builder ${{ runner.os == 'Windows' && '--win --x64' || (matrix.name == 'mac-arm64' && '--mac --arm64' || '--mac --x64') }} --publish never
+          ls -l dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Yokuyo-${{ matrix.name }}
+          path: |
+            dist/Yokuyo-*.exe
+            dist/Yokuyo-*.dmg
+          if-no-files-found: error
+      - name: Install it
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            powershell -Command "Start-Process -Wait (Get-Item dist/Yokuyo-*-windows-x64.exe) -ArgumentList '/S'"
+            app=$(cygpath -m "$LOCALAPPDATA/Programs/yokuyo/Yokuyo.exe")
+            ls "$(dirname "$app")"
+          else
+            hdiutil attach -nobrowse -mountpoint /tmp/yokuyo-dmg dist/Yokuyo-*.dmg
+            cp -R /tmp/yokuyo-dmg/Yokuyo.app "$RUNNER_TEMP/"
+            hdiutil detach /tmp/yokuyo-dmg
+            codesign --verify --deep --strict --verbose=2 "$RUNNER_TEMP/Yokuyo.app"
+            app="$RUNNER_TEMP/Yokuyo.app/Contents/MacOS/Yokuyo"
+          fi
+          echo "APP=$app" >> "$GITHUB_ENV"
+      - name: Use it
+        run: node scripts/check-app.mjs "$APP" check
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures-${{ matrix.name }}
+          path: check

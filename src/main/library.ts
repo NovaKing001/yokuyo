@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { copyFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, join, resolve, sep } from 'node:path'
+import { move } from './move'
 import { NO_SIGNS } from '@shared/defaults'
 import type { Cue, MediaItem, MediaKind, MediaPatch, MediaSource, SubtitleOrigin, SubtitleTrack } from '@shared/types'
 import { UserError } from './errors'
@@ -195,7 +196,7 @@ export class Library {
   async putAnalysis(id: string, wav: string): Promise<void> {
     const e = this.entry(id)
     // the library may have moved to another disk since this item was made
-    await rename(wav, join(e.dir, ANALYSIS_FILE)).catch(() => copyFile(wav, join(e.dir, ANALYSIS_FILE)))
+    await move(wav, join(e.dir, ANALYSIS_FILE)).catch(() => copyFile(wav, join(e.dir, ANALYSIS_FILE)))
     delete e.item.watchOnly
     e.item.soundChecked = true
     await this.saveItem(e)
@@ -301,7 +302,7 @@ export class Library {
     const entry: Entry = { dir: join(dirname(work), id), item, missing: false }
     await this.putTracks(work, item, fresh.subtitles)
     await writeJson(join(work, 'item.json'), item)
-    await rename(work, entry.dir)
+    await move(work, entry.dir)
     this.entries.set(id, entry)
     await this.saveIndex()
     this.changed()

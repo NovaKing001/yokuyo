@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto'
-import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { REPO, issueUrl, newerThan } from '@shared/repo'
-import { Updates, readReleases, targetFor } from '../../src/main/updates'
+import { Updates, assetEnd, readReleases, targetFor } from '../../src/main/updates'
 
 const NEW = Buffer.from('the new app')
 const name = (v: string) => `Yokuyo-${v}-linux-x86_64.AppImage`
@@ -23,8 +23,11 @@ describe('versions', () => {
     expect(readReleases([release('1.9.0'), release('1.10.0'), release('2.0.0', { draft: true }), release('2.1.0', { prerelease: true }), { tag_name: 'test' }, null]).map((r) => r.version)).toEqual(['1.10.0', '1.9.0'])
     expect(readReleases({ message: 'rate limit' })).toEqual([])
   })
+  it('have a file for each system', () => {
+    expect([assetEnd('linux', 'x64'), assetEnd('win32', 'x64'), assetEnd('darwin', 'arm64'), assetEnd('darwin', 'x64')]).toEqual(['-linux-x86_64.AppImage', '-windows-x64.exe', '-mac-arm64.dmg', '-mac-x64.dmg'])
+  })
   it('have no file without a checksum, or from another place', () => {
-    expect(readReleases([release('1.0.0')])[0].file?.name).toBe(name('1.0.0'))
+    expect(readReleases([release('1.0.0')], assetEnd('linux'))[0].file?.name).toBe(name('1.0.0'))
     expect(readReleases([release('1.0.0', {}, { digest: null })])[0].file).toBeUndefined()
     expect(readReleases([release('1.0.0', {}, { browser_download_url: 'https://example.com/x.AppImage' })])[0].file).toBeUndefined()
     expect(readReleases([release('1.0.0', {}, { name: `../${name('1.0.0')}` })])[0].file).toBeUndefined()
@@ -61,7 +64,7 @@ describe('updating', () => {
   const make = async (appImage?: string, current = '1.17.0') => {
     if (appImage && !(await stat(join(dir, appImage)).catch(() => null))) await writeFile(join(dir, appImage), 'the old app')
     const u = new Updates({
-      file: join(dir, 'updates.json'), current, appImage: appImage && join(dir, appImage), enabled: () => on, now: () => now, changed: () => undefined, restart: (p) => started.push(p),
+      file: join(dir, 'updates.json'), current, appImage: appImage && join(dir, appImage), enabled: () => on, now: () => now, changed: () => undefined, restart: (p) => started.push(p), suffix: assetEnd('linux'),
       fetch: async (url) => { asked.push(url); return url.startsWith('https://api.') ? new Response(JSON.stringify(list)) : new Response(new Uint8Array(body)) },
     })
     await u.load()
@@ -139,6 +142,26 @@ describe('updating', () => {
     await expect(u.install()).rejects.toThrow(/checksum/)
     expect(u.status().stage).toBeUndefined()
     expect(await readFile(join(dir, 'Yokuyo.AppImage'), 'utf8')).toBe('the old app')
+  })
+  it('fetches an installer on Windows, and clears away the last one', async () => {
+    const exe = 'Yokuyo-1.18.0-windows-x64.exe'
+    list = [release('1.18.0', {}, { name: exe, browser_download_url: `${REPO}/releases/download/v1.18.0/${exe}` })]
+    const installers = join(dir, 'update')
+    await mkdir(installers)
+    await writeFile(join(installers, 'Yokuyo-1.17.5-windows-x64.exe'), 'old')
+    await writeFile(join(installers, exe), 'only half of it')
+    const u = new Updates({
+      file: join(dir, 'updates.json'), current: '1.17.0', installers, enabled: () => true, changed: () => undefined, restart: (p) => started.push(p), suffix: assetEnd('win32'),
+      fetch: async (url) => (url.startsWith('https://api.') ? new Response(JSON.stringify(list)) : new Response(new Uint8Array(body))),
+    })
+    expect((await u.check()).canInstall).toBe(true)
+    const s = await u.install()
+    expect(s).toMatchObject({ stage: 'ready', installer: true })
+    expect(s.savedAs).toBeUndefined()
+    expect(await readdir(installers)).toEqual([exe])
+    expect(await readFile(join(installers, exe))).toEqual(NEW)
+    await u.restart()
+    expect(started).toEqual([join(installers, exe)])
   })
   it('only points to GitHub when it is no AppImage', async () => {
     const u = await make()

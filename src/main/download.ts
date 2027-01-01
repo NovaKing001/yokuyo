@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
-import { mkdir, open, rename, rm, stat } from 'node:fs/promises'
+import { mkdir, open, rm, stat } from 'node:fs/promises'
 import { dirname } from 'node:path'
+import { move } from './move'
 import { CancelledError, UserError, isCancelled } from './errors'
 
 export type Fetch = (url: string, init?: RequestInit) => Promise<Response>
@@ -86,5 +87,5 @@ export async function fetchFile({ url, dest, hash: wanted, what, signal, fetch, 
     await rm(tmp, { force: true })
     throw new UserError(`The download of ${what} doesn't match its published checksum, so it was thrown away. Try again.`)
   }
-  await rename(tmp, dest)
+  await move(tmp, dest)
 }

@@ -1125,7 +1125,7 @@ export interface UpdateStatus {
   news: Release[]
   /** the newest one isn't wanted */
   skipped: boolean
-  /** Yokuyo can fetch the newest one itself: it runs as an AppImage, and the release has a file with a checksum */
+  /** Yokuyo can fetch the newest one itself: it runs as an AppImage or was installed on Windows, and the release has a file with a checksum */
   canInstall: boolean
   /** of that file, in bytes */
   size?: number
@@ -1134,6 +1134,8 @@ export interface UpdateStatus {
   progress?: number
   /** where the new version is, when it didn't take the place of the old one */
   savedAs?: string
+  /** the new version is an installer, which runs at the restart */
+  installer?: boolean
 }
 export interface YokuyoApi {
   platform: string
