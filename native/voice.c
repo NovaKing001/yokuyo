@@ -72,7 +72,7 @@ static void answer(const char *how, const void *body, size_t n) {
   fflush(stdout);
 }
 static void fail(const char *why) { answer("error", why, strlen(why)); }
-static void stop(const char *why) {
+static _Noreturn void stop(const char *why) {
   fail(why);
   exit(1);
 }

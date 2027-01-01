@@ -42,12 +42,14 @@ if [ "$os" = mac ]; then
   metal=ON
   [ "$arch" = arm64 ] && [ "$gpu" = on ] || metal=OFF
   cmake -S "$work/src" -B "$work/build" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 \
-    -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DGGML_METAL="$metal" -DGGML_METAL_EMBED_LIBRARY="$metal" \
+    -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DGGML_METAL="$metal" -DGGML_METAL_EMBED_LIBRARY=OFF -DGGML_METAL_MACOSX_VERSION_MIN=13.0 \
     -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_SERVER=OFF >/dev/null
   cmake --build "$work/build" -j "$(sysctl -n hw.ncpu)" --target whisper-cli
   rm -rf "$out"
   mkdir -p "$out"
   cp "$work/build/bin/whisper-cli" "$out/"
+  # built here, because every Mac would otherwise need half a minute for it before the first line
+  [ "$metal" = OFF ] || cp "$work/build/bin/"*.metallib "$out/"
   finish
   exit 0
 fi

@@ -182,12 +182,16 @@ export class Voice {
       if (!(await isExecutable(this.program))) throw new UserError('The program that runs the voice is missing from this build of Yokuyo.', this.program)
       clearTimeout(this.idle)
       try {
-        if (!this.speaker || this.speaker.closed) this.speaker = new Speaker(this.program, this.folder)
-        const s = this.speaker
-        await s.ready.catch((e: Error) => {
+        const failed = (e: Error): never => {
           this.close()
           throw e instanceof UserError ? e : new UserError("The voice couldn't be started. Remove it in Settings and download it again.", e.message)
-        })
+        }
+        if (!this.speaker || this.speaker.closed) {
+          // Windows refuses a damaged program at once, the others tell later
+          try { this.speaker = new Speaker(this.program, this.folder) } catch (e) { failed(e as Error) }
+        }
+        const s = this.speaker!
+        await s.ready.catch(failed)
         return await job(s)
       } finally {
         this.idle = setTimeout(() => this.close(), IDLE_MS)

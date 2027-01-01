@@ -35,7 +35,7 @@ async function step(name, job) {
     console.log(`ok  ${name}${said === undefined ? '' : `: ${typeof said === 'string' ? said : JSON.stringify(said)}`} (${((Date.now() - from) / 1000).toFixed(1)} s)`)
   } catch (e) {
     bad++
-    console.log(`ERR ${name}: ${e.message}`)
+    console.log(`ERR ${name}: ${e.message}\n  on the page: ${await page.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').slice(0, 700)).catch(() => '?')}`)
   }
   await page.screenshot({ path: join(shots, `${name.replace(/\W+/g, '-')}.jpg`), type: 'jpeg', quality: 60 }).catch(() => undefined)
 }
