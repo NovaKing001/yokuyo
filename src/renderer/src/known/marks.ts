@@ -9,6 +9,7 @@ import { findLevel, levelWith, lineLevels, markOf, type Found, type KnownMark } 
 import type { Opened } from '@/lib/opens'
 import { onThemeChange } from '@/lib/theme'
 import { useApp } from '@/store/app'
+import { cleanWords } from './clean'
 import { useMissing, useOpened } from './missing'
 import { applyKnownColors, applySpokenColor } from './colors'
 
@@ -17,9 +18,10 @@ export const useKnownWords = create<{ words: KnownWords | null; status: KnownSta
 const KANJI = /\p{Script=Han}/u
 const asked = new Set<string>()
 let kana: Record<string, string[]> = {}
+let pieces: Record<string, string[]> = {}
 let waiting: Promise<void> | null = null
-/** What the main process doesn't know: whether words follow their parents and cries count, and which kana stand for them. */
-const dressed = (words: KnownWords): KnownWords => ({ ...words, follow: useApp.getState().settings.knownParents, skipCries: useApp.getState().settings.knownSkipCries, kana })
+/** What the main process doesn't know: whether words follow their parents and cries count, and which kana and which pieces of text stand for them. */
+const dressed = (words: KnownWords): KnownWords => ({ ...words, follow: useApp.getState().settings.knownParents, skipCries: useApp.getState().settings.knownSkipCries, kana, pieces })
 /** Finds out which words with a level are surely meant when a text has them in kana. Each is only asked for once. */
 async function learnKana(): Promise<void> {
   const { words } = useKnownWords.getState()
@@ -36,10 +38,26 @@ async function learnKana(): Promise<void> {
     if (now) useKnownWords.setState({ words: dressed(now) })
   } catch { for (const w of list) asked.delete(w) } // Words in kana stay as they are until the next try.
 }
+/** The words of lists that other programs made, by source. */
+export const listed = (words: KnownWords): string[] => [...new Set([words.asb, words.anki].flatMap((map) => Object.keys(map)))]
+let cleaned = ''
+/** Finds the pieces in those lists. The lists stay as they are. */
+async function learnPieces(): Promise<void> {
+  const { words } = useKnownWords.getState()
+  if (!words) return
+  const list = listed(words), key = list.join('\t')
+  if (key === cleaned) return
+  const next: Record<string, string[]> = {}
+  for (const [piece, word] of await cleanWords(list)) (Object.hasOwn(next, word) ? next[word] : (next[word] = [])).push(piece)
+  cleaned = key
+  pieces = next
+  const now = useKnownWords.getState().words
+  if (now) useKnownWords.setState({ words: dressed(now) })
+}
 /** For whatever shows levels. The dictionary is only loaded once there is something to show them on. */
 export function useKana(on: boolean): void {
   const words = useKnownWords((s) => s.words)
-  useEffect(() => { if (on && words) waiting ??= moveMarks().then(learnKana).finally(() => { waiting = null }) }, [on, words])
+  useEffect(() => { if (on && words) waiting ??= moveMarks().then(learnKana).then(learnPieces).catch(useApp.getState().fail).finally(() => { waiting = null }) }, [on, words])
 }
 
 /** Keeps the levels up to date, for as long as the app is open. The words themselves are only here while they are shown. */

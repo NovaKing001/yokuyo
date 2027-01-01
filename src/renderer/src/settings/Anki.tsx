@@ -6,6 +6,7 @@ import { AnkiFields } from './AnkiFields'
 import { openAnkiSettings, useMining } from '@/anki/mine'
 import { Button, Segmented, Select, Slider, Switch } from '@/components/ui'
 import { applyKnownColors, shownColor } from '@/known/colors'
+import { Cleaned } from '@/known/Cleaned'
 import { useKnownWords } from '@/known/marks'
 import { markOf } from '@/lib/known'
 import { ago, message, plural } from '@/lib/format'
@@ -267,6 +268,7 @@ export function KnownSettings({ Section }: { Section: SectionType }) {
               <WordFields />
             </>
           )}
+          <Cleaned />
         </>
       )}
     </Section>

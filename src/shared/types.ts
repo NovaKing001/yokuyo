@@ -403,6 +403,8 @@ export interface KnownWords {
   skipCries?: boolean
   /** hiragana: the words with a level that are surely meant by it, かばん: 鞄 */
   kana?: Record<string, string[]>
+  /** the pieces in lists from other programs that count for a word as long as the list doesn't have the word itself: 自分: [自分で]. See known/clean.ts */
+  pieces?: Record<string, string[]>
   /** which words from asbplayer and Anki the built-in dictionary has, of those that may be grammar and no word: ありがとうございます, but not されるの */
   real?: ReadonlySet<string>
 }
@@ -1562,6 +1564,8 @@ export interface EngineApi {
   scanText(text: string, at: number, readings?: Reading[]): Promise<ScanWord[]>
   /** for each token of these lines the words that the pop-up may open there */
   opensIn(lines: LineText[]): Promise<OpensAt[][][]>
+  /** the word that each piece of text is about, 自分 for 自分で; null when it is a word itself */
+  wordsIn(pieces: string[]): Promise<(string | null)[]>
   /** the kana that surely mean one of these words, written in kanji: [かばん, 鞄] */
   kanaOf(words: string[]): Promise<[kana: string, word: string][]>
   /** for each word whether wordEntry has something, for many at once */

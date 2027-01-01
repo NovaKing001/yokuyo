@@ -33,7 +33,10 @@ export function findLevel(words: KnownWords, forms: string[], phrase?: Phrase, d
   const real = !phrase ? list : list.filter((f) => (phrase === 'words' && !KANA_ONLY.test(f)) || words.real?.has(f))
   const look = (source: KnownSource, ...maps: Record<string, KnownLevel>[]): Found | null => {
     for (const map of maps) for (const f of source === 'own' ? list : real) { const level = get(map, f); if (level !== undefined) return { level, source } }
-    return null
+    if (source === 'own' || phrase || !words.pieces) return null
+    // 自分で in the list, but not 自分. Of several pieces the best known one counts.
+    const levels = list.flatMap((f) => (Object.hasOwn(words.pieces!, f) ? words.pieces![f] : [])).flatMap((p) => maps.flatMap((map) => get(map, p) ?? []))
+    return levels.length ? { level: Math.max(...levels) as KnownLevel, source } : null
   }
   const parent = parentOf(words, forms)
   const above = (): Found | null => { const f = parent && deep < DEEPEST ? findLevel(words, [parent.word], phrase, deep + 1) : null; return f && { ...f, via: parent!.word } }

@@ -99,7 +99,7 @@ To mark a word yourself, point at it in Watch, Practice or a book and press its 
 
 **Ignore cries, sighs and laughs** does the same for うわっ, はぁ, えへへ and the like. It is on from the start.
 
-**From asbplayer**: in its settings, go to Annotation and press **Export Words**, then choose that file in **Settings, Known words**. Do the same again later to bring it up to date. asbplayer also saves pieces such as されるの or してやる. Those only count where the pop-up dictionary opens them as one word.
+**From asbplayer**: in its settings, go to Annotation and press **Export Words**, then choose that file in **Settings, Known words**. Do the same again later to bring it up to date. asbplayer also saves words with their endings and particles, such as 自分で or されるの. As long as the list has no status for 自分 itself, 自分で counts for it. **Show them**, next to **Words with endings**, lists each of these with its word. Your list stays as it is, and the same goes for words on Anki cards.
 
 **From Anki**: your cards are only read, never changed.
 

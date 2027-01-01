@@ -120,6 +120,7 @@ export const mockEngine: EngineApi = {
   rest: () => {},
   hold: () => () => {},
   kanaOf: async () => [],
+  wordsIn: async (words) => words.map(() => null),
   opensIn: async (lines) => lines.map((l) => l.tokens.map(() => [])),
   haveEntry: async (words) => words.map(() => true),
   scanText: async (text, at) => MOCK_WORDS.filter((w) => text[at] === w.word).map((w) => ({ from: at, to: at + 1, word: w.word, reading: w.kana, entry: { word: w, others: [], sure: true } })),

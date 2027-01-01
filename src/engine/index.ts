@@ -39,6 +39,7 @@ export const engine: EngineApi = {
   scanText: (text, at, readings) => brain.use(false, (w) => w.call('scan', { text, at, readings })),
   opensIn: (lines) => brain.use(false, (w) => w.call('opens', { lines })),
   haveEntry: (words) => brain.use(false, (w) => w.call('have', { words })),
+  wordsIn: (words) => brain.use(false, (w) => w.call('clean', { words })),
   kanaOf: (words) => brain.use(false, (w) => w.call('kana', { words })),
   wordEntry: (word) => brain.use(false, (w) => w.call('entry', word)),
   alignMorae,
