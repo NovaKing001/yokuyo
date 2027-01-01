@@ -114,6 +114,7 @@ npm start
 | `npm run whisper` | Builds whisper.cpp for the app. What it needs is at the top of `scripts/build-whisper.sh`. Without it, everything but Whisper works |
 | `npm run voice` | Builds the small program behind **Say anything**. Needs a C compiler |
 | `npm run dist` | Makes an AppImage and a tar.gz in `dist/` |
+| `npm run dist:dev` | Makes "Yokuyo Dev" in `dist/dev/`: the same app with its own data, which starts empty with every build. Its Testing menu starts over as a new user |
 | `npm run dist:win`, `npm run dist:mac` | Makes the installer for Windows or the `.dmg` for a Mac, each on its own system. `.github/workflows/apps.yml` does both on GitHub |
 
 <details>
