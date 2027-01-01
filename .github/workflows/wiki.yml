@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths: ['docs/**', 'wiki/**', 'scripts/build-wiki.mjs', '.github/workflows/wiki.yml']
   release:
-    types: [published, edited, deleted]
+    types: [published, released, edited, deleted]
   workflow_dispatch:
 permissions:
   contents: write
