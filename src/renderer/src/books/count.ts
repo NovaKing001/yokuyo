@@ -11,7 +11,7 @@ import { message } from '@/lib/format'
 import { BATCH, pieces } from './analyze'
 
 /** Goes up when words are cut or sorted in another way, so that every book is counted again. */
-export const VERSION = 8
+export const VERSION = 9
 /** Between two batches, in ms, so that the computer stays free for whatever else is going on. */
 const PAUSE = 30
 /** After a mark, in ms, so that several in a row are one change. */
