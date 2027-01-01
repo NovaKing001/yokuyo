@@ -581,6 +581,8 @@ export interface Settings {
   watchSpokenJellyfin: boolean
   popupDictionary: boolean
   popupTrigger: PopupTrigger
+  /** pointing at a word in a pop-up opens another one; while off, only the key does */
+  popupInside: boolean
   /** the video waits while a word is open */
   popupPause: boolean
   /** closes the pop-up some time after the pointer has left it, also one that was clicked */

@@ -549,6 +549,8 @@ export function PopupLayer() {
     let y = -1
     const state = usePopup.getState
     const trigger = () => useApp.getState().settings.popupTrigger
+    /** Text of a pop-up, where words are only looked up with the key unless the setting says otherwise. */
+    const readOnly = (target: Element | null | undefined) => !useApp.getState().settings.popupInside && !!target?.closest('.word-pop')
     const look = async (target: Element | null, how: 'point' | 'click') => {
       const where = pointAt(x, y, target)
       const inside = target?.closest<HTMLElement>('.word-pop')
@@ -619,7 +621,7 @@ export function PopupLayer() {
       const held = holds('pointWord', e)
       // On the way to the button, a word in the same definitions would open on top of what is highlighted.
       if (!held && target?.closest('.word-pop') && usePicked.getState().now) return
-      if (!area || !(held || (trigger() === 'hover' && area.dataset.scan === 'hover'))) return
+      if (!area || !(held || (!readOnly(area) && trigger() === 'hover' && area.dataset.scan === 'hover'))) return
       rest = window.setTimeout(() => void look(target, 'point'), held ? 15 : REST)
     }
     const key = (e: KeyboardEvent) => {
@@ -638,7 +640,7 @@ export function PopupLayer() {
       if (picking.justPicked()) return void usePopup.setState({ pinned: true }) // let go of outside the pop-up
       // A button may be gone by now, because of this very click.
       const within = (what: string) => e.composedPath().some((n) => n instanceof Element && n.matches(what))
-      if (within('.word-pop') && !target?.closest('[data-scan]')) return void usePopup.setState({ pinned: true })
+      if (within('.word-pop') && (!target?.closest('[data-scan]') || readOnly(target))) return void usePopup.setState({ pinned: true })
       const area = target?.closest<HTMLElement>('[data-scan]')
       const own = target?.closest('.word-pop [data-scan] button')
       if (area?.dataset.scan === 'hover' && !own && getSelection()?.isCollapsed !== false) {

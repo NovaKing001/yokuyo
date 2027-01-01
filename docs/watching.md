@@ -57,7 +57,7 @@ The fonts come from the video file, or else from your computer. Nothing is fetch
 
 ## Pop-up dictionary
 
-Point at a word, and its meaning and pitch open beside it while the video waits. It works inside definitions too, and in Practice while you hold Shift. Every dictionary you added is used.
+Point at a word, and its meaning and pitch open beside it while the video waits. In Practice, hold Shift while you point. To look up a word inside the pop-up, hold Shift there too, or turn on **Look up words inside the pop-up** in **Settings, Pop-up dictionary**, and pointing at it is enough. Every dictionary you added is used.
 
 The word is in the color of its [status](words.md#known-words), with its reading and pitch above it, and the definition starts right below. At the bottom are the statuses and the name of the dictionary. **‹** and **›** go to the next dictionary. At the top you can hear the word, make an [Anki card](words.md#anki-cards) and save it for the review. The three dots hold what is needed less often: a picture, your own definition, the whole entry and the furigana of the word.
 
