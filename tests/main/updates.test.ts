@@ -91,6 +91,22 @@ describe('updating', () => {
     list = [release('1.19.0'), ...list]
     expect((await u.check()).skipped).toBe(false)
   })
+  it('shows a skipped version again once it is wanted after all', async () => {
+    const u = await make('Yokuyo.AppImage')
+    await u.check()
+    await u.skip('1.18.0')
+    expect(await u.install()).toMatchObject({ skipped: false, stage: 'ready' })
+    expect((await make('Yokuyo.AppImage')).status().skipped).toBe(false)
+  })
+  it('does not take the sign-in page of a Wi-Fi for an answer', async () => {
+    const u = await make()
+    await u.check()
+    now += 1000
+    const strange = new Updates({ file: join(dir, 'updates.json'), current: '1.17.0', enabled: () => true, now: () => now, changed: () => undefined, restart: () => undefined, fetch: async () => new Response('<html>Sign in</html>') })
+    await strange.load()
+    await expect(strange.check()).rejects.toThrow(/couldn't reach GitHub/)
+    expect(strange.status()).toMatchObject({ checkedAt: 1e12, news: [{ version: '1.18.0' }, { version: '1.17.1' }] })
+  })
   it('takes the place of a file without a version in its name', async () => {
     const u = await make('Yokuyo.AppImage')
     await u.check()

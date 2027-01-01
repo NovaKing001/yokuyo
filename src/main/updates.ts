@@ -105,7 +105,10 @@ export class Updates {
       throw new UserError("Yokuyo couldn't reach GitHub to look for a new version. Check your internet connection and try again.", String(e))
     }
     if (!res.ok) throw new UserError(`GitHub didn't say whether there is a new version (error ${res.status}). Try again later.`)
-    const releases = readReleases(await res.json().catch(() => null)).filter((r) => newerThan(r.version, this.o.current) > 0)
+    // The sign-in page of a hotel's Wi-Fi also answers, and says nothing about versions.
+    const answer: unknown = await res.json().catch(() => null)
+    if (!Array.isArray(answer)) throw new UserError("Yokuyo couldn't reach GitHub to look for a new version. Check your internet connection and try again.", 'The answer was not a list of releases.')
+    const releases = readReleases(answer).filter((r) => newerThan(r.version, this.o.current) > 0)
     this.saved = { ...this.saved, checkedAt: this.now(), releases }
     await writeJson(this.o.file, this.saved)
     this.tell()
@@ -126,8 +129,11 @@ export class Updates {
     const { file } = release
     const loading = (this.loading = new AbortController())
     this.progress = undefined
+    const { skipped, ...saved } = this.saved
+    this.saved = saved // getting it after all brings its button back
     this.tell()
     try {
+      if (skipped) await writeJson(this.o.file, saved)
       await access(dirname(running), constants.W_OK).catch(() => {
         throw new UserError("Yokuyo isn't allowed to write to the folder it is in. Download the new version from GitHub, or move Yokuyo to a folder of your own.")
       })
