@@ -27,6 +27,7 @@ describe('cries', () => {
     expect(l.tokens.map((k) => k.surface).join('')).toBe(l.text)
     expect(l.morae).toHaveLength(4)
     // not in the middle of a sentence, and no particle after a bracket
+    expect((await line('言われている… えーい 何を')).tokens.find((k) => k.surface === 'えーい')).toMatchObject({ kind: 'cry' })
     expect((await line('「水」は…')).tokens.some((k) => k.kind === 'cry')).toBe(false)
     expect((await line('歯はおおい')).tokens.some((k) => k.kind === 'cry')).toBe(false)
   })

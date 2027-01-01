@@ -1,8 +1,11 @@
-import { isSpokenTe, isTeNai, isVerbEnding } from '@engine/text/endings'
+import { isSpokenTe, isVerbEnding } from '@engine/text/endings'
+import { isWord, small, wordHeads } from '@engine/text/heads'
 import { toHira } from '@engine/text/kana'
 import { DEEPEST, parentIn, parentsOf, usualParent, type Parent } from '@shared/parents'
 import type { Opened } from './opens'
 import type { KnownLevel, KnownWords, LineText, TextToken } from '@shared/types'
+
+export { isWord, wordHeads }
 
 export type KnownSource = 'own' | 'asb' | 'anki'
 export interface Found { level: KnownLevel; source: KnownSource; /** the parent that it comes from */ via?: string }
@@ -46,37 +49,6 @@ export function wordLevel(words: KnownWords, forms: string[]): Found | null {
 /** Whether another word explains it, so that it isn't missing when no dictionary has it. */
 export const hasBase = (words: KnownWords, forms: string[]): boolean => !!parentOf(words, forms) || plainForms(forms).some(usualParent)
 export const formsOf = (t: TextToken): string[] => (t.dictionaryForm ? [t.surface, t.dictionaryForm] : [t.surface])
-/** Particles are not words to learn. */
-const small = (t: TextToken): boolean => t.pos === '助詞' || t.pos === '助動詞'
-const JOIN = /^(て|で|ちゃ|じゃ)$/
-/** What only goes on with the word before it: て and た, られる, the いる of ている, and the する of 勉強する. */
-function goesOn(t: TextToken, before: TextToken | undefined, tied: boolean): boolean {
-  if (!before) return false
-  const verb = before.pos === '動詞' || before.pos === '形容詞' || tied
-  if (t.pos === '助動詞') return verb
-  if (t.pos === '助詞') return verb && /^(て|で|ば|ちゃ|じゃ|たり|だり|ながら)$/.test(t.surface)
-  if (isTeNai(t, before)) return tied
-  if (t.pos !== '動詞') return false
-  if (isVerbEnding(t, before)) return verb || before.pos === '名詞'
-  if (tied && before.pos === '助詞' && JOIN.test(before.surface)) return /^(いる|る|ある|おる|しまう|くる|来る|いく|行く|おく|みる|くれる|もらう|あげる|いただく|くださる)$/.test(t.dictionaryForm ?? t.surface)
-  return t.dictionaryForm === 'する' && before.pos === '名詞'
-}
-const WORD = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}々]/u
-const NUMBER = /^[\d０-９.,．，〇一二三四五六七八九十百千万億]+$/
-
-/** Whether a piece of text is a word that can have a level. */
-export const isWord = (s: string): boolean => WORD.test(s) && !NUMBER.test(s)
-
-/** For each token of a line the one that its word begins with, itself for most; -1 for what isn't a word. Endings go with their word. */
-export function wordHeads(text: LineText): number[] {
-  const out: number[] = []
-  let tied = false
-  text.tokens.forEach((t, i) => {
-    tied = goesOn(t, text.tokens[i - 1], tied)
-    out.push(tied ? out[i - 1] : !small(t) && t.moraCount && isWord(t.surface) ? i : -1)
-  })
-  return out
-}
 /** As in engine/text/scan.ts, which finds the phrases that the pop-up shows. */
 const LONGEST = 7
 const JAPANESE = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー々〆ヶ]+$/u
@@ -107,8 +79,26 @@ let openedAt = new WeakMap<LineText, (Opened | null)[] | null>()
 export const openedIn = (line: LineText): (Opened | null)[] | null | undefined => openedAt.get(line)
 export const keepOpened = (line: LineText, list: (Opened | null)[] | null): void => void openedAt.set(line, list)
 export const forgetOpened = (): void => { openedAt = new WeakMap() }
-/** The status that the pop-up shows for a word. */
-const levelOf = (words: KnownWords, { exact, forms }: Opened): Found | null => findLevel(words, exact && Object.hasOwn(words.own, exact) ? [exact] : forms)
+const marked = (words: KnownWords, forms: string[]): boolean => plainForms(forms).some((f) => Object.hasOwn(words.own, f))
+/** What a status is given to, and what it comes from until then: 自分で is 自分, unless it was marked by itself. */
+export function markedAs(words: KnownWords, o: Opened): { forms: string[]; then?: Opened } {
+  if (o.exact && Object.hasOwn(words.own, o.exact)) return { forms: [o.exact] }
+  if (o.only && o.then && !marked(words, o.forms)) return markedAs(words, o.then)
+  return { forms: o.forms, ...(o.then ? { then: o.then } : {}) }
+}
+/** The status of these spellings, or else the one of the word that they follow. */
+export function levelWith(words: KnownWords, forms: string[], then?: Opened): Found | null {
+  const found = findLevel(words, forms)
+  if (found || !then) return found
+  const next = markedAs(words, then), up = levelWith(words, next.forms, next.then)
+  return up && { ...up, via: up.via ?? then.word }
+}
+/** The phrase at a place that shows a status of its own, if there is one. An expression without one shows those of its words. */
+export function shownPhrase(words: KnownWords, o: Opened | null | undefined): Opened | undefined {
+  for (let p = o ?? undefined; p?.phrase; p = p.then) if ((p.exact && Object.hasOwn(words.own, p.exact)) || (p.only ? marked(words, p.forms) : findLevel(words, p.forms))) return p
+  return undefined
+}
+const wordOf = (o: Opened | null | undefined): Opened | undefined => { let p = o ?? undefined; while (p?.phrase) p = p.then; return p }
 
 /** The level of each token of a line: 0 for a word never met, null for what isn't one. */
 export function lineLevels(text: LineText, words: KnownWords, heads = wordHeads(text), /** no dictionary has it, so it counts as ignored */ missing?: (t: TextToken) => boolean): (KnownLevel | null)[] {
@@ -117,11 +107,10 @@ export function lineLevels(text: LineText, words: KnownWords, heads = wordHeads(
   heads.forEach((h, i) => {
     const t = text.tokens[i]
     // The line shows the status that the pop-up has for the word it opens here. Particles are nothing to learn, unless they are in a phrase.
-    const o = opened?.[i]
-    if (o && (h >= 0 || o.phrase)) {
-      const level = levelOf(words, o)?.level
+    const phrase = shownPhrase(words, opened?.[i]), o = phrase ?? wordOf(opened?.[i])
+    if (o && (h >= 0 || phrase)) {
+      const as = markedAs(words, o), level = levelWith(words, as.forms, as.then)?.level
       if (level !== undefined) return out.push(level)
-      if (o.phrase) return out.push(0)
       if (h !== i) return out.push(out[i - 1])
       return out.push((t.kind === 'cry' && words.skipCries) || missing?.(t) && !hasBase(words, formsOf(t)) ? -1 : 0)
     }
@@ -134,7 +123,7 @@ export function lineLevels(text: LineText, words: KnownWords, heads = wordHeads(
   })
   // Particles and です are nothing to learn, so only a mark made by hand shows on them, with their endings: でした.
   text.tokens.forEach((t, i) => {
-    if (heads[i] >= 0 || opened?.[i]?.phrase || !small(t) || !isWord(t.surface)) return
+    if (heads[i] >= 0 || shownPhrase(words, opened?.[i]) || !small(t) || !isWord(t.surface)) return
     const own = findLevel({ ...NOTHING, own: words.own }, formsOf(t))
     if (own) out[i] = own.level
     else if (t.pos === '助動詞' && text.tokens[i - 1]?.pos === '助動詞' && heads[i - 1] < 0) out[i] = out[i - 1]

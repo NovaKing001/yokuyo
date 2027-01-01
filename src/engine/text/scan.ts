@@ -1,9 +1,10 @@
 /** Which words stand at one character of a text: what the pop-up dictionary shows. */
-import type { LineText, ScanWord, TextToken } from '@shared/types'
+import type { LineText, ScanWord, TextToken, WordEntry } from '@shared/types'
 import { inflecting } from './analyze'
 import { usualParent } from '@shared/parents'
 import { isTeNai, isVerbEnding } from './endings'
 import { formNames } from './forms'
+import { onlyWord, wordHeads } from './heads'
 import type { WordIndex } from './lookup'
 import { othersOf } from './others'
 
@@ -50,6 +51,39 @@ export function scanLine(line: LineText, at: number, index: WordIndex): ScanWord
     out.push(w)
   }
 
+  /** The word that stands there, and the one it is a form of. */
+  const made = new Map<number, { found: ScanWord[]; own: WordEntry | null; names: string[] }>()
+  const wordAt = (k: number): { found: ScanWord[]; own: WordEntry | null; names: string[] } => {
+    const had = made.get(k)
+    if (had) return had
+    const t = tokens[k]
+    const word = t.dictionaryForm ?? t.surface
+    const particle = t.pos === '助詞' || t.pos === '助動詞'
+    // が the particle is not 蛾
+    // A cry only has an entry under just this spelling: う is not 卯.
+    const cry = t.kind === 'cry'
+    // The ない of じゃない and the ある of である are looked up like the words they come from.
+    const own = particle && /^(ない|ある)$/.test(word) ? index.entry({ surface: word, lemma: word, pos: word === 'ない' ? '形容詞' : '動詞' }) : particle || cry ? index.exact(word, t.reading) : index.entry({ surface: t.surface, lemma: t.dictionaryForm, reading: t.reading, pos: t.pos || undefined })
+    const names = particle || cry ? [] : formNames(tokens, k, lastOf(k))
+    const found: ScanWord[] = [{ from: starts[k], to: withEndings(k), word, reading: t.dictionaryForm ? '' : t.reading, entry: own, ...(particle ? {} : { whole: true }), ...(cry ? { cry } : {}), ...(names.length ? { forms: names } : {}) }]
+    // 駆け回れる is only a form of 駆け回る. Which of the two is shown first depends on what the dictionaries have.
+    // Of rarer verbs, such as 申し送れる, no dictionary has the form, but it has the verb.
+    const plain = !own && t.pos === '動詞' && KANJI.test(word) ? POTENTIAL.map(([e, u]) => (word.endsWith(e + 'る') ? word.slice(0, -2) + u : '')).find(Boolean) : undefined
+    const base = usualParent(word) ?? (plain && index.exact(plain, '')?.word.kind === 'v' ? plain : undefined)
+    if (base) found.push({ from: starts[k], to: withEndings(k), word: base, reading: '', entry: index.entry({ surface: base, lemma: base, reading: t.reading, pos: t.pos }), whole: true, of: word, forms: ['potential', ...names] })
+    const all = { found, own, names }
+    made.set(k, all)
+    return all
+  }
+  // What a phrase is about: 自分で is 自分 with a particle. An expression goes by the word pointed at, or else by the one before that.
+  const heads = wordHeads(line)
+  const about = (a: number, b: number): NonNullable<ScanWord['about']> => {
+    const one = onlyWord(heads, a, b)
+    let k = one ?? heads[i]
+    if (one === undefined && k < a) { k = i; while (k >= a && heads[k] !== k) k--; if (k < a) k = heads.findIndex((h, n) => n >= a && n <= b && h === n) }
+    return { words: k < 0 ? [] : wordAt(k).found, only: one !== undefined }
+  }
+
   // 降って is 降る, and not the 下って that a dictionary also writes this way. What only looks like such a phrase comes after the word.
   const later: ScanWord[] = []
   // 1. phrases of several words around it, the longest first: 気がする, 日本語能力試験
@@ -74,7 +108,7 @@ export function scanLine(line: LineText, at: number, index: WordIndex): ScanWord
       const entry = index.exact(word, reading)
       const forms = to === end(b) && !can && word === before + last.surface ? [] : [...(can ? [can] : []), ...formNames(tokens, b, lastOf(b))]
       const onlyForm = (inflecting(tokens[a].pos) && lastOf(a) >= b) || TWO_WORDS.has(word)
-      if (entry || (KANJI.test(word) && out.length < MOST)) (onlyForm ? (w: ScanWord) => void later.push(w) : add)({ from: starts[a], to, word, reading, entry, ...(forms.length ? { forms } : {}), ...(can ? { of: before + (last.dictionaryForm ?? last.surface) } : {}) })
+      if (entry || (KANJI.test(word) && out.length < MOST)) (onlyForm ? (w: ScanWord) => void later.push(w) : add)({ from: starts[a], to, word, reading, entry, ...(forms.length ? { forms } : {}), ...(can ? { of: before + (last.dictionaryForm ?? last.surface) } : {}), about: about(a, b) })
     }
   }
 
@@ -82,18 +116,8 @@ export function scanLine(line: LineText, at: number, index: WordIndex): ScanWord
   const t = tokens[i]
   const word = t.dictionaryForm ?? t.surface
   const particle = t.pos === '助詞' || t.pos === '助動詞'
-  // が the particle is not 蛾
-  // A cry only has an entry under just this spelling: う is not 卯.
-  const cry = t.kind === 'cry'
-  // The ない of じゃない and the ある of である are looked up like the words they come from.
-  const own = particle && /^(ない|ある)$/.test(word) ? index.entry({ surface: word, lemma: word, pos: word === 'ない' ? '形容詞' : '動詞' }) : particle || cry ? index.exact(word, t.reading) : index.entry({ surface: t.surface, lemma: t.dictionaryForm, reading: t.reading, pos: t.pos || undefined })
-  const names = particle || cry ? [] : formNames(tokens, i, lastOf(i))
-  add({ from: starts[i], to: withEndings(i), word, reading: t.dictionaryForm ? '' : t.reading, entry: own, ...(particle ? {} : { whole: true }), ...(cry ? { cry } : {}), ...(names.length ? { forms: names } : {}) })
-  // 駆け回れる is only a form of 駆け回る. Which of the two is shown first depends on what the dictionaries have.
-  // Of rarer verbs, such as 申し送れる, no dictionary has the form, but it has the verb.
-  const plain = !own && t.pos === '動詞' && KANJI.test(word) ? POTENTIAL.map(([e, u]) => (word.endsWith(e + 'る') ? word.slice(0, -2) + u : '')).find(Boolean) : undefined
-  const base = usualParent(word) ?? (plain && index.exact(plain, '')?.word.kind === 'v' ? plain : undefined)
-  if (base) add({ from: starts[i], to: withEndings(i), word: base, reading: '', entry: index.entry({ surface: base, lemma: base, reading: t.reading, pos: t.pos }), whole: true, of: word, forms: ['potential', ...names] })
+  const { found, own, names } = wordAt(i)
+  found.forEach(add)
 
   later.forEach(add)
   // 証す for the noun 証し, and the parts of 逃げ去る

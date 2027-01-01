@@ -4,7 +4,7 @@ import type { KnownLevel, KnownWords, LineText } from '@shared/types'
 import { useKana, useKnownWords } from '@/known/marks'
 import { useMissing, useOpened } from '@/known/missing'
 import { furiganaRules, statusWants } from '@/lib/furigana'
-import { lineLevels, markOf, openedIn, wordHeads, type KnownMark } from '@/lib/known'
+import { lineLevels, markOf, wordHeads, type KnownMark } from '@/lib/known'
 import { useApp } from '@/store/app'
 import { analyzeBlock, BATCH } from './analyze'
 
@@ -99,7 +99,7 @@ function watch(text: string, changed: () => void): () => void {
 
 /** Words such as こと and さん are nothing to learn, so they are only marked once somebody has given them a level. */
 export const readMarks = (line: LineText, heads: number[], levels: (KnownLevel | null)[], all: boolean): (KnownMark | undefined)[] =>
-  levels.map((l, i) => (l === 0 && line.tokens[heads[i]]?.kind === 'grammar' && !openedIn(line)?.[i]?.phrase ? undefined : markOf(l, all)))
+  levels.map((l, i) => (l === 0 && line.tokens[heads[i]]?.kind === 'grammar' ? undefined : markOf(l, all)))
 
 const NONE: ReadText = { line: null, marks: [], hard: [], rules: [] }
 /** The words of one block. Blocks that appear together are analyzed together, and answers are kept while the book is open. */

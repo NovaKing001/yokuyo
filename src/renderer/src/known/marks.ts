@@ -5,7 +5,8 @@ import { knownName } from '@shared/known'
 import { usualParent } from '@shared/parents'
 import { ownInUse } from '@/dictionary/own'
 import { engine } from '@/lib/engine'
-import { findLevel, lineLevels, markOf, type Found, type KnownMark } from '@/lib/known'
+import { findLevel, levelWith, lineLevels, markOf, type Found, type KnownMark } from '@/lib/known'
+import type { Opened } from '@/lib/opens'
 import { onThemeChange } from '@/lib/theme'
 import { useApp } from '@/store/app'
 import { useMissing, useOpened } from './missing'
@@ -88,12 +89,13 @@ export function useKnown(text: LineText | null | undefined): (KnownMark | undefi
   // Until it is known whether a dictionary has it, a word has no mark that would only vanish again.
   return useMemo(() => (on && words && text && opened ? lineLevels(text, words, undefined, missing && ((t) => missing(t) ?? true)).map((l) => markOf(l, all)) : NONE), [on, words, text, all, missing, opened])
 }
-/** The level of one word, by any of its spellings. */
-export function useLevel(forms: string[]): Found | null {
+/** The level of one word, by any of its spellings. `then`: what it follows as long as it has none */
+export function useLevel(forms: string[], then?: Opened): Found | null {
   const words = useKnownWords((s) => s.words)
   const key = forms.join('\t')
+  const after = JSON.stringify(then)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  return useMemo(() => (words ? findLevel(words, forms) : null), [words, key])
+  return useMemo(() => (words ? levelWith(words, forms, then) : null), [words, key, after])
 }
 
 /** Marks every spelling, so that the word is recognized however it is written. null takes the mark away.
@@ -151,13 +153,13 @@ export async function setLevel(forms: string[], level: KnownLevel, name?: string
   if (name) say(name, level)
 }
 /** For one key: known, or not any more. */
-export async function toggleKnown(name: string, forms: string[]): Promise<void> {
+export async function toggleKnown(name: string, forms: string[], then?: Opened): Promise<void> {
   const { words } = useKnownWords.getState()
   if (!words) return off()
-  const now = findLevel(words, forms)
+  const now = levelWith(words, forms, then)
   const known = now?.level === 5
   if (known && now.source === 'own' && !now.via) await markWord(forms, null)
   else await markWord(forms, known ? 1 : 5)
-  const after = findLevel(useKnownWords.getState().words ?? words, forms)
+  const after = levelWith(useKnownWords.getState().words ?? words, forms, then)
   say(name, after?.level ?? 0)
 }

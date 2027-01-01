@@ -77,7 +77,7 @@ Under **Practice** at the top, **Review** brings back the words you scored lowes
 
 ## Known words
 
-Turn on **Show how well I know each word** in **Settings, Known words** to mark the words of subtitles and [books](reading.md) by how well you know them: with a line under the word, a colored word, or both. The lists of lines beside the video show it too; **Also in the list of lines** turns that off. The mark is always the status of the word that the pop-up dictionary opens there. An expression that it opens as one, such as お疲れさまでした, has one status for all the words in it.
+Turn on **Show how well I know each word** in **Settings, Known words** to mark the words of subtitles and [books](reading.md) by how well you know them: with a line under the word, a colored word, or both. The lists of lines beside the video show it too; **Also in the list of lines** turns that off. The mark is always the status of the word that the pop-up dictionary opens there. Endings and particles never make a new word: 自分で shows the status of 自分. An expression of several words, such as 思いのまま, shows the status of each word in it until you give it one of its own.
 
 | Key | Level | When a word gets there by itself |
 |---|---|---|

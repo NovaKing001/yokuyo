@@ -4,7 +4,7 @@ import type { KnownWords, LineText, TextToken } from '@shared/types'
 import { Button, Dialog } from '@/components/ui'
 import { useKnownWords } from '@/known/marks'
 import { missingIn } from '@/known/missing'
-import { findLevel, formsOf, lineLevels, openedIn, rootOf, wordHeads } from '@/lib/known'
+import { findLevel, formsOf, lineLevels, openedIn, rootOf, shownPhrase, wordHeads } from '@/lib/known'
 import { plural } from '@/lib/format'
 import { useApp } from '@/store/app'
 import { readTexts } from './words'
@@ -22,9 +22,9 @@ export function restOf(lines: LineText[], levels: KnownWords, missing?: (t: Text
    const each = lineLevels(line, levels), opened = openedIn(line)
    wordHeads(line).forEach((h, i) => {
     const t = line.tokens[i]
-    const o = opened?.[i]
-    // 私たち is opened as one word, so it is marked as one.
-    if (o?.phrase) { if (each[i] === 0) out.set(o.word, false); return }
+    // An expression that was given “not seen” itself
+    const o = shownPhrase(levels, opened?.[i])
+    if (o) { if (each[i] === 0) out.set(o.word, false); return }
     const root = rootOf(levels, formsOf(t))
     const word = root ?? (t.dictionaryForm || t.surface)
     if (h !== i || t.kind === 'grammar' || t.kind === 'cry' || t.kind === 'number' || /^[ぁ-ゖァ-ヺー]$/.test(word) || out.has(word) || (opened ? each[i] : findLevel(levels, formsOf(t))) || (!root && missing?.(t))) return

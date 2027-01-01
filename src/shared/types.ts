@@ -799,6 +799,8 @@ export interface ScanWord {
   forms?: string[]
   /** the word of the text when this is the one it is made from: 書ける for 書く */
   of?: string
+  /** only for a phrase of several tokens: the word it takes its status from, as it would be opened alone, or none. `only`: the rest is endings and particles, so 自分で is 自分 */
+  about?: { words: ScanWord[]; only: boolean }
 }
 
 /** What the pop-up may open at a token, without what it says about it: see ScanWord */
@@ -808,6 +810,7 @@ export interface OpensAt {
   word: string
   whole?: boolean
   of?: string
+  about?: { words: OpensAt[]; only: boolean }
   /** of the built-in dictionary; `bare`: without a meaning */
   entry?: { word: string; also?: string[]; guess?: boolean; bare?: boolean }
 }
