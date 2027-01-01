@@ -8,7 +8,10 @@ import { _electron } from 'playwright-core'
 const [program, shots = 'check'] = process.argv.slice(2)
 mkdirSync(shots, { recursive: true })
 const config = mkdtempSync(join(tmpdir(), 'yokuyo-dev-'))
-const env = { ...process.env, ...(process.platform === 'win32' ? { APPDATA: config } : { XDG_CONFIG_HOME: config }) }
+const root = join(config, 'Yokuyo Dev')
+// Windows gives every program the same folder whatever APPDATA says, so there it is named on the command line
+const env = { ...process.env, XDG_CONFIG_HOME: config }
+const args = process.platform === 'linux' ? ['--no-sandbox'] : [`--user-data-dir=${root}`]
 // what the normal app would have there
 const normal = join(config, 'Yokuyo')
 mkdirSync(normal)
@@ -16,7 +19,7 @@ writeFileSync(join(normal, 'settings.json'), '{"onboarded":true,"theme":"sakura"
 
 const need = (ok, what) => { if (!ok) throw new Error(what) }
 async function start() {
-  const app = await _electron.launch({ executablePath: program, env, timeout: 60_000, args: process.platform === 'linux' ? ['--no-sandbox'] : [] })
+  const app = await _electron.launch({ executablePath: program, env, timeout: 60_000, args })
   const page = await app.firstWindow()
   page.setDefaultTimeout(20_000)
   const data = await app.evaluate(({ app }) => app.getPath('userData'))
@@ -26,7 +29,6 @@ const welcome = (page) => page.getByText('What do you want to do').first().waitF
 
 let { app, page, data } = await start()
 await welcome(page)
-const root = join(config, 'Yokuyo Dev')
 need(data.startsWith(root), `its data is in ${data}`)
 console.log('ok  new user, data in', data)
 console.log('   ', await app.evaluate(({ BrowserWindow, Menu }) => { const w = BrowserWindow.getAllWindows()[0]; return JSON.stringify({ title: w.getTitle(), size: w.getSize(), inside: w.getContentSize(), bar: w.isMenuBarVisible(), menu: Menu.getApplicationMenu().items.map((i) => i.label) }) }))
