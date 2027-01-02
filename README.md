@@ -17,7 +17,7 @@
 
 Bring in a video or audio file, from YouTube or your own folders. Pick a line, say it, and see your pitch drawn over the
 original. Your voice
-[stays on your computer](docs/your-data.md#privacy).
+[stays on your computer](docs/your-data.md#privacy). Currently limited to Japanese with future plans for more languages.
 
 <p align="center">
   <img src="docs/images/loop.webp" alt="A line loops while the learner speaks. Their pitch is drawn in pink over the green pitch of the original, and in the second round it fits much better." width="100%">
